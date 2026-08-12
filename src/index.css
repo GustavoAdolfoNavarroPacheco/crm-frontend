@@ -6,30 +6,25 @@
 
 @layer base {
   :root {
-    /* Paleta de marca CampusLands — escala azul (blue-50..900) +
-       escala de neutros (black-50..500; black-500 es negro puro y de ahí
-       para arriba se satura igual, así que solo se usan 6 pasos reales). */
+    /* Paleta de marca CampusLands — escala azul (blue-50..900) */
     --background: 0 0% 90%;      /* black-50 */
     --foreground: 0 0% 0%;       /* black-500 */
     --surface-accent: 0 0% 90%;  /* black-50 */
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 0%;  /* black-500 */
+    --card-foreground: 0 0% 0%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%; /* black-500 */
+    --popover-foreground: 0 0% 0%;
 
-    /* Marca: azul CampusLands para botones, navegación y controles.
-       blue-700 (no blue-500) porque es el tono más claro de la escala que
-       todavía cumple contraste AA (5.08:1) con texto blanco encima. */
     --primary: 207 71% 42%;      /* blue-700 */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 0 0% 90%;       /* black-50 */
-    --secondary-foreground: 0 0% 0%; /* black-500 */
+    --secondary: 0 0% 90%;
+    --secondary-foreground: 0 0% 0%;
 
-    --muted: 0 0% 90%;           /* black-50 */
-    --muted-foreground: 0 0% 33%; /* black-300 */
+    --muted: 0 0% 90%;
+    --muted-foreground: 0 0% 33%;
 
     --accent: 206 100% 96%;      /* blue-50 */
     --accent-foreground: 206 71% 25%; /* blue-900 */
@@ -37,76 +32,89 @@
     --destructive: 0 62% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 90%;          /* black-50 */
-    --input: 0 0% 90%;           /* black-50 */
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
     --ring: 207 81% 53%;         /* blue-600 */
 
     --radius: 0.5rem;
 
-    /* Acento por módulo — unificado al azul de marca en toda la app
-       (antes cada sección tenía un tono distinto; ver bloque .theme-*). */
-    --module: 207 71% 42%;       /* blue-700 */
+    --module: 207 71% 42%;
     --module-foreground: 0 0% 100%;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 0 0% 20%; /* black-400 */
-    --sidebar-primary: 207 71% 42%; /* blue-700 */
+    --sidebar-foreground: 0 0% 20%;
+    --sidebar-primary: 207 71% 42%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 206 100% 96%; /* blue-50 */
-    --sidebar-accent-foreground: 206 71% 25%; /* blue-900 */
-    --sidebar-border: 0 0% 90%;  /* black-50 */
-    --sidebar-ring: 207 81% 53%; /* blue-600 */
+    --sidebar-accent: 206 100% 96%;
+    --sidebar-accent-foreground: 206 71% 25%;
+    --sidebar-border: 0 0% 90%;
+    --sidebar-ring: 207 81% 53%;
   }
 
+  /* ============================================================== */
+  /* SISTEMA MODO OSCURO "BLUE DEPTHS"                             */
+  /* ============================================================== */
+  :root[data-theme="dark"],
   .dark {
-    --background: 220 18% 9%;
-    --foreground: 220 10% 96%;
-    --surface-accent: 220 18% 9%;
+    /* 1. Mapeo de Superficies y Contenedores Base */
+    --bg-main: #12446b;         /* Fondo Principal (Body) - blue-900 */
+    --dark-surf-1: #12446b;     /* Contenedor Primario */
+    --dark-surf-2: #18598c;     /* Tarjeta / Contenedor Elevado - blue-800 */
+    --dark-surf-3: #1f72b5;     /* Panel de Acento / Capa Alta - blue-700 */
 
-    --card: 220 16% 12%;
-    --card-foreground: 220 10% 96%;
+    /* Variables HSL Radix/Tailwind basadas en la paleta Blue Depths */
+    --background: 206 71% 25%;         /* #12446b (blue-900) */
+    --foreground: 206 100% 96%;        /* #eaf6ff (blue-50 Texto Principal AAA) */
+    --surface-accent: 206 71% 25%;
 
-    --popover: 220 16% 12%;
-    --popover-foreground: 220 10% 96%;
+    --card: 206 71% 32%;               /* #18598c (blue-800) */
+    --card-foreground: 206 100% 96%;    /* #eaf6ff */
 
-    /* blue-400: azul claro con buen contraste sobre fondo oscuro (9.37:1) */
-    --primary: 207 100% 67%;
-    --primary-foreground: 0 0% 0%;
+    --popover: 206 71% 32%;            /* #18598c (blue-800) */
+    --popover-foreground: 206 100% 96%;
 
-    --secondary: 220 14% 16%;
-    --secondary-foreground: 0 0% 90%;
+    /* 3. Estados de Interacción (Botones y Marca) */
+    --primary: 206 81% 53%;            /* #2893e8 (blue-600) */
+    --primary-foreground: 206 71% 25%; /* #12446b (Oscuro para contraste AAA) */
 
-    --muted: 220 14% 16%;
-    --muted-foreground: 0 0% 69%; /* black-100 */
+    --secondary: 206 71% 32%;          /* #18598c */
+    --secondary-foreground: 206 100% 96%;
 
-    --accent: 206 40% 20%;       /* tinte azul oscuro para hover/selección */
-    --accent-foreground: 206 100% 87%; /* blue-100 */
+    --muted: 206 71% 32%;              /* #18598c */
+    --muted-foreground: 206 100% 73%;  /* #72c0ff (blue-300 Texto Secundario/Metadatos) */
 
-    --destructive: 0 55% 42%;
+    --accent: 206 71% 42%;             /* #1f72b5 (blue-700) */
+    --accent-foreground: 206 100% 96%; /* #eaf6ff */
+
+    --destructive: 0 65% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 12% 18%;
-    --input: 220 12% 18%;
-    --ring: 207 100% 67%;        /* blue-400 */
+    --border: 206 71% 32%;             /* #18598c (blue-800) */
+    --input: 206 71% 32%;              /* #18598c */
+    --ring: 206 100% 73%;              /* #72c0ff (blue-300 Halo de Foco) */
 
-    --module: 207 71% 42%;       /* blue-700, unificado con modo claro */
-    --module-foreground: 0 0% 100%;
+    --module: 206 81% 53%;             /* #2893e8 */
+    --module-foreground: 206 71% 25%;
 
-    --sidebar-background: 220 18% 8%;
-    --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 207 100% 67%; /* blue-400 */
-    --sidebar-primary-foreground: 0 0% 0%;
-    --sidebar-accent: 206 40% 20%;
-    --sidebar-accent-foreground: 206 100% 87%; /* blue-100 */
-    --sidebar-border: 220 12% 16%;
-    --sidebar-ring: 207 100% 67%; /* blue-400 */
+    --sidebar-background: 206 71% 22%; /* Tono azul aún más profundo */
+    --sidebar-foreground: 206 100% 96%;
+    --sidebar-primary: 206 81% 53%;
+    --sidebar-primary-foreground: 206 71% 25%;
+    --sidebar-accent: 206 71% 32%;
+    --sidebar-accent-foreground: 206 100% 96%;
+    --sidebar-border: 206 71% 30%;
+    --sidebar-ring: 206 100% 73%;
+
+    /* Sombras desaturadas con tinte azul */
+    --shadow-soft: 0 10px 25px -5px rgba(10, 30, 60, 0.5);
+
+    /* Variables de texto y acentos directos */
+    --text-main: #eaf6ff;
+    --text-secondary: #72c0ff;
+    --chart-accent: #56b4ff;
   }
 
-  /* Acento por módulo unificado al azul de marca CampusLands en toda la app.
-     Antes cada sección tenía una familia de color distinta (morado, verde,
-     vino...); ahora las 10 clases quedan como un solo alias con el mismo
-     valor, para no tener que tocar MainLayout.tsx ni el selector de
-     cabeceras de tabla más abajo, que sigue dependiendo de estos nombres. */
+  /* Alias por módulo */
   .theme-royal,
   .theme-midnight,
   .theme-obsidian,
@@ -121,6 +129,31 @@
     --module-foreground: 0 0% 100%;
     --surface-accent: 206 100% 96%; /* blue-50 */
   }
+
+  :root[data-theme="dark"] .theme-royal,
+  :root[data-theme="dark"] .theme-midnight,
+  :root[data-theme="dark"] .theme-obsidian,
+  :root[data-theme="dark"] .theme-ocean,
+  :root[data-theme="dark"] .theme-emerald,
+  :root[data-theme="dark"] .theme-forest,
+  :root[data-theme="dark"] .theme-wine,
+  :root[data-theme="dark"] .theme-indigo,
+  :root[data-theme="dark"] .theme-slate,
+  :root[data-theme="dark"] .theme-amber,
+  .dark .theme-royal,
+  .dark .theme-midnight,
+  .dark .theme-obsidian,
+  .dark .theme-ocean,
+  .dark .theme-emerald,
+  .dark .theme-forest,
+  .dark .theme-wine,
+  .dark .theme-indigo,
+  .dark .theme-slate,
+  .dark .theme-amber {
+    --module: 206 81% 53%;       /* blue-600 en modo oscuro */
+    --module-foreground: 206 71% 25%;
+    --surface-accent: 206 71% 25%;
+  }
 }
 
 @layer base {
@@ -134,8 +167,13 @@
     font-weight: 400;
   }
 
-  /* Jerarquía tipográfica: h1/h2 más pesados que h3-h6, siguiendo la escala
-     que ya trae fonts.css (.f-hxxl.../f-hxs) de mayor a menor énfasis. */
+  :root[data-theme="dark"] body,
+  .dark body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+  }
+
+  /* Jerarquía tipográfica */
   h1,
   h2 {
     font-family: 'Poppins-Bold', sans-serif;
@@ -157,19 +195,6 @@
     font-weight: 400;
   }
 
-  /* Botones y controles interactivos (excluye [&_svg] de los íconos internos,
-     que no se tocan). */
-  button,
-  [role="button"],
-  input[type="button"],
-  input[type="submit"] {
-    font-family: 'Poppins-SemiBold', sans-serif;
-    font-weight: 600;
-  }
-
-  /* Etiquetas de formulario y texto secundario (descripciones de tarjetas,
-     hints, timestamps) — todos usan .text-muted-foreground o <label>/<small>
-     en este proyecto. */
   label,
   small,
   caption,
@@ -178,27 +203,101 @@
     font-weight: 400;
   }
 
-  /* Cabeceras de tabla por módulo */
-  .theme-royal,
-  .theme-midnight,
-  .theme-obsidian,
-  .theme-ocean,
-  .theme-emerald,
-  .theme-slate,
-  .theme-forest,
-  .theme-wine,
-  .theme-indigo,
-  .theme-amber {
-    table thead tr {
-      @apply bg-module hover:bg-module border-none;
-    }
+  :root[data-theme="dark"] .text-muted-foreground,
+  .dark .text-muted-foreground {
+    color: #72c0ff !important; /* blue-300 */
+  }
 
-    table thead th {
-      @apply text-module-foreground font-semibold h-12 px-4;
-    }
+  /* 3. Estados de Interacción Mapeados */
+  /* A. Botones Primarios */
+  :root[data-theme="dark"] .btn-primary,
+  .dark .btn-primary,
+  :root[data-theme="dark"] button[class*="bg-primary"],
+  .dark button[class*="bg-primary"] {
+    background-color: #2893e8 !important; /* blue-600 */
+    color: #12446b !important;            /* Texto oscuro AAA */
+  }
 
-    table thead th svg {
-      @apply opacity-80;
-    }
+  :root[data-theme="dark"] .btn-primary:hover,
+  .dark .btn-primary:hover,
+  :root[data-theme="dark"] button[class*="bg-primary"]:hover,
+  .dark button[class*="bg-primary"]:hover {
+    background-color: #2ca1ff !important; /* blue-500 Hover */
+    color: #12446b !important;
+  }
+
+  :root[data-theme="dark"] .btn-primary:active,
+  .dark .btn-primary:active,
+  :root[data-theme="dark"] button[class*="bg-primary"]:active,
+  .dark button[class*="bg-primary"]:active {
+    background-color: #1f72b5 !important; /* blue-700 Click */
+    color: #12446b !important;
+  }
+
+  /* B. Hover Links */
+  :root[data-theme="dark"] a:hover,
+  .dark a:hover {
+    color: #bee2ff !important; /* blue-100 */
+  }
+
+  /* C. Indicador de Foco */
+  :root[data-theme="dark"] button:focus-visible,
+  .dark button:focus-visible,
+  :root[data-theme="dark"] input:focus-visible,
+  .dark input:focus-visible,
+  :root[data-theme="dark"] [role="button"]:focus-visible,
+  .dark [role="button"]:focus-visible {
+    outline: 2px solid #72c0ff !important; /* blue-300 */
+    outline-offset: 2px !important;
+  }
+
+  /* Checkbox / Radio Seleccionados */
+  :root[data-theme="dark"] input[type="checkbox"]:checked,
+  .dark input[type="checkbox"]:checked,
+  :root[data-theme="dark"] input[type="radio"]:checked,
+  .dark input[type="radio"]:checked {
+    background-color: #2893e8 !important; /* blue-600 */
+    border-color: #1f72b5 !important;    /* blue-700 */
+  }
+
+  /* 4. Tablas de Datos en Modo Oscuro */
+  :root[data-theme="dark"] table tbody tr:nth-child(even),
+  .dark table tbody tr:nth-child(even) {
+    background-color: #12446b !important; /* blue-900 */
+  }
+
+  :root[data-theme="dark"] table tbody tr:nth-child(odd),
+  .dark table tbody tr:nth-child(odd) {
+    background-color: #18598c !important; /* blue-800 */
+  }
+
+  :root[data-theme="dark"] table tbody tr:hover,
+  .dark table tbody tr:hover {
+    background-color: #1f72b5 !important; /* blue-700 Hover */
+  }
+
+  :root[data-theme="dark"] table tbody tr[data-state="selected"],
+  .dark table tbody tr[data-state="selected"],
+  :root[data-theme="dark"] table tbody tr.selected,
+  .dark table tbody tr.selected {
+    background-color: #2893e8 !important; /* blue-600 Selected */
+    color: #12446b !important;
+  }
+
+  /* 4. Alertas y Notificaciones */
+  :root[data-theme="dark"] [role="alert"],
+  .dark [role="alert"],
+  :root[data-theme="dark"] .alert,
+  .dark .alert {
+    background-color: #18598c !important; /* blue-800 */
+    border-color: #72c0ff !important;     /* blue-300 */
+    color: #eaf6ff !important;            /* AAA main text */
+  }
+
+  :root[data-theme="dark"] [role="alert"] svg,
+  .dark [role="alert"] svg,
+  :root[data-theme="dark"] .alert svg,
+  .dark .alert svg {
+    color: #72c0ff !important;
   }
 }

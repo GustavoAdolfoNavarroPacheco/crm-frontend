@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 export default {
-  darkMode: ["class"],
+  darkMode: ["class", '[data-theme="dark"]'],
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {
@@ -24,6 +24,20 @@ export default {
         "poppins-light": ["Poppins-Light", "sans-serif"],
       },
       colors: {
+        dark_surf_1: "#12446b",
+        dark_surf_2: "#18598c",
+        dark_surf_3: "#1f72b5",
+        "blue-depths": {
+          900: "#12446b",
+          800: "#18598c",
+          700: "#1f72b5",
+          600: "#2893e8",
+          500: "#2ca1ff",
+          400: "#56b4ff",
+          300: "#72c0ff",
+          100: "#bee2ff",
+          50: "#eaf6ff",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -72,6 +86,9 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+      },
+      boxShadow: {
+        "blue-depths": "0 10px 25px -5px rgba(10, 30, 60, 0.5)",
       },
       borderRadius: {
         lg: "var(--radius)",

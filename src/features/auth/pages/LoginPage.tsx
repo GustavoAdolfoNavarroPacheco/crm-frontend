@@ -3,10 +3,11 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { LogIn, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { OAuthProvider, signInWithPopup } from "firebase/auth";
+import { auth } from "@/firebase";
 
 const LoginPage: React.FC = () => {
     const { login, loginWithEmail, currentUser, isAuthorized, loading } = useAuth();
@@ -14,7 +15,6 @@ const LoginPage: React.FC = () => {
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [isLoggingIn, setIsLoggingIn] = useState(false);
-    const [loginMethod, setLoginMethod] = useState<'google' | 'email'>('google');
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -43,6 +43,19 @@ const LoginPage: React.FC = () => {
         } catch (err: any) {
             console.error(err);
             setError("Error al iniciar sesión con Google.");
+            setIsLoggingIn(false);
+        }
+    };
+
+    const handleMicrosoftLogin = async () => {
+        setError(null);
+        setIsLoggingIn(true);
+        try {
+            const provider = new OAuthProvider('microsoft.com');
+            await signInWithPopup(auth, provider);
+        } catch (err: any) {
+            console.error(err);
+            setError("Error al iniciar sesión con Microsoft.");
             setIsLoggingIn(false);
         }
     };
@@ -79,26 +92,31 @@ const LoginPage: React.FC = () => {
 
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
-            <div className="w-full max-w-md space-y-8">
+            <div className="w-full max-w-md space-y-6">
+                {/* LOGO E IDENTIFICACIÓN DE MARCA */}
                 <div className="text-center">
                     <img
                         src="/campuslands-logo.svg"
                         alt="CampusLands"
                         className="mx-auto h-28 w-auto sm:h-32"
                     />
-                    <p className="mt-4 text-lg text-muted-foreground">
+                    <p className="mt-4 text-sm text-muted-foreground">
                         Sistema de gestión y proyección
                     </p>
                 </div>
 
                 <Card className="border border-border/60 shadow-lg bg-card/95 backdrop-blur-sm">
-                    <CardHeader className="space-y-1">
-                        <CardTitle className="text-2xl text-center">Bienvenido</CardTitle>
-                        <CardDescription className="text-center">
-                            Ingresa al panel administrativo
+                    {/* ========================================== */}
+                    {/* SECCIÓN 1: ENCABEZADO                      */}
+                    {/* ========================================== */}
+                    <CardHeader className="space-y-1 pb-4 text-center">
+                        <CardTitle className="text-2xl font-bold tracking-tight">Bienvenido</CardTitle>
+                        <CardDescription className="text-sm text-muted-foreground">
+                            Ingresa a tu cuenta para continuar
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="grid gap-4 px-8 pb-8">
+
+                    <CardContent className="space-y-4 px-6 sm:px-8 pb-6">
                         {error && (
                             <Alert variant={error.includes("no está autorizado") ? "default" : "destructive"} className={error.includes("no está autorizado") ? "border-border bg-muted" : ""}>
                                 <AlertCircle className="h-4 w-4" />
@@ -107,54 +125,85 @@ const LoginPage: React.FC = () => {
                             </Alert>
                         )}
 
-                        <Tabs value={loginMethod} onValueChange={(v: any) => setLoginMethod(v)} className="w-full">
-                            <TabsList className="grid w-full grid-cols-2 mb-4">
-                                <TabsTrigger value="google">Google</TabsTrigger>
-                                <TabsTrigger value="email">Correo</TabsTrigger>
-                            </TabsList>
-
-                            <TabsContent value="google" className="space-y-4 pt-2">
-                                <Button
-                                    onClick={handleGoogleLogin}
+                        {/* ========================================== */}
+                        {/* SECCIÓN 2: FORMULARIO MANUAL               */}
+                        {/* ========================================== */}
+                        <form onSubmit={handleEmailLogin} className="space-y-3">
+                            <div className="space-y-2">
+                                <Input
+                                    type="email"
+                                    placeholder="correo@ejemplo.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="h-10 text-sm"
                                     disabled={isLoggingIn}
-                                    variant="outline"
-                                    className="h-12 w-full text-lg font-medium transition-all hover:scale-[1.01] bg-card"
-                                >
-                                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="mr-3 h-5 w-5" alt="Google Logo" />
-                                    {isLoggingIn ? "Cargando..." : "Continuar con Google"}
-                                </Button>
-                            </TabsContent>
+                                    required
+                                />
+                                <Input
+                                    type="password"
+                                    placeholder="Contraseña"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="h-10 text-sm"
+                                    disabled={isLoggingIn}
+                                    required
+                                />
+                            </div>
+                            <Button
+                                type="submit"
+                                disabled={isLoggingIn}
+                                className="h-11 w-full font-medium transition-all"
+                            >
+                                {isLoggingIn ? "Cargando..." : "Iniciar sesión"}
+                            </Button>
+                        </form>
 
-                            <TabsContent value="email">
-                                <form onSubmit={handleEmailLogin} className="space-y-4 pt-2">
-                                    <div className="space-y-2 text-sm">
-                                        <Input
-                                            type="email"
-                                            placeholder="correo@ejemplo.com"
-                                            value={email}
-                                            onChange={(e) => setEmail(e.target.value)}
-                                            className="h-10"
-                                        />
-                                        <Input
-                                            type="password"
-                                            placeholder="Contraseña"
-                                            value={password}
-                                            onChange={(e) => setPassword(e.target.value)}
-                                            className="h-10"
-                                        />
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        disabled={isLoggingIn}
-                                        className="h-11 w-full font-medium"
-                                    >
-                                        {isLoggingIn ? "Cargando..." : "Entrar con correo"}
-                                    </Button>
-                                </form>
-                            </TabsContent>
-                        </Tabs>
+                        {/* ========================================== */}
+                        {/* SECCIÓN 3: SEPARADOR VISUAL                */}
+                        {/* ========================================== */}
+                        <div className="relative py-2">
+                            <div className="absolute inset-0 flex items-center">
+                                <span className="w-full border-t border-border" />
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-card px-3 text-muted-foreground font-medium">o</span>
+                            </div>
+                        </div>
+
+                        {/* ========================================== */}
+                        {/* SECCIÓN 4: BOTONES SSO / SOCIAL LOGIN       */}
+                        {/* ========================================== */}
+                        <div className="space-y-2.5">
+                            <Button
+                                type="button"
+                                onClick={handleGoogleLogin}
+                                disabled={isLoggingIn}
+                                variant="outline"
+                                className="h-11 w-full text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground bg-card border-border"
+                            >
+                                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="mr-2.5 h-4 w-4" alt="Google Logo" />
+                                Continuar con Google
+                            </Button>
+
+                            <Button
+                                type="button"
+                                onClick={handleMicrosoftLogin}
+                                disabled={isLoggingIn}
+                                variant="outline"
+                                className="h-11 w-full text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground bg-card border-border"
+                            >
+                                <svg className="mr-2.5 h-4 w-4" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path fill="#F35325" d="M1 1h10v10H1z"/>
+                                    <path fill="#81BC06" d="M12 1h10v10H12z"/>
+                                    <path fill="#05A6F0" d="M1 12h10v10H1z"/>
+                                    <path fill="#FFBA08" d="M12 12h10v10H12z"/>
+                                </svg>
+                                Continuar con Microsoft
+                            </Button>
+                        </div>
                     </CardContent>
-                    <CardFooter className="flex flex-col border-t border-border bg-muted/40 p-6 text-center text-[10px] text-muted-foreground rounded-b-lg">
+
+                    <CardFooter className="flex flex-col border-t border-border bg-muted/40 p-5 text-center text-[10px] text-muted-foreground rounded-b-lg">
                         <p className="uppercase tracking-widest font-bold">Acceso restringido solo a personal autorizado.</p>
                     </CardFooter>
                 </Card>

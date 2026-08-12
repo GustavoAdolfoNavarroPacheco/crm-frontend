@@ -4,12 +4,13 @@ import { cn } from '@/lib/utils';
 import { useData } from '@/contexts/DataContext';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { EnvironmentSwitch } from '@/components/layout/EnvironmentSwitch';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
 
 // Barra superior: fija, ancho completo, sin animaciones. El logo vive aquí,
 // estático, sin verse afectado por la expansión del sidebar (que empieza
 // justo debajo de esta barra).
 export function TopNavbar() {
-  const { environment, setEnvironment, canModify } = useData();
+  const { environment, setEnvironment } = useData();
 
   return (
     <header className="z-40 w-full shrink-0 border-b border-border/60 bg-card shadow-sm">
@@ -23,7 +24,7 @@ export function TopNavbar() {
           </div>
         </div>
 
-        {/* Esquina superior derecha: Botón Documentación + Local/Internacional + Modo Escritura/Sólo Lectura */}
+        {/* Esquina superior derecha: Botón Documentación + Local/Internacional + Selector de Tema (Modo Oscuro / Claro) */}
         <div className="flex items-center gap-3">
           <NavLink
             to="/documentacion"
@@ -37,29 +38,16 @@ export function TopNavbar() {
             }
             title="Ver Guía de Funcionamiento y Documentación del Sistema"
           >
-            {/* Sin color propio: hereda el color de texto del NavLink, que ya
-                cambia correctamente entre activo/inactivo. Antes tenía
-                "text-primary" fijo, que sobre el fondo activo (bg-primary)
-                lo volvía invisible (mismo color de fondo y de ícono). */}
             <BookOpen className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Documentación</span>
           </NavLink>
 
           <EnvironmentSwitch value={environment} onChange={setEnvironment} />
 
-          <div
-            className={cn(
-              'hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md border text-[9px] uppercase font-bold tracking-tight transition-colors duration-300',
-              canModify
-                ? 'bg-secondary border-border text-foreground'
-                : 'bg-muted border-border text-muted-foreground'
-            )}
-          >
-            {canModify ? 'Modo Escritura' : 'Sólo Lectura'}
-          </div>
+          {/* Reemplazo completo de 'Modo Escritura' por el componente selector de tema */}
+          <ThemeToggle />
         </div>
       </div>
     </header>
   );
 }
-
