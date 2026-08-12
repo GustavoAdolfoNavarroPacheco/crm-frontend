@@ -1,0 +1,169 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Outfit:wght@100..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Paleta de marca CampusLands — escala azul (blue-50..900) +
+       escala de neutros (black-50..500; black-500 es negro puro y de ahí
+       para arriba se satura igual, así que solo se usan 6 pasos reales). */
+    --background: 0 0% 90%;      /* black-50 */
+    --foreground: 0 0% 0%;       /* black-500 */
+    --surface-accent: 0 0% 90%;  /* black-50 */
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;  /* black-500 */
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%; /* black-500 */
+
+    /* Marca: azul CampusLands para botones, navegación y controles.
+       blue-700 (no blue-500) porque es el tono más claro de la escala que
+       todavía cumple contraste AA (5.08:1) con texto blanco encima. */
+    --primary: 207 71% 42%;      /* blue-700 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 90%;       /* black-50 */
+    --secondary-foreground: 0 0% 0%; /* black-500 */
+
+    --muted: 0 0% 90%;           /* black-50 */
+    --muted-foreground: 0 0% 33%; /* black-300 */
+
+    --accent: 206 100% 96%;      /* blue-50 */
+    --accent-foreground: 206 71% 25%; /* blue-900 */
+
+    --destructive: 0 62% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 90%;          /* black-50 */
+    --input: 0 0% 90%;           /* black-50 */
+    --ring: 207 81% 53%;         /* blue-600 */
+
+    --radius: 0.5rem;
+
+    /* Acento por módulo — unificado al azul de marca en toda la app
+       (antes cada sección tenía un tono distinto; ver bloque .theme-*). */
+    --module: 207 71% 42%;       /* blue-700 */
+    --module-foreground: 0 0% 100%;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 20%; /* black-400 */
+    --sidebar-primary: 207 71% 42%; /* blue-700 */
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 206 100% 96%; /* blue-50 */
+    --sidebar-accent-foreground: 206 71% 25%; /* blue-900 */
+    --sidebar-border: 0 0% 90%;  /* black-50 */
+    --sidebar-ring: 207 81% 53%; /* blue-600 */
+  }
+
+  .dark {
+    --background: 220 18% 9%;
+    --foreground: 220 10% 96%;
+    --surface-accent: 220 18% 9%;
+
+    --card: 220 16% 12%;
+    --card-foreground: 220 10% 96%;
+
+    --popover: 220 16% 12%;
+    --popover-foreground: 220 10% 96%;
+
+    /* blue-400: azul claro con buen contraste sobre fondo oscuro (9.37:1) */
+    --primary: 207 100% 67%;
+    --primary-foreground: 0 0% 0%;
+
+    --secondary: 220 14% 16%;
+    --secondary-foreground: 0 0% 90%;
+
+    --muted: 220 14% 16%;
+    --muted-foreground: 0 0% 69%; /* black-100 */
+
+    --accent: 206 40% 20%;       /* tinte azul oscuro para hover/selección */
+    --accent-foreground: 206 100% 87%; /* blue-100 */
+
+    --destructive: 0 55% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 12% 18%;
+    --input: 220 12% 18%;
+    --ring: 207 100% 67%;        /* blue-400 */
+
+    --module: 207 71% 42%;       /* blue-700, unificado con modo claro */
+    --module-foreground: 0 0% 100%;
+
+    --sidebar-background: 220 18% 8%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 207 100% 67%; /* blue-400 */
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 206 40% 20%;
+    --sidebar-accent-foreground: 206 100% 87%; /* blue-100 */
+    --sidebar-border: 220 12% 16%;
+    --sidebar-ring: 207 100% 67%; /* blue-400 */
+  }
+
+  /* Acento por módulo unificado al azul de marca CampusLands en toda la app.
+     Antes cada sección tenía una familia de color distinta (morado, verde,
+     vino...); ahora las 10 clases quedan como un solo alias con el mismo
+     valor, para no tener que tocar MainLayout.tsx ni el selector de
+     cabeceras de tabla más abajo, que sigue dependiendo de estos nombres. */
+  .theme-royal,
+  .theme-midnight,
+  .theme-obsidian,
+  .theme-ocean,
+  .theme-emerald,
+  .theme-forest,
+  .theme-wine,
+  .theme-indigo,
+  .theme-slate,
+  .theme-amber {
+    --module: 207 71% 42%;       /* blue-700 */
+    --module-foreground: 0 0% 100%;
+    --surface-accent: 206 100% 96%; /* blue-50 */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Outfit', sans-serif;
+    @apply tracking-tight text-foreground;
+  }
+
+  /* Cabeceras de tabla por módulo */
+  .theme-royal,
+  .theme-midnight,
+  .theme-obsidian,
+  .theme-ocean,
+  .theme-emerald,
+  .theme-slate,
+  .theme-forest,
+  .theme-wine,
+  .theme-indigo,
+  .theme-amber {
+    table thead tr {
+      @apply bg-module hover:bg-module border-none;
+    }
+
+    table thead th {
+      @apply text-module-foreground font-semibold h-12 px-4;
+    }
+
+    table thead th svg {
+      @apply opacity-80;
+    }
+  }
+}
