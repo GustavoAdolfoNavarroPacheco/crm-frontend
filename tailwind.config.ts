@@ -14,8 +14,14 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
-        heading: ["Outfit", "sans-serif"],
+        sans: ["Poppins-Regular", "sans-serif"],
+        heading: ["Poppins-Bold", "sans-serif"],
+        "poppins-extrabold": ["Poppins-ExtraBold", "sans-serif"],
+        "poppins-bold": ["Poppins-Bold", "sans-serif"],
+        "poppins-semibold": ["Poppins-SemiBold", "sans-serif"],
+        "poppins-medium": ["Poppins-Medium", "sans-serif"],
+        "poppins-regular": ["Poppins-Regular", "sans-serif"],
+        "poppins-light": ["Poppins-Light", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

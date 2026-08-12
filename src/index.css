@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Outfit:wght@100..900&display=swap');
+@import './styles/fonts.css';
 
 @tailwind base;
 @tailwind components;
@@ -130,17 +130,52 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Poppins-Regular', sans-serif;
+    font-weight: 400;
   }
 
+  /* Jerarquía tipográfica: h1/h2 más pesados que h3-h6, siguiendo la escala
+     que ya trae fonts.css (.f-hxxl.../f-hxs) de mayor a menor énfasis. */
   h1,
-  h2,
+  h2 {
+    font-family: 'Poppins-Bold', sans-serif;
+    font-weight: 700;
+    @apply tracking-tight text-foreground;
+  }
+
   h3,
   h4,
   h5,
   h6 {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Poppins-SemiBold', sans-serif;
+    font-weight: 600;
     @apply tracking-tight text-foreground;
+  }
+
+  p {
+    font-family: 'Poppins-Regular', sans-serif;
+    font-weight: 400;
+  }
+
+  /* Botones y controles interactivos (excluye [&_svg] de los íconos internos,
+     que no se tocan). */
+  button,
+  [role="button"],
+  input[type="button"],
+  input[type="submit"] {
+    font-family: 'Poppins-SemiBold', sans-serif;
+    font-weight: 600;
+  }
+
+  /* Etiquetas de formulario y texto secundario (descripciones de tarjetas,
+     hints, timestamps) — todos usan .text-muted-foreground o <label>/<small>
+     en este proyecto. */
+  label,
+  small,
+  caption,
+  .text-muted-foreground {
+    font-family: 'Poppins-Regular', sans-serif;
+    font-weight: 400;
   }
 
   /* Cabeceras de tabla por módulo */
