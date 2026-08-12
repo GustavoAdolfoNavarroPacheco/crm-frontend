@@ -462,7 +462,7 @@ export default function ProyeccionPage() {
                         columns={viewMode === 'project' ? columns : productColumns}
                         onCellEdit={viewMode === 'project' ? handleProjectCellEdit : handleProductCellEdit}
                         getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
-                        headerClassName={viewMode === 'product' ? "bg-module text-module-foreground hover:bg-module/90" : undefined}
+                        headerClassName={viewMode === 'product' ? "bg-popover text-popover-foreground hover:bg-popover/90" : undefined}
                         stickyColumnCount={2}
                         compact={true}
                     />

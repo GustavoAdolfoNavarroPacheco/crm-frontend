@@ -52,7 +52,11 @@
   }
 
   /* ============================================================== */
-  /* SISTEMA MODO OSCURO "BLUE DEPTHS"                             */
+  /* SISTEMA MODO OSCURO "BLUE DEPTHS"                              */
+  /* Escalera de elevación estricta, solo con la paleta blue-50..900:*/
+  /*   900 lienzo → 800 superficie → 700 flotante/borde → 600 hover  */
+  /*   → 500 marca/CTA. Texto: 50 principal, 200 secundario,         */
+  /*   900 sobre rellenos vivos (500/600), 300 solo para el ring.    */
   /* ============================================================== */
   :root[data-theme="dark"],
   .dark {
@@ -63,46 +67,46 @@
     --dark-surf-3: #1f72b5;     /* Panel de Acento / Capa Alta - blue-700 */
 
     /* Variables HSL Radix/Tailwind basadas en la paleta Blue Depths */
-    --background: 206 71% 25%;         /* #12446b (blue-900) */
-    --foreground: 206 100% 96%;        /* #eaf6ff (blue-50 Texto Principal AAA) */
+    --background: 206 71% 25%;         /* #12446b (blue-900) — lienzo de página, el tono más oscuro */
+    --foreground: 206 100% 96%;        /* #eaf6ff (blue-50 Texto Principal, 9.3:1 AAA sobre el fondo) */
     --surface-accent: 206 71% 25%;
 
-    --card: 206 71% 32%;               /* #18598c (blue-800) */
-    --card-foreground: 206 100% 96%;    /* #eaf6ff */
+    --card: 206 71% 32%;               /* #18598c (blue-800) — un escalón por encima del fondo */
+    --card-foreground: 206 100% 96%;    /* #eaf6ff — 6.7:1 AA sobre la tarjeta */
 
-    --popover: 206 71% 32%;            /* #18598c (blue-800) */
-    --popover-foreground: 206 100% 96%;
+    --popover: 206 71% 42%;            /* #1f72b5 (blue-700) — capa flotante, MÁS clara que la tarjeta para separar modales/menús/tooltips */
+    --popover-foreground: 206 100% 96%; /* #eaf6ff — 4.6:1 AA sobre el popover */
 
     /* 3. Estados de Interacción (Botones y Marca) */
-    --primary: 206 81% 53%;            /* #2893e8 (blue-600) */
-    --primary-foreground: 206 71% 25%; /* #12446b (Oscuro para contraste AAA) */
+    --primary: 207 100% 59%;           /* #2ca1ff (blue-500) — el azul más vívido del sistema, reservado para la acción principal */
+    --primary-foreground: 206 71% 25%; /* #12446b (blue-900, mejor contraste disponible sobre blue-500 dentro de la paleta) */
 
-    --secondary: 206 71% 32%;          /* #18598c */
+    --secondary: 206 71% 42%;          /* #1f72b5 (blue-700) — botón de menor énfasis, visible como botón sobre fondo o tarjeta */
     --secondary-foreground: 206 100% 96%;
 
-    --muted: 206 71% 32%;              /* #18598c */
-    --muted-foreground: 206 100% 73%;  /* #72c0ff (blue-300 Texto Secundario/Metadatos) */
+    --muted: 206 71% 32%;              /* #18598c (blue-800) — mismo nivel que la tarjeta, se diferencia por contexto/borde */
+    --muted-foreground: 207 100% 81%;  /* #9ed4ff (blue-200) — AA (≥4.6:1) tanto sobre tarjeta como sobre fondo; blue-300 fallaba en tarjetas */
 
-    --accent: 206 71% 42%;             /* #1f72b5 (blue-700) */
-    --accent-foreground: 206 100% 96%; /* #eaf6ff */
+    --accent: 206 81% 53%;             /* #2893e8 (blue-600) — resalte de hover/foco, más claro que tarjeta y popover para que nunca se funda con ellos */
+    --accent-foreground: 206 71% 25%;  /* #12446b (blue-900) */
 
     --destructive: 0 65% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 206 71% 32%;             /* #18598c (blue-800) */
-    --input: 206 71% 32%;              /* #18598c */
-    --ring: 206 100% 73%;              /* #72c0ff (blue-300 Halo de Foco) */
+    --border: 206 71% 42%;             /* #1f72b5 (blue-700) — visible sobre fondo (900) y tarjeta (800) */
+    --input: 206 71% 42%;              /* #1f72b5 (blue-700) */
+    --ring: 206 100% 73%;              /* #72c0ff (blue-300) — halo de foco, el tono más distintivo reservado solo para este uso */
 
-    --module: 206 81% 53%;             /* #2893e8 */
+    --module: 207 100% 67%;            /* #56b4ff (blue-400) — se usa como color de TEXTO de acento (p. ej. cifras destacadas), no como relleno; 4.5:1 sobre el fondo */
     --module-foreground: 206 71% 25%;
 
-    --sidebar-background: 206 71% 22%; /* Tono azul aún más profundo */
+    --sidebar-background: 206 71% 25%; /* blue-900, igual que el lienzo: el riel de navegación se mantiene neutro, el contenido es lo que destaca */
     --sidebar-foreground: 206 100% 96%;
-    --sidebar-primary: 206 81% 53%;
+    --sidebar-primary: 206 81% 53%;    /* blue-600 — indicador de sección activa */
     --sidebar-primary-foreground: 206 71% 25%;
-    --sidebar-accent: 206 71% 32%;
+    --sidebar-accent: 206 71% 32%;     /* blue-800 — hover, un escalón sobre el riel (900) */
     --sidebar-accent-foreground: 206 100% 96%;
-    --sidebar-border: 206 71% 30%;
+    --sidebar-border: 206 71% 32%;     /* blue-800 */
     --sidebar-ring: 206 100% 73%;
 
     /* Sombras desaturadas con tinte azul */
@@ -110,7 +114,7 @@
 
     /* Variables de texto y acentos directos */
     --text-main: #eaf6ff;
-    --text-secondary: #72c0ff;
+    --text-secondary: #9ed4ff;
     --chart-accent: #56b4ff;
   }
 
@@ -203,101 +207,15 @@
     font-weight: 400;
   }
 
-  :root[data-theme="dark"] .text-muted-foreground,
-  .dark .text-muted-foreground {
-    color: #72c0ff !important; /* blue-300 */
-  }
-
-  /* 3. Estados de Interacción Mapeados */
-  /* A. Botones Primarios */
-  :root[data-theme="dark"] .btn-primary,
-  .dark .btn-primary,
-  :root[data-theme="dark"] button[class*="bg-primary"],
-  .dark button[class*="bg-primary"] {
-    background-color: #2893e8 !important; /* blue-600 */
-    color: #12446b !important;            /* Texto oscuro AAA */
-  }
-
-  :root[data-theme="dark"] .btn-primary:hover,
-  .dark .btn-primary:hover,
-  :root[data-theme="dark"] button[class*="bg-primary"]:hover,
-  .dark button[class*="bg-primary"]:hover {
-    background-color: #2ca1ff !important; /* blue-500 Hover */
-    color: #12446b !important;
-  }
-
-  :root[data-theme="dark"] .btn-primary:active,
-  .dark .btn-primary:active,
-  :root[data-theme="dark"] button[class*="bg-primary"]:active,
-  .dark button[class*="bg-primary"]:active {
-    background-color: #1f72b5 !important; /* blue-700 Click */
-    color: #12446b !important;
-  }
-
-  /* B. Hover Links */
-  :root[data-theme="dark"] a:hover,
-  .dark a:hover {
-    color: #bee2ff !important; /* blue-100 */
-  }
-
-  /* C. Indicador de Foco */
-  :root[data-theme="dark"] button:focus-visible,
-  .dark button:focus-visible,
-  :root[data-theme="dark"] input:focus-visible,
-  .dark input:focus-visible,
-  :root[data-theme="dark"] [role="button"]:focus-visible,
-  .dark [role="button"]:focus-visible {
-    outline: 2px solid #72c0ff !important; /* blue-300 */
-    outline-offset: 2px !important;
-  }
-
-  /* Checkbox / Radio Seleccionados */
-  :root[data-theme="dark"] input[type="checkbox"]:checked,
-  .dark input[type="checkbox"]:checked,
-  :root[data-theme="dark"] input[type="radio"]:checked,
-  .dark input[type="radio"]:checked {
-    background-color: #2893e8 !important; /* blue-600 */
-    border-color: #1f72b5 !important;    /* blue-700 */
-  }
-
-  /* 4. Tablas de Datos en Modo Oscuro */
-  :root[data-theme="dark"] table tbody tr:nth-child(even),
-  .dark table tbody tr:nth-child(even) {
-    background-color: #12446b !important; /* blue-900 */
-  }
-
-  :root[data-theme="dark"] table tbody tr:nth-child(odd),
-  .dark table tbody tr:nth-child(odd) {
-    background-color: #18598c !important; /* blue-800 */
-  }
-
-  :root[data-theme="dark"] table tbody tr:hover,
-  .dark table tbody tr:hover {
-    background-color: #1f72b5 !important; /* blue-700 Hover */
-  }
-
-  :root[data-theme="dark"] table tbody tr[data-state="selected"],
-  .dark table tbody tr[data-state="selected"],
-  :root[data-theme="dark"] table tbody tr.selected,
-  .dark table tbody tr.selected {
-    background-color: #2893e8 !important; /* blue-600 Selected */
-    color: #12446b !important;
-  }
-
-  /* 4. Alertas y Notificaciones */
-  :root[data-theme="dark"] [role="alert"],
-  .dark [role="alert"],
-  :root[data-theme="dark"] .alert,
-  .dark .alert {
-    background-color: #18598c !important; /* blue-800 */
-    border-color: #72c0ff !important;     /* blue-300 */
-    color: #eaf6ff !important;            /* AAA main text */
-  }
-
-  :root[data-theme="dark"] [role="alert"] svg,
-  .dark [role="alert"] svg,
-  :root[data-theme="dark"] .alert svg,
-  .dark .alert svg {
-    color: #72c0ff !important;
-  }
+  /* Nota: los estados de botones, checkboxes/radios, foco, tablas y alertas
+     YA se resuelven correctamente a través de las variables --primary,
+     --accent, --border, --ring, --muted, etc. definidas arriba, porque los
+     componentes de src/components/ui/* consumen esas variables directamente
+     (bg-primary, focus-visible:ring-ring, data-[state=selected]:bg-muted...).
+     Antes había aquí un bloque de overrides con !important y colores
+     hardcodeados que duplicaba y en varios casos contradecía esas clases
+     (p. ej. forzaba texto blue-300 en vez del blue-200 con mejor contraste,
+     o pintaba franjas de tabla fijas que peleaban con el even:bg-muted/50
+     de TableRow). Se retiró para que el sistema de tokens sea la única
+     fuente de verdad. */
 }

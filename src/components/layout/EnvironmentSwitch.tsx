@@ -16,7 +16,7 @@ export function EnvironmentSwitch({ value, onChange }: EnvironmentSwitchProps) {
     <div
       role="radiogroup"
       aria-label="Entorno"
-      className="relative flex items-center bg-muted rounded-lg p-1 h-8 w-[168px] shrink-0"
+      className="relative flex items-center bg-muted border border-border rounded-lg p-1 h-8 w-[168px] shrink-0"
     >
       <div
         className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md bg-foreground shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"

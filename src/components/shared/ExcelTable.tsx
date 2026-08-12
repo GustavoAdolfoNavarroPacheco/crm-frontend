@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,10 +18,13 @@ import {
 } from "@/components/ui/command";
 import { Badge } from '@/components/ui/badge';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 
 import { ArrowUpDown, ArrowUp, ArrowDown, Filter, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
+
+const PAGE_SIZE = 25;
 
 interface ExcelTableProps<T extends { id: string }> {
   data: T[];
@@ -229,6 +232,25 @@ export function ExcelTable<T extends { id: string }>({
     return result;
   }, [data, filters, sortConfig, columns]);
 
+  const [page, setPage] = useState(1);
+
+  // Cada vez que cambia un filtro, el orden, o el tamaño del set filtrado
+  // (nueva búsqueda desde la página padre), volvemos a la página 1 para
+  // evitar quedar "varado" en una página que ya no existe.
+  useEffect(() => {
+    setPage(1);
+  }, [filters, sortConfig, filteredAndSortedData.length]);
+
+  const totalItems = filteredAndSortedData.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = totalItems === 0 ? 0 : (currentPage - 1) * PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PAGE_SIZE, totalItems);
+  const paginatedData = useMemo(
+    () => filteredAndSortedData.slice(startIndex, endIndex),
+    [filteredAndSortedData, startIndex, endIndex],
+  );
+
   const startEditing = (rowId: string, key: string, value: any) => {
     setEditingCell({ rowId, key });
     setEditValue(value instanceof Date ? value.toISOString().split('T')[0] : String(value ?? ''));
@@ -270,10 +292,11 @@ export function ExcelTable<T extends { id: string }>({
   };
 
   return (
-    <div className="rounded-md border border-border bg-card shadow-sm overflow-auto h-full relative">
+    <div className="flex h-full flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm relative">
+    <div className="flex-1 overflow-auto min-h-0">
       <table className={cn("w-full caption-bottom", compact ? "text-[11px]" : "text-sm")}>
-        <TableHeader className={cn(headerClassName || "bg-module", "sticky top-0 z-[5]")}>
-          <TableRow className={cn("border-b-0", !headerClassName && "hover:bg-module/90")}>
+        <TableHeader className={cn(headerClassName || "bg-popover", "sticky top-0 z-[5]")}>
+          <TableRow className={cn("border-b-0", !headerClassName && "hover:bg-popover/90")}>
             {columns.map((column, index) => {
               const isSticky = index < stickyColumnCount;
               const stickyStyle = isSticky ? { left: `${stickyOffsets[index]}px`, zIndex: 10 } : {};
@@ -292,7 +315,7 @@ export function ExcelTable<T extends { id: string }>({
                     column.className,
                     "border-r border-white/20 last:border-r-0 font-bold sticky top-0",
                     compact ? "h-8 px-1" : "h-14 p-4",
-                    headerClassName || "bg-module hover:bg-module/90 text-module-foreground",
+                    headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground",
                     isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-white/10"
                   )}
                 >
@@ -327,12 +350,12 @@ export function ExcelTable<T extends { id: string }>({
             })}
 
             {(onEdit || onDelete) && (
-              <TableHead className="w-24 text-center text-module-foreground font-semibold">Acciones</TableHead>
+              <TableHead className="w-24 text-center text-popover-foreground font-semibold">Acciones</TableHead>
             )}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filteredAndSortedData.length === 0 ? (
+          {paginatedData.length === 0 ? (
             <TableRow>
               <TableCell
                 colSpan={columns.length + (onEdit || onDelete ? 1 : 0)}
@@ -342,7 +365,7 @@ export function ExcelTable<T extends { id: string }>({
               </TableCell>
             </TableRow>
           ) : (
-            filteredAndSortedData.map(row => (
+            paginatedData.map(row => (
               <TableRow
                 key={row.id}
                 className={cn(
@@ -471,6 +494,16 @@ export function ExcelTable<T extends { id: string }>({
           )}
         </TableBody>
       </table>
+    </div>
+      <PaginationBar
+        page={currentPage}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        startIndex={startIndex}
+        endIndex={endIndex}
+        onPageChange={setPage}
+        compact={compact}
+      />
     </div>
   );
 }
