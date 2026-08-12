@@ -24,9 +24,7 @@ dist-ssr
 *.sw?
 
 .env
-.firebaserc
 .firebase
-firebase.json
 firebase.lock
 
 # Firebase cache
@@ -35,5 +33,3 @@ firebase.lock
 
 # Credenciales
 credenciales.json
-
-.env
