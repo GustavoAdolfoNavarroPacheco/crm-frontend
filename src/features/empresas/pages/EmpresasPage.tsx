@@ -1,6 +1,6 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { findDuplicateIds } from '@/lib/utils';
 import { addItem } from '@/services/firebaseService';
 
-type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
+type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'pais' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
 
 // Quita tildes, signos y mayúsculas para poder comparar encabezados de Excel sin importar cómo estén escritos.
 const normalizeHeader = (h: string) =>
@@ -40,6 +40,7 @@ const EMPRESA_FIELD_ALIASES: Record<EmpresaImportField, string[]> = {
   nit: ['nit'],
   sector: ['sector'],
   ciudad: ['ciudad'],
+  pais: ['pais', 'país'],
   facturacionAnual: ['facturacion anual aprox', 'facturacion anual', 'fact anual aprox', 'fact anual', 'fact an'],
   porcentajeTecnologia: ['tecnologia', 'u neta', 'utilidad neta'],
   cantidadEmpleados: ['cant empleados', 'cantidad empleados', 'cantidad de empleados', 'q empl'],
@@ -52,12 +53,13 @@ const matchEmpresaField = (header: string): EmpresaImportField | undefined => {
 };
 
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
+import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
 
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
 export default function EmpresasPage() {
   const navigate = useNavigate();
-  const { empresas, empresasLoading, sectores, ciudades, environment, addEmpresa, deleteEmpresa } = useData();
+  const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
   const { isMarianaOrHector } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
@@ -79,7 +81,18 @@ export default function EmpresasPage() {
   };
 
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
-    return getLocationDisplayName(ciudadId, departamentoId, environment, ciudades);
+    return getLocationDisplayName(ciudadId, departamentoId, ciudades);
+  };
+
+  // Catálogo de países (cargado bajo demanda) para resolver el código ISO guardado en `pais` a su nombre completo.
+  const [worldCountries, setWorldCountries] = useState<WorldCountriesApi | null>(null);
+  useEffect(() => {
+    loadWorldCountries().then(setWorldCountries);
+  }, []);
+
+  const getPaisNombre = (isoCode?: string) => {
+    if (!isoCode) return '';
+    return worldCountries?.getCountryByCode(isoCode)?.name || isoCode;
   };
 
   // Detecta empresas repetidas (mismo NIT, o misma razón social si el NIT está vacío) para facilitar su limpieza.
@@ -155,6 +168,17 @@ export default function EmpresasPage() {
       render: (value, row) => getCiudadNombre(value, row.departamento),
     },
     {
+      key: 'pais',
+      header: (
+        <span className="flex items-center gap-2">
+          <Globe className="h-3.5 w-3.5 opacity-70" />
+          País
+        </span>
+      ),
+      headerLabel: 'País',
+      render: (value) => getPaisNombre(value) || '-',
+    },
+    {
       key: 'etapa',
       header: (
         <span className="flex items-center gap-2">
@@ -191,7 +215,7 @@ export default function EmpresasPage() {
       header: (
         <span className="flex items-center gap-2">
           <Users className="h-3.5 w-3.5 opacity-70" />
-          Cant. Empleados
+          # Empl.
         </span>
       ),
       headerLabel: 'Cant. Empleados',
@@ -200,7 +224,8 @@ export default function EmpresasPage() {
     },
     {
       key: 'requerimientoArchivo',
-      header: 'Requerimiento',
+      header: 'Req.',
+      headerLabel: 'Requerimiento',
       render: (value) => value ? (
         <div onClick={(e) => e.stopPropagation()}>
           <FilePreview filename={value} label="Ver Archivo" compact />
@@ -238,6 +263,7 @@ export default function EmpresasPage() {
       'Nombre Comercial': empresa.nombre,
       'Sector': getSectorNombre(empresa.sector),
       'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento),
+      'País': getPaisNombre(empresa.pais),
       'Facturacion Anual Aprox.': empresa.facturacionAnual || 0,
       'Utilidad Neta': empresa.porcentajeTecnologia || 0,
       'Cant. Empleados': empresa.cantidadEmpleados || 0,
@@ -276,6 +302,18 @@ export default function EmpresasPage() {
       const parseNumber = (raw: unknown) =>
         typeof raw === 'number' ? raw : parseFloat(String(raw ?? '').replace(/[^0-9.-]/g, '')) || 0;
 
+      // Resuelve lo que venga en la columna País (código ISO o nombre completo, en cualquier mayúscula/minúscula) a su código ISO.
+      const worldApi = await loadWorldCountries();
+      const resolvePaisCode = (raw: string): string => {
+        const trimmed = raw.trim();
+        if (!trimmed) return '';
+        const byCode = worldApi.getCountryByCode(trimmed.toUpperCase());
+        if (byCode) return byCode.isoCode;
+        const normalized = trimmed.toLowerCase();
+        const byName = worldApi.getAllCountries().find(c => c.name.toLowerCase() === normalized);
+        return byName ? byName.isoCode : trimmed;
+      };
+
       // Claves ya existentes (NIT, o razón social si el NIT está vacío) para no crear empresas repetidas al importar.
       // Se guarda también el origen (BBDD vs. otra fila del propio archivo) para poder explicar el motivo exacto del duplicado.
       const seenKeys = new Map<string, { source: 'db' | 'file'; label: string }>();
@@ -299,6 +337,7 @@ export default function EmpresasPage() {
         const nit = String(nitRaw ?? '').trim();
         const sectorNombre = String(mapped.sector ?? '').trim();
         const ciudadNombre = String(mapped.ciudad ?? '').trim();
+        const pais = resolvePaisCode(String(mapped.pais ?? ''));
         const razonSocial = String(mapped.razonSocial || nombre).trim();
         const facturacionRaw = mapped.facturacionAnual;
         const porcentajeRaw = mapped.porcentajeTecnologia;
@@ -306,7 +345,7 @@ export default function EmpresasPage() {
         const facturacionAnual = parseNumber(facturacionRaw);
         const porcentajeTecnologia = parseNumber(porcentajeRaw);
         const cantidadEmpleados = parseNumber(cantidadEmpleadosRaw);
-        const base = { rowNum, nombre, nit, sectorNombre, ciudadNombre, facturacionAnual, porcentajeTecnologia, cantidadEmpleados, razonSocial };
+        const base = { rowNum, nombre, nit, sectorNombre, ciudadNombre, pais, facturacionAnual, porcentajeTecnologia, cantidadEmpleados, razonSocial };
 
         // Campos de solo números: si traen letras se marca error. Los campos vacíos sí se permiten y no bloquean la importación.
         const hasLetters = (raw: unknown) => /[a-zA-Z]/.test(String(raw ?? ''));
@@ -355,7 +394,6 @@ export default function EmpresasPage() {
     setConfirmingImport(true);
     const errors: string[] = [];
     let imported = 0;
-    const prefix = environment === 'international' ? 'int_' : '';
 
     // Caches locales de nombre -> id para no crear duplicados de catálogo dentro del mismo import
     const sectorMap = new Map(sectores.map(s => [s.nombre.trim().toLowerCase(), s.id]));
@@ -366,7 +404,7 @@ export default function EmpresasPage() {
       if (!key) return '';
       const existing = map.get(key);
       if (existing) return existing;
-      const ref = await addItem(`${prefix}${collectionSuffix}`, { nombre: nombre.trim() });
+      const ref = await addItem(collectionSuffix, { nombre: nombre.trim() });
       map.set(key, ref.id);
       return ref.id;
     };
@@ -384,6 +422,7 @@ export default function EmpresasPage() {
             nit: row.nit,
             sector: sectorId,
             ciudad: ciudadId,
+            pais: row.pais,
             facturacionAnual: row.facturacionAnual,
             porcentajeTecnologia: row.porcentajeTecnologia,
             cantidadEmpleados: row.cantidadEmpleados,

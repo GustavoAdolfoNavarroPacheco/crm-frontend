@@ -25,7 +25,6 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { useData } from '@/contexts/DataContext';
 
 const mainMenuItems = [
   { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 },
@@ -89,7 +88,6 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
   const { logout, currentUser, isCotizador, isMarianaOrHector, isHector } = useAuth();
-  const { environment } = useData();
   const collapsed = state === 'collapsed';
   const location = useLocation();
 
@@ -102,7 +100,6 @@ export function AppSidebar() {
   }, [isMetricasRoute]);
 
   const filteredMainMenu = mainMenuItems
-    .filter((i) => environment === 'local' || i.key !== 'chatbot')
     .filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key));
 
   const activeKey = useMemo(() => {
@@ -118,7 +115,7 @@ export function AppSidebar() {
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, environment, isCotizador, collapsed, metricasOpen]);
+  }, [location.pathname, isCotizador, collapsed, metricasOpen]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const { itemRefs, style: indicatorStyle } = useSlidingIndicator(

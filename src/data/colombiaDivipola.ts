@@ -1396,25 +1396,12 @@ export function formatLocationName(ciudadIdOrName?: string, departamentoId?: str
 export function getLocationDisplayName(
   ciudadIdOrName?: string,
   departamentoId?: string,
-  environment?: 'local' | 'international',
   ciudadesCatalog?: { id: string; nombre: string }[]
 ): string {
   if (!ciudadIdOrName) return '-';
 
-  // 1. Entorno INTERNACIONAL: Solo nombre simple de la ciudad / país (SIN departamento ni paréntesis)
-  if (environment === 'international') {
-    if (ciudadesCatalog && ciudadesCatalog.length > 0) {
-      const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
-      if (match) return match.nombre;
-    }
-    const legacy = LEGACY_LOCATION_MAP[ciudadIdOrName];
-    if (legacy) return legacy.nombreDisplay;
-    const directCiudad = getCiudadById(ciudadIdOrName);
-    if (directCiudad) return directCiudad.nombre;
-    return ciudadIdOrName || '-';
-  }
-
-  // 2. Entorno LOCAL: Siempre "Ciudad (Departamento)"
+  // Siempre "Ciudad (Departamento)"; si no resuelve contra el catálogo DIVIPOLA,
+  // cae de vuelta al texto original (cubre ciudades fuera de Colombia).
   const location = formatLocationName(ciudadIdOrName, departamentoId);
   if (location && location !== '—') return location;
 

@@ -99,9 +99,6 @@ interface DataContextType {
   deleteLinea: (id: string) => Promise<void>;
 
   // Utils
-  // Environment
-  environment: 'local' | 'international';
-  setEnvironment: (env: 'local' | 'international') => void;
   uploadFile: (file: File, path: string) => Promise<string>;
   deleteFile: (url: string) => Promise<void>;
 
@@ -116,7 +113,7 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModifyLocal, canModifyInternational } = useAuth();
+  const { isAuthorized, canModifyLocal } = useAuth();
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -133,16 +130,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [productosProyeccion, setProductosProyeccion] = useState<ProductoProyeccion[]>([]);
   const [allowedUsers, setAllowedUsers] = useState<UserPermission[]>([]);
-  const [environment, setEnvState] = useState<'local' | 'international'>(
-    (localStorage.getItem('app-environment') as 'local' | 'international') || 'local'
-  );
 
-  const canModify = environment === 'international' ? canModifyInternational : canModifyLocal;
-
-  const setEnvironment = (env: 'local' | 'international') => {
-    setEnvState(env);
-    localStorage.setItem('app-environment', env);
-  };
+  const canModify = canModifyLocal;
 
   useEffect(() => {
     if (!isAuthorized) {
@@ -164,34 +153,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const prefix = environment === 'international' ? 'int_' : '';
-
     setEmpresasLoading(true);
     setClientesLoading(true);
 
     // Real-time listeners using service
-    const unsubEmpresas = subscribeToCollection<Empresa>(`${prefix}empresas`, (data) => {
+    const unsubEmpresas = subscribeToCollection<Empresa>('empresas', (data) => {
       setEmpresas(data);
       setEmpresasLoading(false);
     }, 'createdAt');
-    const unsubClientes = subscribeToCollection<Cliente>(`${prefix}clientes`, (data) => {
+    const unsubClientes = subscribeToCollection<Cliente>('clientes', (data) => {
       setClientes(data);
       setClientesLoading(false);
     }, 'createdAt');
-    const unsubProyectos = subscribeToCollection<Proyecto>(`${prefix}proyectos`, setProyectos, 'createdAt');
-    const unsubFacturas = subscribeToCollection<Factura>(`${prefix}facturas`, setFacturas, 'createdAt');
-    const unsubRecaudos = subscribeToCollection<Recaudo>(`${prefix}recaudos`, setRecaudos, 'createdAt');
-    const unsubMetas = subscribeToCollection<Meta>(`${prefix}metas`, setMetas, 'createdAt');
+    const unsubProyectos = subscribeToCollection<Proyecto>('proyectos', setProyectos, 'createdAt');
+    const unsubFacturas = subscribeToCollection<Factura>('facturas', setFacturas, 'createdAt');
+    const unsubRecaudos = subscribeToCollection<Recaudo>('recaudos', setRecaudos, 'createdAt');
+    const unsubMetas = subscribeToCollection<Meta>('metas', setMetas, 'createdAt');
 
-    const unsubCats = subscribeToCollection<Categoria>(`${prefix}categorias`, setCategorias);
-    const unsubSectors = subscribeToCollection<Sector>(`${prefix}sectores`, setSectores);
-    const unsubCities = subscribeToCollection<Ciudad>(`${prefix}ciudades`, setCiudades);
-    const unsubStates = subscribeToCollection<Estado>(`${prefix}estados`, setEstados);
-    const unsubComs = subscribeToCollection<Comercial>(`${prefix}comerciales`, setComerciales);
-    const unsubLines = subscribeToCollection<Linea>(`${prefix}lineas`, setLineas);
-    const unsubProds = subscribeToCollection<ProductoProyeccion>(`${prefix}proyecciones_productos`, setProductosProyeccion);
-    
-    // Special case for allowed users (not using prefix)
+    const unsubCats = subscribeToCollection<Categoria>('categorias', setCategorias);
+    const unsubSectors = subscribeToCollection<Sector>('sectores', setSectores);
+    const unsubCities = subscribeToCollection<Ciudad>('ciudades', setCiudades);
+    const unsubStates = subscribeToCollection<Estado>('estados', setEstados);
+    const unsubComs = subscribeToCollection<Comercial>('comerciales', setComerciales);
+    const unsubLines = subscribeToCollection<Linea>('lineas', setLineas);
+    const unsubProds = subscribeToCollection<ProductoProyeccion>('proyecciones_productos', setProductosProyeccion);
+
     const unsubUsers = subscribeToCollection<UserPermission>("allowed_users", setAllowedUsers);
 
     return () => {
@@ -199,39 +185,37 @@ export function DataProvider({ children }: { children: ReactNode }) {
       unsubCats(); unsubSectors(); unsubCities(); unsubStates(); unsubComs(); unsubLines(); unsubProds();
       unsubUsers();
     };
-  }, [isAuthorized, environment]);
-
-  const prefix = environment === 'international' ? 'int_' : '';
+  }, [isAuthorized]);
 
   // CRUD Operations using service
   const addEmpresa = async (empresa: Omit<Empresa, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}empresas`, empresa);
+    await addItem('empresas', empresa);
   };
 
   const updateEmpresa = async (id: string, data: Partial<Empresa>) => {
     if (!canModify) return;
-    await updateItem(`${prefix}empresas`, id, data);
+    await updateItem('empresas', id, data);
   };
 
   const deleteEmpresa = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}empresas`, id);
+    await deleteItem('empresas', id);
   };
 
   const addCliente = async (cliente: Omit<Cliente, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}clientes`, cliente);
+    await addItem('clientes', cliente);
   };
 
   const updateCliente = async (id: string, data: Partial<Cliente>) => {
     if (!canModify) return;
-    await updateItem(`${prefix}clientes`, id, data);
+    await updateItem('clientes', id, data);
   };
 
   const deleteCliente = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}clientes`, id);
+    await deleteItem('clientes', id);
   };
 
   const getClientesByEmpresa = (empresaId: string) => {
@@ -240,103 +224,103 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const addProyecto = async (proyecto: Omit<Proyecto, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}proyectos`, proyecto);
+    await addItem('proyectos', proyecto);
   };
 
   const updateProyecto = async (id: string, data: Partial<Proyecto>) => {
     if (!canModify) return;
-    await setItem(`${prefix}proyectos`, id, data);
+    await setItem('proyectos', id, data);
   };
 
   const deleteProyecto = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}proyectos`, id);
+    await deleteItem('proyectos', id);
   };
 
   const addFactura = async (factura: Omit<Factura, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}facturas`, factura);
+    await addItem('facturas', factura);
   };
 
   const updateFactura = async (id: string, data: Partial<Factura>) => {
     if (!canModify) return;
-    await updateItem(`${prefix}facturas`, id, data);
+    await updateItem('facturas', id, data);
   };
 
   const deleteFactura = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}facturas`, id);
+    await deleteItem('facturas', id);
   };
 
   const addRecaudo = async (recaudo: Omit<Recaudo, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}recaudos`, recaudo);
+    await addItem('recaudos', recaudo);
   };
 
   const updateRecaudo = async (id: string, data: Partial<Recaudo>) => {
     if (!canModify) return;
-    await updateItem(`${prefix}recaudos`, id, data);
+    await updateItem('recaudos', id, data);
   };
 
   const deleteRecaudo = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}recaudos`, id);
+    await deleteItem('recaudos', id);
   };
 
   const addMeta = async (meta: Omit<Meta, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}metas`, meta);
+    await addItem('metas', meta);
   };
 
   const updateMeta = async (id: string, data: Partial<Meta>) => {
     if (!canModify) return;
-    await updateItem(`${prefix}metas`, id, data);
+    await updateItem('metas', id, data);
   };
 
   const deleteMeta = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}metas`, id);
+    await deleteItem('metas', id);
   };
 
   const addProductoProyeccion = async (producto: Omit<ProductoProyeccion, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem(`${prefix}proyecciones_productos`, producto);
+    await addItem('proyecciones_productos', producto);
   };
 
   const updateProductoProyeccion = async (id: string, data: Partial<ProductoProyeccion>) => {
     if (!canModify) return;
-    await setItem(`${prefix}proyecciones_productos`, id, data);
+    await setItem('proyecciones_productos', id, data);
   };
 
   const deleteProductoProyeccion = async (id: string) => {
     if (!canModify) return;
-    await deleteItem(`${prefix}proyecciones_productos`, id);
+    await deleteItem('proyecciones_productos', id);
   };
 
   // Catalog operations
-  const addCategoria = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}categorias`, { nombre }); };
-  const updateCategoria = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}categorias`, id, { nombre }); };
-  const deleteCategoria = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}categorias`, id); };
+  const addCategoria = async (nombre: string) => { if (!canModify) return; await addItem('categorias', { nombre }); };
+  const updateCategoria = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('categorias', id, { nombre }); };
+  const deleteCategoria = async (id: string) => { if (!canModify) return; await deleteItem('categorias', id); };
 
-  const addSector = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}sectores`, { nombre }); };
-  const updateSector = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}sectores`, id, { nombre }); };
-  const deleteSector = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}sectores`, id); };
+  const addSector = async (nombre: string) => { if (!canModify) return; await addItem('sectores', { nombre }); };
+  const updateSector = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('sectores', id, { nombre }); };
+  const deleteSector = async (id: string) => { if (!canModify) return; await deleteItem('sectores', id); };
 
-  const addCiudad = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}ciudades`, { nombre }); };
-  const updateCiudad = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}ciudades`, id, { nombre }); };
-  const deleteCiudad = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}ciudades`, id); };
+  const addCiudad = async (nombre: string) => { if (!canModify) return; await addItem('ciudades', { nombre }); };
+  const updateCiudad = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('ciudades', id, { nombre }); };
+  const deleteCiudad = async (id: string) => { if (!canModify) return; await deleteItem('ciudades', id); };
 
-  const addEstado = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}estados`, { nombre }); };
-  const updateEstado = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}estados`, id, { nombre }); };
-  const deleteEstado = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}estados`, id); };
+  const addEstado = async (nombre: string) => { if (!canModify) return; await addItem('estados', { nombre }); };
+  const updateEstado = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('estados', id, { nombre }); };
+  const deleteEstado = async (id: string) => { if (!canModify) return; await deleteItem('estados', id); };
 
-  const addComercial = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}comerciales`, { nombre }); };
-  const updateComercial = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}comerciales`, id, { nombre }); };
-  const deleteComercial = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}comerciales`, id); };
+  const addComercial = async (nombre: string) => { if (!canModify) return; await addItem('comerciales', { nombre }); };
+  const updateComercial = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('comerciales', id, { nombre }); };
+  const deleteComercial = async (id: string) => { if (!canModify) return; await deleteItem('comerciales', id); };
 
-  const addLinea = async (nombre: string) => { if (!canModify) return; await addItem(`${prefix}lineas`, { nombre }); };
-  const updateLinea = async (id: string, nombre: string) => { if (!canModify) return; await updateItem(`${prefix}lineas`, id, { nombre }); };
-  const deleteLinea = async (id: string) => { if (!canModify) return; await deleteItem(`${prefix}lineas`, id); };
+  const addLinea = async (nombre: string) => { if (!canModify) return; await addItem('lineas', { nombre }); };
+  const updateLinea = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('lineas', id, { nombre }); };
+  const deleteLinea = async (id: string) => { if (!canModify) return; await deleteItem('lineas', id); };
 
   const uploadFile = async (file: File, path: string): Promise<string> => {
     const storageRef = ref(storage, path);
@@ -380,7 +364,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider value={{
-      environment, setEnvironment,
       empresas, empresasLoading, addEmpresa, updateEmpresa, deleteEmpresa,
       clientes, clientesLoading, addCliente, updateCliente, deleteCliente, getClientesByEmpresa,
       proyectos, addProyecto, updateProyecto, deleteProyecto,

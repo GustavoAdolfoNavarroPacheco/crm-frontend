@@ -21,7 +21,7 @@ import {
 const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
 
 export default function MetricasEmpresasPage() {
-  const { empresas, proyectos, sectores, ciudades, environment } = useData();
+  const { empresas, proyectos, sectores, ciudades } = useData();
   const [sectorFilter, setSectorFilter] = useState<string>('all');
   const [ciudadFilter, setCiudadFilter] = useState<string>('all');
 
@@ -47,7 +47,7 @@ export default function MetricasEmpresasPage() {
     // Por ciudad
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
-        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, environment, ciudades);
+        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades);
         acc[ciudad] = (acc[ciudad] || 0) + 1;
         return acc;
       }, {} as Record<string, number>)

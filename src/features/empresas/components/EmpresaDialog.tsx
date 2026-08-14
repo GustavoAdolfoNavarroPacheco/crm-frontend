@@ -33,7 +33,7 @@ interface EmpresaDialogProps {
 }
 
 export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
-  const { empresas, sectores, environment, addEmpresa, updateEmpresa, uploadFile } = useData();
+  const { empresas, sectores, addEmpresa, updateEmpresa, uploadFile } = useData();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     nombre: '',
@@ -42,6 +42,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     sector: '',
     departamento: '',
     ciudad: '',
+    pais: '',
     facturacionAnual: 0,
     porcentajeTecnologia: 0,
     cantidadEmpleados: 0,
@@ -70,6 +71,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         sector: empresa.sector,
         departamento: empresa.departamento || '',
         ciudad: empresa.ciudad,
+        pais: empresa.pais || '',
         facturacionAnual: empresa.facturacionAnual || 0,
         porcentajeTecnologia: empresa.porcentajeTecnologia || 0,
         cantidadEmpleados: empresa.cantidadEmpleados || 0,
@@ -83,6 +85,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         sector: '',
         departamento: '',
         ciudad: '',
+        pais: '',
         facturacionAnual: 0,
         porcentajeTecnologia: 0,
         cantidadEmpleados: 0,
@@ -211,18 +214,19 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
               </div>
             </div>
 
-            {/* Selector de Departamento y Ciudad (Cascada + Typeahead) */}
+            {/* Selector de País, Departamento/Estado y Ciudad */}
             <LocationSelector
+              paisValue={formData.pais}
               departamentoValue={formData.departamento}
               ciudadValue={formData.ciudad}
-              onLocationChange={({ ciudadId, departamentoId }) => {
+              onLocationChange={({ pais, ciudadId, departamentoId }) => {
                 setFormData(prev => ({
                   ...prev,
+                  pais,
                   ciudad: ciudadId,
                   departamento: departamentoId,
                 }));
               }}
-              environment={environment}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -232,7 +236,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                   id="facturacionAnual"
                   value={formData.facturacionAnual}
                   onChange={(val) => setFormData(prev => ({ ...prev, facturacionAnual: val }))}
-                  currency={environment === 'international' ? 'USD' : 'COP'}
+                  currency="COP"
                 />
               </div>
               <div className="grid gap-2">

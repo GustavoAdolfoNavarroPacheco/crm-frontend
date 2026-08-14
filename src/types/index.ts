@@ -8,7 +8,9 @@ export interface Empresa {
   razonSocial: string;
   nit: string;
   sector: string;
+  /** Para Colombia (o vacío): código de departamento DANE. Para cualquier otro país: código ISO 3166-2 del estado/provincia. */
   departamento?: string;
+  /** Para Colombia (o vacío): código DANE del municipio (catálogo `colombiaDivipola.ts`). Para cualquier otro país: nombre de ciudad en texto libre. */
   ciudad: string;
   facturacionAnual?: number;
   // Nombre de campo histórico: en la UI se muestra como "Utilidad Neta" (antes "% Tecnología"). Se conserva
@@ -16,6 +18,8 @@ export interface Empresa {
   porcentajeTecnologia?: number;
   cantidadEmpleados?: number;
   requerimientoArchivo?: string;
+  /** Código ISO 3166-1 alpha-2 (ej. 'CO', 'US'). Vacío se trata como Colombia por compatibilidad con registros existentes. */
+  pais?: string;
 
   // Info Empresa: seguimiento comercial (embudo/pipeline)
   /** Se autocompleta con la fecha del primer contacto agregado; no es editable manualmente. */

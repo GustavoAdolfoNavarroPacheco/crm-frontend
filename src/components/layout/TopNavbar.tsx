@@ -1,17 +1,13 @@
 import { FolderKanban, BookOpen } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { useData } from '@/contexts/DataContext';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { EnvironmentSwitch } from '@/components/layout/EnvironmentSwitch';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 
 // Barra superior: fija, ancho completo, sin animaciones. El logo vive aquí,
 // estático, sin verse afectado por la expansión del sidebar (que empieza
 // justo debajo de esta barra).
 export function TopNavbar() {
-  const { environment, setEnvironment } = useData();
-
   return (
     <header className="z-40 w-full shrink-0 border-b border-border/60 bg-card shadow-sm">
       <div className="w-full px-4 md:px-6 h-16 flex items-center justify-between gap-4">
@@ -24,7 +20,7 @@ export function TopNavbar() {
           </div>
         </div>
 
-        {/* Esquina superior derecha: Botón Documentación + Local/Internacional + Selector de Tema (Modo Oscuro / Claro) */}
+        {/* Esquina superior derecha: Botón Documentación + Selector de Tema (Modo Oscuro / Claro) */}
         <div className="flex items-center gap-3">
           <NavLink
             to="/documentacion"
@@ -41,8 +37,6 @@ export function TopNavbar() {
             <BookOpen className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Documentación</span>
           </NavLink>
-
-          <EnvironmentSwitch value={environment} onChange={setEnvironment} />
 
           {/* Reemplazo completo de 'Modo Escritura' por el componente selector de tema */}
           <ThemeToggle />

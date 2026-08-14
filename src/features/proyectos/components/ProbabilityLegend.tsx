@@ -2,11 +2,11 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 export const PROBABILITIES = [
-    { value: 100, label: '100% - Seguro', color: 'bg-blue-500', textColor: 'text-blue-900 dark:text-blue-50', border: 'border-blue-500' },
-    { value: 80, label: '80% - Muy probable', color: 'bg-blue-400', textColor: 'text-blue-900 dark:text-blue-100', border: 'border-blue-400' },
-    { value: 50, label: '50% - Media probabilidad', color: 'bg-blue-300', textColor: 'text-blue-900 dark:text-blue-200', border: 'border-blue-300' },
-    { value: 20, label: '20% - Baja probabilidad', color: 'bg-blue-200', textColor: 'text-blue-900 dark:text-blue-300', border: 'border-blue-200' },
-    { value: 0, label: '0% - Sin probabilidad', color: 'bg-black-300', textColor: 'text-black-500 dark:text-black-50', border: 'border-black-400' },
+    { value: 100, label: '100% - Seguro', color: 'bg-green-500', textColor: 'text-green-950 dark:text-green-50', border: 'border-green-500' },
+    { value: 80, label: '80% - Muy probable', color: 'bg-lime-500', textColor: 'text-lime-950 dark:text-lime-50', border: 'border-lime-500' },
+    { value: 50, label: '50% - Media probabilidad', color: 'bg-yellow-500', textColor: 'text-yellow-950 dark:text-yellow-50', border: 'border-yellow-500' },
+    { value: 20, label: '20% - Baja probabilidad', color: 'bg-orange-500', textColor: 'text-orange-950 dark:text-orange-50', border: 'border-orange-500' },
+    { value: 0, label: '0% - Sin probabilidad', color: 'bg-red-500', textColor: 'text-red-950 dark:text-red-50', border: 'border-red-500' },
 ];
 
 export function ProbabilityLegend() {

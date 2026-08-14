@@ -16,4 +16,13 @@ export default defineConfig(() => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  optimizeDeps: {
+    // Se importan dinámicamente (submódulos, no el paquete raíz) desde LocationSelector/worldCountries.
+    // Si Vite las descubre recién en ese import() en pleno uso, fuerza una recarga completa de la
+    // página (pantalla en blanco momentánea) — declararlas aquí hace que se pre-compilen al arrancar
+    // el servidor.
+    include: [
+      "country-state-city/lib/country",
+    ],
+  },
 }));

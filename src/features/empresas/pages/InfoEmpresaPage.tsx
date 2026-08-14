@@ -48,10 +48,10 @@ const NEW_CONTACT_ID = '__new__';
 export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
-  const { empresas, sectores, ciudades, environment, updateEmpresa, uploadFile, deleteFile } = useData();
+  const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
 
   const empresa = empresas.find(e => e.id === empresaId);
-  const currency = environment === 'international' ? 'USD' : 'COP';
+  const currency = 'COP';
 
   // Indicador de guardado, compartido por todos los campos que pasan por handleField.
   const [savedPulse, setSavedPulse] = useState(false);
@@ -106,7 +106,7 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, environment, ciudades);
+  const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, ciudades);
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];
@@ -302,9 +302,6 @@ export default function InfoEmpresaPage() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl font-bold text-foreground">{empresa.nombre}</h1>
-            <Badge variant="outline" className="text-[10px] font-bold uppercase">
-              {environment === 'international' ? 'Internacional' : 'Nacional'}
-            </Badge>
             <Badge className="text-[10px] font-bold uppercase transition-colors duration-300">{etapa}</Badge>
             {!!empresa.montoCotizado && empresa.montoCotizado > 0 && (
               <Badge variant="outline" className="text-[10px] font-bold gap-1 border-blue-400/40 text-blue-500">

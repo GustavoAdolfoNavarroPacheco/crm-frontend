@@ -46,7 +46,7 @@ const FUNNEL_COLORS: Record<string, string> = {
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 export default function MetricasComercialPage() {
-  const { environment, empresas, sectores } = useData();
+  const { empresas, sectores } = useData();
 
   // Filters
   const [empresaFilter, setEmpresaFilter] = useState<string>('all');
@@ -185,8 +185,7 @@ export default function MetricasComercialPage() {
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Comercial');
-    const env = environment === 'international' ? 'Internacional' : 'Nacional';
-    XLSX.writeFile(wb, `Dashboard_Comercial_${env}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `Dashboard_Comercial_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   return (
@@ -202,9 +201,6 @@ export default function MetricasComercialPage() {
               <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
                 Dashboard Comercial
               </h1>
-              <Badge variant="outline" className="text-[10px] font-bold uppercase">
-                {environment === 'international' ? 'Internacional' : 'Nacional'}
-              </Badge>
             </div>
             <p className="text-muted-foreground text-sm font-medium">
               Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas.

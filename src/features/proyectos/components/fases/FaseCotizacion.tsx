@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Proyecto, CotizacionItem, EstadoCotizacion } from '@/types';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock, DollarSign } from 'lucide-react';
+import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,12 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import jsPDF from 'jspdf';
@@ -87,18 +81,8 @@ const formatCurrency = (value: number) => {
   }).format(value);
 };
 
-const formatUSD = (value: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(value);
-};
-
-
 export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
-  const { updateProyecto, environment, empresas } = useData();
+  const { updateProyecto, empresas } = useData();
   const { isCotizador, isMarianaOrHector, isHector, isGabriela } = useAuth();
   const { toast } = useToast();
 
@@ -114,12 +98,10 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     ];
   });
   const [margen, setMargen] = useState<number>(proyecto.margenCotizacion || 40);
-  const [trm, setTrm] = useState<number>(proyecto.trmCotizacion || 4000);
   const [observaciones, setObservaciones] = useState(proyecto.observacionesCotizacion || '');
-  
+
   // PDF Export States
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [exportMode, setExportMode] = useState<'COP' | 'USD' | 'BOTH'>('COP');
   const [exportUnit, setExportUnit] = useState<'dias' | 'horas'>('dias');
   const [selectedExportItems, setSelectedExportItems] = useState<string[]>([]);
   const [viewUnit, setViewUnit] = useState<'dias' | 'horas'>('dias');
@@ -292,7 +274,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
       await updateProyecto(proyecto.id, {
         cotizacion: items,
         margenCotizacion: margen,
-        trmCotizacion: trm,
         observacionesCotizacion: observaciones,
         estadoCotizacion
       });
@@ -324,19 +305,16 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
 
   const flattenedRows = getFlattenedRows(items);
 
-  const openExportModal = (mode: 'COP' | 'USD' | 'BOTH') => {
-    setExportMode(mode);
+  const openExportModal = () => {
     setExportUnit(viewUnit); // Sync with current view unit by default
     // Select all top-level items by default
     setSelectedExportItems(items.map(i => i.id));
     setIsExportModalOpen(true);
   };
 
-  const generatePDF = async (mode: 'COP' | 'USD' | 'BOTH' = 'BOTH', filteredItemIds?: string[], unit: 'dias' | 'horas' = 'dias') => {
+  const generatePDF = async (filteredItemIds?: string[], unit: 'dias' | 'horas' = 'dias') => {
     const doc = new jsPDF();
     const factorMargen = 1 - (margen / 100);
-    const showCOP = mode === 'COP' || mode === 'BOTH';
-    const showUSD = (mode === 'USD' || mode === 'BOTH') && environment === 'international';
 
     // Filter items if requested
     let rowsToExport = flattenedRows;
@@ -442,7 +420,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     doc.text(`Fecha: ${new Date().toLocaleDateString('es-CO')}`, 25, sectionY + 20);
     
     doc.text(`Proyecto: ${proyecto.nombre}`, 110, sectionY + 15);
-    doc.text(`Moneda: ${mode === 'BOTH' ? 'COP & USD' : mode}`, 110, sectionY + 20);
+    doc.text(`Moneda: COP`, 110, sectionY + 20);
 
     // --- TABLE SECTION ---
     const tableStartY = 105;
@@ -463,12 +441,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
       ];
 
       // Only show value for top-level modules (level 0)
-      if (showCOP) {
-        row.push(item.level === 0 ? formatCurrency(saleValue) : '-');
-      }
-      if (showUSD) {
-        row.push(item.level === 0 ? formatUSD(saleValue / trm) : '-');
-      }
+      row.push(item.level === 0 ? formatCurrency(saleValue) : '-');
 
       return row;
     });
@@ -477,42 +450,25 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
       { header: 'Módulo / Tarea', dataKey: 'nombre' },
       { header: 'Fase', dataKey: 'fase' },
       { header: `Tiempo (${unit === 'horas' ? 'H' : 'D'})`, dataKey: 'tiempo' },
+      { header: 'Valor', dataKey: 'valor' },
     ];
-
-    if (showCOP) columns.push({ header: `Valor ${showUSD ? 'COP' : ''}`, dataKey: 'valor' });
-    if (showUSD) columns.push({ header: `Valor ${showCOP ? 'USD' : ''}`, dataKey: 'usd' });
 
     // Footer/Totals Data
     const totalCols = columns.length;
-    const tableFoot = [];
-    if (showCOP) {
-      tableFoot.push([
-        { 
-          content: 'TOTAL INVERSIÓN COP', 
-          colSpan: 3, 
-          styles: { halign: 'right', fontStyle: 'bold' } 
+    const tableFoot = [
+      [
+        {
+          content: 'TOTAL INVERSIÓN COP',
+          colSpan: 3,
+          styles: { halign: 'right', fontStyle: 'bold' }
         },
-        { 
-          content: formatCurrency(exportPrecioVenta), 
-          colSpan: totalCols - 3, 
-          styles: { halign: 'right', fontStyle: 'bold' } 
+        {
+          content: formatCurrency(exportPrecioVenta),
+          colSpan: totalCols - 3,
+          styles: { halign: 'right', fontStyle: 'bold' }
         }
-      ]);
-    }
-    if (showUSD) {
-      tableFoot.push([
-        { 
-          content: 'TOTAL INVERSIÓN USD', 
-          colSpan: 3, 
-          styles: { halign: 'right', fontStyle: 'bold' } 
-        },
-        { 
-          content: formatUSD(exportPrecioVenta / trm), 
-          colSpan: totalCols - 3, 
-          styles: { halign: 'right', fontStyle: 'bold' } 
-        }
-      ]);
-    }
+      ]
+    ];
 
     autoTable(doc, {
       startY: tableStartY,
@@ -545,7 +501,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
         1: { halign: 'center', cellWidth: 12 },
         2: { halign: 'center', cellWidth: 22 },
         3: { halign: 'right', cellWidth: 33 },
-        4: { halign: 'right', cellWidth: 33 }
       },
       alternateRowStyles: { fillColor: [252, 252, 252] }
     });
@@ -651,39 +606,10 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             />
           </div>
 
-          {environment === 'international' && (
-            <div className="flex items-center gap-2 bg-muted/50 p-1.5 px-3 rounded-md border">
-              <label className="text-sm font-semibold flex items-center gap-1.5 text-muted-foreground">
-                <DollarSign className="h-4 w-4" /> TRM ($)
-              </label>
-              <Input
-                type="number"
-                value={trm}
-                onChange={(e) => setTrm(parseFloat(e.target.value) || 0)}
-                className="h-8 w-24 text-right font-bold"
-                min="1"
-                disabled={!canEditRolesAndPhases}
-              />
-            </div>
-          )}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2 border-primary text-primary hover:bg-primary/5">
-                <FileDown className="h-4 w-4" />
-                Exportar PDF
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => openExportModal('COP')}>Exportar en COP</DropdownMenuItem>
-              {environment === 'international' && (
-                <>
-                  <DropdownMenuItem onClick={() => openExportModal('USD')}>Exportar en USD</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => openExportModal('BOTH')}>Exportar en COP y USD</DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button variant="outline" className="gap-2 border-primary text-primary hover:bg-primary/5" onClick={() => openExportModal()}>
+            <FileDown className="h-4 w-4" />
+            Exportar PDF
+          </Button>
           <Button variant="outline" onClick={() => handleAddItem(null)} className="gap-2">
             <Plus className="h-4 w-4" />
             Módulo Principal
@@ -711,9 +637,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               ))}
               <TableHead className="w-24 text-center align-middle border-l font-bold">Fase</TableHead>
               <TableHead className="w-32 text-right align-middle border-l font-bold">Costo COP</TableHead>
-              {environment === 'international' && (
-                <TableHead className="w-32 text-right align-middle border-l font-bold bg-primary/5">Costo USD</TableHead>
-              )}
               <TableHead className="w-24 text-center align-middle border-l font-bold">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -779,12 +702,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                     {stats.costo > 0 ? formatCurrency(stats.costo) : '-'}
                   </TableCell>
 
-                  {environment === 'international' && (
-                    <TableCell className="p-2 text-right font-semibold bg-primary/5 text-primary">
-                      {stats.costo > 0 ? formatUSD(stats.costo / trm) : '-'}
-                    </TableCell>
-                  )}
-
                   <TableCell className="p-2">
                     <div className="flex gap-1 justify-center">
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 hover:text-primary" onClick={() => handleAddItem(item.id)} title="Agregar Sub-tarea">
@@ -825,11 +742,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                   <TableCell className="p-3 text-right text-primary font-bold bg-primary/10 text-sm">
                     {formatCurrency(totales.totalCosto)}
                   </TableCell>
-                  {environment === 'international' && (
-                    <TableCell className="p-3 text-right text-primary font-bold bg-primary/5 text-sm border-l">
-                      {formatUSD(totales.totalCosto / trm)}
-                    </TableCell>
-                  )}
                   <TableCell className="p-3"></TableCell>
                 </TableRow>
 
@@ -840,11 +752,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                   <TableCell className="bg-primary p-4 text-right text-base border-l border-primary-foreground/20">
                     <div className="flex flex-col items-end">
                       <span>{formatCurrency(totales.precioEstimado)}</span>
-                      {environment === 'international' && (
-                        <span className="text-xs opacity-80 font-medium">
-                          {formatUSD(totales.precioEstimado / trm)}
-                        </span>
-                      )}
                     </div>
                   </TableCell>
                   <TableCell className="p-4 bg-primary"></TableCell>
@@ -1013,7 +920,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               className="gap-2"
               disabled={selectedExportItems.length === 0}
               onClick={() => {
-                generatePDF(exportMode, selectedExportItems, exportUnit);
+                generatePDF(selectedExportItems, exportUnit);
                 setIsExportModalOpen(false);
               }}
             >

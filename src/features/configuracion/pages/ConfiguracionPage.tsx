@@ -232,20 +232,12 @@ export default function ConfiguracionPage() {
                     </div>
                     <div className="flex flex-wrap gap-4 mt-2">
                         <div className="flex items-center gap-2">
-                            <Checkbox 
-                                id="perm-local" 
-                                checked={newPermissions.modifyLocal} 
+                            <Checkbox
+                                id="perm-local"
+                                checked={newPermissions.modifyLocal}
                                 onCheckedChange={(checked) => setNewPermissions({...newPermissions, modifyLocal: !!checked})}
                             />
-                            <Label htmlFor="perm-local" className="text-xs cursor-pointer">Modificar Local</Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Checkbox 
-                                id="perm-int" 
-                                checked={newPermissions.modifyInternational} 
-                                onCheckedChange={(checked) => setNewPermissions({...newPermissions, modifyInternational: !!checked})}
-                            />
-                            <Label htmlFor="perm-int" className="text-xs cursor-pointer">Modificar Internacional</Label>
+                            <Label htmlFor="perm-local" className="text-xs cursor-pointer">Puede Modificar</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <Checkbox 
@@ -294,10 +286,9 @@ export default function ConfiguracionPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-3 mt-1 text-xs text-muted-foreground">
-                            {user.modifyLocal && <span className="bg-blue-500/20 text-blue-900 dark:text-blue-100 px-1.5 py-0.5 rounded text-[10px] font-bold">LOCAL</span>}
-                            {user.modifyInternational && <span className="bg-blue-400/20 text-blue-900 dark:text-blue-200 px-1.5 py-0.5 rounded text-[10px] font-bold">INT.</span>}
+                            {user.modifyLocal && <span className="bg-blue-500/20 text-blue-900 dark:text-blue-100 px-1.5 py-0.5 rounded text-[10px] font-bold">PUEDE MODIFICAR</span>}
                             {user.isCotizador && <span className="bg-blue-300/20 text-blue-900 dark:text-blue-300 px-1.5 py-0.5 rounded text-[10px] font-bold">COTIZ.</span>}
-                            {!user.modifyLocal && !user.modifyInternational && !user.isCotizador && <span>Sin permisos</span>}
+                            {!user.modifyLocal && !user.isCotizador && <span>Sin permisos</span>}
                           </div>
                         </div>
                       ))}
@@ -317,20 +308,12 @@ export default function ConfiguracionPage() {
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
                         <div className="flex items-center gap-2">
-                            <Checkbox 
-                                id="edit-perm-local" 
-                                checked={editingUser.modifyLocal} 
+                            <Checkbox
+                                id="edit-perm-local"
+                                checked={editingUser.modifyLocal}
                                 onCheckedChange={(checked) => setEditingUser({...editingUser, modifyLocal: !!checked})}
                             />
-                            <Label htmlFor="edit-perm-local" className="text-sm cursor-pointer">Modificar Local</Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Checkbox 
-                                id="edit-perm-int" 
-                                checked={editingUser.modifyInternational} 
-                                onCheckedChange={(checked) => setEditingUser({...editingUser, modifyInternational: !!checked})}
-                            />
-                            <Label htmlFor="edit-perm-int" className="text-sm cursor-pointer">Modificar Internacional</Label>
+                            <Label htmlFor="edit-perm-local" className="text-sm cursor-pointer">Puede Modificar</Label>
                         </div>
                         <div className="flex items-center gap-2">
                             <Checkbox 
