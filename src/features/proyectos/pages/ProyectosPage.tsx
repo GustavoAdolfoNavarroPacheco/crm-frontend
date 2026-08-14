@@ -130,17 +130,6 @@ export default function ProyectosPage() {
 
   let columns: ColumnConfig<Proyecto>[] = [
     {
-      key: 'nombre',
-      header: (
-        <span className="flex items-center gap-2">
-          <Briefcase className="h-3.5 w-3.5 opacity-70" />
-          Nombre
-        </span>
-      ),
-      headerLabel: 'Nombre',
-      editable: !isMarianaOrHector
-    },
-    {
       key: 'empresaId',
       header: (
         <span className="flex items-center gap-2">
@@ -150,6 +139,17 @@ export default function ProyectosPage() {
       ),
       headerLabel: 'Empresa',
       render: (value) => getEmpresaNombre(value),
+    },
+    {
+      key: 'nombre',
+      header: (
+        <span className="flex items-center gap-2">
+          <Briefcase className="h-3.5 w-3.5 opacity-70" />
+          Nombre
+        </span>
+      ),
+      headerLabel: 'Nombre',
+      editable: !isMarianaOrHector
     },
     {
       key: 'categoriaId',

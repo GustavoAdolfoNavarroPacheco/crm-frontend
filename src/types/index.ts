@@ -1,4 +1,5 @@
 import { StringToBoolean } from "class-variance-authority/types";
+import { ContactoSeguimiento, DocumentoAdjunto, NotaEtapaEntry } from './etapa';
 
 // Tipos base
 export interface Empresa {
@@ -15,6 +16,31 @@ export interface Empresa {
   porcentajeTecnologia?: number;
   cantidadEmpleados?: number;
   requerimientoArchivo?: string;
+
+  // Info Empresa: seguimiento comercial (embudo/pipeline)
+  /** Se autocompleta con la fecha del primer contacto agregado; no es editable manualmente. */
+  fecha?: Date;
+  /** @deprecated usar `contactos` — se conserva para compatibilidad con registros antiguos */
+  contacto?: string;
+  /** @deprecated usar `contactos` — se conserva para compatibilidad con registros antiguos */
+  cargo?: string;
+  contactos?: ContactoSeguimiento[];
+  documentos?: DocumentoAdjunto[];
+  conexion?: boolean;
+  /** Historial de notas por etapa del stepper, clave = índice de SEGUIMIENTO_STAGES ('0'..'4') */
+  notasEtapas?: Record<string, NotaEtapaEntry[]>;
+  /** true = el avance está "guardado" (bloqueado): el stepper solo navega entre etapas sin modificar el progreso real */
+  avanceGuardado?: boolean;
+  pendientesAceptadas?: boolean;
+  primerMensaje?: boolean;
+  pitch?: boolean;
+  whatsapp?: boolean;
+  reunion?: boolean;
+  fechaReunion?: Date;
+  cotizado?: boolean;
+  montoCotizado?: number;
+  observaciones?: string;
+
   createdAt: Date;
 }
 

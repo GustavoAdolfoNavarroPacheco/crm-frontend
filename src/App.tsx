@@ -14,7 +14,6 @@ import { disableNetwork, enableNetwork } from "firebase/firestore";
 
 import LoginPage from "@/features/auth/pages/LoginPage";
 import EmpresasPage from "@/features/empresas/pages/EmpresasPage";
-import ClientesPage from "@/features/clientes/pages/ClientesPage";
 import ClientesGlobalPage from "@/features/clientes/pages/ClientesGlobalPage";
 import ProyectosPage from "@/features/proyectos/pages/ProyectosPage";
 import SeguimientoPage from "@/features/proyectos/pages/SeguimientoPage";
@@ -29,8 +28,7 @@ import ProyeccionPage from "@/features/proyectos/pages/ProyeccionPage";
 import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
 import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
 import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
-import SeguimientoEmpresasPage from "@/features/seguimiento/pages/SeguimientoEmpresasPage";
-import InfoEmpresaPage from "@/features/seguimiento/pages/InfoEmpresaPage";
+import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
 import NotFound from "@/features/core/pages/NotFound";
 
@@ -105,9 +103,7 @@ const App = () => {
                         <Route path="/proyeccion" element={<ProyeccionPage />} />
                         <Route path="/lista-clientes" element={<ListaClientesPage />} />
                         <Route path="/empresas" element={<EmpresasPage />} />
-                        <Route path="/seguimiento" element={<SeguimientoEmpresasPage />} />
-                        <Route path="/seguimiento/:empresaId" element={<InfoEmpresaPage />} />
-                        <Route path="/empresas/:empresaId/clientes" element={<ClientesPage />} />
+                        <Route path="/empresas/:empresaId" element={<InfoEmpresaPage />} />
                         <Route path="/clientes" element={<ClientesGlobalPage />} />
                         <Route path="/proyectos" element={<ProyectosPage />} />
                         <Route path="/proyectos/:proyectoId/seguimiento" element={<SeguimientoPage />} />

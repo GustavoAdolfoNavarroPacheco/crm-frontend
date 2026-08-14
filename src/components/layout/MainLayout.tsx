@@ -21,7 +21,6 @@ export function MainLayout({ children }: MainLayoutProps) {
     if (path.startsWith('/metricas')) return 'theme-ocean';
     if (path.startsWith('/configuracion')) return 'theme-slate';
     if (path.startsWith('/empresas')) return 'theme-forest';
-    if (path.startsWith('/seguimiento')) return 'theme-amber';
     if (path.startsWith('/clientes')) return 'theme-indigo';
     if (path.startsWith('/proyeccion')) return 'theme-wine';
     if (path.startsWith('/documentacion')) return 'theme-ocean';

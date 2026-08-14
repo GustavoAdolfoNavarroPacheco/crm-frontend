@@ -1,28 +1,17 @@
-import { useState, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Plus, ArrowLeft, Download, Upload, Loader2, Search } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Users, Plus, Upload, Download, Loader2, Pencil, Trash2, Phone, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import * as XLSX from 'xlsx';
-import { toast } from 'sonner';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
-import { ExcelTable } from '@/components/shared/ExcelTable';
-import { FilePreview } from '@/components/shared/FilePreview';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
-import { useUndoableDelete } from '@/hooks/useUndoableDelete';
-import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUndoableDelete } from '@/hooks/useUndoableDelete';
+import { Cliente, ROL_CLIENTE_OPTIONS } from '@/types';
+import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 
 const CLIENTE_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'contacto' | 'celular' | 'cargo' | 'correo' | 'rol' | 'observaciones' | 'cedula'>> = {
   'Contacto': 'nombre',
@@ -39,15 +28,17 @@ const CLIENTE_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'c
 
 type PendingImportRow = ImportPreviewRow & { correo?: string; rol?: string; observaciones?: string };
 
-export default function ClientesPage() {
-  const { empresaId } = useParams<{ empresaId: string }>();
-  const navigate = useNavigate();
-  const { empresas, empresasLoading, clientesLoading, getClientesByEmpresa, addCliente, deleteCliente } = useData();
+interface EmpresaClientesSectionProps {
+  empresaId: string;
+  empresaNombre: string;
+}
+
+export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClientesSectionProps) {
+  const { getClientesByEmpresa, addCliente, deleteCliente } = useData();
   const { isMarianaOrHector } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cliente | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [parsingFile, setParsingFile] = useState(false);
   const [confirmingImport, setConfirmingImport] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -58,30 +49,11 @@ export default function ClientesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { pendingIds, scheduleDelete } = useUndoableDelete(deleteCliente);
 
-  const empresa = empresas.find(e => e.id === empresaId);
-  const clientes = (empresaId ? getClientesByEmpresa(empresaId) : []).filter(c => !pendingIds.has(c.id));
-  const displayedClientes = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    if (!term) return clientes;
-    return clientes.filter(c => c.nombre.toLowerCase().includes(term));
-  }, [clientes, searchTerm]);
-
-  const columns: ColumnConfig<Cliente>[] = [
-    { key: 'nombre', header: 'Contacto', headerLabel: 'Contacto' },
-    { key: 'cargo', header: 'Cargo', headerLabel: 'Cargo' },
-    { key: 'celular', header: 'Celular', headerLabel: 'Celular' },
-    { key: 'correo', header: 'Correo', headerLabel: 'Correo', render: (value) => value || '-' },
-    { key: 'rol', header: 'Rol', headerLabel: 'Rol', render: (value) => ROL_CLIENTE_OPTIONS.find(o => o.value === value)?.label || value || '-' },
-    { key: 'observaciones', header: 'Observaciones', headerLabel: 'Observaciones', render: (value) => value || '-' },
-  ];
+  const clientes = getClientesByEmpresa(empresaId).filter(c => !pendingIds.has(c.id));
 
   const handleEdit = (cliente: Cliente) => {
     setEditingCliente(cliente);
     setDialogOpen(true);
-  };
-
-  const handleDelete = (cliente: Cliente) => {
-    setDeleteTarget(cliente);
   };
 
   const confirmDelete = () => {
@@ -105,14 +77,14 @@ export default function ClientesPage() {
 
     const ws = XLSX.utils.json_to_sheet(dataToExport);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Clientes");
-    XLSX.writeFile(wb, `Clientes_${empresa?.nombre}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, 'Clientes');
+    XLSX.writeFile(wb, `Clientes_${empresaNombre}_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   // Fase 1: lee y analiza el Excel, arma la vista previa. No escribe nada todavía.
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !empresaId) return;
+    if (!file) return;
 
     setParsingFile(true);
     try {
@@ -181,7 +153,6 @@ export default function ClientesPage() {
 
   // Fase 2: el usuario confirmó en la vista previa; recién aquí se crean los registros.
   const handleConfirmImport = async () => {
-    if (!empresaId) return;
     setConfirmingImport(true);
     const errors: string[] = [];
     let imported = 0;
@@ -230,129 +201,89 @@ export default function ClientesPage() {
     setPreviewRows([]);
   };
 
-  if (empresasLoading) {
-    return (
-      <div className="flex items-center justify-center h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground font-medium">Cargando empresa...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!empresa) {
-    return (
-      <div className="text-center py-8">
-        <p className="text-muted-foreground">Empresa no encontrada</p>
-        <Button variant="link" onClick={() => navigate('/empresas')}>
-          Volver a empresas
-        </Button>
-      </div>
-    );
-  }
+  const rolLabel = (value?: string) => ROL_CLIENTE_OPTIONS.find(o => o.value === value)?.label || value;
 
   return (
-    <div className="flex flex-col h-full gap-4 overflow-hidden">
-      <div className="shrink-0 space-y-4">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink href="/empresas" onClick={(e) => { e.preventDefault(); navigate('/empresas'); }}>
-                Empresas
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{empresa.nombre}</BreadcrumbPage>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Clientes</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/empresas')} className="h-8 w-8">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <h2 className="text-xl font-bold text-foreground">
-                Clientes de {empresa.nombre}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {clientes.length} cliente{clientes.length !== 1 ? 's' : ''} registrado{clientes.length !== 1 ? 's' : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            {!isMarianaOrHector && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  className="hidden"
-                  onChange={handleFileSelected}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={parsingFile}
-                  className="h-8 text-xs"
-                >
-                  {parsingFile ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Upload className="h-3.5 w-3.5 mr-2" />}
-                  {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                </Button>
-              </>
-            )}
-            <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs">
-              <Download className="h-3.5 w-3.5 mr-2" />
-              Exportar
-            </Button>
-            {!isMarianaOrHector && (
-              <Button size="sm" onClick={() => setDialogOpen(true)} className="h-8 text-xs">
-                <Plus className="h-3.5 w-3.5 mr-2" />
-                Nuevo Cliente
-              </Button>
-            )}
-          </div>
+    <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-150 fill-mode-both">
+      <CardHeader className="shrink-0 flex flex-row items-start justify-between space-y-0 gap-2 pb-3">
+        <div className="min-w-0">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" />
+            Clientes
+          </CardTitle>
+          <CardDescription>{clientes.length} cliente{clientes.length !== 1 ? 's' : ''} registrado{clientes.length !== 1 ? 's' : ''}</CardDescription>
         </div>
-      </div>
-
-      <div className="relative shrink-0 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Buscar por nombre..."
-          className="pl-9 h-8 text-xs"
-        />
-      </div>
-
-      <div className="flex-1 min-h-0">
-        {clientesLoading ? (
-          <div className="flex items-center justify-center h-full">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
+        <div className="flex gap-1 shrink-0">
+          {!isMarianaOrHector && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                onChange={handleFileSelected}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                title="Importar Excel"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={parsingFile}
+              >
+                {parsingFile ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              </Button>
+            </>
+          )}
+          <Button variant="ghost" size="icon" className="h-7 w-7" title="Exportar Excel" onClick={handleExportExcel}>
+            <Download className="h-3.5 w-3.5" />
+          </Button>
+          {!isMarianaOrHector && (
+            <Button variant="outline" size="icon" className="h-7 w-7" title="Nuevo Cliente" onClick={() => setDialogOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1 min-h-0 overflow-y-auto pt-0">
+        {clientes.length === 0 ? (
+          <p className="text-sm text-muted-foreground italic">Sin clientes registrados.</p>
         ) : (
-          <ExcelTable
-            data={displayedClientes}
-            columns={columns}
-            onEdit={!isMarianaOrHector ? handleEdit : undefined}
-            onDelete={!isMarianaOrHector ? handleDelete : undefined}
-          />
+          <div className="space-y-2">
+            {clientes.map(c => (
+              <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg border p-2.5 transition-colors hover:bg-muted/30">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm truncate">
+                    {c.nombre}
+                    {c.cargo && <span className="text-muted-foreground font-normal"> — {c.cargo}</span>}
+                  </p>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex flex-col gap-0.5">
+                    {c.celular && <span className="flex items-center gap-1"><Phone className="h-3 w-3 shrink-0" />{c.celular}</span>}
+                    {c.correo && <span className="flex items-center gap-1 truncate"><Mail className="h-3 w-3 shrink-0" />{c.correo}</span>}
+                    {c.rol && <span>{rolLabel(c.rol)}</span>}
+                  </div>
+                </div>
+                {!isMarianaOrHector && (
+                  <div className="flex gap-1 shrink-0">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(c)}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(c)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         )}
-      </div>
+      </CardContent>
 
       <ClienteDialog
         open={dialogOpen}
         onClose={handleCloseDialog}
         cliente={editingCliente}
-        empresaId={empresaId!}
+        empresaId={empresaId}
       />
 
       <ConfirmDialog
@@ -377,8 +308,8 @@ export default function ClientesPage() {
         open={importErrorsOpen}
         onOpenChange={setImportErrorsOpen}
         errors={importErrors}
-        fileNameHint={`clientes_${empresa.nombre}`}
+        fileNameHint={`clientes_${empresaNombre}`}
       />
-    </div>
+    </Card>
   );
 }

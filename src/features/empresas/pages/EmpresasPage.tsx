@@ -1,8 +1,9 @@
 import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { EmpresaDialog } from '@/features/empresas/components/EmpresaDialog';
@@ -12,6 +13,7 @@ import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
 import { useUndoableDelete } from '@/hooks/useUndoableDelete';
 import { Empresa, ColumnConfig } from '@/types';
+import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { FilePreview } from '@/components/shared/FilePreview';
@@ -153,6 +155,25 @@ export default function EmpresasPage() {
       render: (value, row) => getCiudadNombre(value, row.departamento),
     },
     {
+      key: 'etapa',
+      header: (
+        <span className="flex items-center gap-2">
+          <ClipboardList className="h-3.5 w-3.5 opacity-70" />
+          Etapa
+        </span>
+      ),
+      headerLabel: 'Etapa',
+      render: (_value, row) => {
+        const etapa = getEtapaSeguimiento(row);
+        const color = ETAPA_COLORS[etapa] || '#94a3b8';
+        return (
+          <Badge variant="outline" className="text-[10px] font-bold whitespace-nowrap" style={{ borderColor: color, color }}>
+            {etapa}
+          </Badge>
+        );
+      },
+    },
+    {
       key: 'facturacionAnual',
       header: 'Fact. Anual Aprox.',
       render: (value) => value ? `$ ${Number(value).toLocaleString('es-CO')}` : '-',
@@ -189,7 +210,7 @@ export default function EmpresasPage() {
   ];
 
   const handleRowClick = (empresa: Empresa) => {
-    navigate(`/empresas/${empresa.id}/clientes`);
+    navigate(`/empresas/${empresa.id}`);
   };
 
   const handleEdit = (empresa: Empresa) => {
@@ -413,7 +434,7 @@ export default function EmpresasPage() {
         <div>
           <h2 className="text-2xl font-bold text-foreground">Empresas</h2>
           <p className="text-muted-foreground text-sm">
-            Gestione las empresas y haga clic en una fila para ver sus clientes
+            Gestione las empresas y haga clic en una fila para ver su Info Empresa
           </p>
         </div>
         <div className="flex gap-2">

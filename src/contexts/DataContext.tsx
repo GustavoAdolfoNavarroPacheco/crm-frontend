@@ -3,7 +3,6 @@ import { useAuth } from './AuthContext';
 import {
   Empresa, Cliente, Proyecto, Factura, Recaudo, Categoria, Sector, Ciudad, Estado, Comercial, Linea, Meta, ProductoProyeccion
 } from '@/types';
-import { SeguimientoEmpresa } from '@/types/seguimiento';
 import {
     subscribeToCollection,
     addItem,
@@ -32,13 +31,6 @@ interface DataContextType {
   addEmpresa: (empresa: Omit<Empresa, 'id' | 'createdAt'>) => Promise<void>;
   updateEmpresa: (id: string, data: Partial<Empresa>) => Promise<void>;
   deleteEmpresa: (id: string) => Promise<void>;
-
-  // Seguimiento (empresas en prospección comercial)
-  seguimientoEmpresas: SeguimientoEmpresa[];
-  seguimientoEmpresasLoading: boolean;
-  addSeguimientoEmpresa: (empresa: Omit<SeguimientoEmpresa, 'id' | 'createdAt'>) => Promise<void>;
-  updateSeguimientoEmpresa: (id: string, data: Partial<SeguimientoEmpresa>) => Promise<void>;
-  deleteSeguimientoEmpresa: (id: string) => Promise<void>;
 
   // Clientes
   clientes: Cliente[];
@@ -127,8 +119,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { isAuthorized, canModifyLocal, canModifyInternational } = useAuth();
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
-  const [seguimientoEmpresas, setSeguimientoEmpresas] = useState<SeguimientoEmpresa[]>([]);
-  const [seguimientoEmpresasLoading, setSeguimientoEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [clientesLoading, setClientesLoading] = useState(true);
   const [proyectos, setProyectos] = useState<Proyecto[]>([]);
@@ -158,8 +148,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!isAuthorized) {
       setEmpresas([]);
       setEmpresasLoading(true);
-      setSeguimientoEmpresas([]);
-      setSeguimientoEmpresasLoading(true);
       setClientes([]);
       setClientesLoading(true);
       setProyectos([]);
@@ -179,17 +167,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const prefix = environment === 'international' ? 'int_' : '';
 
     setEmpresasLoading(true);
-    setSeguimientoEmpresasLoading(true);
     setClientesLoading(true);
 
     // Real-time listeners using service
     const unsubEmpresas = subscribeToCollection<Empresa>(`${prefix}empresas`, (data) => {
       setEmpresas(data);
       setEmpresasLoading(false);
-    }, 'createdAt');
-    const unsubSeguimientoEmpresas = subscribeToCollection<SeguimientoEmpresa>(`${prefix}seguimiento_empresas`, (data) => {
-      setSeguimientoEmpresas(data);
-      setSeguimientoEmpresasLoading(false);
     }, 'createdAt');
     const unsubClientes = subscribeToCollection<Cliente>(`${prefix}clientes`, (data) => {
       setClientes(data);
@@ -212,7 +195,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const unsubUsers = subscribeToCollection<UserPermission>("allowed_users", setAllowedUsers);
 
     return () => {
-      unsubEmpresas(); unsubSeguimientoEmpresas(); unsubClientes(); unsubProyectos(); unsubFacturas(); unsubRecaudos(); unsubMetas();
+      unsubEmpresas(); unsubClientes(); unsubProyectos(); unsubFacturas(); unsubRecaudos(); unsubMetas();
       unsubCats(); unsubSectors(); unsubCities(); unsubStates(); unsubComs(); unsubLines(); unsubProds();
       unsubUsers();
     };
@@ -234,21 +217,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const deleteEmpresa = async (id: string) => {
     if (!canModify) return;
     await deleteItem(`${prefix}empresas`, id);
-  };
-
-  const addSeguimientoEmpresa = async (empresa: Omit<SeguimientoEmpresa, 'id' | 'createdAt'>) => {
-    if (!canModify) return;
-    await addItem(`${prefix}seguimiento_empresas`, empresa);
-  };
-
-  const updateSeguimientoEmpresa = async (id: string, data: Partial<SeguimientoEmpresa>) => {
-    if (!canModify) return;
-    await updateItem(`${prefix}seguimiento_empresas`, id, data);
-  };
-
-  const deleteSeguimientoEmpresa = async (id: string) => {
-    if (!canModify) return;
-    await deleteItem(`${prefix}seguimiento_empresas`, id);
   };
 
   const addCliente = async (cliente: Omit<Cliente, 'id' | 'createdAt'>) => {
@@ -414,7 +382,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     <DataContext.Provider value={{
       environment, setEnvironment,
       empresas, empresasLoading, addEmpresa, updateEmpresa, deleteEmpresa,
-      seguimientoEmpresas, seguimientoEmpresasLoading, addSeguimientoEmpresa, updateSeguimientoEmpresa, deleteSeguimientoEmpresa,
       clientes, clientesLoading, addCliente, updateCliente, deleteCliente, getClientesByEmpresa,
       proyectos, addProyecto, updateProyecto, deleteProyecto,
       facturas, addFactura, updateFactura, deleteFactura,

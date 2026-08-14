@@ -16,11 +16,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
+import { Empresa } from '@/types';
 import {
   getEtapaSeguimiento, getEtapaIndex, SEGUIMIENTO_STAGES,
-  ContactoSeguimiento, SeguimientoEmpresa, NotaEtapaEntry, DocumentoAdjunto,
-} from '@/types/seguimiento';
-import { SeguimientoStepper } from '@/features/seguimiento/components/SeguimientoStepper';
+  ContactoSeguimiento, NotaEtapaEntry, DocumentoAdjunto,
+} from '@/types/etapa';
+import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
+import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
 import { toast } from 'sonner';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 
@@ -46,9 +48,9 @@ const NEW_CONTACT_ID = '__new__';
 export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
-  const { seguimientoEmpresas, sectores, ciudades, environment, updateSeguimientoEmpresa, uploadFile, deleteFile } = useData();
+  const { empresas, sectores, ciudades, environment, updateEmpresa, uploadFile, deleteFile } = useData();
 
-  const empresa = seguimientoEmpresas.find(e => e.id === empresaId);
+  const empresa = empresas.find(e => e.id === empresaId);
   const currency = environment === 'international' ? 'USD' : 'COP';
 
   // Indicador de guardado, compartido por todos los campos que pasan por handleField.
@@ -95,9 +97,9 @@ export default function InfoEmpresaPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
         <p className="text-lg font-semibold text-muted-foreground">Empresa no encontrada</p>
-        <Button variant="outline" onClick={() => navigate('/seguimiento')}>
+        <Button variant="outline" onClick={() => navigate('/empresas')}>
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Volver a Seguimiento
+          Volver a Empresas
         </Button>
       </div>
     );
@@ -114,8 +116,8 @@ export default function InfoEmpresaPage() {
     new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-CO', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
 
   // Único punto de guardado: todo cambio pasa por aquí, así que un solo aviso "Guardado" cubre toda la página.
-  const handleField = (data: Partial<SeguimientoEmpresa>) => {
-    updateSeguimientoEmpresa(empresa.id, data);
+  const handleField = (data: Partial<Empresa>) => {
+    updateEmpresa(empresa.id, data);
     setSavedPulse(true);
     if (pulseTimeoutRef.current) clearTimeout(pulseTimeoutRef.current);
     pulseTimeoutRef.current = setTimeout(() => setSavedPulse(false), 1500);
@@ -123,7 +125,7 @@ export default function InfoEmpresaPage() {
 
   const handleStageSelect = (clickedIndex: number) => {
     const targetIndex = clickedIndex === currentIndex ? clickedIndex - 1 : clickedIndex;
-    const updates: Partial<SeguimientoEmpresa> = {};
+    const updates: Partial<Empresa> = {};
     SEGUIMIENTO_STAGES.forEach((stage, i) => {
       const val = i <= targetIndex;
       stage.fields.forEach(f => { (updates as any)[f] = val; });
@@ -210,7 +212,7 @@ export default function InfoEmpresaPage() {
     try {
       const nuevos: DocumentoAdjunto[] = await Promise.all(
         Array.from(files).map(async (file) => {
-          const path = `seguimiento/${empresa.id}/documentos/${Date.now()}_${file.name}`;
+          const path = `empresas/${empresa.id}/documentos/${Date.now()}_${file.name}`;
           const url = await uploadFile(file, path);
           return {
             id: crypto.randomUUID(),
@@ -291,14 +293,15 @@ export default function InfoEmpresaPage() {
   );
 
   return (
-    <div className="space-y-6 p-1 md:p-2 max-w-5xl mx-auto pb-12">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/seguimiento')}>
+    <div className="h-full flex flex-col gap-4 overflow-y-auto xl:overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center gap-3 shrink-0">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/empresas')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-bold text-foreground">{empresa.nombreComercial}</h1>
+            <h1 className="text-2xl font-bold text-foreground">{empresa.nombre}</h1>
             <Badge variant="outline" className="text-[10px] font-bold uppercase">
               {environment === 'international' ? 'Internacional' : 'Nacional'}
             </Badge>
@@ -318,71 +321,9 @@ export default function InfoEmpresaPage() {
         </div>
       </div>
 
-      <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500">
-        <CardHeader className="flex flex-row items-start justify-between space-y-0">
-          <div>
-            <CardTitle className="text-lg">Datos de Contacto</CardTitle>
-            <CardDescription>Personas de contacto registradas en la empresa</CardDescription>
-          </div>
-          <div className="text-right shrink-0">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">Fecha de Registro</p>
-            <p className="text-sm font-semibold">{formatDateEs(empresa.createdAt)}</p>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-semibold">Contactos</Label>
-              {editingContactId !== NEW_CONTACT_ID && (
-                <Button type="button" size="sm" variant="outline" onClick={startAddContact} className="gap-1.5">
-                  <Plus className="h-3.5 w-3.5" />
-                  Añadir
-                </Button>
-              )}
-            </div>
-
-            {contactos.length === 0 && editingContactId !== NEW_CONTACT_ID && (
-              <p className="text-sm text-muted-foreground italic">Sin contactos registrados.</p>
-            )}
-
-            <div className="space-y-2">
-              {contactos.map(c => (
-                <div key={c.id}>
-                  {editingContactId === c.id ? renderContactForm() : (
-                    <div className="flex items-start justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/30 animate-in fade-in slide-in-from-top-1 duration-300">
-                      <div className="min-w-0">
-                        <p className="font-medium text-sm truncate">
-                          {c.nombre}
-                          {c.cargo && <span className="text-muted-foreground font-normal"> — {c.cargo}</span>}
-                        </p>
-                        {c.comentario && (
-                          <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{c.comentario}</p>
-                        )}
-                        <p className="text-[11px] text-muted-foreground/80 mt-1 flex items-center gap-1">
-                          <CalendarPlus className="h-3 w-3" />
-                          Agregado el {c.fechaAgregado ? formatDateEs(c.fechaAgregado) : '—'}
-                        </p>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEditContact(c)}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteContactTarget(c)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {editingContactId === NEW_CONTACT_ID && renderContactForm()}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
-        <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-3">
+      {/* Seguimiento Comercial: la sección más densa, a todo lo ancho, arriba */}
+      <Card className="shrink-0 animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-3 pb-3">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <MessageSquareText className="h-5 w-5 text-primary" />
@@ -422,7 +363,7 @@ export default function InfoEmpresaPage() {
             {empresa.avanceGuardado ? 'Editar Avance' : 'Guardar Avance'}
           </Button>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-4">
           <SeguimientoStepper currentIndex={currentIndex} highlightIndex={viewIndex} onSelect={handleStageClick} />
 
           <label className="flex items-center gap-3 cursor-pointer w-fit transition-colors">
@@ -433,81 +374,61 @@ export default function InfoEmpresaPage() {
             <span className="text-sm font-medium">Pendientes Aceptadas</span>
           </label>
 
-          {viewIndex >= 0 && (
-            <div className="grid gap-3 pt-3 border-t animate-in fade-in slide-in-from-top-1 duration-300">
-              <Label className="flex items-center gap-2">
-                <NotebookText className="h-3.5 w-3.5" />
-                Notas — {SEGUIMIENTO_STAGES[viewIndex].etapa}
-              </Label>
-
-              {notaEntries.length > 0 && (
-                <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
-                  {notaEntries.slice().reverse().map((entrada) => (
-                    <div key={entrada.id} className="rounded-md bg-muted/40 px-3 py-2 animate-in fade-in slide-in-from-top-1 duration-300">
-                      <p className="text-sm whitespace-pre-wrap">{entrada.texto}</p>
-                      <p className="text-[11px] text-muted-foreground mt-1">{formatDateEs(entrada.fecha)}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {empresa.avanceGuardado ? (
-                <p className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Lock className="h-3 w-3" />
-                  Bloqueada — presione "Editar Avance" para agregar una nota
-                </p>
-              ) : (
-                <div className="flex gap-2 items-start">
-                  <Textarea
-                    key={viewIndex}
-                    value={notaEtapaDraft}
-                    onChange={(e) => setNotaEtapaDraft(e.target.value)}
-                    placeholder={`Agregar una nota sobre "${SEGUIMIENTO_STAGES[viewIndex].etapa}"`}
-                    rows={2}
-                    className="flex-1"
-                  />
-                  <Button type="button" size="sm" className="shrink-0 gap-1.5 mt-0.5" onClick={handleAddNotaEtapa} disabled={!notaEtapaDraft.trim()}>
-                    <Plus className="h-3.5 w-3.5" />
-                    Agregar
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {currentIndex >= 3 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t animate-in fade-in slide-in-from-top-1 duration-300">
-              <div className="grid gap-2 min-w-0">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {viewIndex >= 0 && (
+              <div className="grid gap-3 pt-3 border-t animate-in fade-in slide-in-from-top-1 duration-300">
                 <Label className="flex items-center gap-2">
-                  <CalendarCheck className="h-3.5 w-3.5" />
-                  Fecha de Reunión
+                  <NotebookText className="h-3.5 w-3.5" />
+                  Notas — {SEGUIMIENTO_STAGES[viewIndex].etapa}
                 </Label>
-                <Input
-                  type="date"
-                  value={toDateInputValue(empresa.fechaReunion)}
-                  onChange={(e) => handleField({ fechaReunion: e.target.value ? new Date(e.target.value) : undefined })}
-                  className={`w-full ${DATE_INPUT_CLASS}`}
-                  disabled={!!empresa.avanceGuardado}
-                />
-                {empresa.avanceGuardado && (
+
+                {notaEntries.length > 0 && (
+                  <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
+                    {notaEntries.slice().reverse().map((entrada) => (
+                      <div key={entrada.id} className="rounded-md bg-muted/40 px-3 py-2 animate-in fade-in slide-in-from-top-1 duration-300">
+                        <p className="text-sm whitespace-pre-wrap">{entrada.texto}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{formatDateEs(entrada.fecha)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {empresa.avanceGuardado ? (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <Lock className="h-3 w-3" />
-                    Bloqueada
+                    Bloqueada — presione "Editar Avance" para agregar una nota
                   </p>
+                ) : (
+                  <div className="flex gap-2 items-start">
+                    <Textarea
+                      key={viewIndex}
+                      value={notaEtapaDraft}
+                      onChange={(e) => setNotaEtapaDraft(e.target.value)}
+                      placeholder={`Agregar una nota sobre "${SEGUIMIENTO_STAGES[viewIndex].etapa}"`}
+                      rows={2}
+                      className="flex-1"
+                    />
+                    <Button type="button" size="sm" className="shrink-0 gap-1.5 mt-0.5" onClick={handleAddNotaEtapa} disabled={!notaEtapaDraft.trim()}>
+                      <Plus className="h-3.5 w-3.5" />
+                      Agregar
+                    </Button>
+                  </div>
                 )}
               </div>
+            )}
 
-              {currentIndex >= 4 && (
+            {currentIndex >= 3 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t animate-in fade-in slide-in-from-top-1 duration-300 content-start">
                 <div className="grid gap-2 min-w-0">
                   <Label className="flex items-center gap-2">
-                    <DollarSign className="h-3.5 w-3.5" />
-                    Monto Cotizado ({currency})
+                    <CalendarCheck className="h-3.5 w-3.5" />
+                    Fecha de Reunión
                   </Label>
-                  <CurrencyInput
-                    value={empresa.montoCotizado || 0}
-                    onChange={(val) => handleField({ montoCotizado: val })}
-                    currency={currency}
-                    className="w-full"
+                  <Input
+                    type="date"
+                    value={toDateInputValue(empresa.fechaReunion)}
+                    onChange={(e) => handleField({ fechaReunion: e.target.value ? new Date(e.target.value) : undefined })}
+                    className={`w-full ${DATE_INPUT_CLASS}`}
                     disabled={!!empresa.avanceGuardado}
                   />
                   {empresa.avanceGuardado && (
@@ -517,126 +438,201 @@ export default function InfoEmpresaPage() {
                     </p>
                   )}
                 </div>
-              )}
-            </div>
-          )}
+
+                {currentIndex >= 4 && (
+                  <div className="grid gap-2 min-w-0">
+                    <Label className="flex items-center gap-2">
+                      <DollarSign className="h-3.5 w-3.5" />
+                      Monto Cotizado ({currency})
+                    </Label>
+                    <CurrencyInput
+                      value={empresa.montoCotizado || 0}
+                      onChange={(val) => handleField({ montoCotizado: val })}
+                      currency={currency}
+                      className="w-full"
+                      disabled={!!empresa.avanceGuardado}
+                    />
+                    {empresa.avanceGuardado && (
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Lock className="h-3 w-3" />
+                        Bloqueada
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
-      <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-150 fill-mode-both">
-        <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-3">
-          <div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Paperclip className="h-5 w-5 text-primary" />
-              Documentos
-            </CardTitle>
-            <CardDescription>
-              Documentos adjuntos de la empresa (PDF, Word, Excel, etc.). Sin límite de archivos.
-            </CardDescription>
-          </div>
-          <div className="shrink-0">
-            <input
-              ref={docsInputRef}
-              type="file"
-              multiple
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.png,.jpg,.jpeg"
-              className="hidden"
-              onChange={handleUploadDocuments}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => docsInputRef.current?.click()}
-              disabled={uploadingDocs}
-            >
-              {uploadingDocs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-              {uploadingDocs ? 'Subiendo...' : 'Subir Documentos'}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {documentos.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">Sin documentos adjuntos.</p>
-          ) : (
+      {/* Fila inferior: Contactos, Clientes, Documentos, Observaciones — cada tarjeta con su propio scroll interno */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 flex-1 min-h-[22rem] xl:min-h-0">
+        <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
+          <CardHeader className="shrink-0 flex flex-row items-start justify-between space-y-0 gap-2 pb-3">
+            <div>
+              <CardTitle className="text-base">Datos de Contacto</CardTitle>
+              <CardDescription>Registrada el {formatDateEs(empresa.createdAt)}</CardDescription>
+            </div>
+            {editingContactId !== NEW_CONTACT_ID && (
+              <Button type="button" size="icon" variant="outline" className="h-7 w-7 shrink-0" title="Añadir contacto" onClick={startAddContact}>
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="flex-1 min-h-0 overflow-y-auto pt-0">
+            {contactos.length === 0 && editingContactId !== NEW_CONTACT_ID && (
+              <p className="text-sm text-muted-foreground italic">Sin contactos registrados.</p>
+            )}
             <div className="space-y-2">
-              {documentos.slice().reverse().map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/30 animate-in fade-in slide-in-from-top-1 duration-300"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 bg-primary/10 rounded-md shrink-0">
-                      <FileText className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate" title={doc.nombre}>{doc.nombre}</p>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                        {doc.tipo && (
-                          <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-bold">{doc.tipo}</Badge>
+              {contactos.map(c => (
+                <div key={c.id}>
+                  {editingContactId === c.id ? renderContactForm() : (
+                    <div className="flex items-start justify-between gap-3 rounded-lg border p-2.5 transition-colors hover:bg-muted/30 animate-in fade-in slide-in-from-top-1 duration-300">
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm truncate">
+                          {c.nombre}
+                          {c.cargo && <span className="text-muted-foreground font-normal"> — {c.cargo}</span>}
+                        </p>
+                        {c.comentario && (
+                          <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{c.comentario}</p>
                         )}
-                        Subido el {formatDateEs(doc.fechaSubida)}
-                      </p>
+                        <p className="text-[11px] text-muted-foreground/80 mt-1 flex items-center gap-1">
+                          <CalendarPlus className="h-3 w-3" />
+                          Agregado el {c.fechaAgregado ? formatDateEs(c.fechaAgregado) : '—'}
+                        </p>
+                      </div>
+                      <div className="flex gap-1 shrink-0">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEditContact(c)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteContactTarget(c)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex gap-1 shrink-0">
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Ver" onClick={() => window.open(doc.url, '_blank')}>
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Descargar" onClick={() => handleDownloadDocument(doc)}>
-                      <Download className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive"
-                      title="Eliminar"
-                      onClick={() => setDeleteDocTarget(doc)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                  )}
                 </div>
               ))}
+              {editingContactId === NEW_CONTACT_ID && renderContactForm()}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-lg">Observaciones</CardTitle>
-          {observacionesUnlocked ? (
-            <Button type="button" variant="default" size="sm" className="h-7 px-2 text-xs gap-1" onClick={saveObservaciones}>
-              <Save className="h-3 w-3" />
-              Guardar
-            </Button>
-          ) : (
-            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={() => setObservacionesUnlocked(true)}>
-              <Pencil className="h-3 w-3" />
-              Editar
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent>
-          <Textarea
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            onBlur={saveObservaciones}
-            placeholder="Observaciones adicionales"
-            rows={4}
-            disabled={!observacionesUnlocked}
-            className="transition-shadow focus-visible:shadow-md"
-          />
-          {!observacionesUnlocked && (
-            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
-              <Lock className="h-3 w-3" />
-              Bloqueada
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        <EmpresaClientesSection empresaId={empresa.id} empresaNombre={empresa.nombre} />
+
+        <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both">
+          <CardHeader className="shrink-0 flex flex-row items-start justify-between space-y-0 gap-2 pb-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Paperclip className="h-4 w-4 text-primary" />
+                Documentos
+              </CardTitle>
+              <CardDescription>Sin límite de archivos</CardDescription>
+            </div>
+            <div className="shrink-0">
+              <input
+                ref={docsInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.png,.jpg,.jpeg"
+                className="hidden"
+                onChange={handleUploadDocuments}
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-7 w-7"
+                title="Subir Documentos"
+                onClick={() => docsInputRef.current?.click()}
+                disabled={uploadingDocs}
+              >
+                {uploadingDocs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 min-h-0 overflow-y-auto pt-0">
+            {documentos.length === 0 ? (
+              <p className="text-sm text-muted-foreground italic">Sin documentos adjuntos.</p>
+            ) : (
+              <div className="space-y-2">
+                {documentos.slice().reverse().map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border p-2.5 transition-colors hover:bg-muted/30 animate-in fade-in slide-in-from-top-1 duration-300"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="p-1.5 bg-primary/10 rounded-md shrink-0">
+                        <FileText className="h-3.5 w-3.5 text-primary" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate" title={doc.nombre}>{doc.nombre}</p>
+                        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                          {doc.tipo && (
+                            <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-bold">{doc.tipo}</Badge>
+                          )}
+                          {formatDateEs(doc.fechaSubida)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-0.5 shrink-0">
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Ver" onClick={() => window.open(doc.url, '_blank')}>
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Descargar" onClick={() => handleDownloadDocument(doc)}>
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        title="Eliminar"
+                        onClick={() => setDeleteDocTarget(doc)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-300 fill-mode-both">
+          <CardHeader className="shrink-0 flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base">Observaciones</CardTitle>
+            {observacionesUnlocked ? (
+              <Button type="button" variant="default" size="sm" className="h-7 px-2 text-xs gap-1" onClick={saveObservaciones}>
+                <Save className="h-3 w-3" />
+                Guardar
+              </Button>
+            ) : (
+              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={() => setObservacionesUnlocked(true)}>
+                <Pencil className="h-3 w-3" />
+                Editar
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="flex-1 min-h-0 flex flex-col pt-0">
+            <Textarea
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              onBlur={saveObservaciones}
+              placeholder="Observaciones adicionales"
+              disabled={!observacionesUnlocked}
+              className="flex-1 min-h-[6rem] resize-none transition-shadow focus-visible:shadow-md"
+            />
+            {!observacionesUnlocked && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2 shrink-0">
+                <Lock className="h-3 w-3" />
+                Bloqueada
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <ConfirmDialog
         open={!!deleteContactTarget}

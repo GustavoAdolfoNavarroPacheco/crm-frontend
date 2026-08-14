@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SEGUIMIENTO_STAGES } from '@/types/seguimiento';
+import { SEGUIMIENTO_STAGES } from '@/types/etapa';
 
 interface SeguimientoStepperProps {
   /** -1 = Sin Contacto, 0..SEGUIMIENTO_STAGES.length-1 = etapa alcanzada (progreso real) */

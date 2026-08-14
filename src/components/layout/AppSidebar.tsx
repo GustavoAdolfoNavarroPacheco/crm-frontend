@@ -11,7 +11,6 @@ import {
   Users,
   ChevronRight,
   MessageSquare,
-  ClipboardList,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -30,7 +29,6 @@ import { useData } from '@/contexts/DataContext';
 
 const mainMenuItems = [
   { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 },
-  { key: 'seguimiento', title: 'Seguimiento', url: '/seguimiento', icon: ClipboardList },
   { key: 'proyectos', title: 'Proyectos', url: '/proyectos', icon: FolderKanban },
   { key: 'facturacion', title: 'Facturación', url: '/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/cartera', icon: Wallet },

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useData } from '@/contexts/DataContext';
-import { SEGUIMIENTO_ETAPAS_ORDER, EtapaSeguimiento, getEtapaSeguimiento } from '@/types/seguimiento';
+import { SEGUIMIENTO_ETAPAS_ORDER, EtapaSeguimiento, getEtapaSeguimiento } from '@/types/etapa';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import {
@@ -46,7 +46,7 @@ const FUNNEL_COLORS: Record<string, string> = {
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 export default function MetricasComercialPage() {
-  const { environment, seguimientoEmpresas, sectores } = useData();
+  const { environment, empresas, sectores } = useData();
 
   // Filters
   const [empresaFilter, setEmpresaFilter] = useState<string>('all');
@@ -58,20 +58,20 @@ export default function MetricasComercialPage() {
   const getSectorNombre = (sectorId: string) => sectores.find(s => s.id === sectorId)?.nombre || 'Sin Sector';
 
   // Datos enriquecidos con la etapa calculada
-  const datos = useMemo(() => seguimientoEmpresas.map(e => ({
+  const datos = useMemo(() => empresas.map(e => ({
     ...e,
     etapa: getEtapaSeguimiento(e) as EtapaSeguimiento,
     sectorNombre: getSectorNombre(e.sector),
-  })), [seguimientoEmpresas, sectores]);
+  })), [empresas, sectores]);
 
   // Unique values for filter dropdowns
-  const empresasUnicas = useMemo(() => [...new Set(datos.map(d => d.nombreComercial))].sort(), [datos]);
+  const empresasUnicas = useMemo(() => [...new Set(datos.map(d => d.nombre))].sort(), [datos]);
   const sectoresUnicos = useMemo(() => [...new Set(datos.map(d => d.sectorNombre).filter(Boolean))].sort(), [datos]);
 
   // Filtered data
   const filteredData = useMemo(() => {
     return datos.filter(d => {
-      if (empresaFilter !== 'all' && d.nombreComercial !== empresaFilter) return false;
+      if (empresaFilter !== 'all' && d.nombre !== empresaFilter) return false;
       if (sectorFilter !== 'all' && d.sectorNombre !== sectorFilter) return false;
       if (etapaFilter !== 'all' && d.etapa !== etapaFilter) return false;
 
@@ -170,7 +170,7 @@ export default function MetricasComercialPage() {
 
   const handleExportExcel = () => {
     const exportData = filteredData.map(d => ({
-      'Empresa': d.nombreComercial,
+      'Empresa': d.nombre,
       'Sector': d.sectorNombre,
       'Fecha': d.fecha ? new Date(d.fecha).toLocaleDateString('es-CO') : '',
       'Etapa': d.etapa,
@@ -207,7 +207,7 @@ export default function MetricasComercialPage() {
               </Badge>
             </div>
             <p className="text-muted-foreground text-sm font-medium">
-              Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Seguimiento.
+              Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas.
             </p>
           </div>
 
@@ -318,12 +318,12 @@ export default function MetricasComercialPage() {
           <ClipboardList className="h-12 w-12 text-muted-foreground/40 mb-4" />
           <p className="text-lg font-semibold text-muted-foreground mb-1">Sin empresas en seguimiento</p>
           <p className="text-sm text-muted-foreground/70 mb-4">
-            Registra empresas en el módulo de Seguimiento para generar el dashboard automáticamente.
+            Registra empresas en el módulo de Empresas para generar el dashboard automáticamente.
           </p>
           <Button variant="outline" asChild className="gap-2">
-            <a href="/seguimiento">
+            <a href="/empresas">
               <ClipboardList className="h-4 w-4" />
-              Ir a Seguimiento
+              Ir a Empresas
             </a>
           </Button>
         </Card>
@@ -540,7 +540,7 @@ export default function MetricasComercialPage() {
                           const fecha = d.fecha ? (d.fecha instanceof Date ? d.fecha : new Date(d.fecha)) : undefined;
                           return (
                             <tr key={d.id} className="border-t border-border/40 hover:bg-muted/20 transition-colors">
-                              <td className="px-4 py-2.5 font-medium">{d.nombreComercial}</td>
+                              <td className="px-4 py-2.5 font-medium">{d.nombre}</td>
                               <td className="px-4 py-2.5 text-muted-foreground">{d.sectorNombre || '—'}</td>
                               <td className="px-4 py-2.5">
                                 <Badge

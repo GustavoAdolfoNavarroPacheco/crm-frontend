@@ -156,7 +156,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                   <button
                     type="button"
                     className="underline font-medium hover:text-blue-300"
-                    onClick={() => { onClose(); navigate(`/empresas/${nombreExistente.id}/clientes`); }}
+                    onClick={() => { onClose(); navigate(`/empresas/${nombreExistente.id}`); }}
                   >
                     Ver empresa existente
                   </button>

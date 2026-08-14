@@ -41,7 +41,7 @@ export default function ListaClientesPage() {
         // Navigate to the company's client page if we want to use the existing dialog logic
         // or we could implement a global edit here. Given the request, we'll keep it simple
         // and allow inline editing via ExcelTable if supported, or just view.
-        navigate(`/empresas/${cliente.empresaId}/clientes`);
+        navigate(`/empresas/${cliente.empresaId}`);
     };
 
     const handleDelete = (cliente: Cliente) => {

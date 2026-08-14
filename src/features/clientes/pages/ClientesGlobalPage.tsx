@@ -69,7 +69,7 @@ export default function ClientesGlobalPage() {
                     className="p-0 h-auto font-normal text-primary hover:underline"
                     onClick={(e) => {
                         e.stopPropagation();
-                        navigate(`/empresas/${value}/clientes`);
+                        navigate(`/empresas/${value}`);
                     }}
                 >
                     {getEmpresaNombre(value)}
