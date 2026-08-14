@@ -1366,19 +1366,28 @@ export function getCiudadesByDepartamento(departamentoId: string): CiudadData[] 
 export function formatLocationName(ciudadIdOrName?: string, departamentoId?: string): string {
   if (!ciudadIdOrName) return '—';
   
-  const ciudad = getCiudadById(ciudadIdOrName);
-  if (ciudad) {
-    return `${ciudad.nombre} (${ciudad.departamentoNombre})`;
-  }
-
+  // 1. Mapeo legado prioritario
   const legacy = LEGACY_LOCATION_MAP[ciudadIdOrName];
   if (legacy) {
     return legacy.nombreDisplay;
   }
 
+  // 2. Búsqueda en catálogo DIVIPOLA oficial
+  const ciudad = getCiudadById(ciudadIdOrName);
+  if (ciudad) {
+    if (ciudad.nombre === ciudad.departamentoNombre || !ciudad.departamentoNombre) {
+      return ciudad.nombre;
+    }
+    return `${ciudad.nombre} (${ciudad.departamentoNombre})`;
+  }
+
+  // 3. Si viene con departamentoId explícito
   if (departamentoId) {
     const depto = getDepartamentoById(departamentoId);
-    if (depto) return `${ciudadIdOrName} (${depto.nombre})`;
+    if (depto) {
+      if (ciudadIdOrName === depto.nombre) return ciudadIdOrName;
+      return `${ciudadIdOrName} (${depto.nombre})`;
+    }
   }
 
   return ciudadIdOrName;
@@ -1392,21 +1401,12 @@ export function getLocationDisplayName(
 ): string {
   if (!ciudadIdOrName) return '-';
 
-  // Si se pasa catálogo dinámico (ej: ciudades de useData)
-  if (ciudadesCatalog) {
-    const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
-    if (match) {
-      if (environment === 'international') return match.nombre;
-      if (departamentoId) {
-        const depto = getDepartamentoById(departamentoId);
-        return `${match.nombre} (${depto?.nombre || departamentoId})`;
-      }
-      return match.nombre;
-    }
-  }
-
-  // Entorno Internacional: solo nombre sin departamento
+  // 1. Entorno INTERNACIONAL: Solo nombre simple de la ciudad / país (SIN departamento ni paréntesis)
   if (environment === 'international') {
+    if (ciudadesCatalog && ciudadesCatalog.length > 0) {
+      const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
+      if (match) return match.nombre;
+    }
     const legacy = LEGACY_LOCATION_MAP[ciudadIdOrName];
     if (legacy) return legacy.nombreDisplay;
     const directCiudad = getCiudadById(ciudadIdOrName);
@@ -1414,8 +1414,18 @@ export function getLocationDisplayName(
     return ciudadIdOrName || '-';
   }
 
-  // Entorno Local: Ciudad (Departamento)
+  // 2. Entorno LOCAL: Siempre "Ciudad (Departamento)"
   const location = formatLocationName(ciudadIdOrName, departamentoId);
   if (location && location !== '—') return location;
+
+  if (ciudadesCatalog && ciudadesCatalog.length > 0) {
+    const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
+    if (match) {
+      const matchLoc = formatLocationName(match.nombre, departamentoId);
+      if (matchLoc && matchLoc !== '—') return matchLoc;
+      return match.nombre;
+    }
+  }
+
   return ciudadIdOrName || '-';
 }
