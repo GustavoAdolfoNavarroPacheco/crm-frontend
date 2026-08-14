@@ -47,8 +47,9 @@ export default function MetricasEmpresasPage() {
     // Por ciudad
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
+        const match = ciudades.find(c => c.id === e.ciudad)?.nombre;
         const resolved = getCiudadById(e.ciudad);
-        const ciudad = resolved ? resolved.nombre : (ciudades.find(c => c.id === e.ciudad)?.nombre || (e.ciudad ? formatLocationName(e.ciudad, e.departamento) : 'Sin ciudad'));
+        const ciudad = match || (resolved ? resolved.nombre : (e.ciudad ? formatLocationName(e.ciudad, e.departamento) : 'Sin ciudad'));
         acc[ciudad] = (acc[ciudad] || 0) + 1;
         return acc;
       }, {} as Record<string, number>)

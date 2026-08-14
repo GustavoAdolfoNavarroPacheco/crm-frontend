@@ -218,16 +218,17 @@ export function LocationSelector({
     }
   };
 
-  // Si estamos en entorno internacional, mostrar input libre o catálogo simple
+  // Si estamos en entorno internacional, mostrar input libre con valor resuelto
   if (environment === 'international') {
+    const intDisplay = displayCiudadText || ciudadValue;
     return (
       <div className={cn("grid grid-cols-1 gap-4", className)}>
         <div className="grid gap-2">
           <Label htmlFor="ciudad">Ciudad / País {required && '*'}</Label>
           <Input
             id="ciudad"
-            placeholder="Ej: Madrid, Miami, Ciudad de México"
-            value={ciudadValue}
+            placeholder="Ej: Madrid, Miami, Ciudad de México, Houston"
+            value={intDisplay}
             onChange={(e) => onLocationChange({
               ciudadId: e.target.value,
               ciudadNombre: e.target.value,

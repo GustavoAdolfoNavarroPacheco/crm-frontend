@@ -59,9 +59,11 @@ export default function SeguimientoEmpresasPage() {
   const getSectorNombre = (sectorId: string) => sectores.find(s => s.id === sectorId)?.nombre || '-';
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
     if (!ciudadId) return '-';
+    const match = ciudades.find(c => c.id === ciudadId);
+    if (match) return match.nombre;
     const location = formatLocationName(ciudadId, departamentoId);
     if (location && location !== '—') return location;
-    return ciudades.find(c => c.id === ciudadId)?.nombre || ciudadId || '-';
+    return ciudadId || '-';
   };
 
   // Detecta empresas repetidas (mismo NIT, o mismo nombre si el NIT está vacío) para facilitar su limpieza.

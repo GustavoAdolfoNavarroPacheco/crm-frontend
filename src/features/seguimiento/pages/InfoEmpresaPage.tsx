@@ -104,9 +104,10 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadNombre = formatLocationName(empresa.ciudad, empresa.departamento) !== '—'
+  const ciudadMatch = ciudades.find(c => c.id === empresa.ciudad)?.nombre;
+  const ciudadNombre = ciudadMatch || (formatLocationName(empresa.ciudad, empresa.departamento) !== '—'
     ? formatLocationName(empresa.ciudad, empresa.departamento)
-    : (ciudades.find(c => c.id === empresa.ciudad)?.nombre || empresa.ciudad || '-');
+    : (empresa.ciudad || '-'));
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];

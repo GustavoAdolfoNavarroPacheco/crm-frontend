@@ -1273,6 +1273,14 @@ export const LEGACY_LOCATION_MAP: Record<string, { ciudadId: string; departament
   'c3': { ciudadId: '76001', departamentoId: '76', nombreDisplay: 'Cali, Valle del Cauca' },
   'c4': { ciudadId: '08001', departamentoId: '08', nombreDisplay: 'Barranquilla, Atlántico' },
   'c5': { ciudadId: '13001', departamentoId: '13', nombreDisplay: 'Cartagena, Bolívar' },
+  // Ciudades / Ubicaciones Internacionales
+  '5mhk5pOFjB6S9ytCRZbA': { ciudadId: '5mhk5pOFjB6S9ytCRZbA', departamentoId: '', nombreDisplay: 'Houston' },
+  'GBRQg6kufyrImiePXt1o': { ciudadId: 'GBRQg6kufyrImiePXt1o', departamentoId: '', nombreDisplay: 'New York' },
+  'IubIierlRO4ZSco6tgXT': { ciudadId: 'IubIierlRO4ZSco6tgXT', departamentoId: '', nombreDisplay: 'Miami' },
+  'WlxwoOG3ENqOvHmYS2fK': { ciudadId: 'WlxwoOG3ENqOvHmYS2fK', departamentoId: '', nombreDisplay: 'Naples' },
+  'h4govjt3CVBp6bCk8m9c': { ciudadId: 'h4govjt3CVBp6bCk8m9c', departamentoId: '', nombreDisplay: 'San Francisco' },
+  'ix5SNnFD5GZqIvkjkwDG': { ciudadId: 'ix5SNnFD5GZqIvkjkwDG', departamentoId: '', nombreDisplay: 'Orlando' },
+  'FIBleT4S7J8snrKZFlGZ': { ciudadId: 'FIBleT4S7J8snrKZFlGZ', departamentoId: '', nombreDisplay: 'España' },
 };
 
 // Normalizar texto para búsquedas (remover tildes, caracteres especiales)

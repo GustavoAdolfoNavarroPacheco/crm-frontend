@@ -78,9 +78,11 @@ export default function EmpresasPage() {
 
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
     if (!ciudadId) return '-';
+    const match = ciudades.find(c => c.id === ciudadId);
+    if (match) return match.nombre;
     const location = formatLocationName(ciudadId, departamentoId);
     if (location && location !== '—') return location;
-    return ciudades.find(c => c.id === ciudadId)?.nombre || ciudadId || '-';
+    return ciudadId || '-';
   };
 
   // Detecta empresas repetidas (mismo NIT, o misma razón social si el NIT está vacío) para facilitar su limpieza.
