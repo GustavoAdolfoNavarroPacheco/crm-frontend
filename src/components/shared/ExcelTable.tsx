@@ -313,15 +313,15 @@ export function ExcelTable<T extends { id: string }>({
                   }}
                   className={cn(
                     column.className,
-                    "border-r border-white/20 last:border-r-0 font-bold sticky top-0",
+                    "border-r border-border last:border-r-0 font-bold sticky top-0",
                     compact ? "h-8 px-1" : "h-14 p-4",
                     headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground",
-                    isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-white/10"
+                    isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-border/50"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <button
-                      className="flex flex-1 items-center gap-1 font-semibold hover:text-white transition-colors text-left"
+                      className="flex flex-1 items-center gap-1 font-semibold hover:text-primary transition-colors text-left"
                       onClick={() => handleSort(colKey)}
                     >
                       {column.header}
@@ -339,7 +339,7 @@ export function ExcelTable<T extends { id: string }>({
                   </div>
                   {isFiltered(colKey) && (
                     <div className="flex flex-wrap gap-1 mt-1">
-                      <Badge variant="secondary" className="px-1 py-0 text-[10px] h-4 bg-white/20 text-white border-none">
+                      <Badge variant="secondary" className="px-1 py-0 text-[10px] h-4 bg-popover-foreground/10 text-popover-foreground border-none">
                         {filters[colKey].length} seleccionados
                       </Badge>
                     </div>
@@ -468,7 +468,7 @@ export function ExcelTable<T extends { id: string }>({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+                          className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 transition-colors"
                           onClick={() => onEdit(row)}
                           title="Editar"
                         >
@@ -479,7 +479,7 @@ export function ExcelTable<T extends { id: string }>({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors"
+                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors"
                           onClick={() => onDelete(row)}
                           title="Eliminar"
                         >
@@ -535,8 +535,8 @@ function FilterPopover<T>({
           variant="ghost"
           size="sm"
           className={cn(
-            "h-8 w-8 p-0 data-[state=open]:bg-white/20 text-white/70 hover:text-white hover:bg-white/10",
-            isFiltered && "text-white bg-white/20 hover:bg-white/30"
+            "h-8 w-8 p-0 data-[state=open]:bg-popover-foreground/10 text-popover-foreground/70 hover:text-popover-foreground hover:bg-popover-foreground/10",
+            isFiltered && "text-popover-foreground bg-popover-foreground/15 hover:bg-popover-foreground/25"
           )}
         >
           <Filter className="h-4 w-4" />

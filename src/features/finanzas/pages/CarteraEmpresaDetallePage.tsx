@@ -12,14 +12,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { RecaudoDialog } from '@/features/finanzas/components/RecaudoDialog';
 
 const ESTADO_FINAL_BADGE: Record<EstadoFinalCartera, string> = {
-  'Pagado': 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  'Al día': 'bg-sky-100 text-sky-800 border-sky-200',
-  'En mora': 'bg-rose-100 text-rose-800 border-rose-200',
+  'Pagado': 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
+  'Al día': 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
+  'En mora': 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
 };
 
 const ESTADO_PAGO_BADGE: Record<CarteraFacturaDetalle['estadoPago'], string> = {
-  'Pagado': 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  'Pendiente': 'bg-amber-100 text-amber-800 border-amber-200',
+  'Pagado': 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
+  'Pendiente': 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
 };
 
 function normalizar(v?: string) {
@@ -88,7 +88,7 @@ export default function CarteraEmpresaDetallePage() {
       headerLabel: 'Días de Mora',
       type: 'number',
       render: (value: number) => (
-        <span className={value > 0 ? 'text-rose-600 font-bold' : 'text-muted-foreground'}>
+        <span className={value > 0 ? 'text-primary font-bold' : 'text-muted-foreground'}>
           {value > 0 ? `${value} días` : '—'}
         </span>
       ),
@@ -114,7 +114,7 @@ export default function CarteraEmpresaDetallePage() {
       headerLabel: 'Recaudo',
       type: 'number',
       format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="text-emerald-600 font-medium">${(value || 0).toLocaleString('es-CO')}</span>,
+      render: (value) => <span className="text-blue-500 font-medium">${(value || 0).toLocaleString('es-CO')}</span>,
     },
     {
       key: 'saldoPendiente',
@@ -123,7 +123,7 @@ export default function CarteraEmpresaDetallePage() {
       type: 'number',
       format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
       render: (value) => (
-        <span className={value > 0 ? 'text-orange-600 font-bold' : 'text-muted-foreground'}>
+        <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
           ${(value || 0).toLocaleString('es-CO')}
         </span>
       ),
@@ -157,7 +157,7 @@ export default function CarteraEmpresaDetallePage() {
       type: 'number',
       editable: !isMarianaOrHector,
       format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="font-bold text-emerald-600">${(value || 0).toLocaleString('es-CO')}</span>,
+      render: (value) => <span className="font-bold text-blue-500">${(value || 0).toLocaleString('es-CO')}</span>,
     },
   ];
 
@@ -208,28 +208,28 @@ export default function CarteraEmpresaDetallePage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <Card className="border shadow-sm border-blue-100 bg-blue-50/10">
+        <Card className="border shadow-sm border-border bg-card">
           <CardHeader className="p-3 pb-1">
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Facturado</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-900">${(empresa.valorFacturadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-primary">${(empresa.valorFacturadoTotal || 0).toLocaleString('es-CO')}</p>
           </CardContent>
         </Card>
-        <Card className="border shadow-sm border-green-100 bg-green-50/10">
+        <Card className="border shadow-sm border-border bg-card">
           <CardHeader className="p-3 pb-1">
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Recaudado</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-green-700">${(empresa.valorRecaudadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-500">${(empresa.valorRecaudadoTotal || 0).toLocaleString('es-CO')}</p>
           </CardContent>
         </Card>
-        <Card className="border shadow-sm border-orange-100 bg-orange-50/10">
+        <Card className="border shadow-sm border-border bg-card">
           <CardHeader className="p-3 pb-1">
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cartera Pendiente</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-orange-600">${(empresa.carteraPendienteTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-400">${(empresa.carteraPendienteTotal || 0).toLocaleString('es-CO')}</p>
           </CardContent>
         </Card>
       </div>

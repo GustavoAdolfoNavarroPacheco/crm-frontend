@@ -207,7 +207,7 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               href={archivo}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-600 hover:underline flex items-center gap-2 text-sm"
+                              className="text-primary hover:underline flex items-center gap-2 text-sm"
                             >
                               {cleanFileName(archivo)}
                             </a>
@@ -233,16 +233,16 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                             <span className="flex items-center gap-2 text-sm">
                               {file.name}
                             </span>
-                            <span className="text-xs text-yellow-600 mt-1 block">Pendiente</span>
+                            <span className="text-xs text-blue-400 mt-1 block">Pendiente</span>
                           </TableCell>
                           <TableCell className="p-2">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                               onClick={() => handleRemoveSelectedFile(index)}
                             >
-                              <Trash2 className="h-4 w-4 text-red-500" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -256,7 +256,7 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
 
           <div className="space-y-4 border p-4 rounded-lg">
             <h3 className="font-semibold text-lg flex items-center gap-2">
-              <div className="bg-green-100 p-1 rounded-full text-green-700">
+              <div className="bg-green-100 dark:bg-green-950/30 p-1 rounded-full text-green-700 dark:text-green-400">
                 <FileText className="h-4 w-4" />
               </div>
               Propuesta Comercial
@@ -299,7 +299,7 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               href={archivo}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-blue-600 hover:underline flex items-center gap-2 text-sm"
+                              className="text-primary hover:underline flex items-center gap-2 text-sm"
                             >
                               {cleanFileName(archivo)}
                             </a>
@@ -325,16 +325,16 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                             <span className="flex items-center gap-2 text-sm">
                               {file.name}
                             </span>
-                            <span className="text-xs text-yellow-600 mt-1 block">Pendiente</span>
+                            <span className="text-xs text-blue-400 mt-1 block">Pendiente</span>
                           </TableCell>
                           <TableCell className="p-2">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                               onClick={() => handleRemoveSelectedComercialFile(index)}
                             >
-                              <Trash2 className="h-4 w-4 text-red-500" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>

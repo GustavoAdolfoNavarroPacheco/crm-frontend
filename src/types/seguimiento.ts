@@ -30,7 +30,8 @@ export interface SeguimientoEmpresa {
   razonSocial: string;
   nit: string;
   sector: string; // id del catálogo `sectores`
-  ciudad: string; // id del catálogo `ciudades`
+  departamento?: string; // id del catálogo `departamentos` o código DANE
+  ciudad: string; // id del catálogo `ciudades` o código DANE
   facturacionAnual?: number;
   porcentajeTecnologia?: number;
   requerimientoArchivo?: string;

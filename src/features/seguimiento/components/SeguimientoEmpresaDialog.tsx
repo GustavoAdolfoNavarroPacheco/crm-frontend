@@ -18,10 +18,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { LocationSelector } from '@/components/shared/LocationSelector';
 import { useData } from '@/contexts/DataContext';
 import { SeguimientoEmpresa } from '@/types/seguimiento';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { isDuplicateValue } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface SeguimientoEmpresaDialogProps {
   open: boolean;
@@ -30,12 +32,13 @@ interface SeguimientoEmpresaDialogProps {
 }
 
 export function SeguimientoEmpresaDialog({ open, onClose, empresa }: SeguimientoEmpresaDialogProps) {
-  const { seguimientoEmpresas, sectores, ciudades, environment, addSeguimientoEmpresa, updateSeguimientoEmpresa, uploadFile } = useData();
+  const { seguimientoEmpresas, sectores, environment, addSeguimientoEmpresa, updateSeguimientoEmpresa, uploadFile } = useData();
   const [formData, setFormData] = useState({
     nombreComercial: '',
     razonSocial: '',
     nit: '',
     sector: '',
+    departamento: '',
     ciudad: '',
     facturacionAnual: 0,
     porcentajeTecnologia: 0,
@@ -60,6 +63,7 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
         razonSocial: empresa.razonSocial || empresa.nombreComercial,
         nit: empresa.nit || '',
         sector: empresa.sector,
+        departamento: empresa.departamento || '',
         ciudad: empresa.ciudad,
         facturacionAnual: empresa.facturacionAnual || 0,
         porcentajeTecnologia: empresa.porcentajeTecnologia || 0,
@@ -71,6 +75,7 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
         razonSocial: '',
         nit: '',
         sector: '',
+        departamento: '',
         ciudad: '',
         facturacionAnual: 0,
         porcentajeTecnologia: 0,
@@ -103,7 +108,7 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
       onClose();
     } catch (error) {
       console.error('Error saving empresa de seguimiento:', error);
-      alert('Error al guardar la empresa. Por favor intente de nuevo.');
+      toast.error('Error al guardar la empresa en seguimiento');
     } finally {
       setIsSubmitting(false);
     }
@@ -111,7 +116,7 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
           <DialogTitle>
             {empresa ? 'Editar Empresa' : 'Nueva Empresa en Seguimiento'}
@@ -138,7 +143,7 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
                 required
               />
               {nombreDuplicado && (
-                <p className="text-xs text-amber-600 flex items-center gap-1">
+                <p className="text-xs text-blue-400 flex items-center gap-1">
                   <AlertTriangle className="h-3 w-3" />
                   Ya existe una empresa con un nombre igual o muy similar. Verifique antes de continuar.
                 </p>
@@ -155,23 +160,23 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
               />
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="nit">NIT</Label>
-              <Input
-                id="nit"
-                value={formData.nit}
-                onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
-                className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
-              />
-              {nitDuplicado && (
-                <p className="text-xs text-destructive flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" />
-                  Ya existe una empresa registrada con este NIT.
-                </p>
-              )}
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="nit">NIT</Label>
+                <Input
+                  id="nit"
+                  value={formData.nit}
+                  onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
+                  className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
+                />
+                {nitDuplicado && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    Ya existe una empresa registrada con este NIT.
+                  </p>
+                )}
+              </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="sector">Sector</Label>
                 <Select
@@ -190,25 +195,21 @@ export function SeguimientoEmpresaDialog({ open, onClose, empresa }: Seguimiento
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="ciudad">Ciudad</Label>
-                <Select
-                  value={formData.ciudad}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, ciudad: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar ciudad" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ciudades.map(ciudad => (
-                      <SelectItem key={ciudad.id} value={ciudad.id}>
-                        {ciudad.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
+
+            {/* Selector de Departamento y Ciudad (Cascada + Typeahead) */}
+            <LocationSelector
+              departamentoValue={formData.departamento}
+              ciudadValue={formData.ciudad}
+              onLocationChange={({ ciudadId, departamentoId }) => {
+                setFormData(prev => ({
+                  ...prev,
+                  ciudad: ciudadId,
+                  departamento: departamentoId,
+                }));
+              }}
+              environment={environment}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">

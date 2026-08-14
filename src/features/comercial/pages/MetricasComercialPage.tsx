@@ -35,12 +35,12 @@ import {
 
 // Color palette for the funnel / pipeline (etapas de Seguimiento)
 const FUNNEL_COLORS: Record<string, string> = {
-  'Sin Contacto': '#94a3b8',
-  'Conexión': '#64748b',
-  '1er Mensaje': '#3b82f6',
-  'Pitch / WhatsApp': '#f59e0b',
-  'Reunión': '#8b5cf6',
-  'Cotizado': '#10b981',
+  'Sin Contacto': '#8a8a8a',
+  'Conexión': '#1f72b5',
+  '1er Mensaje': '#2893e8',
+  'Pitch / WhatsApp': '#2ca1ff',
+  'Reunión': '#56b4ff',
+  'Cotizado': '#72c0ff',
 };
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -155,7 +155,7 @@ export default function MetricasComercialPage() {
       countBySector[d.sectorNombre] = (countBySector[d.sectorNombre] || 0) + 1;
     });
 
-    const SECTOR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#64748b'];
+    const SECTOR_COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
     return Object.entries(countBySector)
       .map(([name, value], i) => ({
         name,
@@ -334,7 +334,7 @@ export default function MetricasComercialPage() {
               title="Empresas en Seguimiento"
               value={kpis.total}
               icon={<Building2 className="h-5 w-5" />}
-              color="text-slate-600"
+              color="text-primary"
               description="Total filtrado"
             />
             <MetricCard
@@ -348,28 +348,28 @@ export default function MetricasComercialPage() {
               title="Reuniones Agendadas"
               value={kpis.reunionesAgendadas}
               icon={<CalendarCheck className="h-5 w-5" />}
-              color="text-purple-600"
+              color="text-blue-400"
               description="Empresas con reunión marcada"
             />
             <MetricCard
               title="Valor Cotizado"
               value={formatCurrency(kpis.valorCotizadoTotal)}
               icon={<DollarSign className="h-5 w-5" />}
-              color="text-emerald-600"
+              color="text-primary"
               description="Suma de montos cotizados"
             />
             <MetricCard
               title="Empresas Cotizadas"
               value={kpis.cotizadosCount}
               icon={<CheckCircle2 className="h-5 w-5" />}
-              color="text-amber-600"
+              color="text-blue-500"
               description="Con cotización enviada"
             />
             <MetricCard
               title="Tasa de Conversión"
               value={`${kpis.tasaConversion.toFixed(1)}%`}
               icon={<TrendingUp className="h-5 w-5" />}
-              color="text-cyan-600"
+              color="text-blue-300"
               description="Cotizado / Total"
             />
           </div>
@@ -389,34 +389,34 @@ export default function MetricasComercialPage() {
                 <div className="h-[320px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={weeklyActivity} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis
                         dataKey="name"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#64748b', fontSize: 12, fontWeight: 600 }}
+                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12, fontWeight: 600 }}
                       />
                       <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#64748b', fontSize: 11 }}
+                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                         allowDecimals={false}
                       />
                       <RechartsTooltip
-                        cursor={{ fill: '#f0f9ff' }}
-                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                        cursor={{ fill: 'hsl(var(--muted))' }}
+                        contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
                         formatter={(value: number) => [`${value} contactos`, '']}
                       />
                       <Bar
                         dataKey="actividades"
-                        fill="#0891b2"
+                        fill="#2ca1ff"
                         radius={[6, 6, 0, 0]}
                         barSize={36}
                       >
                         {weeklyActivity.map((entry, index) => (
                           <Cell
                             key={`cell-${index}`}
-                            fill={entry.actividades > 0 ? '#0891b2' : '#cbd5e1'}
+                            fill={entry.actividades > 0 ? '#2ca1ff' : 'hsl(var(--muted))'}
                           />
                         ))}
                       </Bar>
@@ -439,12 +439,12 @@ export default function MetricasComercialPage() {
                 <div className="h-[320px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={pipelineData} layout="vertical" margin={{ top: 0, right: 30, left: 20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                       <XAxis
                         type="number"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#64748b', fontSize: 11 }}
+                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                         allowDecimals={false}
                       />
                       <YAxis
@@ -452,12 +452,12 @@ export default function MetricasComercialPage() {
                         type="category"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#64748b', fontSize: 11, fontWeight: 500 }}
+                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
                         width={130}
                       />
                       <RechartsTooltip
-                        cursor={{ fill: '#f8fafc' }}
-                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                        cursor={{ fill: 'hsl(var(--muted))' }}
+                        contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
                         formatter={(value: number) => [`${value} empresas`, '']}
                       />
                       <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={28}>
@@ -499,7 +499,7 @@ export default function MetricasComercialPage() {
                           ))}
                         </Pie>
                         <RechartsTooltip
-                          contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                          contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
                           formatter={(value: number, name: string) => [`${value} empresas`, name]}
                         />
                         <Legend
@@ -595,7 +595,7 @@ function MetricCard({ title, value, icon, color, description }: {
   description?: string;
 }) {
   return (
-    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-cyan-200 overflow-hidden relative group">
+    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-cyan-200 dark:hover:border-cyan-800 overflow-hidden relative group">
       <div className={cn("absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity translate-x-2 -translate-y-2", color)}>
         {icon}
       </div>

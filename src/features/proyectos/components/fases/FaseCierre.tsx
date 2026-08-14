@@ -187,7 +187,7 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
             <button
               type="button"
               onClick={agregarFactura}
-              className="text-sm text-blue-600"
+              className="text-sm text-primary"
             >
               + Agregar otra factura
             </button>

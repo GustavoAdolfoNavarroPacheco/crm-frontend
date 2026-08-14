@@ -1,4 +1,4 @@
-﻿import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,27 +14,27 @@ import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
 
 const estadoColors: Record<EstadoProyecto, string> = {
-  activo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  pausado: 'bg-amber-100 text-amber-800 border-amber-200',
-  cerrado: 'bg-slate-100 text-slate-800 border-slate-200',
-  cancelado: 'bg-rose-100 text-rose-800 border-rose-200',
-  cancelada: 'bg-rose-100 text-rose-800 border-rose-200',
-  perdido: 'bg-rose-100 text-rose-800 border-rose-200',
-  perdida: 'bg-rose-100 text-rose-800 border-rose-200',
-  archivado: 'bg-slate-100 text-slate-500 border-slate-200',
-  archivada: 'bg-slate-100 text-slate-500 border-slate-200',
+  activo: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
+  pausado: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
+  cerrado: 'bg-muted text-muted-foreground border-border',
+  cancelado: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  cancelada: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  perdido: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  perdida: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  archivado: 'bg-muted text-muted-foreground border-border',
+  archivada: 'bg-muted text-muted-foreground border-border',
 };
 
 const estadoIndicatorColors: Record<EstadoProyecto, string> = {
-  activo: 'bg-emerald-500',
-  pausado: 'bg-amber-500',
-  cerrado: 'bg-slate-500',
-  cancelado: 'bg-rose-500',
-  cancelada: 'bg-rose-500',
-  perdido: 'bg-rose-500',
-  perdida: 'bg-rose-500',
-  archivado: 'bg-slate-300',
-  archivada: 'bg-slate-300',
+  activo: 'bg-blue-500',
+  pausado: 'bg-blue-300',
+  cerrado: 'bg-muted-foreground',
+  cancelado: 'bg-black-400',
+  cancelada: 'bg-black-400',
+  perdido: 'bg-black-400',
+  perdida: 'bg-black-400',
+  archivado: 'bg-muted-foreground/50',
+  archivada: 'bg-muted-foreground/50',
 };
 
 const faseLabels: Record<string, string> = {
@@ -117,14 +117,14 @@ export default function ProyectosPage() {
   const getCotizacionStatus = (proyecto: Proyecto) => {
     switch (proyecto.estadoCotizacion) {
       case 'cotizado':
-        return { label: 'Cotizado', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', dot: 'bg-emerald-500' };
+        return { label: 'Cotizado', color: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40', dot: 'bg-blue-500' };
       case 'en_proceso':
-        return { label: 'En Proceso', color: 'bg-orange-100 text-orange-800 border-orange-200', dot: 'bg-orange-500' };
+        return { label: 'En Proceso', color: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40', dot: 'bg-blue-300' };
       case 'solo_estructura':
-        return { label: 'Solo Estructura', color: 'bg-amber-100 text-amber-800 border-amber-200', dot: 'bg-amber-500' };
+        return { label: 'Solo Estructura', color: 'bg-blue-200/30 text-blue-900 dark:text-blue-300 border-blue-200/50', dot: 'bg-blue-200' };
       case 'sin_cotizar':
       default:
-        return { label: 'Sin Cotizar', color: 'bg-slate-100 text-slate-800 border-slate-200', dot: 'bg-slate-400' };
+        return { label: 'Sin Cotizar', color: 'bg-muted text-muted-foreground border-border', dot: 'bg-muted-foreground' };
     }
   };
 
@@ -173,10 +173,10 @@ export default function ProyectosPage() {
       headerLabel: 'Estado',
       render: (value: EstadoProyecto) => (
         <Badge
-          className={cn(estadoColors[value] || 'bg-gray-100 text-gray-800', "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit")}
+          className={cn(estadoColors[value] || 'bg-muted text-muted-foreground', "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit")}
           variant="outline"
         >
-          <div className={cn("h-1.5 w-1.5 rounded-full", estadoIndicatorColors[value] || 'bg-gray-500')} />
+          <div className={cn("h-1.5 w-1.5 rounded-full", estadoIndicatorColors[value] || 'bg-muted-foreground')} />
           {(value || 'desconocido').charAt(0).toUpperCase() + (value || 'desconocido').slice(1)}
         </Badge>
       ),
@@ -233,7 +233,7 @@ export default function ProyectosPage() {
         return (
           <span className={cn(
             "font-bold",
-            margen > 30 ? "text-emerald-600" : margen > 15 ? "text-amber-600" : "text-rose-600"
+            margen > 30 ? "text-blue-500" : margen > 15 ? "text-blue-400" : "text-muted-foreground"
           )}>
             {margen}%
           </span>
@@ -324,7 +324,7 @@ export default function ProyectosPage() {
             variant={showArchived ? "secondary" : "outline"}
             size="sm" 
             onClick={() => setShowArchived(!showArchived)}
-            className={cn(showArchived ? "bg-amber-100 text-amber-900 border-amber-200 hover:bg-amber-200" : "")}
+            className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "")}
           >
             {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
             {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
@@ -360,7 +360,7 @@ export default function ProyectosPage() {
           onEdit={!isMarianaOrHector ? handleEdit : undefined}
           onDelete={!isMarianaOrHector ? handleDelete : undefined}
           onCellEdit={!isMarianaOrHector ? handleCellEdit : undefined}
-          getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-gray-400'}
+          getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-muted-foreground'}
         />
       </div>
 

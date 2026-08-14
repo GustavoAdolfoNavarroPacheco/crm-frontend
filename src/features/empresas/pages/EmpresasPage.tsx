@@ -49,6 +49,8 @@ const matchEmpresaField = (header: string): EmpresaImportField | undefined => {
     .find(([, aliases]) => aliases.includes(normalized))?.[0];
 };
 
+import { formatLocationName } from '@/data/colombiaDivipola';
+
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
 export default function EmpresasPage() {
@@ -74,8 +76,11 @@ export default function EmpresasPage() {
     return sectores.find(s => s.id === sectorId)?.nombre || '-';
   };
 
-  const getCiudadNombre = (ciudadId: string) => {
-    return ciudades.find(c => c.id === ciudadId)?.nombre || '-';
+  const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
+    if (!ciudadId) return '-';
+    const location = formatLocationName(ciudadId, departamentoId);
+    if (location && location !== '—') return location;
+    return ciudades.find(c => c.id === ciudadId)?.nombre || ciudadId || '-';
   };
 
   // Detecta empresas repetidas (mismo NIT, o misma razón social si el NIT está vacío) para facilitar su limpieza.
@@ -148,7 +153,7 @@ export default function EmpresasPage() {
         </span>
       ),
       headerLabel: 'Ciudad',
-      render: (value) => getCiudadNombre(value),
+      render: (value, row) => getCiudadNombre(value, row.departamento),
     },
     {
       key: 'facturacionAnual',
@@ -214,7 +219,7 @@ export default function EmpresasPage() {
       'Razón Social': empresa.razonSocial || empresa.nombre,
       'Nombre Comercial': empresa.nombre,
       'Sector': getSectorNombre(empresa.sector),
-      'Ciudad': getCiudadNombre(empresa.ciudad),
+      'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento),
       'Facturacion Anual Aprox.': empresa.facturacionAnual || 0,
       'Utilidad Neta': empresa.porcentajeTecnologia || 0,
       'Cant. Empleados': empresa.cantidadEmpleados || 0,

@@ -124,8 +124,8 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
 
               {/* Tips o Consejos */}
               {sub.tips && sub.tips.length > 0 && (
-                <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 space-y-1">
-                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                <div className="p-3.5 rounded-md border border-primary/30 bg-primary/5 space-y-1">
+                  <div className="flex items-center gap-2 text-primary font-bold text-xs">
                     <Lightbulb className="h-4 w-4" />
                     <span>Recomendación Operativa</span>
                   </div>
@@ -139,8 +139,8 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
 
               {/* Advertencias */}
               {sub.warnings && sub.warnings.length > 0 && (
-                <div className="p-3.5 rounded-md border border-amber-500/30 bg-amber-500/5 space-y-1">
-                  <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-xs">
+                <div className="p-3.5 rounded-md border border-blue-400/30 bg-blue-400/5 space-y-1">
+                  <div className="flex items-center gap-2 text-blue-400 font-bold text-xs">
                     <AlertTriangle className="h-4 w-4" />
                     <span>Advertencia / Precaución</span>
                   </div>

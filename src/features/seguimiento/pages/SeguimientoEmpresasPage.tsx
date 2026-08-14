@@ -11,23 +11,25 @@ import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { SeguimientoEmpresaDialog } from '@/features/seguimiento/components/SeguimientoEmpresaDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/seguimiento/components/ImportPreviewDialog';
 import { useData } from '@/contexts/DataContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useUndoableDelete } from '@/hooks/useUndoableDelete';
 import { addItem } from '@/services/firebaseService';
 import { SeguimientoEmpresa, SEGUIMIENTO_EXCEL_COLUMN_MAP, getEtapaSeguimiento } from '@/types/seguimiento';
 import { ColumnConfig } from '@/types';
 import { findDuplicateIds } from '@/lib/utils';
+import { formatLocationName } from '@/data/colombiaDivipola';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
 const ETAPA_COLORS: Record<string, string> = {
-  'Sin Contacto': '#94a3b8',
-  'Conexión': '#3b82f6',
-  '1er Mensaje': '#0ea5e9',
-  'Pitch / WhatsApp': '#f59e0b',
-  'Reunión': '#8b5cf6',
-  'Cotizado': '#10b981',
+  'Sin Contacto': '#8a8a8a',
+  'Conexión': '#1f72b5',
+  '1er Mensaje': '#2893e8',
+  'Pitch / WhatsApp': '#2ca1ff',
+  'Reunión': '#56b4ff',
+  'Cotizado': '#72c0ff',
 };
 
 export default function SeguimientoEmpresasPage() {
@@ -36,6 +38,7 @@ export default function SeguimientoEmpresasPage() {
     seguimientoEmpresas, seguimientoEmpresasLoading, sectores, ciudades, environment,
     addSeguimientoEmpresa, deleteSeguimientoEmpresa,
   } = useData();
+  const { isMarianaOrHector } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<SeguimientoEmpresa | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SeguimientoEmpresa | null>(null);
@@ -54,7 +57,12 @@ export default function SeguimientoEmpresasPage() {
   const { pendingIds, scheduleDelete } = useUndoableDelete(deleteSeguimientoEmpresa);
 
   const getSectorNombre = (sectorId: string) => sectores.find(s => s.id === sectorId)?.nombre || '-';
-  const getCiudadNombre = (ciudadId: string) => ciudades.find(c => c.id === ciudadId)?.nombre || '-';
+  const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
+    if (!ciudadId) return '-';
+    const location = formatLocationName(ciudadId, departamentoId);
+    if (location && location !== '—') return location;
+    return ciudades.find(c => c.id === ciudadId)?.nombre || ciudadId || '-';
+  };
 
   // Detecta empresas repetidas (mismo NIT, o mismo nombre si el NIT está vacío) para facilitar su limpieza.
   const duplicateIds = useMemo(
@@ -124,7 +132,7 @@ export default function SeguimientoEmpresasPage() {
         </span>
       ),
       headerLabel: 'Ciudad',
-      render: (value) => getCiudadNombre(value),
+      render: (value, row) => getCiudadNombre(value, row.departamento),
     },
     {
       key: 'facturacionAnual',
@@ -196,7 +204,7 @@ export default function SeguimientoEmpresasPage() {
       'Razón Social': empresa.razonSocial || empresa.nombreComercial,
       'NIT': empresa.nit,
       'Sector': getSectorNombre(empresa.sector),
-      'Ciudad': getCiudadNombre(empresa.ciudad),
+      'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento),
       'Facturación Anual Aprox.': empresa.facturacionAnual || 0,
       '% Tecnología': empresa.porcentajeTecnologia || 0,
       'Archivo Requerimiento': empresa.requerimientoArchivo || '',

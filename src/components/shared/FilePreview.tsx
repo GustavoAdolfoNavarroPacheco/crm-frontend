@@ -27,8 +27,8 @@ export function FilePreview({ filename, label, onView, compact = false }: FilePr
                 className="flex items-center gap-2 p-1.5 border rounded-md bg-muted/10 group hover:bg-muted/20 transition-colors max-w-[200px] cursor-pointer"
                 onClick={handleClick}
             >
-                <div className="p-1 bg-red-50 rounded group-hover:bg-red-100 transition-colors">
-                    <FileText className="h-3.5 w-3.5 text-red-600" />
+                <div className="p-1 bg-red-50 dark:bg-red-950/30 rounded group-hover:bg-red-100 dark:group-hover:bg-red-950/50 transition-colors">
+                    <FileText className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                 </div>
                 <span className="text-xs font-medium truncate flex-1" title={filename}>
                     {filename.startsWith('http') ? 'Ver PDF' : filename}
@@ -48,8 +48,8 @@ export function FilePreview({ filename, label, onView, compact = false }: FilePr
             {label && <span className="text-xs font-medium text-muted-foreground uppercase">{label}</span>}
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2 overflow-hidden">
-                    <div className="p-2 bg-red-100 rounded-md">
-                        <FileText className="h-5 w-5 text-red-600" />
+                    <div className="p-2 bg-red-100 dark:bg-red-950/30 rounded-md">
+                        <FileText className="h-5 w-5 text-red-600 dark:text-red-400" />
                     </div>
                     <span className="text-sm font-medium truncate" title={filename}>
                         {filename.startsWith('http') ? 'Ver Documento' : filename}

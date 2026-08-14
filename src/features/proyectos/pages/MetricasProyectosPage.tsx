@@ -18,7 +18,7 @@ import {
   Legend
 } from 'recharts';
 
-const COLORS = ['#5C6B82', '#4A7C6F', '#5C7A9E', '#8B7284', '#6E7F8C', '#7A8499', '#5E6E7A'];
+const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
 
 export default function MetricasProyectosPage() {
   const { proyectos, estados } = useData();
@@ -187,7 +187,7 @@ export default function MetricasProyectosPage() {
             icon={<BarChart3 className="h-5 w-5" />} 
             description="Proyectos bajo gestión"
             trend="+2.5%"
-            trendColor="text-emerald-600"
+            trendColor="text-blue-500"
             color="text-primary" 
         />
         <MetricCard 
@@ -196,14 +196,14 @@ export default function MetricasProyectosPage() {
             icon={<Target className="h-5 w-5" />} 
             description="Objetivos completados"
             trend="Cierre total"
-            color="text-emerald-600" 
+            color="text-blue-400" 
         />
         <MetricCard 
             title="Efectividad Comercial" 
             value={`${stats.efectividad}%`} 
             icon={<TrendingUp className="h-5 w-5" />} 
             description="Ratio de cierre exitoso"
-            color="text-indigo-600" 
+            color="text-blue-500" 
         />
         <MetricCard
           title="Valor Cartera Proyectada"
@@ -215,7 +215,7 @@ export default function MetricasProyectosPage() {
           }).format(stats.valorTotal)}
           icon={<BarChart3 className="h-5 w-5" />}
           description="Monto total en pipeline"
-          color="text-slate-900"
+          color="text-foreground"
         />
       </div>
 
@@ -237,19 +237,19 @@ export default function MetricasProyectosPage() {
               {formattedFaseData.length > 0 ? (
                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={formattedFaseData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                        <XAxis 
-                            dataKey="displayName" 
-                            axisLine={false} 
-                            tickLine={false} 
-                            tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                        <XAxis
+                            dataKey="displayName"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
                             angle={-15}
                             textAnchor="end"
                         />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                        <RechartsTooltip 
-                            cursor={{ fill: '#f1f5f9' }}
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
+                        <RechartsTooltip
+                            cursor={{ fill: 'hsl(var(--muted))' }}
+                            contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
                         />
                         <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={45}>
                             {formattedFaseData.map((_, index) => (
@@ -268,7 +268,7 @@ export default function MetricasProyectosPage() {
         <Card className="shadow-md border-muted/30 flex flex-col bg-card/50 backdrop-blur-sm">
           <CardHeader className="border-b bg-muted/5">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <PieChartIcon className="h-5 w-5 text-indigo-500" />
+                <PieChartIcon className="h-5 w-5 text-primary" />
                 Estado del Portafolio
             </CardTitle>
             <CardDescription>Resumen porcentual de estados</CardDescription>
@@ -290,8 +290,8 @@ export default function MetricasProyectosPage() {
                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                         </Pie>
-                        <RechartsTooltip 
-                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                        <RechartsTooltip
+                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                         />
                         <Legend verticalAlign="bottom" height={36}/>
                     </PieChart>

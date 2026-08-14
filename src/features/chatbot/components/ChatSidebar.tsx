@@ -65,7 +65,7 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
       {/* Sidebar Header */}
       <div className="p-4 border-b border-border bg-muted/20 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MessageCircle className="h-5 w-5 text-emerald-600" />
+          <MessageCircle className="h-5 w-5 text-primary" />
           <h1 className="text-lg font-bold">ChatBot WhatsApp</h1>
         </div>
         <div className="flex items-center gap-1">
@@ -95,8 +95,8 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
 
       {/* API Settings Section */}
       {showSettings && (
-        <div className="p-3 border-b border-border bg-emerald-50/50 dark:bg-emerald-950/20 text-xs flex flex-col gap-2">
-          <div className="font-semibold text-emerald-800 dark:text-emerald-400">Dirección del Servidor de Chat:</div>
+        <div className="p-3 border-b border-border bg-blue-500/10 text-xs flex flex-col gap-2">
+          <div className="font-semibold text-primary">Dirección del Servidor de Chat:</div>
           <div className="flex gap-2">
             <Input 
               value={tempApiUrl}
@@ -104,7 +104,7 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
               placeholder="http://localhost:8000"
               className="h-8 text-xs bg-background"
             />
-            <Button size="sm" className="h-8 px-2 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleSaveApiUrl}>
+            <Button size="sm" className="h-8 px-2" onClick={handleSaveApiUrl}>
               Guardar
             </Button>
           </div>
@@ -139,17 +139,17 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
           <div className="text-muted-foreground text-[10px]">Total</div>
           <div className="font-bold text-foreground text-sm">{totalChats}</div>
         </div>
-        <div className="bg-emerald-50 dark:bg-emerald-950/20 p-1 rounded border border-emerald-100 dark:border-emerald-900/40">
-          <div className="text-emerald-700 dark:text-emerald-400 text-[10px] flex items-center justify-center gap-0.5">
+        <div className="bg-primary/10 p-1 rounded border border-primary/20">
+          <div className="text-primary text-[10px] flex items-center justify-center gap-0.5">
             <Sparkles className="h-2.5 w-2.5" /> IA
           </div>
-          <div className="font-bold text-emerald-800 dark:text-emerald-400 text-sm">{aiEnabledCount}</div>
+          <div className="font-bold text-primary text-sm">{aiEnabledCount}</div>
         </div>
-        <div className="bg-amber-50 dark:bg-amber-950/20 p-1 rounded border border-amber-100 dark:border-amber-900/40">
-          <div className="text-amber-700 dark:text-amber-400 text-[10px] flex items-center justify-center gap-0.5">
+        <div className="bg-muted/40 p-1 rounded border border-border">
+          <div className="text-muted-foreground text-[10px] flex items-center justify-center gap-0.5">
             <User className="h-2.5 w-2.5" /> Manual
           </div>
-          <div className="font-bold text-amber-800 dark:text-amber-400 text-sm">{humanControlCount}</div>
+          <div className="font-bold text-foreground text-sm">{humanControlCount}</div>
         </div>
       </div>
 
@@ -170,7 +170,7 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
       <div className="flex-1 overflow-y-auto divide-y divide-border/60">
         {isLoadingChats ? (
           <div className="p-8 text-center text-muted-foreground text-sm flex flex-col items-center justify-center gap-2">
-            <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
+            <RefreshCw className="h-5 w-5 animate-spin text-primary" />
             <span>Cargando conversaciones...</span>
           </div>
         ) : filteredChats.length === 0 ? (
@@ -187,12 +187,12 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
                 onClick={() => handleSelectChat(chat)}
                 className={`p-3 flex items-start gap-3 cursor-pointer transition-colors duration-150 relative ${
                   isSelected 
-                    ? 'bg-emerald-50/50 dark:bg-emerald-950/25 border-l-4 border-emerald-600' 
+                    ? 'bg-primary/10 border-l-4 border-primary' 
                     : 'hover:bg-muted/30'
                 }`}
               >
                 {/* Avatar */}
-                <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0 font-bold text-xs uppercase shadow-sm">
+                <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs uppercase shadow-sm">
                   {getInitials(chat.clientName, chat.sessionId.slice(-2))}
                 </div>
 
@@ -208,8 +208,8 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
                   </div>
 
                   <p className="text-xs text-muted-foreground truncate mb-1">
-                    {chat.lastSender === 'bot' && <span className="font-semibold text-emerald-600 dark:text-emerald-400">Bot: </span>}
-                    {chat.lastSender === 'human' && <span className="font-semibold text-blue-600 dark:text-blue-400">Humano: </span>}
+                    {chat.lastSender === 'bot' && <span className="font-semibold text-primary">Bot: </span>}
+                    {chat.lastSender === 'human' && <span className="font-semibold text-primary">Humano: </span>}
                     {chat.lastSender === 'client' && <span className="font-semibold text-foreground">Cliente: </span>}
                     {chat.lastMessage || 'Sin mensajes'}
                   </p>
@@ -217,11 +217,11 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
                   {/* AI vs Human Control Badge */}
                   <div className="flex items-center gap-1">
                     {chat.ai_enabled ? (
-                      <Badge variant="outline" className="h-4 text-[9px] px-1 bg-emerald-100/40 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/30 flex items-center gap-0.5 font-normal">
+                      <Badge variant="outline" className="h-4 text-[9px] px-1 bg-primary/10 text-primary border-primary/20 flex items-center gap-0.5 font-normal">
                         <Sparkles className="h-2 w-2" /> IA Activa
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="h-4 text-[9px] px-1 bg-amber-100/40 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30 flex items-center gap-0.5 font-normal">
+                      <Badge variant="outline" className="h-4 text-[9px] px-1 bg-muted/40 text-muted-foreground border-border flex items-center gap-0.5 font-normal">
                         <User className="h-2 w-2" /> Control Humano
                       </Badge>
                     )}

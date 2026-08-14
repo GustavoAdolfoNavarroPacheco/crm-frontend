@@ -5,14 +5,13 @@ export function ThemeToggle({ className }: { className?: string }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('theme');
-      if (saved === 'dark' || saved === 'light') {
-        return saved;
-      }
-      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
+      if (saved === 'light') {
+        return 'light';
       }
     }
-    return 'light';
+    // El modo oscuro es el tema predeterminado; el claro solo se usa si el
+    // usuario lo eligió explícitamente antes (persistido en localStorage).
+    return 'dark';
   });
 
   useEffect(() => {
@@ -26,19 +25,6 @@ export function ThemeToggle({ className }: { className?: string }) {
     }
     localStorage.setItem('theme', theme);
   }, [theme]);
-
-  // Escuchar cambios en la preferencia del sistema operativo si no hay preferencia manual previa
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      if (!localStorage.getItem('theme')) {
-        setTheme(e.matches ? 'dark' : 'light');
-      }
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -67,7 +53,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         strokeLinejoin="round"
         className={cn(
           'h-5 w-5 transition-transform duration-500 ease-in-out group-hover:rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none',
-          isDark ? 'rotate-[360deg] text-blue-300' : 'rotate-0 text-amber-500'
+          isDark ? 'rotate-[360deg] text-blue-300' : 'rotate-0 text-blue-700'
         )}
         aria-hidden="true"
       >

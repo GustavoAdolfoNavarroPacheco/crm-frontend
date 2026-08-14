@@ -36,9 +36,9 @@ interface ImportPreviewDialogProps {
 }
 
 const STATUS_BADGE: Record<ImportRowStatus, { label: string; className: string; icon: typeof CheckCircle2 }> = {
-  ok: { label: 'Se creará', className: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
-  duplicate: { label: 'Duplicado', className: 'bg-amber-50 text-amber-700 border-amber-200', icon: CopyX },
-  invalid: { label: 'Error', className: 'bg-red-50 text-red-700 border-red-200', icon: CircleAlert },
+  ok: { label: 'Se creará', className: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40', icon: CheckCircle2 },
+  duplicate: { label: 'Duplicado', className: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40', icon: CopyX },
+  invalid: { label: 'Error', className: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40', icon: CircleAlert },
 };
 
 export function ImportPreviewDialog({ open, fileName, rows, importing, onCancel, onConfirm }: ImportPreviewDialogProps) {
@@ -60,20 +60,20 @@ export function ImportPreviewDialog({ open, fileName, rows, importing, onCancel,
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2 shrink-0">
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1.5">
+          <Badge variant="outline" className="bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40 gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5" />
             {okCount} para importar
           </Badge>
           {duplicateCount > 0 && (
-            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 gap-1.5">
+            <Badge variant="outline" className="bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40 gap-1.5">
               <CopyX className="h-3.5 w-3.5" />
               {duplicateCount} duplicado{duplicateCount !== 1 ? 's' : ''} (se omiten)
             </Badge>
           )}
           {invalidCount > 0 && (
-            <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 gap-1.5">
+            <Badge variant="outline" className="bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40 gap-1.5">
               <CircleAlert className="h-3.5 w-3.5" />
-              {invalidCount} con error{invalidCount !== 1 ? 'es' : ''} (se omiten)
+              {invalidCount} error{invalidCount !== 1 ? 'es' : ''} (se omiten)
             </Badge>
           )}
         </div>

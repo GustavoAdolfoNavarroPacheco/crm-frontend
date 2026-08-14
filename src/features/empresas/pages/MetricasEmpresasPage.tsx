@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/contexts/DataContext';
+import { getCiudadById, formatLocationName } from '@/data/colombiaDivipola';
 import { Building2, Globe, Laptop, Landmark, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
@@ -17,7 +18,7 @@ import {
   Legend
 } from 'recharts';
 
-const COLORS = ['#5C6B82', '#4A7C6F', '#5C7A9E', '#8B7284', '#6E7F8C', '#7A8499', '#5E6E7A'];
+const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
@@ -46,7 +47,8 @@ export default function MetricasEmpresasPage() {
     // Por ciudad
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
-        const ciudad = ciudades.find(c => c.id === e.ciudad)?.nombre || 'Sin ciudad';
+        const resolved = getCiudadById(e.ciudad);
+        const ciudad = resolved ? resolved.nombre : (ciudades.find(c => c.id === e.ciudad)?.nombre || (e.ciudad ? formatLocationName(e.ciudad, e.departamento) : 'Sin ciudad'));
         acc[ciudad] = (acc[ciudad] || 0) + 1;
         return acc;
       }, {} as Record<string, number>)
@@ -87,8 +89,8 @@ export default function MetricasEmpresasPage() {
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card p-6 rounded-2xl border shadow-sm">
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 bg-indigo-500/10 rounded-lg">
-                <Building2 className="h-6 w-6 text-indigo-600" />
+            <div className="p-2 bg-primary/10 rounded-lg">
+                <Building2 className="h-6 w-6 text-primary" />
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
                 Análisis de Empresas
@@ -136,26 +138,26 @@ export default function MetricasEmpresasPage() {
             value={metricas.total} 
             icon={<Landmark className="h-5 w-5" />} 
             description="Entidades registradas"
-            color="text-indigo-600" 
+            color="text-primary" 
         />
         <MetricCard 
             title="Facturación Promedio" 
             value={new Intl.NumberFormat('es-CO', { 
                 style: 'currency', 
                 currency: 'COP', 
-                maximumFractionDigits: 0,
+                maximumFractionDigits: 0, 
                 notation: 'compact' 
             }).format(metricas.promedioFacturacion)} 
             icon={<TrendingUp className="h-5 w-5" />} 
             description="Ingreso anual estimado"
-            color="text-emerald-600" 
+            color="text-blue-500" 
         />
         <MetricCard 
             title="Nivel Tecnología" 
             value={`${metricas.promedioTec.toFixed(1)}%`} 
             icon={<Laptop className="h-5 w-5" />} 
             description="Adopción digital promedio"
-            color="text-amber-600" 
+            color="text-blue-400" 
         />
         <MetricCard 
             title="Empresas con Proyectos" 
@@ -163,7 +165,7 @@ export default function MetricasEmpresasPage() {
             icon={<Building2 className="h-5 w-5" />} 
             description={`${metricas.empresasActivdadPct}% del total`}
             trend="Activas"
-            color="text-blue-600" 
+            color="text-blue-500" 
         />
       </div>
 
@@ -171,7 +173,7 @@ export default function MetricasEmpresasPage() {
         <Card className="shadow-md border-muted/30 bg-card/50 backdrop-blur-sm">
           <CardHeader className="border-b bg-muted/5">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <Globe className="h-5 w-5 text-indigo-500" />
+                <Globe className="h-5 w-5 text-primary" />
                 Distribución por Ciudad
             </CardTitle>
             <CardDescription>Presencia geográfica de las empresas</CardDescription>
@@ -186,11 +188,11 @@ export default function MetricasEmpresasPage() {
                             type="category" 
                             axisLine={false} 
                             tickLine={false} 
-                            tick={{ fill: '#64748b', fontSize: 12, fontWeight: 600 }}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12, fontWeight: 600 }}
                         />
-                        <RechartsTooltip 
+                        <RechartsTooltip
                              cursor={{ fill: 'transparent' }}
-                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
                         />
                         <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={30}>
                             {metricas.porCiudad.map((_, index) => (
@@ -206,7 +208,7 @@ export default function MetricasEmpresasPage() {
         <Card className="shadow-md border-muted/30 bg-card/50 backdrop-blur-sm flex flex-col">
           <CardHeader className="border-b bg-muted/5">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <PieChartIcon className="h-5 w-5 text-emerald-500" />
+                <PieChartIcon className="h-5 w-5 text-primary" />
                 Sectores Económicos
             </CardTitle>
             <CardDescription>Segmentación por tipo de industria</CardDescription>
@@ -226,8 +228,8 @@ export default function MetricasEmpresasPage() {
                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                         </Pie>
-                        <RechartsTooltip 
-                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                        <RechartsTooltip
+                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                         />
                         <Legend verticalAlign="bottom" height={36}/>
                     </PieChart>

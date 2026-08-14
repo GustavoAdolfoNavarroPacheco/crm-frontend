@@ -19,7 +19,7 @@ export function ProbabilitySelect({ value, onChange, disabled, isFacturado }: Pr
     if (isFacturado) {
         return (
             <div className="flex items-center justify-center w-full h-full pointer-events-none" title="Facturado automáticamente al 100%">
-                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-600 shadow-sm" />
+                 <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-sm" />
             </div>
         );
     }
@@ -35,15 +35,15 @@ export function ProbabilitySelect({ value, onChange, disabled, isFacturado }: Pr
         >
             <SelectTrigger
                 className={cn(
-                    "h-4 w-4 border-none bg-transparent hover:bg-black/10 p-0 shadow-none focus:ring-0 focus:ring-offset-0 rounded-full flex items-center justify-center",
+                    "h-4 w-4 border-none bg-transparent hover:bg-muted p-0 shadow-none focus:ring-0 focus:ring-offset-0 rounded-full flex items-center justify-center",
                     "transition-all"
                 )}
             >
                 <div className={cn(
                     "w-2 h-2 rounded-full shrink-0 shadow-sm",
-                    currentProbValue === -1 
-                        ? "bg-white border border-slate-300" 
-                        : (PROBABILITIES.find(p => p.value === currentProbValue)?.color || "bg-slate-300")
+                    currentProbValue === -1
+                        ? "bg-muted border border-border"
+                        : (PROBABILITIES.find(p => p.value === currentProbValue)?.color || "bg-muted-foreground/40")
                 )} />
             </SelectTrigger>
             <SelectContent className="min-w-[140px] p-0 overflow-hidden shadow-xl border-border/60">
@@ -56,7 +56,7 @@ export function ProbabilitySelect({ value, onChange, disabled, isFacturado }: Pr
                     )}
                 >
                     <div className="flex items-center gap-2 w-full">
-                       <div className="w-2.5 h-2.5 rounded-full bg-white border border-slate-300" />
+                       <div className="w-2.5 h-2.5 rounded-full bg-muted border border-border" />
                        Sin color / Reset
                     </div>
                 </SelectItem>

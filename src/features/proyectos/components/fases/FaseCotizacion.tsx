@@ -703,7 +703,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               {ROLES_COTIZACION.map(rol => (
                 <TableHead
                   key={rol.id}
-                  className="bg-purple-950 text-white text-center w-14 px-1 text-xs border-r border-purple-900/50"
+                  className="bg-primary text-primary-foreground text-center w-14 px-1 text-xs border-r border-primary/30"
                   title={rol.fullLabel}
                 >
                   {rol.label}
@@ -712,7 +712,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               <TableHead className="w-24 text-center align-middle border-l font-bold">Fase</TableHead>
               <TableHead className="w-32 text-right align-middle border-l font-bold">Costo COP</TableHead>
               {environment === 'international' && (
-                <TableHead className="w-32 text-right align-middle border-l font-bold bg-blue-50/50">Costo USD</TableHead>
+                <TableHead className="w-32 text-right align-middle border-l font-bold bg-primary/5">Costo USD</TableHead>
               )}
               <TableHead className="w-24 text-center align-middle border-l font-bold">Acciones</TableHead>
             </TableRow>
@@ -780,7 +780,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                   </TableCell>
 
                   {environment === 'international' && (
-                    <TableCell className="p-2 text-right font-semibold bg-blue-50/30 text-blue-700">
+                    <TableCell className="p-2 text-right font-semibold bg-primary/5 text-primary">
                       {stats.costo > 0 ? formatUSD(stats.costo / trm) : '-'}
                     </TableCell>
                   )}
@@ -822,11 +822,11 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                     );
                   })}
                   <TableCell className="p-3 text-right">Costo Interno:</TableCell>
-                  <TableCell className="p-3 text-right text-rose-600 bg-rose-500/10 text-sm">
+                  <TableCell className="p-3 text-right text-primary font-bold bg-primary/10 text-sm">
                     {formatCurrency(totales.totalCosto)}
                   </TableCell>
                   {environment === 'international' && (
-                    <TableCell className="p-3 text-right text-rose-700 bg-rose-500/5 text-sm border-l">
+                    <TableCell className="p-3 text-right text-primary font-bold bg-primary/5 text-sm border-l">
                       {formatUSD(totales.totalCosto / trm)}
                     </TableCell>
                   )}
@@ -912,7 +912,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                             "w-full h-8 flex items-center justify-center",
                             canEditRolesAndPhases ? "" : "pointer-events-none"
                           )}>
-                            {isAssigned && <div className="w-full h-full bg-blue-500 rounded-sm scale-90 transition-transform" />}
+                            {isAssigned && <div className="w-full h-full bg-primary rounded-sm scale-90 transition-transform" />}
                           </div>
                         </TableCell>
                       );

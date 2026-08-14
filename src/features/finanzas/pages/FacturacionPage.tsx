@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -245,7 +245,7 @@ export default function FacturacionPage() {
         <div className="space-y-1">
           <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Año</label>
           <Select value={selectedYear} onValueChange={setSelectedYear}>
-            <SelectTrigger className="w-[80px] md:w-[100px] h-8 bg-background text-xs">
+            <SelectTrigger className="w-[85px] md:w-[100px] h-8 bg-background text-xs md:text-xs">
               <SelectValue placeholder="Año" />
             </SelectTrigger>
             <SelectContent>
@@ -259,7 +259,7 @@ export default function FacturacionPage() {
         <div className="space-y-1">
           <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Mes</label>
           <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-            <SelectTrigger className="w-[90px] md:w-[120px] h-8 bg-background text-xs">
+            <SelectTrigger className="w-[100px] md:w-[120px] h-8 bg-background text-xs md:text-xs">
               <SelectValue placeholder="Mes" />
             </SelectTrigger>
             <SelectContent>
@@ -278,7 +278,9 @@ export default function FacturacionPage() {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-[120px] md:w-[140px] h-8 bg-background pr-7 text-xs"
+              className={`w-[130px] md:w-[145px] h-8 bg-background text-xs md:text-xs px-2.5 py-1 ${
+                selectedDate ? 'pr-7' : 'pr-2'
+              }`}
             />
             {selectedDate && (
               <button

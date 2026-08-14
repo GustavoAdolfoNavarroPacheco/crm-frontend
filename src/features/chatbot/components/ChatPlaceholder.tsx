@@ -31,7 +31,7 @@ export function ChatPlaceholder({ chatbot }: ChatPlaceholderProps) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-muted/5">
       <div className="max-w-md flex flex-col items-center gap-4">
-        <div className="h-16 w-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2">
+        <div className="h-16 w-16 rounded-full bg-primary/15 flex items-center justify-center text-primary mb-2">
           <MessageSquare className="h-8 w-8" />
         </div>
         
@@ -42,14 +42,14 @@ export function ChatPlaceholder({ chatbot }: ChatPlaceholderProps) {
         
         <div className="grid grid-cols-2 gap-4 w-full mt-4 text-left">
           <div className="p-3 border border-border bg-card rounded-lg flex gap-3">
-            <Sparkles className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            <Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
               <h4 className="font-semibold text-xs text-foreground">Toggle IA</h4>
               <p className="text-[11px] text-muted-foreground mt-0.5 font-normal">Activa o desactiva la respuesta automática de la IA por cliente para atención directa humana.</p>
             </div>
           </div>
           <div className="p-3 border border-border bg-card rounded-lg flex gap-3">
-            <UserCheck className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+            <UserCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
               <h4 className="font-semibold text-xs text-foreground">Inyección de Memoria</h4>
               <p className="text-[11px] text-muted-foreground mt-0.5 font-normal">Tus respuestas manuales se inyectan en LangGraph para que la IA conserve el contexto al reactivarse.</p>
@@ -73,14 +73,14 @@ export function ChatPlaceholder({ chatbot }: ChatPlaceholderProps) {
                 placeholder="http://localhost:8000"
                 className="h-8 text-xs bg-background"
               />
-              <Button size="sm" className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs" onClick={handleSaveApiUrl}>
+              <Button size="sm" className="h-8 px-3 text-xs" onClick={handleSaveApiUrl}>
                 Guardar
               </Button>
             </div>
             <Button 
               size="sm" 
               variant="link" 
-              className="p-0 h-auto mt-2 text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
+              className="p-0 h-auto mt-2 text-xs text-primary hover:underline"
               onClick={() => fetchChats(true)}
             >
               Probar conexión nuevamente

@@ -6,11 +6,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { OAuthProvider, signInWithPopup } from "firebase/auth";
-import { auth } from "@/firebase";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const LoginPage: React.FC = () => {
-    const { login, loginWithEmail, currentUser, isAuthorized, loading } = useAuth();
+    const { login, loginWithMicrosoft, loginWithEmail, currentUser, isAuthorized, loading } = useAuth();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -42,7 +41,11 @@ const LoginPage: React.FC = () => {
             await login();
         } catch (err: any) {
             console.error(err);
-            setError("Error al iniciar sesión con Google.");
+            if (err?.code === 'auth/popup-closed-by-user') {
+                // Operación cancelada por el usuario al cerrar la ventana emergente
+            } else {
+                setError("Error al iniciar sesión con Google.");
+            }
             setIsLoggingIn(false);
         }
     };
@@ -51,11 +54,16 @@ const LoginPage: React.FC = () => {
         setError(null);
         setIsLoggingIn(true);
         try {
-            const provider = new OAuthProvider('microsoft.com');
-            await signInWithPopup(auth, provider);
+            await loginWithMicrosoft();
         } catch (err: any) {
             console.error(err);
-            setError("Error al iniciar sesión con Microsoft.");
+            if (err?.code === 'auth/popup-closed-by-user') {
+                // Operación cancelada por el usuario al cerrar la ventana emergente
+            } else if (err?.code === 'auth/account-exists-with-different-credential') {
+                setError("Ya existe una cuenta con este correo asociada a otro método de acceso.");
+            } else {
+                setError("Error al iniciar sesión con Microsoft. Verifica que el proveedor esté configurado.");
+            }
             setIsLoggingIn(false);
         }
     };
@@ -91,7 +99,14 @@ const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
+        <div className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
+            {/* ========================================== */}
+            {/* BOTÓN THEME TOGGLE (ESQUINA SUPERIOR DERECHA) */}
+            {/* ========================================== */}
+            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
+                <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm" />
+            </div>
+
             <div className="w-full max-w-md space-y-6">
                 {/* LOGO E IDENTIFICACIÓN DE MARCA */}
                 <div className="text-center">

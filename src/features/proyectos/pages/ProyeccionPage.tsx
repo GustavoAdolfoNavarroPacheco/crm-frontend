@@ -1,4 +1,4 @@
-﻿import React, { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -97,13 +97,13 @@ export default function ProyeccionPage() {
                         <div className={cn(
                             "flex flex-col h-full w-full p-2 min-h-[48px] justify-between group transition-colors",
                             row.isTotal ? "" : (probStyle?.color || "bg-transparent"),
-                            isMatch ? "bg-emerald-600/20" : ""
+                            isMatch ? "bg-primary/20" : ""
                         )}>
                             <span className={cn(
                                 "text-[10px] leading-tight",
                                 row.isTotal ? "font-bold text-[11px]" : "font-semibold tracking-tight",
-                                row.isTotal && isOverride ? "text-blue-600 underline decoration-dotted underline-offset-4" : row.isTotal ? "text-foreground" : "",
-                                isMatch ? "text-emerald-900 font-black" : (probStyle?.textColor || "")
+                                row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : row.isTotal ? "text-foreground" : "",
+                                isMatch ? "text-primary font-black" : (probStyle?.textColor || "")
                             )}>
                                 {formatted}
                             </span>
@@ -177,7 +177,7 @@ export default function ProyeccionPage() {
                         key: `${mes}_total`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-white/80 transition-colors"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -195,13 +195,13 @@ export default function ProyeccionPage() {
                             return (
                                 <span className={cn(
                                     "font-bold",
-                                    row.isTotal && isOverride ? "text-blue-600 underline decoration-dotted underline-offset-4" : "text-slate-700"
+                                    row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : "text-foreground"
                                 )}>
                                     $ {Number(val)?.toLocaleString('es-CO') || 0}
                                 </span>
                             );
                         },
-                        className: 'font-bold text-slate-700 bg-slate-50 cursor-pointer',
+                        className: 'font-bold text-foreground bg-muted cursor-pointer',
                     }];
                 }
 
@@ -210,7 +210,7 @@ export default function ProyeccionPage() {
                         key: `${mes}_cantidad`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-white/80 transition-colors font-bold"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors font-bold"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -231,13 +231,13 @@ export default function ProyeccionPage() {
                         width: '70px',
                         editable: true,
                         type: 'number' as const,
-                        className: 'bg-emerald-50 text-emerald-700 font-medium text-center'
+                        className: 'bg-primary/10 text-primary font-medium text-center'
                     },
                     {
                         key: `${mes}_total`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-white/80 transition-colors font-bold text-center"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors font-bold text-center"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -262,7 +262,7 @@ export default function ProyeccionPage() {
                                 )}>
                                     <span className={cn(
                                         "font-bold text-[10px] leading-tight",
-                                        row.isTotal && isOverride ? "text-blue-600 underline decoration-dotted underline-offset-4" : "text-slate-900",
+                                        row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : "text-foreground",
                                         !row.isTotal && (probStyle?.textColor || "")
                                     )}>
                                         $ {Number(val)?.toLocaleString('es-CO') || 0}
@@ -279,7 +279,7 @@ export default function ProyeccionPage() {
                                 </div>
                             );
                         },
-                        className: 'font-bold text-slate-800 border-r-2 border-primary/20'
+                        className: 'font-bold text-foreground border-r-2 border-primary/20'
                     },
                 ];
             });

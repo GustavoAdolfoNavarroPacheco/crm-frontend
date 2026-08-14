@@ -10,7 +10,7 @@ interface SeguimientoStepperProps {
   highlightIndex?: number;
 }
 
-const NODE_COLORS = ['#94a3b8', '#3b82f6', '#0ea5e9', '#f59e0b', '#8b5cf6', '#10b981'];
+const NODE_COLORS = ['#8a8a8a', '#1f72b5', '#2893e8', '#2ca1ff', '#56b4ff', '#72c0ff'];
 
 const NODES = [
   { idx: -1, label: 'Sin Contacto' },
@@ -95,7 +95,7 @@ export function SeguimientoStepper({ currentIndex, onSelect, highlightIndex }: S
             {nextNode && (
               <div
                 className="h-0.5 flex-1 min-w-[6px] mx-0.5 mt-[14px] rounded-full transition-colors duration-500"
-                style={{ backgroundColor: currentIndex >= nextNode.idx ? NODE_COLORS[nextNode.idx + 1] : '#e2e8f0' }}
+                style={{ backgroundColor: currentIndex >= nextNode.idx ? NODE_COLORS[nextNode.idx + 1] : 'hsl(var(--border))' }}
               />
             )}
           </div>

@@ -4,6 +4,7 @@ import {
     onAuthStateChanged,
     signInWithPopup,
     GoogleAuthProvider,
+    OAuthProvider,
     signOut,
     signInWithEmailAndPassword
 } from "firebase/auth";
@@ -27,6 +28,7 @@ interface AuthContextType {
     isGabriela: boolean;
     loading: boolean;
     login: () => Promise<void>;
+    loginWithMicrosoft: () => Promise<void>;
     loginWithEmail: (email: string, pass: string) => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -97,6 +99,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    const loginWithMicrosoft = async () => {
+        const provider = new OAuthProvider('microsoft.com');
+        provider.setCustomParameters({
+            prompt: 'select_account',
+        });
+        try {
+            await signInWithPopup(auth, provider);
+        } catch (error) {
+            console.error("Microsoft login error:", error);
+            throw error;
+        }
+    };
+
     const loginWithEmail = async (email: string, pass: string) => {
         try {
             await signInWithEmailAndPassword(auth, email, pass);
@@ -132,6 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isGabriela,
             loading, 
             login, 
+            loginWithMicrosoft,
             loginWithEmail, 
             logout 
         }}>

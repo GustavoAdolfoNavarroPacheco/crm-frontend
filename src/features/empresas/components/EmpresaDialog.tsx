@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { LocationSelector } from '@/components/shared/LocationSelector';
 import { useData } from '@/contexts/DataContext';
 import { Empresa } from '@/types';
 import { Loader2, AlertTriangle, X } from 'lucide-react';
@@ -32,13 +33,14 @@ interface EmpresaDialogProps {
 }
 
 export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
-  const { empresas, sectores, ciudades, environment, addEmpresa, updateEmpresa, uploadFile } = useData();
+  const { empresas, sectores, environment, addEmpresa, updateEmpresa, uploadFile } = useData();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     nombre: '',
     razonSocial: '',
     nit: '',
     sector: '',
+    departamento: '',
     ciudad: '',
     facturacionAnual: 0,
     porcentajeTecnologia: 0,
@@ -66,6 +68,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         razonSocial: empresa.razonSocial || empresa.nombre,
         nit: empresa.nit || '',
         sector: empresa.sector,
+        departamento: empresa.departamento || '',
         ciudad: empresa.ciudad,
         facturacionAnual: empresa.facturacionAnual || 0,
         porcentajeTecnologia: empresa.porcentajeTecnologia || 0,
@@ -78,6 +81,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         razonSocial: '',
         nit: '',
         sector: '',
+        departamento: '',
         ciudad: '',
         facturacionAnual: 0,
         porcentajeTecnologia: 0,
@@ -119,7 +123,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
           <DialogTitle>
             {empresa ? 'Editar Empresa' : 'Nueva Empresa'}
@@ -146,12 +150,12 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                 required
               />
               {nombreExistente && (
-                <p className="text-xs text-amber-600 flex items-center gap-1 flex-wrap">
+                <p className="text-xs text-blue-400 flex items-center gap-1 flex-wrap">
                   <AlertTriangle className="h-3 w-3 shrink-0" />
                   Ya existe una empresa con un nombre igual o muy similar.
                   <button
                     type="button"
-                    className="underline font-medium hover:text-amber-700"
+                    className="underline font-medium hover:text-blue-300"
                     onClick={() => { onClose(); navigate(`/empresas/${nombreExistente.id}/clientes`); }}
                   >
                     Ver empresa existente
@@ -170,23 +174,23 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
               />
             </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="nit">NIT</Label>
-              <Input
-                id="nit"
-                value={formData.nit}
-                onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
-                className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
-              />
-              {nitDuplicado && (
-                <p className="text-xs text-destructive flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" />
-                  Ya existe una empresa registrada con este NIT.
-                </p>
-              )}
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="nit">NIT</Label>
+                <Input
+                  id="nit"
+                  value={formData.nit}
+                  onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
+                  className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
+                />
+                {nitDuplicado && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    Ya existe una empresa con este NIT.
+                  </p>
+                )}
+              </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="sector">Sector</Label>
                 <Select
@@ -205,25 +209,21 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="ciudad">Ciudad</Label>
-                <Select
-                  value={formData.ciudad}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, ciudad: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar ciudad" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ciudades.map(ciudad => (
-                      <SelectItem key={ciudad.id} value={ciudad.id}>
-                        {ciudad.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
+
+            {/* Selector de Departamento y Ciudad (Cascada + Typeahead) */}
+            <LocationSelector
+              departamentoValue={formData.departamento}
+              ciudadValue={formData.ciudad}
+              onLocationChange={({ ciudadId, departamentoId }) => {
+                setFormData(prev => ({
+                  ...prev,
+                  ciudad: ciudadId,
+                  departamento: departamentoId,
+                }));
+              }}
+              environment={environment}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">

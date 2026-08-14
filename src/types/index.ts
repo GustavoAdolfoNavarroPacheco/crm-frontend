@@ -7,6 +7,7 @@ export interface Empresa {
   razonSocial: string;
   nit: string;
   sector: string;
+  departamento?: string;
   ciudad: string;
   facturacionAnual?: number;
   // Nombre de campo histórico: en la UI se muestra como "Utilidad Neta" (antes "% Tecnología"). Se conserva
@@ -55,9 +56,18 @@ export interface Sector {
   nombre: string;
 }
 
+export interface Departamento {
+  id: string;
+  nombre: string;
+  codigoDane?: string;
+}
+
 export interface Ciudad {
   id: string;
   nombre: string;
+  departamentoId?: string;
+  departamentoNombre?: string;
+  codigoDane?: string;
 }
 
 export type EtapaProyecto = 'START' | 'DEVELOP';

@@ -18,7 +18,7 @@ import {
   Cell
 } from 'recharts';
 
-const COLORS = ['#5C6B82', '#4A7C6F', '#5C7A9E', '#8B7284', '#6E7F8C', '#7A8499', '#5E6E7A'];
+const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
 
 export default function MetricasCarteraPage() {
   const { facturas, proyectos, metas, empresas } = useData();
@@ -178,18 +178,15 @@ export default function MetricasCarteraPage() {
           const porcentaje = Math.min(110, (current.facturado / current.meta) * 100);
 
           return (
-            <Card className={cn(
-                "md:col-span-2 border shadow-md relative overflow-hidden",
-                porcentaje >= 100 ? "bg-emerald-50/30 border-emerald-200" : "bg-blue-50/30 border-blue-200"
-            )}>
+            <Card className="md:col-span-2 border shadow-md relative overflow-hidden bg-card border-border">
               <CardHeader className="pb-2 flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle className={cn("text-xs font-bold uppercase tracking-widest", porcentaje >= 100 ? "text-emerald-700" : "text-blue-700")}>
+                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-primary">
                         Cumplimiento del Mes
                     </CardTitle>
                     <CardDescription>Progreso sobre la meta de facturación</CardDescription>
                 </div>
-                <TrendingUp className={porcentaje >= 100 ? "text-emerald-600" : "text-blue-600"} />
+                <TrendingUp className="text-primary" />
               </CardHeader>
               <CardContent>
                 <div className="flex items-end justify-between mb-3">
@@ -198,12 +195,12 @@ export default function MetricasCarteraPage() {
                     <span className="text-sm text-muted-foreground ml-2 font-medium">de ${(current.meta || 0).toLocaleString('es-CO')}</span>
                   </div>
                   <div className="flex flex-col items-end">
-                    <span className={cn("text-2xl font-black", porcentaje >= 100 ? "text-emerald-600" : "text-blue-600")}>
+                    <span className="text-2xl font-black text-primary">
                         {porcentaje.toFixed(1)}%
                     </span>
                   </div>
                 </div>
-                <Progress value={Math.min(100, porcentaje)} className={cn("h-3", porcentaje >= 100 ? "[&>div]:bg-emerald-500" : "[&>div]:bg-blue-500")} />
+                <Progress value={Math.min(100, porcentaje)} className="h-3 [&>div]:bg-primary" />
               </CardContent>
             </Card>
           );
@@ -225,31 +222,31 @@ export default function MetricasCarteraPage() {
                     <AreaChart data={metricas.chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                         <defs>
                             <linearGradient id="colorFact" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#2ca1ff" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#2ca1ff" stopOpacity={0}/>
                             </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                        <XAxis 
-                            dataKey="label" 
-                            axisLine={false} 
-                            tickLine={false} 
-                            tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }} 
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                        <XAxis
+                            dataKey="label"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12, fontWeight: 500 }}
                         />
-                        <YAxis 
-                            axisLine={false} 
-                            tickLine={false} 
-                            tick={{ fill: '#64748b', fontSize: 11 }}
+                        <YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                             tickFormatter={(value) => `$${(value / 1000000).toFixed(0)}M`}
                         />
-                        <RechartsTooltip 
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                        <RechartsTooltip
+                            contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
                             formatter={(value: number) => [`$${value.toLocaleString('es-CO')}`, '']}
                         />
                         <Area 
                             type="monotone" 
                             dataKey="facturado" 
-                            stroke="#3b82f6" 
+                            stroke="#2ca1ff" 
                             strokeWidth={3}
                             fillOpacity={1} 
                             fill="url(#colorFact)" 
@@ -258,7 +255,7 @@ export default function MetricasCarteraPage() {
                         <Area 
                             type="monotone" 
                             dataKey="meta" 
-                            stroke="#94a3b8" 
+                            stroke="#72c0ff" 
                             strokeWidth={2}
                             strokeDasharray="5 5"
                             fill="transparent" 
@@ -280,9 +277,9 @@ export default function MetricasCarteraPage() {
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={metricas.porAnio}>
                         <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                        <RechartsTooltip 
-                             cursor={{ fill: '#f8fafc' }}
-                             contentStyle={{ borderRadius: '12px', border: 'none' }}
+                        <RechartsTooltip
+                             cursor={{ fill: 'hsl(var(--muted))' }}
+                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none' }}
                              formatter={(value: number) => `$${value.toLocaleString('es-CO')}`}
                         />
                         <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={40}>

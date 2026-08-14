@@ -22,6 +22,7 @@ import {
 } from '@/types/seguimiento';
 import { SeguimientoStepper } from '@/features/seguimiento/components/SeguimientoStepper';
 import { toast } from 'sonner';
+import { formatLocationName } from '@/data/colombiaDivipola';
 
 const toDateInputValue = (value?: Date) => {
   if (!value) return '';
@@ -103,7 +104,9 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadNombre = ciudades.find(c => c.id === empresa.ciudad)?.nombre || '-';
+  const ciudadNombre = formatLocationName(empresa.ciudad, empresa.departamento) !== '—'
+    ? formatLocationName(empresa.ciudad, empresa.departamento)
+    : (ciudades.find(c => c.id === empresa.ciudad)?.nombre || empresa.ciudad || '-');
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];
@@ -303,7 +306,7 @@ export default function InfoEmpresaPage() {
             </Badge>
             <Badge className="text-[10px] font-bold uppercase transition-colors duration-300">{etapa}</Badge>
             {!!empresa.montoCotizado && empresa.montoCotizado > 0 && (
-              <Badge variant="outline" className="text-[10px] font-bold gap-1 border-emerald-300 text-emerald-700 dark:text-emerald-400">
+              <Badge variant="outline" className="text-[10px] font-bold gap-1 border-blue-400/40 text-blue-500">
                 <DollarSign className="h-3 w-3" />
                 Valor potencial: {formatCurrency(empresa.montoCotizado)}
               </Badge>
@@ -657,7 +660,7 @@ export default function InfoEmpresaPage() {
 
       {savedPulse && (
         <div className="fixed bottom-6 right-6 z-50 pointer-events-none">
-          <div className="flex items-center gap-2 rounded-full bg-emerald-600 text-white text-sm font-medium px-4 py-2 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <div className="flex items-center gap-2 rounded-full bg-primary text-primary-foreground text-sm font-medium px-4 py-2 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-300">
             <Check className="h-4 w-4" />
             Guardado
           </div>

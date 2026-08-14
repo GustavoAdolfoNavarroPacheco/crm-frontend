@@ -66,7 +66,7 @@ export default function ClientesGlobalPage() {
             render: (value) => (
                 <Button
                     variant="link"
-                    className="p-0 h-auto font-normal text-blue-600 hover:underline"
+                    className="p-0 h-auto font-normal text-primary hover:underline"
                     onClick={(e) => {
                         e.stopPropagation();
                         navigate(`/empresas/${value}/clientes`);

@@ -57,7 +57,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
       {/* Chat Header */}
       <div className="p-4 border-b border-border bg-card flex flex-row items-center justify-between shrink-0 shadow-sm z-10">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-xs shadow-sm">
+          <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center text-primary font-bold text-xs shadow-sm">
             {getInitials(selectedChat.clientName, selectedChat.sessionId.slice(-2))}
           </div>
           <div>
@@ -68,7 +68,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
               <p className="text-xs text-[11px] text-muted-foreground">+{selectedChat.sessionId}</p>
             )}
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`inline-block h-2 w-2 rounded-full ${selectedChat.ai_enabled ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
+              <span className={`inline-block h-2 w-2 rounded-full ${selectedChat.ai_enabled ? 'bg-primary animate-pulse' : 'bg-muted-foreground'}`} />
               <span className="text-[11px] text-muted-foreground">
                 {selectedChat.ai_enabled ? 'Respuesta Automática (IA)' : 'Control Manual (IA Desactivada)'}
               </span>
@@ -90,7 +90,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
             title={selectedChat.ai_enabled ? "Desactivar respuesta automática de la IA" : "Activar respuesta automática de la IA"}
           >
             {selectedChat.ai_enabled ? (
-              <ToggleRight className="h-7 w-7 text-emerald-600" />
+              <ToggleRight className="h-7 w-7 text-primary" />
             ) : (
               <ToggleLeft className="h-7 w-7 text-muted-foreground" />
             )}
@@ -102,7 +102,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
       <div 
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto p-4 bg-[#efeae2] dark:bg-[#0b141a] relative"
+        className="flex-1 overflow-y-auto p-4 bg-muted/20 dark:bg-background relative"
         style={{
           backgroundImage: 'radial-gradient(circle, rgba(0,0,0,0.03) 1px, transparent 1px)',
           backgroundSize: '16px 16px',
@@ -110,7 +110,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
       >
         <div className="flex flex-col gap-3 min-h-full justify-end">
           {/* Security/Notice Message */}
-          <div className="self-center bg-yellow-50 dark:bg-yellow-950/20 text-yellow-800 dark:text-yellow-400 text-[10px] text-center max-w-sm px-3 py-1.5 rounded-lg shadow-sm border border-yellow-200 dark:border-yellow-900/30 flex flex-col gap-1 mb-2">
+          <div className="self-center bg-blue-500/10 text-primary text-[10px] text-center max-w-sm px-3 py-1.5 rounded-lg shadow-sm border border-blue-400/30 flex flex-col gap-1 mb-2">
             <span className="font-semibold flex items-center justify-center gap-1">
               <Sparkles className="h-3 w-3" /> CONTEXTO DE CONVERSACIÓN
             </span>
@@ -119,7 +119,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
 
           {isLoadingMessages && messages.length === 0 ? (
             <div className="text-center p-8 text-muted-foreground text-xs flex items-center justify-center gap-2">
-              <RefreshCw className="h-4 w-4 animate-spin text-emerald-600" />
+              <RefreshCw className="h-4 w-4 animate-spin text-primary" />
               Cargando historial...
             </div>
           ) : messages.length === 0 ? (
@@ -145,24 +145,24 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
                   <div
                     className={`px-3 py-2 rounded-xl text-sm shadow-sm relative ${
                       isClient
-                        ? 'bg-white dark:bg-zinc-800 text-foreground rounded-tl-none border border-zinc-200/50 dark:border-zinc-700/50'
+                        ? 'bg-card text-foreground rounded-tl-none border border-border'
                         : isBot
-                        ? 'bg-[#d9fdd3] dark:bg-[#005c4b] text-foreground rounded-tr-none border border-[#e1fbc4]/30 dark:border-[#027558]/30'
-                        : 'bg-blue-100 dark:bg-blue-950/80 text-foreground rounded-tr-none border border-blue-200 dark:border-blue-900/20'
+                        ? 'bg-accent text-accent-foreground rounded-tr-none border border-border'
+                        : 'bg-primary/20 text-foreground rounded-tr-none border border-primary/30'
                     }`}
                   >
                     {/* Sender Label */}
                     <div className="text-[9px] font-bold opacity-65 mb-0.5 uppercase tracking-wide flex items-center gap-1 justify-between">
                       {isClient && (
-                        <span className="text-slate-600 dark:text-slate-400">Cliente</span>
+                        <span className="text-muted-foreground">Cliente</span>
                       )}
                       {isBot && (
-                        <span className="text-emerald-700 dark:text-emerald-300 flex items-center gap-0.5">
+                        <span className="text-primary flex items-center gap-0.5">
                           <Bot className="h-2 w-2" /> Bot (IA)
                         </span>
                       )}
                       {isHuman && (
-                        <span className="text-blue-700 dark:text-blue-300 flex items-center gap-0.5">
+                        <span className="text-primary flex items-center gap-0.5">
                           <User className="h-2 w-2" /> Soporte Humano
                         </span>
                       )}
@@ -177,7 +177,7 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
                     <div className="text-[9px] text-muted-foreground text-right mt-1 opacity-75 flex items-center justify-end gap-1">
                       <span>{formatTime(msg.timestamp)}</span>
                       {!isClient && (
-                        <CheckCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <CheckCheck className="h-3 w-3 text-primary shrink-0" />
                       )}
                     </div>
                   </div>
@@ -191,15 +191,15 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
 
       {/* Warning advisory when AI is active */}
       {selectedChat.ai_enabled && (
-        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 text-xs flex items-center gap-2 border-t border-amber-100 dark:border-amber-900/20">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="px-4 py-2 bg-blue-500/10 text-primary text-xs flex items-center gap-2 border-t border-blue-400/20">
+          <AlertCircle className="h-4 w-4 shrink-0 text-primary" />
           <span className="flex-1">
             <strong>La IA está respondiendo automáticamente:</strong> Se recomienda pausar la IA (botón en cabecera) antes de enviar un mensaje para evitar respuestas simultáneas o confusas del bot.
           </span>
           <Button 
             size="sm" 
             variant="outline" 
-            className="h-6 px-2 text-[10px] border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 shrink-0"
+            className="h-6 px-2 text-[10px] border-border text-foreground hover:bg-accent shrink-0"
             onClick={() => handleToggleAi(selectedChat)}
             disabled={isTogglingAi}
           >
@@ -219,13 +219,13 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
           onChange={(e) => setMessageInput(e.target.value)}
           onKeyDown={handleKeyPress}
           disabled={isSendingMessage || selectedChat.ai_enabled}
-          className="flex-1 bg-muted/40 border-border focus-visible:ring-emerald-600"
+          className="flex-1 bg-muted/40 border-border focus-visible:ring-ring"
         />
         <Button
           type="submit"
           size="icon"
           disabled={!messageInput.trim() || isSendingMessage || selectedChat.ai_enabled}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 h-9 w-9 rounded-full"
+          className="shrink-0 h-9 w-9 rounded-full"
           title="Enviar mensaje manual"
         >
           {isSendingMessage ? (

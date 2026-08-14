@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Plus, Trash2, Loader2, Target, ShieldCheck, Pencil } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
@@ -267,7 +267,7 @@ export default function ConfiguracionPage() {
                         <div key={user.id} className="flex flex-col p-3 border rounded-lg bg-background hover:bg-muted/10 transition-colors group gap-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                              <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                              <div className="h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(44,161,255,0.5)]" />
                               <span className="text-sm font-medium">{user.email || user.id}</span>
                             </div>
                             <div className="flex items-center gap-1">
@@ -294,9 +294,9 @@ export default function ConfiguracionPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-3 mt-1 text-xs text-muted-foreground">
-                            {user.modifyLocal && <span className="bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded text-[10px] font-bold">LOCAL</span>}
-                            {user.modifyInternational && <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded text-[10px] font-bold">INT.</span>}
-                            {user.isCotizador && <span className="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded text-[10px] font-bold">COTIZ.</span>}
+                            {user.modifyLocal && <span className="bg-blue-500/20 text-blue-900 dark:text-blue-100 px-1.5 py-0.5 rounded text-[10px] font-bold">LOCAL</span>}
+                            {user.modifyInternational && <span className="bg-blue-400/20 text-blue-900 dark:text-blue-200 px-1.5 py-0.5 rounded text-[10px] font-bold">INT.</span>}
+                            {user.isCotizador && <span className="bg-blue-300/20 text-blue-900 dark:text-blue-300 px-1.5 py-0.5 rounded text-[10px] font-bold">COTIZ.</span>}
                             {!user.modifyLocal && !user.modifyInternational && !user.isCotizador && <span>Sin permisos</span>}
                           </div>
                         </div>
@@ -433,7 +433,7 @@ export default function ConfiguracionPage() {
                               <div className="flex items-center gap-2 mt-1">
                                 <span className={cn(
                                   "text-[9px] uppercase font-bold px-1.5 py-0.5 rounded",
-                                  meta.tipo === 'facturacion' ? "bg-blue-100 text-blue-700" : "bg-emerald-100 text-emerald-700"
+                                  meta.tipo === 'facturacion' ? "bg-primary/20 text-primary" : "bg-blue-400/20 text-blue-400"
                                 )}>
                                   {meta.tipo === 'facturacion' ? 'Facturación' : 'Recaudo'}
                                 </span>

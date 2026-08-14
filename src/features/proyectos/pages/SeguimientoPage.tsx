@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -325,7 +325,7 @@ export default function SeguimientoPage() {
               </>
             )}
             {isCotizador && (
-              <Badge className="px-4 py-1.5 bg-purple-100 text-purple-800 border-purple-200">
+              <Badge variant="outline" className="px-4 py-1.5 bg-primary/20 text-primary border-primary/40">
                 ⭐ Modo de Estimación  
               </Badge>
             )}
