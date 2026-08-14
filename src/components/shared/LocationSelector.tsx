@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -9,12 +8,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  PopoverAnchor,
-} from '@/components/ui/popover';
 import {
   DEPARTAMENTOS_COLOMBIA,
   searchCiudades,
@@ -24,7 +17,7 @@ import {
   CiudadData,
   LEGACY_LOCATION_MAP,
 } from '@/data/colombiaDivipola';
-import { MapPin, Search, Check, X, Building2, ChevronDown } from 'lucide-react';
+import { MapPin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface LocationSelectorProps {
@@ -54,8 +47,10 @@ export function LocationSelector({
   // Estado local para búsqueda Typeahead
   const [searchTerm, setSearchTerm] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Resolver la ciudad actual (soporta DANE ID, ID legado y nombre)
   const resolvedCiudad = useMemo(() => {
@@ -89,7 +84,7 @@ export function LocationSelector({
     setSearchTerm(displayCiudadText);
   }, [displayCiudadText]);
 
-  // Ciudades filtradas por Typeahead (a partir de 2 caracteres o si el dropdown está abierto)
+  // Ciudades filtradas por Typeahead
   const filteredCiudades = useMemo(() => {
     if (!searchTerm.trim()) {
       // Si no hay texto pero hay departamento seleccionado, listar los municipios del depto
@@ -113,6 +108,37 @@ export function LocationSelector({
 
     return searchCiudades(searchTerm, activeDepartamentoId || undefined, 12);
   }, [searchTerm, activeDepartamentoId]);
+
+  // Reiniciar índice resaltado al cambiar resultados
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [filteredCiudades]);
+
+  // Manejar clics fuera del contenedor para cerrar el desplegable
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDownGlobal = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDownGlobal);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDownGlobal);
+    };
+  }, [isOpen]);
 
   // Manejar cambio de Departamento
   const handleDepartamentoChange = (deptoId: string) => {
@@ -162,6 +188,33 @@ export function LocationSelector({
     });
     if (inputRef.current) {
       inputRef.current.focus();
+    }
+  };
+
+  // Manejo de teclado en el input (flechas arriba/abajo y Enter)
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
+        setIsOpen(true);
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex(prev => (prev < filteredCiudades.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex(prev => (prev > 0 ? prev - 1 : filteredCiudades.length - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredCiudades[highlightedIndex]) {
+        handleSelectCiudad(filteredCiudades[highlightedIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsOpen(false);
     }
   };
 
@@ -219,7 +272,7 @@ export function LocationSelector({
       </div>
 
       {/* 2. Selector de Ciudad con Autocompletado (Typeahead) */}
-      <div className="grid gap-2">
+      <div className="grid gap-2 relative">
         <Label htmlFor="ciudad-typeahead" className="flex items-center justify-between">
           <span className="flex items-center gap-1">
             <span>Ciudad / Municipio</span>
@@ -232,109 +285,112 @@ export function LocationSelector({
           )}
         </Label>
 
-        <Popover open={isOpen && !disabled} onOpenChange={setIsOpen}>
-          <PopoverAnchor asChild>
-            <div ref={containerRef} className="relative">
-              <Input
-                ref={inputRef}
-                id="ciudad-typeahead"
-                placeholder={activeDepartamentoId ? "Escribe o selecciona municipio..." : "Escribe ciudad (ej. Med, Buca)..."}
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  if (!isOpen) setIsOpen(true);
-                }}
-                onClick={() => {
-                  if (!disabled) setIsOpen(true);
-                }}
-                onFocus={() => {
-                  if (!disabled) setIsOpen(true);
-                }}
-                disabled={disabled}
-                required={required && !ciudadValue}
-                className={cn(
-                  "bg-background text-xs md:text-sm pl-8 pr-7 cursor-pointer",
-                  resolvedCiudad ? "border-primary/50" : ""
-                )}
-                autoComplete="off"
-              />
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-              {searchTerm && !disabled && (
-                <button
-                  type="button"
-                  onClick={handleClearCiudad}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-sm"
-                  tabIndex={-1}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+        <div ref={containerRef} className="relative">
+          <div className="relative">
+            <Input
+              ref={inputRef}
+              id="ciudad-typeahead"
+              placeholder={activeDepartamentoId ? "Escribe o selecciona municipio..." : "Escribe ciudad (ej. Med, Buca)..."}
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setIsOpen(true);
+              }}
+              onFocus={() => {
+                if (!disabled) setIsOpen(true);
+              }}
+              onClick={() => {
+                if (!disabled) setIsOpen(true);
+              }}
+              onKeyDown={handleInputKeyDown}
+              disabled={disabled}
+              required={required && !ciudadValue}
+              className={cn(
+                "bg-background text-xs md:text-sm pl-8 pr-7 cursor-pointer",
+                resolvedCiudad ? "border-primary/50" : ""
+              )}
+              autoComplete="off"
+            />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            {searchTerm && !disabled && (
+              <button
+                type="button"
+                onClick={handleClearCiudad}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-sm"
+                tabIndex={-1}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Menú flotante de resultados (Posicionamiento absoluto directo sin conflicto de Portals) */}
+          {isOpen && !disabled && (
+            <div
+              ref={listRef}
+              className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-none animate-in fade-in-0 zoom-in-95 duration-100"
+            >
+              {filteredCiudades.length === 0 ? (
+                <div className="py-3 px-2 text-center text-xs text-muted-foreground">
+                  No se encontraron municipios para &quot;{searchTerm}&quot;
+                  {activeDepartamentoId && (
+                    <button
+                      type="button"
+                      onClick={() => handleDepartamentoChange('all')}
+                      className="block mx-auto mt-1.5 text-[11px] text-primary hover:underline font-medium"
+                    >
+                      Buscar en todos los departamentos
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  {filteredCiudades.map((ciudad, idx) => {
+                    const isSelected = resolvedCiudad?.id === ciudad.id;
+                    const isHighlighted = highlightedIndex === idx;
+                    return (
+                      <button
+                        key={ciudad.id}
+                        type="button"
+                        onClick={() => handleSelectCiudad(ciudad)}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        className={cn(
+                          "w-full text-left px-2.5 py-1.5 rounded-sm text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-medium"
+                            : isHighlighted
+                            ? "bg-accent text-accent-foreground"
+                            : "hover:bg-accent hover:text-accent-foreground text-foreground"
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MapPin className={cn("h-3 w-3 shrink-0", isSelected ? "text-primary-foreground" : "text-muted-foreground")} />
+                          <span className="truncate">{ciudad.nombre}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 text-[10px]">
+                          <span className={cn(
+                            "px-1.5 py-0.5 rounded border",
+                            isSelected
+                              ? "border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground"
+                              : "border-border bg-muted/50 text-muted-foreground"
+                          )}>
+                            {ciudad.departamentoNombre}
+                          </span>
+                          <span className={cn(
+                            "font-mono opacity-60",
+                            isSelected ? "text-primary-foreground" : "text-muted-foreground"
+                          )}>
+                            {ciudad.id}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </PopoverAnchor>
-
-          <PopoverContent
-            className="w-[var(--radix-popover-anchor-width,300px)] p-1 max-h-64 overflow-y-auto"
-            align="start"
-            onOpenAutoFocus={(e) => e.preventDefault()}
-            onCloseAutoFocus={(e) => e.preventDefault()}
-            onPointerDownOutside={(e) => {
-              const target = e.target as HTMLElement | null;
-              if (containerRef.current && target && containerRef.current.contains(target)) {
-                e.preventDefault();
-              }
-            }}
-          >
-            {filteredCiudades.length === 0 ? (
-              <div className="py-3 px-2 text-center text-xs text-muted-foreground">
-                No se encontraron municipios para &quot;{searchTerm}&quot;
-                {activeDepartamentoId && (
-                  <button
-                    type="button"
-                    onClick={() => handleDepartamentoChange('all')}
-                    className="block mx-auto mt-1.5 text-[11px] text-primary hover:underline font-medium"
-                  >
-                    Buscar en todos los departamentos
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-0.5">
-                {filteredCiudades.map((ciudad) => {
-                  const isSelected = resolvedCiudad?.id === ciudad.id;
-                  return (
-                    <button
-                      key={ciudad.id}
-                      type="button"
-                      onClick={() => handleSelectCiudad(ciudad)}
-                      className={cn(
-                        "w-full text-left px-2.5 py-1.5 rounded-sm text-xs flex items-center justify-between gap-2 transition-colors",
-                        isSelected
-                          ? "bg-primary text-primary-foreground font-medium"
-                          : "hover:bg-accent hover:text-accent-foreground text-foreground"
-                      )}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <MapPin className={cn("h-3 w-3 shrink-0", isSelected ? "text-primary-foreground" : "text-muted-foreground")} />
-                        <span className="truncate">{ciudad.nombre}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0 text-[10px]">
-                        <span className={cn(
-                          "px-1.5 py-0.5 rounded border",
-                          isSelected
-                            ? "border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground"
-                            : "border-border bg-muted/50 text-muted-foreground"
-                        )}>
-                          {ciudad.departamentoNombre}
-                        </span>
-                        {isSelected && <Check className="h-3 w-3" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </PopoverContent>
-        </Popover>
+          )}
+        </div>
       </div>
     </div>
   );
