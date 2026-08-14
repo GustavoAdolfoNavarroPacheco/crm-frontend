@@ -104,10 +104,21 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadMatch = ciudades.find(c => c.id === empresa.ciudad)?.nombre;
-  const ciudadNombre = ciudadMatch || (formatLocationName(empresa.ciudad, empresa.departamento) !== '—'
-    ? formatLocationName(empresa.ciudad, empresa.departamento)
-    : (empresa.ciudad || '-'));
+  const ciudadNombre = (() => {
+    if (!empresa.ciudad) return '-';
+    if (environment === 'international') {
+      const match = ciudades.find(c => c.id === empresa.ciudad);
+      if (match) return match.nombre;
+      const legacy = LEGACY_LOCATION_MAP[empresa.ciudad];
+      if (legacy) return legacy.nombreDisplay;
+      return empresa.ciudad;
+    }
+    const location = formatLocationName(empresa.ciudad, empresa.departamento);
+    if (location && location !== '—') return location;
+    const match = ciudades.find(c => c.id === empresa.ciudad);
+    if (match) return match.nombre;
+    return empresa.ciudad || '-';
+  })();
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];

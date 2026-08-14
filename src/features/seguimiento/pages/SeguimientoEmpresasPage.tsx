@@ -59,10 +59,21 @@ export default function SeguimientoEmpresasPage() {
   const getSectorNombre = (sectorId: string) => sectores.find(s => s.id === sectorId)?.nombre || '-';
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
     if (!ciudadId) return '-';
-    const match = ciudades.find(c => c.id === ciudadId);
-    if (match) return match.nombre;
+
+    // En entorno internacional: mostrar solo el nombre de la ciudad/país sin departamento
+    if (environment === 'international') {
+      const match = ciudades.find(c => c.id === ciudadId);
+      if (match) return match.nombre;
+      const legacy = LEGACY_LOCATION_MAP[ciudadId];
+      if (legacy) return legacy.nombreDisplay;
+      return ciudadId || '-';
+    }
+
+    // En entorno local: formatear como "Ciudad (Departamento)"
     const location = formatLocationName(ciudadId, departamentoId);
     if (location && location !== '—') return location;
+    const match = ciudades.find(c => c.id === ciudadId);
+    if (match) return match.nombre;
     return ciudadId || '-';
   };
 
