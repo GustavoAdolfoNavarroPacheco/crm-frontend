@@ -49,7 +49,7 @@ const matchEmpresaField = (header: string): EmpresaImportField | undefined => {
     .find(([, aliases]) => aliases.includes(normalized))?.[0];
 };
 
-import { formatLocationName } from '@/data/colombiaDivipola';
+import { getLocationDisplayName } from '@/data/colombiaDivipola';
 
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
@@ -77,23 +77,7 @@ export default function EmpresasPage() {
   };
 
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
-    if (!ciudadId) return '-';
-
-    // En entorno internacional: mostrar solo el nombre de la ciudad/país sin departamento
-    if (environment === 'international') {
-      const match = ciudades.find(c => c.id === ciudadId);
-      if (match) return match.nombre;
-      const legacy = LEGACY_LOCATION_MAP[ciudadId];
-      if (legacy) return legacy.nombreDisplay;
-      return ciudadId || '-';
-    }
-
-    // En entorno local: formatear como "Ciudad (Departamento)"
-    const location = formatLocationName(ciudadId, departamentoId);
-    if (location && location !== '—') return location;
-    const match = ciudades.find(c => c.id === ciudadId);
-    if (match) return match.nombre;
-    return ciudadId || '-';
+    return getLocationDisplayName(ciudadId, departamentoId, environment, ciudades);
   };
 
   // Detecta empresas repetidas (mismo NIT, o misma razón social si el NIT está vacío) para facilitar su limpieza.

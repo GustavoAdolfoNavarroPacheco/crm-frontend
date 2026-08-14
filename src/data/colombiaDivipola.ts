@@ -1383,3 +1383,39 @@ export function formatLocationName(ciudadIdOrName?: string, departamentoId?: str
 
   return ciudadIdOrName;
 }
+
+export function getLocationDisplayName(
+  ciudadIdOrName?: string,
+  departamentoId?: string,
+  environment?: 'local' | 'international',
+  ciudadesCatalog?: { id: string; nombre: string }[]
+): string {
+  if (!ciudadIdOrName) return '-';
+
+  // Si se pasa catálogo dinámico (ej: ciudades de useData)
+  if (ciudadesCatalog) {
+    const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
+    if (match) {
+      if (environment === 'international') return match.nombre;
+      if (departamentoId) {
+        const depto = getDepartamentoById(departamentoId);
+        return `${match.nombre} (${depto?.nombre || departamentoId})`;
+      }
+      return match.nombre;
+    }
+  }
+
+  // Entorno Internacional: solo nombre sin departamento
+  if (environment === 'international') {
+    const legacy = LEGACY_LOCATION_MAP[ciudadIdOrName];
+    if (legacy) return legacy.nombreDisplay;
+    const directCiudad = getCiudadById(ciudadIdOrName);
+    if (directCiudad) return directCiudad.nombre;
+    return ciudadIdOrName || '-';
+  }
+
+  // Entorno Local: Ciudad (Departamento)
+  const location = formatLocationName(ciudadIdOrName, departamentoId);
+  if (location && location !== '—') return location;
+  return ciudadIdOrName || '-';
+}

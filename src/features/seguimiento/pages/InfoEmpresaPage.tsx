@@ -22,7 +22,7 @@ import {
 } from '@/types/seguimiento';
 import { SeguimientoStepper } from '@/features/seguimiento/components/SeguimientoStepper';
 import { toast } from 'sonner';
-import { formatLocationName } from '@/data/colombiaDivipola';
+import { getLocationDisplayName } from '@/data/colombiaDivipola';
 
 const toDateInputValue = (value?: Date) => {
   if (!value) return '';
@@ -104,21 +104,7 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadNombre = (() => {
-    if (!empresa.ciudad) return '-';
-    if (environment === 'international') {
-      const match = ciudades.find(c => c.id === empresa.ciudad);
-      if (match) return match.nombre;
-      const legacy = LEGACY_LOCATION_MAP[empresa.ciudad];
-      if (legacy) return legacy.nombreDisplay;
-      return empresa.ciudad;
-    }
-    const location = formatLocationName(empresa.ciudad, empresa.departamento);
-    if (location && location !== '—') return location;
-    const match = ciudades.find(c => c.id === empresa.ciudad);
-    if (match) return match.nombre;
-    return empresa.ciudad || '-';
-  })();
+  const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, environment, ciudades);
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/contexts/DataContext';
-import { getCiudadById, formatLocationName } from '@/data/colombiaDivipola';
+import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { Building2, Globe, Laptop, Landmark, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
@@ -21,7 +21,7 @@ import {
 const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
 
 export default function MetricasEmpresasPage() {
-  const { empresas, proyectos, sectores, ciudades } = useData();
+  const { empresas, proyectos, sectores, ciudades, environment } = useData();
   const [sectorFilter, setSectorFilter] = useState<string>('all');
   const [ciudadFilter, setCiudadFilter] = useState<string>('all');
 
@@ -47,9 +47,7 @@ export default function MetricasEmpresasPage() {
     // Por ciudad
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
-        const match = ciudades.find(c => c.id === e.ciudad)?.nombre;
-        const resolved = getCiudadById(e.ciudad);
-        const ciudad = match || (resolved ? resolved.nombre : (e.ciudad ? formatLocationName(e.ciudad, e.departamento) : 'Sin ciudad'));
+        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, environment, ciudades);
         acc[ciudad] = (acc[ciudad] || 0) + 1;
         return acc;
       }, {} as Record<string, number>)

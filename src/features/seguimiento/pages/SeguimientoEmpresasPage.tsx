@@ -17,7 +17,7 @@ import { addItem } from '@/services/firebaseService';
 import { SeguimientoEmpresa, SEGUIMIENTO_EXCEL_COLUMN_MAP, getEtapaSeguimiento } from '@/types/seguimiento';
 import { ColumnConfig } from '@/types';
 import { findDuplicateIds } from '@/lib/utils';
-import { formatLocationName } from '@/data/colombiaDivipola';
+import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 
@@ -58,23 +58,7 @@ export default function SeguimientoEmpresasPage() {
 
   const getSectorNombre = (sectorId: string) => sectores.find(s => s.id === sectorId)?.nombre || '-';
   const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
-    if (!ciudadId) return '-';
-
-    // En entorno internacional: mostrar solo el nombre de la ciudad/país sin departamento
-    if (environment === 'international') {
-      const match = ciudades.find(c => c.id === ciudadId);
-      if (match) return match.nombre;
-      const legacy = LEGACY_LOCATION_MAP[ciudadId];
-      if (legacy) return legacy.nombreDisplay;
-      return ciudadId || '-';
-    }
-
-    // En entorno local: formatear como "Ciudad (Departamento)"
-    const location = formatLocationName(ciudadId, departamentoId);
-    if (location && location !== '—') return location;
-    const match = ciudades.find(c => c.id === ciudadId);
-    if (match) return match.nombre;
-    return ciudadId || '-';
+    return getLocationDisplayName(ciudadId, departamentoId, environment, ciudades);
   };
 
   // Detecta empresas repetidas (mismo NIT, o mismo nombre si el NIT está vacío) para facilitar su limpieza.
