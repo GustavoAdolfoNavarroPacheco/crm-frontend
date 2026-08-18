@@ -36,9 +36,9 @@ interface ImportPreviewDialogProps {
 }
 
 const STATUS_BADGE: Record<ImportRowStatus, { label: string; className: string; icon: typeof CheckCircle2 }> = {
-  ok: { label: 'Se creará', className: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40', icon: CheckCircle2 },
-  duplicate: { label: 'Duplicado', className: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40', icon: CopyX },
-  invalid: { label: 'Error', className: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40', icon: CircleAlert },
+  ok: { label: 'Se creará', className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30', icon: CheckCircle2 },
+  duplicate: { label: 'Duplicado', className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30', icon: CopyX },
+  invalid: { label: 'Error', className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30', icon: CircleAlert },
 };
 
 export function ImportPreviewDialog({ open, fileName, rows, importing, onCancel, onConfirm }: ImportPreviewDialogProps) {
@@ -60,18 +60,18 @@ export function ImportPreviewDialog({ open, fileName, rows, importing, onCancel,
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2 shrink-0">
-          <Badge variant="outline" className="bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40 gap-1.5">
+          <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5" />
             {okCount} para importar
           </Badge>
           {duplicateCount > 0 && (
-            <Badge variant="outline" className="bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40 gap-1.5">
+            <Badge variant="outline" className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 gap-1.5">
               <CopyX className="h-3.5 w-3.5" />
               {duplicateCount} duplicado{duplicateCount !== 1 ? 's' : ''} (se omiten)
             </Badge>
           )}
           {invalidCount > 0 && (
-            <Badge variant="outline" className="bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40 gap-1.5">
+            <Badge variant="outline" className="bg-muted text-muted-foreground border-border gap-1.5">
               <CircleAlert className="h-3.5 w-3.5" />
               {invalidCount} error{invalidCount !== 1 ? 'es' : ''} (se omiten)
             </Badge>

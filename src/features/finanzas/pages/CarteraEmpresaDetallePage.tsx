@@ -12,14 +12,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { RecaudoDialog } from '@/features/finanzas/components/RecaudoDialog';
 
 const ESTADO_FINAL_BADGE: Record<EstadoFinalCartera, string> = {
-  'Pagado': 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
-  'Al día': 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
-  'En mora': 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  'Pagado': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  'Al día': 'bg-primary/15 text-primary border-primary/30',
+  'En mora': 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
 };
 
 const ESTADO_PAGO_BADGE: Record<CarteraFacturaDetalle['estadoPago'], string> = {
-  'Pagado': 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
-  'Pendiente': 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
+  'Pagado': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  'Pendiente': 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
 };
 
 function normalizar(v?: string) {

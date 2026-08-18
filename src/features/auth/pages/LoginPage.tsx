@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const LoginPage: React.FC = () => {
-    const { login, loginWithMicrosoft, loginWithEmail, currentUser, isAuthorized, loading } = useAuth();
+    const { login, loginWithMicrosoft, loginWithEmail, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -57,10 +57,14 @@ const LoginPage: React.FC = () => {
             await loginWithMicrosoft();
         } catch (err: any) {
             console.error(err);
-            if (err?.code === 'auth/popup-closed-by-user') {
+            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
                 // Operación cancelada por el usuario al cerrar la ventana emergente
+            } else if (err?.code === 'auth/popup-blocked') {
+                setError("Tu navegador bloqueó la ventana emergente. Permite las ventanas emergentes para este sitio e intenta de nuevo.");
             } else if (err?.code === 'auth/account-exists-with-different-credential') {
-                setError("Ya existe una cuenta con este correo asociada a otro método de acceso.");
+                setError("Este correo ya tiene cuenta con otro método de acceso. Entra una última vez con Google o con tu contraseña: vincularemos Microsoft automáticamente y después podrás usarlo siempre.");
+            } else if (err?.code === 'auth/unauthorized-domain') {
+                setError("Este dominio no está autorizado en Firebase Authentication.");
             } else {
                 setError("Error al iniciar sesión con Microsoft. Verifica que el proveedor esté configurado.");
             }
@@ -89,6 +93,9 @@ const LoginPage: React.FC = () => {
             setIsLoggingIn(false);
         }
     };
+
+    // El aviso de vinculación y el de autorización son informativos, no fallos.
+    const isNotice = !!error && (error.includes("no está autorizado") || !!pendingLinkEmail);
 
     if (loading) {
         return (
@@ -133,9 +140,15 @@ const LoginPage: React.FC = () => {
 
                     <CardContent className="space-y-4 px-6 sm:px-8 pb-6">
                         {error && (
-                            <Alert variant={error.includes("no está autorizado") ? "default" : "destructive"} className={error.includes("no está autorizado") ? "border-border bg-muted" : ""}>
+                            <Alert variant={isNotice ? "default" : "destructive"} className={isNotice ? "border-border bg-muted" : ""}>
                                 <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>{error.includes("no está autorizado") ? "Autorización Requerida" : "Error"}</AlertTitle>
+                                <AlertTitle>
+                                    {error.includes("no está autorizado")
+                                        ? "Autorización Requerida"
+                                        : pendingLinkEmail
+                                            ? "Un paso más"
+                                            : "Error"}
+                                </AlertTitle>
                                 <AlertDescription>{error}</AlertDescription>
                             </Alert>
                         )}

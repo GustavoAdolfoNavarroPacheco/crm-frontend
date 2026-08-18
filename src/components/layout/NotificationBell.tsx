@@ -1,46 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Bell,
-  Building2,
-  FolderKanban,
-  FileText,
-  Users,
-  CalendarClock,
-  Wallet,
-  CheckCheck,
-  Undo2,
-  ExternalLink,
-  Inbox,
-} from 'lucide-react';
+import { Bell, CheckCheck, Undo2, ExternalLink, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { formatRelativeDate } from '@/lib/relativeDate';
+import { ICONO_POR_TIPO, colorPorTipo } from '@/lib/notificacionEstilos';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Notificacion, TipoNotificacion } from '@/types/notificacion';
+import { Notificacion } from '@/types/notificacion';
 
 type FiltroNotificacion = 'todas' | 'no_leidas' | 'leidas';
-
-const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
-  empresa_registro: Building2,
-  empresa_eliminacion: Building2,
-  proyecto_registro: FolderKanban,
-  proyecto_eliminacion: FolderKanban,
-  factura_registro: FileText,
-  factura_eliminacion: FileText,
-  cliente_registro: Users,
-  cliente_eliminacion: Users,
-  reunion_cercana: CalendarClock,
-  factura_cercana: Wallet,
-};
-
-function colorPorTipo(tipo: TipoNotificacion): string {
-  if (tipo.endsWith('_eliminacion')) return 'text-red-500 bg-red-500/10';
-  if (tipo === 'reunion_cercana' || tipo === 'factura_cercana') return 'text-amber-500 bg-amber-500/10';
-  return 'text-emerald-500 bg-emerald-500/10';
-}
 
 function NotificationItem({
   notificacion,
@@ -140,8 +110,8 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" className="relative h-9 w-9 shrink-0" title="Notificaciones">
-          <Bell className="h-4 w-4" />
+        <Button variant="outline" size="icon" className="relative shrink-0" title="Notificaciones">
+          <Bell className="h-5 w-5" />
           {noLeidasCount > 0 && (
             <span
               key={noLeidasCount}

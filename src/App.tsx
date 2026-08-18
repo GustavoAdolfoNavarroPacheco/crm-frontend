@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { DataProvider } from "@/contexts/DataContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
+import { NotificationToaster } from "@/components/layout/NotificationToaster";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import { useEffect } from "react";
@@ -88,10 +89,11 @@ const App = () => {
       <TooltipProvider>
       <AuthProvider>
         <DataProvider>
-        <NotificationProvider>
           <Toaster />
           <Sonner />
           <BrowserRouter>
+          <NotificationProvider>
+            <NotificationToaster />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
 
@@ -117,7 +119,8 @@ const App = () => {
                         <Route path="/metricas/empresas" element={<MetricasEmpresasPage />} />
                         <Route path="/metricas/cartera" element={<MetricasCarteraPage />} />
                         <Route path="/metricas/comercial" element={<MetricasComercialPage />} />
-                        <Route path="/configuracion" element={<ConfiguracionPage />} />
+                        <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
+                        <Route path="/configuracion/:tab" element={<ConfiguracionPage />} />
                         <Route path="/documentacion" element={<DocumentacionPage />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>
@@ -126,8 +129,8 @@ const App = () => {
                 }
               />
             </Routes>
+          </NotificationProvider>
           </BrowserRouter>
-        </NotificationProvider>
         </DataProvider>
       </AuthProvider>
     </TooltipProvider>

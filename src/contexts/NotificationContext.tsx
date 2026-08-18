@@ -1,4 +1,4 @@
-import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useMemo } from 'react';
+import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
 import { Notificacion } from '@/types/notificacion';
@@ -14,6 +14,14 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
 const DIAS_ALERTA_FACTURA = 5;
 const PLAZO_PAGO_DIAS = 30;
+const DURACION_TOAST_MS = 6000;
+const DURACION_SALIDA_TOAST_MS = 250;
+const MAX_TOASTS_VISIBLES = 3;
+
+export interface ToastActivo {
+  notificacion: Notificacion;
+  saliendo: boolean;
+}
 
 function inicioDelDia(fecha: Date): Date {
   const d = new Date(fecha);
@@ -49,6 +57,8 @@ interface NotificationContextType {
   marcarLeida: (id: string) => Promise<void>;
   marcarTodasLeidas: () => Promise<void>;
   deshacerEliminacion: (notificacion: Notificacion) => Promise<void>;
+  toasts: ToastActivo[];
+  cerrarToast: (id: string) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -59,6 +69,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [raw, setRaw] = useState<Notificacion[]>([]);
   const cargadasRef = useRef(false);
   const [cargadas, setCargadas] = useState(false);
+  const vistasRef = useRef<Set<string> | null>(null);
+  const [toasts, setToasts] = useState<ToastActivo[]>([]);
 
   const userEmail = currentUser?.email?.toLowerCase();
 
@@ -157,10 +169,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     [notificaciones, userEmail]
   );
 
-  const marcarLeida = async (id: string) => {
+  const marcarLeida = useCallback(async (id: string) => {
     if (!userEmail) return;
     await marcarLeidaService(id, userEmail);
-  };
+  }, [userEmail]);
 
   const marcarTodasLeidas = async () => {
     if (!userEmail) return;
@@ -168,7 +180,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     await marcarVariasLeidas(ids, userEmail);
   };
 
-  const deshacerEliminacion = async (notificacion: Notificacion) => {
+  const deshacerEliminacion = useCallback(async (notificacion: Notificacion) => {
     if (!notificacion.entidad || !notificacion.datosRestauracion || notificacion.deshecho) return;
     await restaurarEntidad(
       notificacion.entidad.coleccion,
@@ -176,11 +188,46 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       notificacion.datosRestauracion,
       notificacion.id
     );
-  };
+  }, []);
+
+  // Cierra un toast con su animación de salida y lo quita del todo pasado ese tiempo.
+  const cerrarToast = useCallback((id: string) => {
+    setToasts((prev) => prev.map((t) => (t.notificacion.id === id ? { ...t, saliendo: true } : t)));
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.notificacion.id !== id));
+    }, DURACION_SALIDA_TOAST_MS);
+  }, []);
+
+  // Encola un toast (animación propia, sin librerías externas) apenas llega una notificación nueva
+  // EN VIVO (mientras la página está abierta). Nunca debe reproducir el historial: por eso espera a
+  // `cargadas` (primer snapshot real ya recibido) antes de marcar cualquier id como "visto" — de lo
+  // contrario, si se marcaban ids con la lista todavía vacía (antes de que Firestore respondiera),
+  // toda la carga real que llegaba después se veía como "nueva" y disparaba toasts de notificaciones viejas.
+  // El panel de la campana sigue siendo la fuente de verdad para el historial/leídas.
+  useEffect(() => {
+    if (!userEmail || !cargadas) {
+      vistasRef.current = null;
+      return;
+    }
+
+    if (vistasRef.current === null) {
+      // Primera carga real: registra lo existente sin bombardear con toasts del historial.
+      vistasRef.current = new Set(notificaciones.map((n) => n.id));
+      return;
+    }
+
+    notificaciones.forEach((n) => {
+      if (vistasRef.current!.has(n.id)) return;
+      vistasRef.current!.add(n.id);
+
+      setToasts((prev) => [{ notificacion: n, saliendo: false }, ...prev].slice(0, MAX_TOASTS_VISIBLES));
+      setTimeout(() => cerrarToast(n.id), DURACION_TOAST_MS);
+    });
+  }, [notificaciones, userEmail, cargadas, cerrarToast]);
 
   return (
     <NotificationContext.Provider
-      value={{ notificaciones, noLeidasCount, marcarLeida, marcarTodasLeidas, deshacerEliminacion }}
+      value={{ notificaciones, noLeidasCount, marcarLeida, marcarTodasLeidas, deshacerEliminacion, toasts, cerrarToast }}
     >
       {children}
     </NotificationContext.Provider>

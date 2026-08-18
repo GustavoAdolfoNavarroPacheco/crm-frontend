@@ -1,4 +1,4 @@
-import { FolderKanban, BookOpen } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -15,10 +15,18 @@ export function TopNavbar() {
         <div className="flex items-center gap-3">
           {/* En móvil no hay hover, así que aquí se abre el sidebar por botón */}
           <SidebarTrigger className="h-8 w-8 md:hidden" />
-          <div className="flex items-center gap-2 font-bold text-lg text-foreground shrink-0">
-            <FolderKanban className="h-5 w-5 text-primary" />
-            <span>Seguimiento</span>
-          </div>
+          <NavLink
+            to="/"
+            className="flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity hover:opacity-90"
+            title="Campuslands"
+            aria-label="Campuslands"
+          >
+            <img
+              src="/CampuslandsSVG.svg"
+              alt="Campuslands"
+              className="h-9 sm:h-10 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
+            />
+          </NavLink>
         </div>
 
         {/* Esquina superior derecha: Botón Documentación + Selector de Tema (Modo Oscuro / Claro) */}

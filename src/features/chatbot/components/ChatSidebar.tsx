@@ -95,8 +95,8 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
 
       {/* API Settings Section */}
       {showSettings && (
-        <div className="p-3 border-b border-border bg-blue-500/10 text-xs flex flex-col gap-2">
-          <div className="font-semibold text-primary">Dirección del Servidor de Chat:</div>
+        <div className="p-3 border-b border-border bg-muted/40 text-xs flex flex-col gap-2">
+          <div className="font-semibold text-foreground">Dirección del Servidor de Chat:</div>
           <div className="flex gap-2">
             <Input 
               value={tempApiUrl}

@@ -14,25 +14,25 @@ import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
 
 const estadoColors: Record<EstadoProyecto, string> = {
-  activo: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40',
-  pausado: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40',
+  activo: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  pausado: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
   cerrado: 'bg-muted text-muted-foreground border-border',
-  cancelado: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
-  cancelada: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
-  perdido: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
-  perdida: 'bg-black-300/20 text-black-400 dark:text-black-100 border-black-300/40',
+  cancelado: 'bg-muted text-muted-foreground border-border',
+  cancelada: 'bg-muted text-muted-foreground border-border',
+  perdido: 'bg-muted text-muted-foreground border-border',
+  perdida: 'bg-muted text-muted-foreground border-border',
   archivado: 'bg-muted text-muted-foreground border-border',
   archivada: 'bg-muted text-muted-foreground border-border',
 };
 
 const estadoIndicatorColors: Record<EstadoProyecto, string> = {
-  activo: 'bg-blue-500',
-  pausado: 'bg-blue-300',
+  activo: 'bg-emerald-500',
+  pausado: 'bg-amber-500',
   cerrado: 'bg-muted-foreground',
-  cancelado: 'bg-black-400',
-  cancelada: 'bg-black-400',
-  perdido: 'bg-black-400',
-  perdida: 'bg-black-400',
+  cancelado: 'bg-muted-foreground',
+  cancelada: 'bg-muted-foreground',
+  perdido: 'bg-muted-foreground',
+  perdida: 'bg-muted-foreground',
   archivado: 'bg-muted-foreground/50',
   archivada: 'bg-muted-foreground/50',
 };
@@ -117,11 +117,11 @@ export default function ProyectosPage() {
   const getCotizacionStatus = (proyecto: Proyecto) => {
     switch (proyecto.estadoCotizacion) {
       case 'cotizado':
-        return { label: 'Cotizado', color: 'bg-blue-500/20 text-blue-900 dark:text-blue-100 border-blue-400/40', dot: 'bg-blue-500' };
+        return { label: 'Cotizado', color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-500' };
       case 'en_proceso':
-        return { label: 'En Proceso', color: 'bg-blue-300/20 text-blue-900 dark:text-blue-200 border-blue-300/40', dot: 'bg-blue-300' };
+        return { label: 'En Proceso', color: 'bg-primary/15 text-primary border-primary/30', dot: 'bg-primary' };
       case 'solo_estructura':
-        return { label: 'Solo Estructura', color: 'bg-blue-200/30 text-blue-900 dark:text-blue-300 border-blue-200/50', dot: 'bg-blue-200' };
+        return { label: 'Solo Estructura', color: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30', dot: 'bg-violet-500' };
       case 'sin_cotizar':
       default:
         return { label: 'Sin Cotizar', color: 'bg-muted text-muted-foreground border-border', dot: 'bg-muted-foreground' };

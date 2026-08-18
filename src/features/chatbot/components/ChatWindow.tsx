@@ -110,8 +110,8 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
       >
         <div className="flex flex-col gap-3 min-h-full justify-end">
           {/* Security/Notice Message */}
-          <div className="self-center bg-blue-500/10 text-primary text-[10px] text-center max-w-sm px-3 py-1.5 rounded-lg shadow-sm border border-blue-400/30 flex flex-col gap-1 mb-2">
-            <span className="font-semibold flex items-center justify-center gap-1">
+          <div className="self-center bg-muted/70 text-foreground text-[10px] text-center max-w-sm px-3 py-1.5 rounded-lg shadow-sm border border-border flex flex-col gap-1 mb-2">
+            <span className="font-semibold flex items-center justify-center gap-1 text-primary">
               <Sparkles className="h-3 w-3" /> CONTEXTO DE CONVERSACIÓN
             </span>
             Los mensajes enviados de forma manual se inyectan en la memoria del bot. Si reactivas la IA, tendrá en cuenta lo que respondiste.
@@ -191,8 +191,8 @@ export function ChatWindow({ chatbot }: ChatWindowProps) {
 
       {/* Warning advisory when AI is active */}
       {selectedChat.ai_enabled && (
-        <div className="px-4 py-2 bg-blue-500/10 text-primary text-xs flex items-center gap-2 border-t border-blue-400/20">
-          <AlertCircle className="h-4 w-4 shrink-0 text-primary" />
+        <div className="px-4 py-2 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2 border-t border-amber-500/20">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
           <span className="flex-1">
             <strong>La IA está respondiendo automáticamente:</strong> Se recomienda pausar la IA (botón en cabecera) antes de enviar un mensaje para evitar respuestas simultáneas o confusas del bot.
           </span>

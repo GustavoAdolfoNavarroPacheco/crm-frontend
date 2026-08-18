@@ -10,7 +10,7 @@ interface SeguimientoStepperProps {
   highlightIndex?: number;
 }
 
-const NODE_COLORS = ['#8a8a8a', '#1f72b5', '#2893e8', '#2ca1ff', '#56b4ff', '#72c0ff'];
+const NODE_COLORS = ['#71717a', '#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#10b981'];
 
 const NODES = [
   { idx: -1, label: 'Sin Contacto' },

@@ -1,13 +1,16 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
     User,
+    OAuthCredential,
     onAuthStateChanged,
     signInWithPopup,
+    linkWithCredential,
     GoogleAuthProvider,
     OAuthProvider,
     signOut,
     signInWithEmailAndPassword
 } from "firebase/auth";
+import { toast } from "sonner";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
@@ -29,6 +32,8 @@ interface AuthContextType {
     loading: boolean;
     login: () => Promise<void>;
     loginWithMicrosoft: () => Promise<void>;
+    /** Correo pendiente de vincular con Microsoft, si el login quedó a medias. */
+    pendingLinkEmail: string | null;
     loginWithEmail: (email: string, pass: string) => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -44,6 +49,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         modifyInternational: false,
         isCotizador: false
     });
+    const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
+        { email: string; credential: OAuthCredential } | null
+    >(null);
 
     const checkAuthorization = async (user: User) => {
         try {
@@ -89,6 +97,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return unsubscribe;
     }, []);
 
+    // Vincula Microsoft en cuanto el usuario entra con el proveedor que ya tenía.
+    useEffect(() => {
+        if (!currentUser || !pendingMicrosoftLink) return;
+
+        if (currentUser.email?.toLowerCase() !== pendingMicrosoftLink.email.toLowerCase()) {
+            setPendingMicrosoftLink(null);
+            return;
+        }
+
+        let cancelled = false;
+        (async () => {
+            try {
+                await linkWithCredential(currentUser, pendingMicrosoftLink.credential);
+                if (!cancelled) {
+                    toast.success("Cuenta de Microsoft vinculada", {
+                        description: "La próxima vez puedes entrar directamente con el botón de Microsoft."
+                    });
+                }
+            } catch (error) {
+                console.error("Error vinculando Microsoft:", error);
+                if (!cancelled) {
+                    toast.error("No se pudo vincular la cuenta de Microsoft", {
+                        description: "Vuelve a intentar el acceso con Microsoft."
+                    });
+                }
+            } finally {
+                if (!cancelled) setPendingMicrosoftLink(null);
+            }
+        })();
+
+        return () => { cancelled = true; };
+    }, [currentUser, pendingMicrosoftLink]);
+
     const login = async () => {
         const provider = new GoogleAuthProvider();
         try {
@@ -101,12 +142,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const loginWithMicrosoft = async () => {
         const provider = new OAuthProvider('microsoft.com');
+        const tenantId = import.meta.env.VITE_MICROSOFT_TENANT_ID;
         provider.setCustomParameters({
             prompt: 'select_account',
+            // Si la app de Azure es de un solo directorio (single-tenant),
+            // hay que apuntar al tenant; sin esto Azure rechaza el login.
+            ...(tenantId ? { tenant: tenantId } : {}),
         });
         try {
             await signInWithPopup(auth, provider);
-        } catch (error) {
+        } catch (error: any) {
+            // El correo ya existe con otro proveedor (Google o contraseña). Guardamos la
+            // credencial de Microsoft para vincularla en cuanto el usuario se identifique
+            // con su método original; solo puede usarse una vez.
+            if (error?.code === 'auth/account-exists-with-different-credential') {
+                const credential = OAuthProvider.credentialFromError(error);
+                const email = error?.customData?.email;
+                if (credential && email) {
+                    setPendingMicrosoftLink({ email, credential });
+                }
+            }
             console.error("Microsoft login error:", error);
             throw error;
         }
@@ -148,6 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             loading, 
             login, 
             loginWithMicrosoft,
+            pendingLinkEmail: pendingMicrosoftLink?.email ?? null,
             loginWithEmail, 
             logout 
         }}>

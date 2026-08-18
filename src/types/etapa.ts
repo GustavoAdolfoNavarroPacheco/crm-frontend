@@ -40,12 +40,12 @@ export const SEGUIMIENTO_ETAPAS_ORDER: EtapaSeguimiento[] = [
 ];
 
 export const ETAPA_COLORS: Record<string, string> = {
-  'Sin Contacto': '#8a8a8a',
-  'Conexión': '#1f72b5',
-  '1er Mensaje': '#2893e8',
-  'Pitch / WhatsApp': '#2ca1ff',
-  'Reunión': '#56b4ff',
-  'Cotizado': '#72c0ff',
+  'Sin Contacto': '#71717a',
+  'Conexión': '#3b82f6',
+  '1er Mensaje': '#06b6d4',
+  'Pitch / WhatsApp': '#8b5cf6',
+  'Reunión': '#f59e0b',
+  'Cotizado': '#10b981',
 };
 
 interface EtapaFlags {

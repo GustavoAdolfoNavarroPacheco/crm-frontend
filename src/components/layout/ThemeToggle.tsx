@@ -52,8 +52,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         className={cn(
-          'h-5 w-5 transition-transform duration-500 ease-in-out group-hover:rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none',
-          isDark ? 'rotate-[360deg] text-blue-300' : 'rotate-0 text-blue-700'
+          'h-5 w-5 transition-transform duration-500 ease-in-out group-hover:rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none text-foreground'
         )}
         aria-hidden="true"
       >

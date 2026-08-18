@@ -43,10 +43,21 @@ const metricasItems = [
   { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial' },
 ];
 
+const configuracionItems = [
+  { key: 'config-categorias', title: 'Categorías', url: '/configuracion/categorias' },
+  { key: 'config-sectores', title: 'Sectores', url: '/configuracion/sectores' },
+  { key: 'config-ciudades', title: 'Ciudades', url: '/configuracion/ciudades' },
+  { key: 'config-estados', title: 'Estados Proyectos', url: '/configuracion/estados' },
+  { key: 'config-comerciales', title: 'Comerciales', url: '/configuracion/comerciales' },
+  { key: 'config-lineas', title: 'Líneas', url: '/configuracion/lineas' },
+  { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
+  { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
+];
+
 // Indicador que se desliza suavemente hacia el elemento activo, en vez de
 // aparecer/desaparecer. Se mide con getBoundingClientRect() contra el
-// contenedor relativo, así que funciona sin importar cuántos wrappers de
-// SidebarGroup haya entre medio.
+// contenedor relativo de la barra lateral completa, permitiendo que el indicador
+// suba o baje fluidamente entre el menú principal y el acordeón de configuración.
 function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, activeKey: string | null, deps: unknown[]) {
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0 });
@@ -55,34 +66,88 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
     const container = containerRef.current;
     const activeEl = activeKey ? itemRefs.current[activeKey] : null;
     if (!container || !activeEl) {
-      setStyle((s) => ({ ...s, opacity: 0 }));
+      setStyle((s) => (s.opacity === 0 ? s : { ...s, opacity: 0 }));
       return;
     }
     const containerRect = container.getBoundingClientRect();
     const elRect = activeEl.getBoundingClientRect();
-    setStyle({ top: elRect.top - containerRect.top, height: elRect.height, opacity: 1 });
+    if (elRect.height === 0) return;
+
+    const newTop = elRect.top - containerRect.top;
+    const newHeight = elRect.height;
+    setStyle((prev) => {
+      if (
+        Math.abs(prev.top - newTop) < 0.5 &&
+        Math.abs(prev.height - newHeight) < 0.5 &&
+        prev.opacity === 1
+      ) {
+        return prev;
+      }
+      return { top: newTop, height: newHeight, opacity: 1 };
+    });
   };
 
   useLayoutEffect(() => {
     measure();
-    const t1 = setTimeout(measure, 50);
-    const t2 = setTimeout(measure, 250);
-    const t3 = setTimeout(measure, 350);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `deps` es el array de dependencias del llamador; containerRef/measure son estables.
+    // Medición única al finalizar la transición de 200-300ms para asegurar ajuste perfecto
+    const timer = setTimeout(measure, 320);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, ...deps]);
 
   useEffect(() => {
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, ...deps]);
 
-  return { itemRefs, style };
+  return { itemRefs, style, measure };
+}
+
+// Envuelve useSlidingIndicator añadiendo el ajuste para el estado contraído:
+// un cuadrado simétrico de 36px x 36px perfectamente centrado sobre el ícono.
+function useIndicatorGeometry(
+  containerRef: React.RefObject<HTMLDivElement>,
+  activeKey: string | null,
+  collapsed: boolean,
+  deps: unknown[]
+) {
+  const { itemRefs, style, measure } = useSlidingIndicator(containerRef, activeKey, deps);
+  const hasTarget = style.height > 0;
+  return {
+    itemRefs,
+    measure,
+    top: collapsed && hasTarget ? style.top + (style.height - 36) / 2 : style.top,
+    height: collapsed ? (hasTarget ? 36 : 0) : style.height,
+    opacity: style.opacity,
+  };
+}
+
+// El "pill" único que resalta el apartado activo en toda la barra lateral.
+function SlidingIndicator({
+  collapsed,
+  top,
+  height,
+  opacity,
+}: {
+  collapsed: boolean;
+  top: number;
+  height: number;
+  opacity: number;
+}) {
+  return (
+    <div
+      className={cn(
+        'absolute bg-sidebar-primary transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] pointer-events-none z-0',
+        collapsed ? 'left-[10px] right-[10px] rounded-lg' : 'left-2 right-2 rounded-md'
+      )}
+      style={{ top, height, opacity }}
+    />
+  );
 }
 
 export function AppSidebar() {
@@ -93,176 +158,222 @@ export function AppSidebar() {
 
   const isActivePath = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
   const isMetricasRoute = location.pathname.startsWith('/metricas');
+  const isConfiguracionRoute = location.pathname.startsWith('/configuracion');
 
   const [metricasOpen, setMetricasOpen] = useState(isMetricasRoute);
   useEffect(() => {
     if (isMetricasRoute) setMetricasOpen(true);
   }, [isMetricasRoute]);
 
+  const [configOpen, setConfigOpen] = useState(isConfiguracionRoute);
+  useEffect(() => {
+    if (isConfiguracionRoute) setConfigOpen(true);
+  }, [isConfiguracionRoute]);
+
   const filteredMainMenu = mainMenuItems
     .filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key));
 
   const activeKey = useMemo(() => {
     if (isMetricasRoute) {
-      // Los sub-items de Métricas no tienen ícono propio: contraído (sin
-      // hover) o con el desplegable cerrado, el indicador debe marcar el ícono/apartado
-      // de "Métricas", y solo apuntar al sub-item específico cuando el sidebar está
-      // expandido y ese desplegable está abierto.
       if (collapsed || !metricasOpen) return 'metricas';
       const sub = metricasItems.find((m) => isActivePath(m.url));
       return sub ? sub.key : 'metricas';
     }
+    if (isConfiguracionRoute) {
+      if (collapsed || !configOpen) return 'configuracion';
+      const sub = configuracionItems.find((c) => isActivePath(c.url));
+      return sub ? sub.key : 'configuracion';
+    }
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, collapsed, metricasOpen]);
+  }, [location.pathname, isCotizador, collapsed, metricasOpen, configOpen]);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { itemRefs, style: indicatorStyle } = useSlidingIndicator(
-    containerRef,
-    activeKey,
-    [metricasOpen, collapsed]
-  );
+  // Un solo contenedor para toda la barra lateral (Content + Footer).
+  // Esto permite que el indicador viaje arriba y abajo fluidamente.
+  const sidebarContainerRef = useRef<HTMLDivElement>(null);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, collapsed]);
 
-  // Cuando está contraído (collapsed), calculamos un cuadrado simétrico de 36px x 36px perfectamente centrado.
-  const indicatorTop = useMemo(() => {
-    if (!collapsed) return indicatorStyle.top;
-    return indicatorStyle.top + (indicatorStyle.height > 0 ? (indicatorStyle.height - 36) / 2 : 0);
-  }, [collapsed, indicatorStyle.top, indicatorStyle.height]);
-
-  const indicatorHeight = useMemo(() => {
-    if (!collapsed) return indicatorStyle.height;
-    return indicatorStyle.height > 0 ? 36 : 0;
-  }, [collapsed, indicatorStyle.height]);
-
-  // Siempre texto/ícono claro sobre el indicador activo (que siempre es
-  // oscuro, --sidebar-primary), sin importar si está contraído o expandido.
+  // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
 
-  // Estado natural: contraído (solo íconos). Al pasar el mouse por encima se
-  // expande; al salir, vuelve a contraerse. En móvil no aplica (no hay hover
-  // real), ahí se sigue abriendo con el botón de la barra superior.
+  // Expansión al pasar el mouse por encima
   const handleMouseEnter = () => { if (!isMobile) setOpen(true); };
   const handleMouseLeave = () => { if (!isMobile) setOpen(false); };
 
   return (
     <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-    <Sidebar collapsible="icon" expandOnHover headerOffset="4rem" className="border-r border-sidebar-border">
-      <SidebarContent className="pt-4">
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <div ref={containerRef} className="relative">
-              <div
-                className={cn(
-                  'absolute bg-sidebar-primary transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] pointer-events-none',
-                  collapsed ? 'left-[2px] right-[2px] rounded-lg' : 'left-1 right-1 rounded-md'
-                )}
-                style={{ top: indicatorTop, height: indicatorHeight, opacity: indicatorStyle.opacity }}
-              />
-              <SidebarMenu>
-                {filteredMainMenu.map((item) => (
-                  <SidebarMenuItem key={item.key}>
+      <Sidebar collapsible="icon" expandOnHover headerOffset="4rem" className="border-r border-sidebar-border">
+        <div ref={sidebarContainerRef} className="relative flex flex-col h-full w-full overflow-hidden">
+          <SlidingIndicator
+            collapsed={collapsed}
+            top={indicator.top}
+            height={indicator.height}
+            opacity={indicator.opacity}
+          />
+          <SidebarContent className="pt-4 flex-1">
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {filteredMainMenu.map((item) => (
+                    <SidebarMenuItem key={item.key}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={activeKey === item.key}
+                        tooltip={item.title}
+                        className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
+                        ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                      >
+                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                          <item.icon className="h-5 w-5 shrink-0" />
+                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+
+                  {/* Métricas: grupo expandible */}
+                  <SidebarMenuItem>
                     <SidebarMenuButton
-                      asChild
-                      isActive={activeKey === item.key}
-                      tooltip={item.title}
-                      className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
-                      ref={(el) => { itemRefs.current[item.key] = el; }}
+                      isActive={activeKey === 'metricas'}
+                      tooltip="Métricas"
+                      onClick={() => setMetricasOpen((v) => !v)}
+                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                      ref={(el) => { indicator.itemRefs.current['metricas'] = el; }}
                     >
-                      <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                        <item.icon className="h-5 w-5 shrink-0" />
-                        <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                      </NavLink>
+                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                        <BarChart3 className="h-5 w-5 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">Métricas</span>
+                      </span>
+                      {!collapsed && (
+                        <ChevronRight
+                          className={cn('h-4 w-4 opacity-60 transition-transform duration-300', metricasOpen && 'rotate-90')}
+                        />
+                      )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                ))}
 
-                {/* Métricas: grupo expandible, el indicador también se desliza hacia su sub-item activo */}
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={activeKey === 'metricas'}
-                    tooltip="Métricas"
-                    onClick={() => setMetricasOpen((v) => !v)}
-                    className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
-                    ref={(el) => { itemRefs.current['metricas'] = el; }}
-                  >
-                    <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                      <BarChart3 className="h-5 w-5 shrink-0" />
-                      <span className="group-data-[collapsible=icon]:hidden">Métricas</span>
-                    </span>
-                    {!collapsed && (
-                      <ChevronRight
-                        className={cn('h-4 w-4 opacity-60 transition-transform duration-300', metricasOpen && 'rotate-90')}
-                      />
+                  <div
+                    className={cn(
+                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                      collapsed && 'hidden'
                     )}
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-
-                <div
-                  className="grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
-                  style={{ gridTemplateRows: metricasOpen && !collapsed ? '1fr' : '0fr' }}
-                >
-                  <div className="overflow-hidden">
-                    {metricasItems.map((item) => (
-                      <SidebarMenuItem key={item.key}>
-                        <SidebarMenuButton
-                          asChild
-                          size="sm"
-                          isActive={activeKey === item.key}
-                          className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
-                          ref={(el) => { itemRefs.current[item.key] = el; }}
-                        >
-                          <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                            <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                          </NavLink>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
+                    style={{ gridTemplateRows: metricasOpen ? '1fr' : '0fr' }}
+                    onTransitionEnd={(e) => {
+                      if (e.target === e.currentTarget) {
+                        indicator.measure();
+                      }
+                    }}
+                  >
+                    <div className="overflow-hidden">
+                      {metricasItems.map((item) => (
+                        <SidebarMenuItem key={item.key}>
+                          <SidebarMenuButton
+                            asChild
+                            size="sm"
+                            isActive={activeKey === item.key}
+                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                          >
+                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </SidebarMenu>
-            </div>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border gap-2">
-        {currentUser && (
-          <div className={cn('flex items-center gap-2 px-2 py-1.5', collapsed && 'justify-center px-0')}>
-            <div className="h-7 w-7 shrink-0 rounded-full bg-sidebar-primary/15 text-sidebar-primary flex items-center justify-center text-xs font-bold uppercase">
-              {currentUser.email?.charAt(0) || 'U'}
-            </div>
-            {!collapsed && (
-              <p className="text-xs text-sidebar-foreground/80 truncate" title={currentUser.email || ''}>
-                {currentUser.email}
-              </p>
+          {/* min-h-0 + overflow-y-auto: con el acordeón de Configuración abierto el
+              footer crece; en pantallas muy bajas se desplaza internamente en vez
+              de desbordar el sidebar o cortar opciones. */}
+          <SidebarFooter className="border-t border-sidebar-border gap-2 min-h-0 overflow-y-auto overflow-x-hidden shrink-0">
+            {currentUser && (
+              <div className={cn('flex items-center gap-2 px-2 py-1.5', collapsed && 'justify-center px-0')}>
+                <div className="h-7 w-7 shrink-0 rounded-full bg-sidebar-primary/15 text-sidebar-primary flex items-center justify-center text-xs font-bold uppercase">
+                  {currentUser.email?.charAt(0) || 'U'}
+                </div>
+                {!collapsed && (
+                  <p className="text-xs text-sidebar-foreground/80 truncate" title={currentUser.email || ''}>
+                    {currentUser.email}
+                  </p>
+                )}
+              </div>
             )}
-          </div>
-        )}
-        <SidebarMenu>
-          {!isMarianaOrHector && !isHector && (
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={isActivePath('/configuracion')} tooltip="Configuración">
-                <NavLink to="/configuracion">
-                  <Settings className="h-5 w-5" />
-                  <span>Configuración</span>
-                </NavLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => logout()}
-              tooltip="Cerrar Sesión"
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-            >
-              <LogOut className="h-5 w-5" />
-              <span>Cerrar Sesión</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-    </Sidebar>
+            <SidebarMenu>
+              {/* Configuración: acordeón abriendo hacia arriba */}
+              {!isMarianaOrHector && !isHector && (
+                <div className="relative flex flex-col gap-1">
+                  <div
+                    className={cn(
+                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                      collapsed && 'hidden'
+                    )}
+                    style={{ gridTemplateRows: configOpen ? '1fr' : '0fr' }}
+                    onTransitionEnd={(e) => {
+                      if (e.target === e.currentTarget) {
+                        indicator.measure();
+                      }
+                    }}
+                  >
+                    <div className="overflow-hidden">
+                      {configuracionItems.map((item) => (
+                        <SidebarMenuItem key={item.key}>
+                          <SidebarMenuButton
+                            asChild
+                            size="sm"
+                            isActive={activeKey === item.key}
+                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                          >
+                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </div>
+                  </div>
+
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      isActive={activeKey === 'configuracion'}
+                      tooltip="Configuración"
+                      onClick={() => setConfigOpen((v) => !v)}
+                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                      ref={(el) => { indicator.itemRefs.current['configuracion'] = el; }}
+                    >
+                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                        <Settings className="h-5 w-5 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">Configuración</span>
+                      </span>
+                      {!collapsed && (
+                        <ChevronRight
+                          className={cn('h-4 w-4 opacity-60 transition-transform duration-300', configOpen && '-rotate-90')}
+                        />
+                      )}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </div>
+              )}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => logout()}
+                  tooltip="Cerrar Sesión"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10 relative z-10"
+                >
+                  <LogOut className="h-5 w-5" />
+                  <span>Cerrar Sesión</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarFooter>
+        </div>
+      </Sidebar>
     </div>
   );
 }

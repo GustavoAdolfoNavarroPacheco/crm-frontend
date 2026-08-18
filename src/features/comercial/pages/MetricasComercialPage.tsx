@@ -35,12 +35,12 @@ import {
 
 // Color palette for the funnel / pipeline (etapas de Seguimiento)
 const FUNNEL_COLORS: Record<string, string> = {
-  'Sin Contacto': '#8a8a8a',
-  'Conexión': '#1f72b5',
-  '1er Mensaje': '#2893e8',
-  'Pitch / WhatsApp': '#2ca1ff',
-  'Reunión': '#56b4ff',
-  'Cotizado': '#72c0ff',
+  'Sin Contacto': '#71717a',
+  'Conexión': '#3b82f6',
+  '1er Mensaje': '#06b6d4',
+  'Pitch / WhatsApp': '#8b5cf6',
+  'Reunión': '#f59e0b',
+  'Cotizado': '#10b981',
 };
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -155,7 +155,7 @@ export default function MetricasComercialPage() {
       countBySector[d.sectorNombre] = (countBySector[d.sectorNombre] || 0) + 1;
     });
 
-    const SECTOR_COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
+    const SECTOR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
     return Object.entries(countBySector)
       .map(([name, value], i) => ({
         name,
@@ -591,7 +591,7 @@ function MetricCard({ title, value, icon, color, description }: {
   description?: string;
 }) {
   return (
-    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-cyan-200 dark:hover:border-cyan-800 overflow-hidden relative group">
+    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-primary/40 overflow-hidden relative group">
       <div className={cn("absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity translate-x-2 -translate-y-2", color)}>
         {icon}
       </div>

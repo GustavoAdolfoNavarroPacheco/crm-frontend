@@ -25,7 +25,7 @@ export const DocFlowDiagram: React.FC = () => {
       badge: 'Origen',
       description: 'Archivos Excel de facturación y proyectos generados periódicamente.',
       details: "Columnas requeridas: ' Vlr Total ', 'Nombre Cliente', 'No Factura'",
-      color: 'bg-primary/10 text-primary border-primary/30',
+      color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
     },
     {
       id: 2,
@@ -34,7 +34,7 @@ export const DocFlowDiagram: React.FC = () => {
       badge: 'Procesamiento',
       description: 'Script en segundo plano que detecta cambios y parsea los datos.',
       details: 'Ejecución automatizada mediante tareas programadas de Windows (.bat / .vbs)',
-      color: 'bg-blue-400/10 text-blue-400 border-blue-400/30',
+      color: 'bg-primary/10 text-primary border-primary/30',
     },
     {
       id: 3,
@@ -43,7 +43,7 @@ export const DocFlowDiagram: React.FC = () => {
       badge: 'Seguridad',
       description: 'Validación de payload mediante SYNC_SECRET_TOKEN.',
       details: 'Previene cargas no autorizadas y garantiza la integridad de los datos.',
-      color: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
+      color: 'bg-amber-500/10 text-amber-500 border-amber-500/30',
     },
     {
       id: 4,
@@ -52,7 +52,7 @@ export const DocFlowDiagram: React.FC = () => {
       badge: 'Persistencia',
       description: 'Almacenamiento en tiempo real con historial de transacciones.',
       details: 'Control contra registros duplicados y caché local offline.',
-      color: 'bg-blue-300/10 text-blue-300 border-blue-300/30',
+      color: 'bg-violet-500/10 text-violet-500 border-violet-500/30',
     },
     {
       id: 5,
@@ -61,7 +61,7 @@ export const DocFlowDiagram: React.FC = () => {
       badge: 'Visualización',
       description: 'Dashboards, tablas y métricas actualizadas al instante.',
       details: 'Actualización automática mediante subscripciones a colecciones Firestore.',
-      color: 'bg-primary/10 text-primary border-primary/30',
+      color: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/30',
     },
   ];
 

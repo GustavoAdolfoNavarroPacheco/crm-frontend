@@ -54,72 +54,75 @@
   }
 
   /* ============================================================== */
-  /* SISTEMA MODO OSCURO "BLUE DEPTHS"                              */
-  /* Escalera de elevación estricta, solo con la paleta blue-50..900:*/
-  /*   900 lienzo → 800 superficie → 700 flotante/borde → 600 hover  */
-  /*   → 500 marca/CTA. Texto: 50 principal, 200 secundario,         */
-  /*   900 sobre rellenos vivos (500/600), 300 solo para el ring.    */
+  /* SISTEMA MODO OSCURO NEUTRAL (BLACK / GRAPHITE / CHARCOAL)      */
+  /* Jerarquía de superficies sin dominantes azuladas:               */
+  /*   Nivel 0: Fondo principal (#09090b / 240 6% 4%)               */
+  /*   Nivel 1: Sidebar (#111114 / 240 5% 7%)                       */
+  /*   Nivel 2: Tarjetas / Paneles (#18181b / 240 5% 10%)           */
+  /*   Nivel 3: Flotantes / Popover (#202024 / 240 5% 14%)          */
+  /*   Nivel 4: Muted / Hover (#27272c / 240 5% 16%)                */
+  /*   Nivel 5: Indicador activo (#38383e / 240 5% 22%)             */
   /* ============================================================== */
   :root[data-theme="dark"],
   .dark {
     color-scheme: dark;
 
     /* 1. Mapeo de Superficies y Contenedores Base */
-    --bg-main: #12446b;         /* Fondo Principal (Body) - blue-900 */
-    --dark-surf-1: #12446b;     /* Contenedor Primario */
-    --dark-surf-2: #18598c;     /* Tarjeta / Contenedor Elevado - blue-800 */
-    --dark-surf-3: #1f72b5;     /* Panel de Acento / Capa Alta - blue-700 */
+    --bg-main: #09090b;         /* Fondo Principal (Body) */
+    --dark-surf-1: #111114;     /* Superficie Base / Sidebar */
+    --dark-surf-2: #18181b;     /* Tarjeta / Contenedor */
+    --dark-surf-3: #202024;     /* Flotante / Popover / Diálogos */
 
-    /* Variables HSL Radix/Tailwind basadas en la paleta Blue Depths */
-    --background: 206 71% 25%;         /* #12446b (blue-900) — lienzo de página, el tono más oscuro */
-    --foreground: 206 100% 96%;        /* #eaf6ff (blue-50 Texto Principal, 9.3:1 AAA sobre el fondo) */
-    --surface-accent: 206 71% 25%;
+    /* Variables HSL Radix/Tailwind */
+    --background: 240 6% 4%;           /* #09090b — lienzo principal de página */
+    --foreground: 0 0% 98%;            /* #fafafa — texto principal (18.7:1 AAA) */
+    --surface-accent: 240 6% 4%;       /* #09090b */
 
-    --card: 206 71% 32%;               /* #18598c (blue-800) — un escalón por encima del fondo */
-    --card-foreground: 206 100% 96%;    /* #eaf6ff — 6.7:1 AA sobre la tarjeta */
+    --card: 240 5% 10%;                /* #18181b — tarjetas y paneles elevados */
+    --card-foreground: 0 0% 98%;       /* #fafafa */
 
-    --popover: 206 71% 42%;            /* #1f72b5 (blue-700) — capa flotante, MÁS clara que la tarjeta para separar modales/menús/tooltips */
-    --popover-foreground: 206 100% 96%; /* #eaf6ff — 4.6:1 AA sobre el popover */
+    --popover: 240 5% 14%;             /* #202024 — modales, dropdowns, menús y cabeceras de tabla */
+    --popover-foreground: 0 0% 98%;    /* #fafafa */
 
-    /* 3. Estados de Interacción (Botones y Marca) */
-    --primary: 207 100% 59%;           /* #2ca1ff (blue-500) — el azul más vívido del sistema, reservado para la acción principal */
-    --primary-foreground: 206 71% 25%; /* #12446b (blue-900, mejor contraste disponible sobre blue-500 dentro de la paleta) */
+    /* 2. Estados de Interacción (Botones y Marca) */
+    --primary: 217 91% 60%;            /* #3b82f6 — Azul de acción/marca Campuslands (solo para interacción/CTA) */
+    --primary-foreground: 0 0% 100%;   /* #ffffff — Contraste nítido */
 
-    --secondary: 206 71% 42%;          /* #1f72b5 (blue-700) — botón de menor énfasis, visible como botón sobre fondo o tarjeta */
-    --secondary-foreground: 206 100% 96%;
+    --secondary: 240 5% 18%;           /* #2c2c31 — botón secundario neutro */
+    --secondary-foreground: 0 0% 98%;
 
-    --muted: 206 71% 32%;              /* #18598c (blue-800) — mismo nivel que la tarjeta, se diferencia por contexto/borde */
-    --muted-foreground: 207 100% 81%;  /* #9ed4ff (blue-200) — AA (≥4.6:1) tanto sobre tarjeta como sobre fondo; blue-300 fallaba en tarjetas */
+    --muted: 240 5% 16%;               /* #27272c — superficies secundarias, franjas alternas de tabla */
+    --muted-foreground: 240 5% 65%;    /* #a1a1aa — texto secundario con alto contraste (7.4:1) */
 
-    --accent: 206 81% 53%;             /* #2893e8 (blue-600) — resalte de hover/foco, más claro que tarjeta y popover para que nunca se funda con ellos */
-    --accent-foreground: 206 71% 25%;  /* #12446b (blue-900) */
+    --accent: 240 5% 18%;              /* #2c2c31 — hover neutro */
+    --accent-foreground: 0 0% 98%;
 
-    --destructive: 0 65% 45%;
+    --destructive: 0 72% 51%;          /* #ef4444 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 206 71% 42%;             /* #1f72b5 (blue-700) — visible sobre fondo (900) y tarjeta (800) */
-    --input: 206 71% 42%;              /* #1f72b5 (blue-700) */
-    --ring: 206 100% 73%;              /* #72c0ff (blue-300) — halo de foco, el tono más distintivo reservado solo para este uso */
+    --border: 240 5% 18%;              /* #2c2c31 — bordes sutiles y definidos */
+    --input: 240 5% 18%;               /* #2c2c31 */
+    --ring: 217 91% 60%;               /* #3b82f6 — anillo de foco accesible */
 
-    --module: 207 100% 67%;            /* #56b4ff (blue-400) — se usa como color de TEXTO de acento (p. ej. cifras destacadas), no como relleno; 4.5:1 sobre el fondo */
-    --module-foreground: 206 71% 25%;
+    --module: 217 91% 60%;             /* #3b82f6 — acento de cifras y métricas */
+    --module-foreground: 0 0% 100%;
 
-    --sidebar-background: 206 71% 25%; /* blue-900, igual que el lienzo: el riel de navegación se mantiene neutro, el contenido es lo que destaca */
-    --sidebar-foreground: 206 100% 96%;
-    --sidebar-primary: 206 81% 53%;    /* blue-600 — indicador de sección activa */
-    --sidebar-primary-foreground: 206 71% 25%;
-    --sidebar-accent: 206 71% 32%;     /* blue-800 — hover, un escalón sobre el riel (900) */
-    --sidebar-accent-foreground: 206 100% 96%;
-    --sidebar-border: 206 71% 32%;     /* blue-800 */
-    --sidebar-ring: 206 100% 73%;
+    --sidebar-background: 240 5% 7%;   /* #111114 — barra lateral neutra oscura */
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 240 5% 22%;     /* #38383e — indicador deslizante neutro elevado */
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 5% 14%;      /* #202024 — hover en barra lateral */
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 240 5% 14%;      /* #202024 */
+    --sidebar-ring: 217 91% 60%;
 
-    /* Sombras desaturadas con tinte azul */
-    --shadow-soft: 0 10px 25px -5px rgba(10, 30, 60, 0.5);
+    /* Sombras neutras sin tinte azul */
+    --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
 
     /* Variables de texto y acentos directos */
-    --text-main: #eaf6ff;
-    --text-secondary: #9ed4ff;
-    --chart-accent: #56b4ff;
+    --text-main: #fafafa;
+    --text-secondary: #a1a1aa;
+    --chart-accent: #3b82f6;
   }
 
   /* Alias por módulo */
@@ -158,9 +161,9 @@
   .dark .theme-indigo,
   .dark .theme-slate,
   .dark .theme-amber {
-    --module: 206 81% 53%;       /* blue-600 en modo oscuro */
-    --module-foreground: 206 71% 25%;
-    --surface-accent: 206 71% 25%;
+    --module: 217 91% 60%;
+    --module-foreground: 0 0% 100%;
+    --surface-accent: 240 6% 4%;
   }
 }
 

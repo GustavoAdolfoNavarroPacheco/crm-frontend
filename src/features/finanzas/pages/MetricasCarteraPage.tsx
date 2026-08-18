@@ -18,7 +18,7 @@ import {
   Cell
 } from 'recharts';
 
-const COLORS = ['#2ca1ff', '#56b4ff', '#72c0ff', '#9ed4ff', '#1f72b5', '#2893e8', '#bee2ff', '#b0b0b0'];
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
 
 export default function MetricasCarteraPage() {
   const { facturas, proyectos, metas, empresas } = useData();

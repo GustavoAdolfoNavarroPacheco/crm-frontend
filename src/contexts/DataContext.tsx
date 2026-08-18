@@ -12,17 +12,19 @@ import {
 } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { storage, firebaseConfig } from '@/firebase';
+import { storage, firebaseConfig, auth } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 
 interface UserPermission {
     id: string; // email
     email: string;
+    nombre?: string;
     modifyLocal: boolean;
     modifyInternational: boolean;
     isCotizador: boolean;
+    createdAt?: Date;
 }
 
 interface DataContextType {
@@ -105,9 +107,10 @@ interface DataContextType {
 
   // Auth / Users
   allowedUsers: UserPermission[];
-  addAllowedUser: (email: string, pass: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => Promise<void>;
-  updateAllowedUser: (email: string, data: Partial<{ modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => Promise<void>;
+  addAllowedUser: (email: string, pass: string, nombre: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => Promise<{ passwordReset: boolean }>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
   canModify: boolean;
 }
 
@@ -220,7 +223,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         creadoPor: actor,
         accion: { label: 'Deshacer', tipo: 'deshacer' },
         entidad: { coleccion: 'empresas', id },
-        datosRestauracion: snap,
+        datosRestauracion: { ...snap },
       }).catch((err) => console.error('Error creando notificación de eliminación de empresa:', err));
     }
   };
@@ -255,7 +258,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         creadoPor: actor,
         accion: { label: 'Deshacer', tipo: 'deshacer' },
         entidad: { coleccion: 'clientes', id },
-        datosRestauracion: snap,
+        datosRestauracion: { ...snap },
       }).catch((err) => console.error('Error creando notificación de eliminación de cliente:', err));
     }
   };
@@ -296,7 +299,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         creadoPor: actor,
         accion: { label: 'Deshacer', tipo: 'deshacer' },
         entidad: { coleccion: 'proyectos', id },
-        datosRestauracion: snap,
+        datosRestauracion: { ...snap },
       }).catch((err) => console.error('Error creando notificación de eliminación de proyecto:', err));
     }
   };
@@ -331,7 +334,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         creadoPor: actor,
         accion: { label: 'Deshacer', tipo: 'deshacer' },
         entidad: { coleccion: 'facturas', id },
-        datosRestauracion: snap,
+        datosRestauracion: { ...snap },
       }).catch((err) => console.error('Error creando notificación de eliminación de factura:', err));
     }
   };
@@ -416,34 +419,47 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await deleteObject(ref(storage, url));
   };
 
-  const addAllowedUser = async (email: string, pass: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => {
+  const addAllowedUser = async (email: string, pass: string, nombre: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => {
     const normalized = email.toLowerCase().trim();
-    
+
     // Create user in Auth without logging out current user
     const secondaryApp = initializeApp(firebaseConfig, "Secondary");
     const secondaryAuth = getAuth(secondaryApp);
-    
+
+    let passwordReset = false;
     try {
         await createUserWithEmailAndPassword(secondaryAuth, email, pass);
         await deleteApp(secondaryApp); // Clean up
     } catch (e: any) {
-        console.error("Error creating auth user:", e);
         await deleteApp(secondaryApp); // Clean up even on error
-        if (e.code !== 'auth/email-already-in-use') {
+        if (e.code === 'auth/email-already-in-use') {
+            // The account already exists (e.g. previously created via SSO), so the password
+            // typed here can't be applied client-side — send a reset email instead so the
+            // user can set a working password themselves.
+            await sendPasswordResetEmail(auth, normalized);
+            passwordReset = true;
+        } else {
+            console.error("Error creating auth user:", e);
             throw e;
         }
     }
-    
+
     // Save permissions in Firestore
-    await setItem("allowed_users", normalized, { email: normalized, ...permissions, createdAt: Timestamp.now() });
+    await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now() });
+
+    return { passwordReset };
   };
 
-  const updateAllowedUser = async (email: string, data: Partial<{ modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => {
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => {
     await updateItem("allowed_users", email, data);
   };
 
   const removeAllowedUser = async (email: string) => {
     await deleteItem("allowed_users", email);
+  };
+
+  const sendPasswordReset = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.toLowerCase().trim());
   };
 
   return (
@@ -462,7 +478,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       lineas, addLinea, updateLinea, deleteLinea,
       productosProyeccion, addProductoProyeccion, updateProductoProyeccion, deleteProductoProyeccion,
       uploadFile, deleteFile,
-      allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
+      allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser, sendPasswordReset,
       canModify
     }}>
       {children}
