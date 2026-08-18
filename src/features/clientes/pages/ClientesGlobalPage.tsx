@@ -10,7 +10,6 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { FilePreview } from '@/components/shared/FilePreview';
 import { useData } from '@/contexts/DataContext';
-import { useUndoableDelete } from '@/hooks/useUndoableDelete';
 import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -45,18 +44,16 @@ export default function ClientesGlobalPage() {
     const [importErrors, setImportErrors] = useState<string[]>([]);
     const [importErrorsOpen, setImportErrorsOpen] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const { pendingIds, scheduleDelete } = useUndoableDelete(deleteCliente);
 
     const getEmpresaNombre = (empresaId: string) => {
         return empresas.find(e => e.id === empresaId)?.nombre || 'N/A';
     };
 
-    const visibleClientes = useMemo(() => clientes.filter(c => !pendingIds.has(c.id)), [clientes, pendingIds]);
     const displayedClientes = useMemo(() => {
         const term = searchTerm.trim().toLowerCase();
-        if (!term) return visibleClientes;
-        return visibleClientes.filter(c => c.nombre.toLowerCase().includes(term));
-    }, [visibleClientes, searchTerm]);
+        if (!term) return clientes;
+        return clientes.filter(c => c.nombre.toLowerCase().includes(term));
+    }, [clientes, searchTerm]);
 
     const columns: ColumnConfig<Cliente>[] = [
         {
@@ -99,7 +96,7 @@ export default function ClientesGlobalPage() {
     };
 
     const confirmDelete = () => {
-        if (deleteTarget) scheduleDelete(deleteTarget.id, deleteTarget.nombre);
+        if (deleteTarget) deleteCliente(deleteTarget.id);
     };
 
     const handleCloseDialog = () => {
@@ -340,7 +337,7 @@ export default function ClientesGlobalPage() {
                 open={!!deleteTarget}
                 onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
                 title="Eliminar cliente"
-                description={`¿Está seguro de eliminar al cliente "${deleteTarget?.nombre}"? Podrá deshacerlo desde la notificación durante unos segundos.`}
+                description={`¿Está seguro de eliminar al cliente "${deleteTarget?.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
                 confirmLabel="Eliminar"
                 onConfirm={confirmDelete}
             />

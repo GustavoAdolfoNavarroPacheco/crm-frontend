@@ -11,7 +11,6 @@ import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/compo
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
-import { useUndoableDelete } from '@/hooks/useUndoableDelete';
 import { Empresa, ColumnConfig } from '@/types';
 import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
@@ -75,7 +74,6 @@ export default function EmpresasPage() {
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importErrorsOpen, setImportErrorsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { pendingIds, scheduleDelete } = useUndoableDelete(deleteEmpresa);
   const getSectorNombre = (sectorId: string) => {
     return sectores.find(s => s.id === sectorId)?.nombre || '-';
   };
@@ -100,9 +98,8 @@ export default function EmpresasPage() {
     () => findDuplicateIds(empresas, e => e.nit?.trim() || e.razonSocial?.trim() || e.nombre),
     [empresas]
   );
-  const visibleEmpresas = useMemo(() => empresas.filter(e => !pendingIds.has(e.id)), [empresas, pendingIds]);
   const displayedEmpresas = useMemo(() => {
-    let result = showOnlyDuplicates ? visibleEmpresas.filter(e => duplicateIds.has(e.id)) : visibleEmpresas;
+    let result = showOnlyDuplicates ? empresas.filter(e => duplicateIds.has(e.id)) : empresas;
     const term = searchTerm.trim().toLowerCase();
     if (term) {
       result = result.filter(e => {
@@ -111,7 +108,7 @@ export default function EmpresasPage() {
       });
     }
     return result;
-  }, [visibleEmpresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField]);
+  }, [empresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField]);
 
   const columns: ColumnConfig<Empresa>[] = [
     {
@@ -248,7 +245,7 @@ export default function EmpresasPage() {
   };
 
   const confirmDelete = () => {
-    if (deleteTarget) scheduleDelete(deleteTarget.id, deleteTarget.nombre);
+    if (deleteTarget) deleteEmpresa(deleteTarget.id);
   };
 
   const handleCloseDialog = () => {
@@ -563,7 +560,7 @@ export default function EmpresasPage() {
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
         title="Eliminar empresa"
-        description={`¿Está seguro de eliminar la empresa "${deleteTarget?.nombre}"? Podrá deshacerlo desde la notificación durante unos segundos.`}
+        description={`¿Está seguro de eliminar la empresa "${deleteTarget?.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
         confirmLabel="Eliminar"
         onConfirm={confirmDelete}
       />

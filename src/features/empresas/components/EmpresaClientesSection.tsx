@@ -8,7 +8,6 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useUndoableDelete } from '@/hooks/useUndoableDelete';
 import { Cliente, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -47,9 +46,8 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importErrorsOpen, setImportErrorsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { pendingIds, scheduleDelete } = useUndoableDelete(deleteCliente);
 
-  const clientes = getClientesByEmpresa(empresaId).filter(c => !pendingIds.has(c.id));
+  const clientes = getClientesByEmpresa(empresaId);
 
   const handleEdit = (cliente: Cliente) => {
     setEditingCliente(cliente);
@@ -57,7 +55,7 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
   };
 
   const confirmDelete = () => {
-    if (deleteTarget) scheduleDelete(deleteTarget.id, deleteTarget.nombre);
+    if (deleteTarget) deleteCliente(deleteTarget.id);
   };
 
   const handleCloseDialog = () => {
@@ -290,7 +288,7 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
         title="Eliminar cliente"
-        description={`¿Está seguro de eliminar al cliente "${deleteTarget?.nombre}"? Podrá deshacerlo desde la notificación durante unos segundos.`}
+        description={`¿Está seguro de eliminar al cliente "${deleteTarget?.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
         confirmLabel="Eliminar"
         onConfirm={confirmDelete}
       />

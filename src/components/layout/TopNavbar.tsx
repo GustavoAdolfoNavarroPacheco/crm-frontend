@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 
 // Barra superior: fija, ancho completo, sin animaciones. El logo vive aquí,
 // estático, sin verse afectado por la expansión del sidebar (que empieza
@@ -37,6 +38,8 @@ export function TopNavbar() {
             <BookOpen className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Documentación</span>
           </NavLink>
+
+          <NotificationBell />
 
           {/* Reemplazo completo de 'Modo Escritura' por el componente selector de tema */}
           <ThemeToggle />

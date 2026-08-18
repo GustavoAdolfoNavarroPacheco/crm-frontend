@@ -10,6 +10,7 @@ import {
     setItem,
     deleteItem
 } from '@/services/firebaseService';
+import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage, firebaseConfig } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
@@ -113,7 +114,7 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModifyLocal } = useAuth();
+  const { isAuthorized, canModifyLocal, currentUser } = useAuth();
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -190,7 +191,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // CRUD Operations using service
   const addEmpresa = async (empresa: Omit<Empresa, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem('empresas', empresa);
+    const ref = await addItem('empresas', empresa);
+    crearNotificacion({
+      tipo: 'empresa_registro',
+      mensaje: `Se registró la Empresa "${empresa.nombre}"`,
+      visibilidad: 'todos',
+      creadoPor: currentUser?.email?.toLowerCase(),
+      accion: { label: 'Ver Empresa', tipo: 'ver', ruta: `/empresas/${ref.id}` },
+      entidad: { coleccion: 'empresas', id: ref.id },
+    }).catch((err) => console.error('Error creando notificación de registro de empresa:', err));
   };
 
   const updateEmpresa = async (id: string, data: Partial<Empresa>) => {
@@ -200,12 +209,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteEmpresa = async (id: string) => {
     if (!canModify) return;
+    const snap = empresas.find(e => e.id === id);
     await deleteItem('empresas', id);
+    if (snap && currentUser?.email) {
+      const actor = currentUser.email.toLowerCase();
+      crearNotificacion({
+        tipo: 'empresa_eliminacion',
+        mensaje: `Se eliminó correctamente la Empresa "${snap.nombre}"`,
+        visibilidad: actor,
+        creadoPor: actor,
+        accion: { label: 'Deshacer', tipo: 'deshacer' },
+        entidad: { coleccion: 'empresas', id },
+        datosRestauracion: snap,
+      }).catch((err) => console.error('Error creando notificación de eliminación de empresa:', err));
+    }
   };
 
   const addCliente = async (cliente: Omit<Cliente, 'id' | 'createdAt'>) => {
     if (!canModify) return;
     await addItem('clientes', cliente);
+    const empresaNombre = empresas.find(e => e.id === cliente.empresaId)?.nombre || 'la empresa';
+    crearNotificacion({
+      tipo: 'cliente_registro',
+      mensaje: `Se registró un nuevo cliente para la Empresa "${empresaNombre}"`,
+      visibilidad: 'todos',
+      creadoPor: currentUser?.email?.toLowerCase(),
+    }).catch((err) => console.error('Error creando notificación de registro de cliente:', err));
   };
 
   const updateCliente = async (id: string, data: Partial<Cliente>) => {
@@ -215,7 +244,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteCliente = async (id: string) => {
     if (!canModify) return;
+    const snap = clientes.find(c => c.id === id);
     await deleteItem('clientes', id);
+    if (snap && currentUser?.email) {
+      const actor = currentUser.email.toLowerCase();
+      crearNotificacion({
+        tipo: 'cliente_eliminacion',
+        mensaje: `Se eliminó correctamente el Cliente "${snap.nombre}"`,
+        visibilidad: actor,
+        creadoPor: actor,
+        accion: { label: 'Deshacer', tipo: 'deshacer' },
+        entidad: { coleccion: 'clientes', id },
+        datosRestauracion: snap,
+      }).catch((err) => console.error('Error creando notificación de eliminación de cliente:', err));
+    }
   };
 
   const getClientesByEmpresa = (empresaId: string) => {
@@ -224,7 +266,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const addProyecto = async (proyecto: Omit<Proyecto, 'id' | 'createdAt'>) => {
     if (!canModify) return;
-    await addItem('proyectos', proyecto);
+    const ref = await addItem('proyectos', proyecto);
+    const empresaNombre = empresas.find(e => e.id === proyecto.empresaId)?.nombre || 'la empresa';
+    crearNotificacion({
+      tipo: 'proyecto_registro',
+      mensaje: `Se registró el Proyecto "${proyecto.nombre}" para la Empresa "${empresaNombre}"`,
+      visibilidad: 'todos',
+      creadoPor: currentUser?.email?.toLowerCase(),
+      accion: { label: 'Ver Proyecto', tipo: 'ver', ruta: `/proyectos/${ref.id}/seguimiento` },
+      entidad: { coleccion: 'proyectos', id: ref.id },
+    }).catch((err) => console.error('Error creando notificación de registro de proyecto:', err));
   };
 
   const updateProyecto = async (id: string, data: Partial<Proyecto>) => {
@@ -234,12 +285,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteProyecto = async (id: string) => {
     if (!canModify) return;
+    const snap = proyectos.find(p => p.id === id);
     await deleteItem('proyectos', id);
+    if (snap && currentUser?.email) {
+      const actor = currentUser.email.toLowerCase();
+      crearNotificacion({
+        tipo: 'proyecto_eliminacion',
+        mensaje: `Se eliminó correctamente el Proyecto "${snap.nombre}"`,
+        visibilidad: actor,
+        creadoPor: actor,
+        accion: { label: 'Deshacer', tipo: 'deshacer' },
+        entidad: { coleccion: 'proyectos', id },
+        datosRestauracion: snap,
+      }).catch((err) => console.error('Error creando notificación de eliminación de proyecto:', err));
+    }
   };
 
   const addFactura = async (factura: Omit<Factura, 'id' | 'createdAt'>) => {
     if (!canModify) return;
     await addItem('facturas', factura);
+    crearNotificacion({
+      tipo: 'factura_registro',
+      mensaje: `Se registró una Nueva Factura con Número "${factura.numeroFactura}" para la Empresa "${factura.empresaNombre}"`,
+      visibilidad: 'todos',
+      creadoPor: currentUser?.email?.toLowerCase(),
+      accion: { label: 'Ver Factura', tipo: 'ver', ruta: '/facturacion' },
+    }).catch((err) => console.error('Error creando notificación de registro de factura:', err));
   };
 
   const updateFactura = async (id: string, data: Partial<Factura>) => {
@@ -249,7 +320,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteFactura = async (id: string) => {
     if (!canModify) return;
+    const snap = facturas.find(f => f.id === id);
     await deleteItem('facturas', id);
+    if (snap && currentUser?.email) {
+      const actor = currentUser.email.toLowerCase();
+      crearNotificacion({
+        tipo: 'factura_eliminacion',
+        mensaje: `Se eliminó correctamente la factura "${snap.numeroFactura}"`,
+        visibilidad: actor,
+        creadoPor: actor,
+        accion: { label: 'Deshacer', tipo: 'deshacer' },
+        entidad: { coleccion: 'facturas', id },
+        datosRestauracion: snap,
+      }).catch((err) => console.error('Error creando notificación de eliminación de factura:', err));
+    }
   };
 
   const addRecaudo = async (recaudo: Omit<Recaudo, 'id' | 'createdAt'>) => {

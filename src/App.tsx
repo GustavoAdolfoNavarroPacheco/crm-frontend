@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { DataProvider } from "@/contexts/DataContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { NotificationProvider } from "@/contexts/NotificationContext";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import { useEffect } from "react";
@@ -87,6 +88,7 @@ const App = () => {
       <TooltipProvider>
       <AuthProvider>
         <DataProvider>
+        <NotificationProvider>
           <Toaster />
           <Sonner />
           <BrowserRouter>
@@ -125,6 +127,7 @@ const App = () => {
               />
             </Routes>
           </BrowserRouter>
+        </NotificationProvider>
         </DataProvider>
       </AuthProvider>
     </TooltipProvider>
