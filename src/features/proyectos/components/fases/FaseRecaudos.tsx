@@ -184,6 +184,8 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
                             className="text-destructive"
                             onClick={() => handleDeleteRecaudo(recaudo.id)}
                             disabled={isSaving}
+                            title="Eliminar"
+                            aria-label="Eliminar"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>

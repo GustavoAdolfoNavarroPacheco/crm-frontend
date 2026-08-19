@@ -6,6 +6,7 @@ import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig, CarteraEmpresaResumen, EstadoFinalCartera } from '@/types';
 import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2 } from 'lucide-react';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
+import { formatCurrency } from '@/lib/utils';
 
 interface CarteraRow extends CarteraEmpresaResumen {
   id: string;
@@ -53,7 +54,7 @@ export default function CarteraPage() {
       ),
       headerLabel: 'Valor Facturado',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
+      format: (value) => formatCurrency(value),
     },
     {
       key: 'valorRecaudadoTotal',
@@ -65,8 +66,8 @@ export default function CarteraPage() {
       ),
       headerLabel: 'Valor Recaudado',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="text-blue-500 font-medium">${(value || 0).toLocaleString('es-CO')}</span>
+      format: (value) => formatCurrency(value),
+      render: (value) => <span className="text-blue-500 font-medium">{formatCurrency(value)}</span>
     },
     {
       key: 'carteraPendienteTotal',
@@ -78,10 +79,10 @@ export default function CarteraPage() {
       ),
       headerLabel: 'Cartera Pendiente',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
+      format: (value) => formatCurrency(value),
       render: (value) => (
         <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
-          ${(value || 0).toLocaleString('es-CO')}
+          {formatCurrency(value)}
         </span>
       )
     },
@@ -107,6 +108,7 @@ export default function CarteraPage() {
           <h2 className="text-xl md:text-2xl font-bold text-foreground">Cartera</h2>
           <p className="text-sm text-muted-foreground">
             Vista por empresa. Haga clic en una fila para ver el detalle de sus facturas.
+            {' '}Solo incluye facturas de {new Date().getFullYear()}.
           </p>
         </div>
       </div>
@@ -119,7 +121,7 @@ export default function CarteraPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-primary">${(totales.valorFacturadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-primary">{formatCurrency(totales.valorFacturadoTotal)}</p>
           </CardContent>
         </Card>
         <Card className="border shadow-sm border-border bg-card">
@@ -129,7 +131,7 @@ export default function CarteraPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-500">${(totales.valorRecaudadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-500">{formatCurrency(totales.valorRecaudadoTotal)}</p>
           </CardContent>
         </Card>
         <Card className="border shadow-sm border-border bg-card">
@@ -139,7 +141,7 @@ export default function CarteraPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-400">${(totales.carteraPendienteTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-400">{formatCurrency(totales.carteraPendienteTotal)}</p>
           </CardContent>
         </Card>
       </div>

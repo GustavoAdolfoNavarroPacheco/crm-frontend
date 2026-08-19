@@ -5,13 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const LoginPage: React.FC = () => {
-    const { login, loginWithMicrosoft, loginWithEmail, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
+    const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
     const [error, setError] = useState<string | null>(null);
     const [isLoggingIn, setIsLoggingIn] = useState(false);
     const navigate = useNavigate();
@@ -72,28 +69,6 @@ const LoginPage: React.FC = () => {
         }
     };
 
-    const handleEmailLogin = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!email || !password) {
-            setError("Por favor ingresa correo y contraseña.");
-            return;
-        }
-
-        setError(null);
-        setIsLoggingIn(true);
-        try {
-            await loginWithEmail(email, password);
-        } catch (err: any) {
-            console.error(err);
-            if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found') {
-                setError("Credenciales inválidas.");
-            } else {
-                setError("Error al iniciar sesión. Verifica tus datos.");
-            }
-            setIsLoggingIn(false);
-        }
-    };
-
     // El aviso de vinculación y el de autorización son informativos, no fallos.
     const isNotice = !!error && (error.includes("no está autorizado") || !!pendingLinkEmail);
 
@@ -118,7 +93,7 @@ const LoginPage: React.FC = () => {
                 {/* LOGO E IDENTIFICACIÓN DE MARCA */}
                 <div className="text-center">
                     <img
-                        src="/campuslands-logo.svg"
+                        src="/campuslands-logo-vertical.svg"
                         alt="CampusLands"
                         className="mx-auto h-28 w-auto sm:h-32"
                     />
@@ -154,52 +129,7 @@ const LoginPage: React.FC = () => {
                         )}
 
                         {/* ========================================== */}
-                        {/* SECCIÓN 2: FORMULARIO MANUAL               */}
-                        {/* ========================================== */}
-                        <form onSubmit={handleEmailLogin} className="space-y-3">
-                            <div className="space-y-2">
-                                <Input
-                                    type="email"
-                                    placeholder="correo@ejemplo.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="h-10 text-sm"
-                                    disabled={isLoggingIn}
-                                    required
-                                />
-                                <Input
-                                    type="password"
-                                    placeholder="Contraseña"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="h-10 text-sm"
-                                    disabled={isLoggingIn}
-                                    required
-                                />
-                            </div>
-                            <Button
-                                type="submit"
-                                disabled={isLoggingIn}
-                                className="h-11 w-full font-medium transition-all"
-                            >
-                                {isLoggingIn ? "Cargando..." : "Iniciar sesión"}
-                            </Button>
-                        </form>
-
-                        {/* ========================================== */}
-                        {/* SECCIÓN 3: SEPARADOR VISUAL                */}
-                        {/* ========================================== */}
-                        <div className="relative py-2">
-                            <div className="absolute inset-0 flex items-center">
-                                <span className="w-full border-t border-border" />
-                            </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-card px-3 text-muted-foreground font-medium">o</span>
-                            </div>
-                        </div>
-
-                        {/* ========================================== */}
-                        {/* SECCIÓN 4: BOTONES SSO / SOCIAL LOGIN       */}
+                        {/* BOTONES SSO / SOCIAL LOGIN                 */}
                         {/* ========================================== */}
                         <div className="space-y-2.5">
                             <Button

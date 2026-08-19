@@ -1,17 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { useData } from '@/contexts/DataContext';
 import { Target, TrendingUp, DollarSign, Calendar, BarChart3 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip as RechartsTooltip, 
+import { formatCurrency } from '@/lib/utils';
+import { MetricsHeader } from '@/components/shared/MetricsHeader';
+import { MetricCard } from '@/components/shared/MetricCard';
+import { ChartPanel } from '@/components/shared/ChartPanel';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -31,8 +34,8 @@ export default function MetricasCarteraPage() {
     proyectos.forEach(p => {
       (p.facturas || []).forEach(f => {
         if (!f.numeroFactura) return;
-        facturasMap.set(String(f.numeroFactura).trim().toLowerCase(), { 
-            fecha: f.fecha, 
+        facturasMap.set(String(f.numeroFactura).trim().toLowerCase(), {
+            fecha: f.fecha,
             valor: f.valor,
             empresaId: p.empresaId
         });
@@ -43,8 +46,8 @@ export default function MetricasCarteraPage() {
       if (!f.numeroFactura) return;
       const key = String(f.numeroFactura).trim().toLowerCase();
       if (!facturasMap.has(key)) {
-        facturasMap.set(key, { 
-            fecha: f.fecha, 
+        facturasMap.set(key, {
+            fecha: f.fecha,
             valor: f.valorTotal,
             empresaId: f.empresaId
         });
@@ -70,7 +73,7 @@ export default function MetricasCarteraPage() {
       return acc;
     }, {} as Record<string, any>);
 
-    // Solo mostrar metas si no hay filtro de empresa o si el filtro de empresa coincide? 
+    // Solo mostrar metas si no hay filtro de empresa o si el filtro de empresa coincide?
     // Las metas son globales usualmente.
     metas.filter(m => m.tipo === 'facturacion').forEach(meta => {
       const key = `${meta.anio}-${String(parseInt(meta.mes) + 1).padStart(2, '0')}`;
@@ -106,25 +109,16 @@ export default function MetricasCarteraPage() {
   }, [facturas, proyectos]);
 
   return (
-    <div className="space-y-8 p-1 md:p-2 max-w-[1600px] mx-auto pb-12">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-card p-6 rounded-2xl border shadow-sm">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 bg-blue-500/10 rounded-lg">
-                <Target className="h-6 w-6 text-blue-600" />
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
-                Métricas de Facturación
-            </h1>
-          </div>
-          <p className="text-muted-foreground text-sm font-medium">Cumplimiento de objetivos financieros y tendencias de venta.</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Empresa</span>
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <MetricsHeader
+        icon={<Target className="h-5 w-5 text-blue-600" />}
+        iconClassName="bg-blue-500/10"
+        title="Métricas de Facturación"
+        description="Cumplimiento de objetivos financieros y tendencias de venta."
+        filters={
+          <>
             <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[180px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[160px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Empresa" />
               </SelectTrigger>
               <SelectContent>
@@ -134,12 +128,9 @@ export default function MetricasCarteraPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Año</span>
             <Select value={anioFilter} onValueChange={setAnioFilter}>
-              <SelectTrigger className="w-[100px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[90px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Año" />
               </SelectTrigger>
               <SelectContent>
@@ -148,29 +139,29 @@ export default function MetricasCarteraPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <MetricCard 
-            title="Total Facturado" 
-            value={new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(metricas.total)} 
-            icon={<DollarSign className="h-5 w-5" />} 
-            description="Ventas totales consolidadas"
-            color="text-blue-600" 
+      <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <MetricCard
+          title="Total Facturado"
+          value={formatCurrency(metricas.total, { compact: true })}
+          icon={<DollarSign />}
+          description="Ventas totales consolidadas"
+          color="text-blue-600"
         />
 
         {(() => {
           const now = new Date();
           const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
           const current = metricas.chartData.find((d: any) => d.key === key);
-          
+
           if (!current || current.meta === 0) return (
-            <Card className="md:col-span-2 border-dashed flex items-center justify-center bg-muted/5">
-                <p className="text-sm text-muted-foreground font-medium flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    No hay metas definidas para el periodo {now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}
+            <Card className="md:col-span-2 h-full border-dashed flex items-center justify-center bg-muted/5 px-3">
+                <p className="text-xs text-muted-foreground font-medium flex items-center gap-2 text-center">
+                    <Calendar className="h-4 w-4 shrink-0" />
+                    Sin metas definidas para {now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}
                 </p>
             </Card>
           );
@@ -178,140 +169,96 @@ export default function MetricasCarteraPage() {
           const porcentaje = Math.min(110, (current.facturado / current.meta) * 100);
 
           return (
-            <Card className="md:col-span-2 border shadow-md relative overflow-hidden bg-card border-border">
-              <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-primary">
-                        Cumplimiento del Mes
-                    </CardTitle>
-                    <CardDescription>Progreso sobre la meta de facturación</CardDescription>
-                </div>
-                <TrendingUp className="text-primary" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-end justify-between mb-3">
-                  <div>
-                    <span className="text-3xl font-black text-foreground">${(current.facturado || 0).toLocaleString('es-CO')}</span>
-                    <span className="text-sm text-muted-foreground ml-2 font-medium">de ${(current.meta || 0).toLocaleString('es-CO')}</span>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-2xl font-black text-primary">
-                        {porcentaje.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-                <Progress value={Math.min(100, porcentaje)} className="h-3 [&>div]:bg-primary" />
-              </CardContent>
+            <Card className="md:col-span-2 h-full border shadow-sm relative overflow-hidden bg-card border-border flex flex-col justify-center px-4 py-2.5">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
+                    Cumplimiento del Mes
+                </span>
+                <span className="text-xl font-black text-primary">{porcentaje.toFixed(1)}%</span>
+              </div>
+              <div className="flex items-baseline gap-2 mb-1.5">
+                <span className="text-lg font-black text-foreground">{formatCurrency(current.facturado)}</span>
+                <span className="text-xs text-muted-foreground font-medium">de {formatCurrency(current.meta)}</span>
+              </div>
+              <Progress value={Math.min(100, porcentaje)} className="h-2 [&>div]:bg-primary" />
             </Card>
           );
         })()}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        <Card className="lg:col-span-3 shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="border-b bg-muted/5">
-            <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-blue-500" />
-                Tendencia de Facturación vs Metas
-            </CardTitle>
-            <CardDescription>Historial de ventas mensuales comparadas con objetivos</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-8 px-2 md:px-6">
-            <div className="h-[400px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={metricas.chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                        <defs>
-                            <linearGradient id="colorFact" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#2ca1ff" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#2ca1ff" stopOpacity={0}/>
-                            </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                        <XAxis
-                            dataKey="label"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12, fontWeight: 500 }}
-                        />
-                        <YAxis
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                            tickFormatter={(value) => `$${(value / 1000000).toFixed(0)}M`}
-                        />
-                        <RechartsTooltip
-                            contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                            formatter={(value: number) => [`$${value.toLocaleString('es-CO')}`, '']}
-                        />
-                        <Area 
-                            type="monotone" 
-                            dataKey="facturado" 
-                            stroke="#2ca1ff" 
-                            strokeWidth={3}
-                            fillOpacity={1} 
-                            fill="url(#colorFact)" 
-                            name="Facturado"
-                        />
-                        <Area 
-                            type="monotone" 
-                            dataKey="meta" 
-                            stroke="#72c0ff" 
-                            strokeWidth={2}
-                            strokeDasharray="5 5"
-                            fill="transparent" 
-                            name="Meta"
-                        />
-                    </AreaChart>
-                </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 lg:flex-1 lg:min-h-0">
+        <ChartPanel
+          title="Tendencia de Facturación vs Metas"
+          icon={<BarChart3 className="h-4 w-4 text-blue-500 shrink-0" />}
+          description="Historial de ventas mensuales comparadas con objetivos"
+          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-3"
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={metricas.chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorFact" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#2ca1ff" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="#2ca1ff" stopOpacity={0}/>
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+              <XAxis
+                dataKey="label"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                tickFormatter={(value) => `$${(value / 1000000).toFixed(0)}M`}
+                width={40}
+              />
+              <RechartsTooltip
+                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                formatter={(value: number) => [formatCurrency(value), '']}
+              />
+              <Area
+                type="monotone"
+                dataKey="facturado"
+                stroke="#2ca1ff"
+                strokeWidth={3}
+                fillOpacity={1}
+                fill="url(#colorFact)"
+                name="Facturado"
+              />
+              <Area
+                type="monotone"
+                dataKey="meta"
+                stroke="#72c0ff"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                fill="transparent"
+                name="Meta"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </ChartPanel>
 
-        <Card className="shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm flex flex-col">
-          <CardHeader className="border-b bg-muted/5">
-            <CardTitle className="text-lg font-bold">Ventas Anuales</CardTitle>
-            <CardDescription>Cierre por año calendario</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6 flex-1">
-            <div className="h-[350px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={metricas.porAnio}>
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                        <RechartsTooltip
-                             cursor={{ fill: 'hsl(var(--muted))' }}
-                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none' }}
-                             formatter={(value: number) => `$${value.toLocaleString('es-CO')}`}
-                        />
-                        <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={40}>
-                            {metricas.porAnio.map((_, index) => (
-                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                        </Bar>
-                    </BarChart>
-                </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] lg:h-full lg:max-h-[480px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={metricas.porAnio} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
+              <RechartsTooltip
+                cursor={{ fill: 'hsl(var(--muted))' }}
+                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none' }}
+                formatter={(value: number) => formatCurrency(value)}
+              />
+              <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={30}>
+                {metricas.porAnio.map((_, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartPanel>
       </div>
     </div>
   );
 }
-
-function MetricCard({ title, value, icon, color, description }: { title: string, value: string | number, icon: React.ReactNode, color: string, description?: string }) {
-  return (
-    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-primary/20 overflow-hidden relative group">
-      <div className={cn("absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity translate-x-2 -translate-y-2", color)}>
-        {icon}
-      </div>
-      <CardHeader className="pb-2 pt-5 px-5">
-        <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-5 pb-5 flex flex-col justify-between min-h-[100px]">
-        <div className={cn("text-2xl md:text-3xl font-black mb-1", color)}>{value}</div>
-        <p className="text-[10px] text-muted-foreground font-medium">{description}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-

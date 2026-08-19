@@ -19,19 +19,24 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 import { ArrowUpDown, ArrowUp, ArrowDown, Filter, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 20;
 
 interface ExcelTableProps<T extends { id: string }> {
   data: T[];
   columns: ColumnConfig<T>[];
   onRowClick?: (row: T) => void;
   onEdit?: (row: T) => void;
+  /** Se invoca solo después de que el usuario confirma en el ConfirmDialog integrado. */
   onDelete?: (row: T) => void;
+  /** Descripción mostrada en el ConfirmDialog antes de eliminar. Si se omite, usa un mensaje genérico. */
+  deleteConfirmDescription?: (row: T) => string;
+  deleteConfirmTitle?: string;
   onCellEdit?: (rowId: string, key: string, value: any) => void;
   getRowIndicatorColor?: (row: T) => string;
   headerClassName?: string;
@@ -56,6 +61,8 @@ export function ExcelTable<T extends { id: string }>({
   onRowClick,
   onEdit,
   onDelete,
+  deleteConfirmDescription,
+  deleteConfirmTitle = 'Eliminar',
   onCellEdit,
   getRowIndicatorColor,
   headerClassName,
@@ -63,6 +70,7 @@ export function ExcelTable<T extends { id: string }>({
   compact = false,
 }: ExcelTableProps<T>) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: null });
+  const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
 
   const getPixelWidth = (width: string | number | undefined) => {
     if (!width) return 0;
@@ -444,17 +452,23 @@ export function ExcelTable<T extends { id: string }>({
                               autoFocus
                             />
                           )}
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={saveEdit}>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={saveEdit} title="Guardar" aria-label="Guardar">
                             ✓
                           </Button>
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit} title="Cancelar" aria-label="Cancelar">
                             ✕
                           </Button>
                         </div>
                       ) : column.render ? (
                         column.render(cellValue, row)
                       ) : (
-                        <span className={cn(column.editable && "cursor-text hover:bg-muted/50 px-1 -mx-1 rounded")}>
+                        <span
+                          className={cn(
+                            "block truncate max-w-[320px]",
+                            column.editable && "cursor-text hover:bg-muted/50 px-1 -mx-1 rounded"
+                          )}
+                          title={formatCellValue(cellValue, column)}
+                        >
                           {formatCellValue(cellValue, column)}
                         </span>
                       )}
@@ -471,6 +485,7 @@ export function ExcelTable<T extends { id: string }>({
                           className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 transition-colors"
                           onClick={() => onEdit(row)}
                           title="Editar"
+                          aria-label="Editar"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -480,8 +495,9 @@ export function ExcelTable<T extends { id: string }>({
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors"
-                          onClick={() => onDelete(row)}
+                          onClick={() => setDeleteTarget(row)}
                           title="Eliminar"
+                          aria-label="Eliminar"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -503,6 +519,22 @@ export function ExcelTable<T extends { id: string }>({
         endIndex={endIndex}
         onPageChange={setPage}
         compact={compact}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={deleteConfirmTitle}
+        description={
+          deleteTarget
+            ? (deleteConfirmDescription?.(deleteTarget) ?? '¿Está seguro de eliminar este elemento? Esta acción no se puede deshacer.')
+            : ''
+        }
+        confirmLabel="Eliminar"
+        onConfirm={() => {
+          if (deleteTarget) onDelete?.(deleteTarget);
+          setDeleteTarget(null);
+        }}
       />
     </div>
   );

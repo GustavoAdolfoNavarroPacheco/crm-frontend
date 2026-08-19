@@ -22,9 +22,9 @@ export function TopNavbar() {
             aria-label="Campuslands"
           >
             <img
-              src="/CampuslandsSVG.svg"
+              src="/campuslands-logo-horizontal.png"
               alt="Campuslands"
-              className="h-9 sm:h-10 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
+              className="h-8 sm:h-9 md:h-10 w-auto max-w-[180px] sm:max-w-[210px] md:max-w-[230px] object-contain"
             />
           </NavLink>
         </div>
@@ -42,6 +42,7 @@ export function TopNavbar() {
               )
             }
             title="Ver Guía de Funcionamiento y Documentación del Sistema"
+            aria-label="Documentación"
           >
             <BookOpen className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Documentación</span>

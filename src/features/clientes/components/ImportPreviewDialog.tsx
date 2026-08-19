@@ -87,6 +87,7 @@ export function ImportPreviewDialog({ open, fileName, rows, importing, showEmpre
                 <TableHead>Contacto</TableHead>
                 <TableHead>Cargo</TableHead>
                 <TableHead>Celular</TableHead>
+                <TableHead>Cédula</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
             </TableHeader>
@@ -97,11 +98,11 @@ export function ImportPreviewDialog({ open, fileName, rows, importing, showEmpre
                 return (
                   <TableRow key={row.rowNum} className={row.status !== 'ok' ? 'opacity-70' : undefined}>
                     <TableCell className="text-muted-foreground tabular-nums">{row.rowNum}</TableCell>
-                    <TableCell className="font-medium">{row.nombre || '—'}</TableCell>
-                    <TableCell className="tabular-nums">{row.celular || '—'}</TableCell>
-                    <TableCell>{row.cargo || '—'}</TableCell>
-                    <TableCell className="tabular-nums">{row.cedula || '—'}</TableCell>
                     {showEmpresaColumn && <TableCell>{row.empresaNombre || '—'}</TableCell>}
+                    <TableCell className="font-medium">{row.nombre || '—'}</TableCell>
+                    <TableCell>{row.cargo || '—'}</TableCell>
+                    <TableCell className="tabular-nums">{row.celular || '—'}</TableCell>
+                    <TableCell className="tabular-nums">{row.cedula || '—'}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`gap-1 text-[11px] font-semibold ${badge.className}`} title={row.reason}>
                         <Icon className="h-3 w-3" />

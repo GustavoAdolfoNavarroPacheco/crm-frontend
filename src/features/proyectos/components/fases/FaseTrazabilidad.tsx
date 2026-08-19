@@ -109,6 +109,8 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                                     size="icon"
                                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                     onClick={() => handleRemoveVisita(visita.id)}
+                                    title="Eliminar visita"
+                                    aria-label="Eliminar visita"
                                 >
                                     <Trash2 className="h-4 w-4" />
                                 </Button>

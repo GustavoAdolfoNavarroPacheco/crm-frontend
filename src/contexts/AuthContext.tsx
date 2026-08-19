@@ -7,34 +7,33 @@ import {
     linkWithCredential,
     GoogleAuthProvider,
     OAuthProvider,
-    signOut,
-    signInWithEmailAndPassword
+    signOut
 } from "firebase/auth";
 import { toast } from "sonner";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
+export type UserRole = 'dev' | 'fullservice' | null;
+
 interface Permissions {
-    modifyLocal: boolean;
-    modifyInternational: boolean;
+    role: UserRole;
     isCotizador: boolean;
 }
 
 interface AuthContextType {
     currentUser: User | null;
     isAuthorized: boolean;
-    canModifyInternational: boolean;
-    canModifyLocal: boolean;
+    role: UserRole;
+    /** Puede gestionar usuarios: crearlos, cambiar su rol, revocar acceso. */
+    isDev: boolean;
+    /** Acceso de edición a las secciones de negocio (empresas, proyectos, facturación, catálogos...). */
+    canModify: boolean;
     isCotizador: boolean;
-    isMarianaOrHector: boolean;
-    isHector: boolean;
-    isGabriela: boolean;
     loading: boolean;
     login: () => Promise<void>;
     loginWithMicrosoft: () => Promise<void>;
     /** Correo pendiente de vincular con Microsoft, si el login quedó a medias. */
     pendingLinkEmail: string | null;
-    loginWithEmail: (email: string, pass: string) => Promise<void>;
     logout: () => Promise<void>;
 }
 
@@ -45,8 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [permissions, setPermissions] = useState<Permissions>({
-        modifyLocal: false,
-        modifyInternational: false,
+        role: null,
         isCotizador: false
     });
     const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
@@ -62,9 +60,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             if (userDoc.exists()) {
                 const data = userDoc.data();
+                const role: UserRole = data.role === 'dev' || data.role === 'fullservice' ? data.role : null;
                 setPermissions({
-                    modifyLocal: data.modifyLocal || false,
-                    modifyInternational: data.modifyInternational || false,
+                    role,
                     isCotizador: data.isCotizador || false
                 });
                 return true;
@@ -86,8 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setCurrentUser(null);
                 setIsAuthorized(false);
                 setPermissions({
-                    modifyLocal: false,
-                    modifyInternational: false,
+                    role: null,
                     isCotizador: false
                 });
             }
@@ -167,15 +164,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const loginWithEmail = async (email: string, pass: string) => {
-        try {
-            await signInWithEmailAndPassword(auth, email, pass);
-        } catch (error) {
-            console.error("Login email error:", error);
-            throw error;
-        }
-    };
-
     const logout = async () => {
         try {
             await signOut(auth);
@@ -185,27 +173,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    // Fallbacks for specific admins if needed
-    const isHector = currentUser?.email?.toLowerCase() === 'campuslandshector@gmail.com' || permissions.isCotizador;
-    const isGabriela = currentUser?.email?.toLowerCase() === 'gabrielapedrazacampuslands@gmail.com';
-    const isMarianaOrHector = currentUser?.email?.toLowerCase().includes('mariana') || isHector;
+    const isDev = permissions.role === 'dev';
+    const canModify = permissions.role === 'dev' || permissions.role === 'fullservice';
 
     return (
-        <AuthContext.Provider value={{ 
-            currentUser, 
-            isAuthorized, 
-            canModifyInternational: permissions.modifyInternational,
-            canModifyLocal: permissions.modifyLocal,
+        <AuthContext.Provider value={{
+            currentUser,
+            isAuthorized,
+            role: permissions.role,
+            isDev,
+            canModify,
             isCotizador: permissions.isCotizador,
-            isMarianaOrHector,
-            isHector,
-            isGabriela,
-            loading, 
+            loading,
             login, 
             loginWithMicrosoft,
             pendingLinkEmail: pendingMicrosoftLink?.email ?? null,
-            loginWithEmail, 
-            logout 
+            logout
         }}>
             {children}
         </AuthContext.Provider>

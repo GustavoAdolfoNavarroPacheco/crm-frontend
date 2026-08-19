@@ -43,32 +43,17 @@ export const docSections: DocSection[] = [
         ]
       },
       {
-        id: 'intro-entornos',
-        title: 'Entornos de Operación (Local e Internacional)',
-        description: 'La aplicación soporta dos entornos de trabajo que ajustan los datos visibles y la disponibilidad de herramientas avanzadas.',
-        steps: [
-          {
-            title: 'Entorno Local',
-            description: 'Acceso a la base de datos operativa local y habilitación del asistente inteligente ChatBot.'
-          },
-          {
-            title: 'Entorno Internacional',
-            description: 'Acceso a registros y facturación de operaciones internacionales.'
-          }
-        ]
-      },
-      {
         id: 'intro-permisos',
-        title: 'Modos de Permisos (Escritura y Sólo Lectura)',
-        description: 'Según el rol del usuario autenticado, el sistema habilita o deshabilita botones de creación, edición y eliminación.',
+        title: 'Roles de Usuario (Developer y FullService)',
+        description: 'El acceso se autoriza por correo corporativo (@campuslands.com) desde el panel de Configuración > Usuarios, e inicia sesión únicamente con Google o Microsoft. Cada usuario autorizado tiene uno de dos roles.',
         steps: [
           {
-            title: 'Modo Escritura',
-            description: 'Permite crear nuevos registros, editar datos existentes, modificar estados de proyectos y registrar pagos de cartera.'
+            title: 'FullService',
+            description: 'Acceso total a todas las secciones del sistema (empresas, proyectos, facturación, cartera, catálogos), sin poder gestionar usuarios ni roles.'
           },
           {
-            title: 'Sólo Lectura',
-            description: 'Los controles de modificación se desactivan para prevenir cambios accidentales en la información.'
+            title: 'Developer',
+            description: 'Todo lo anterior, más la capacidad de crear usuarios, revocar accesos y cambiar el rol de cualquier usuario desde Configuración > Usuarios.'
           }
         ]
       }
@@ -94,7 +79,7 @@ export const docSections: DocSection[] = [
           },
           {
             title: 'Creación de Empresa',
-            description: 'En Modo Escritura, haga clic en el botón "Nueva Empresa" para registrar razón social, NIT y datos de contacto.'
+            description: 'Haga clic en el botón "Nueva Empresa" para registrar razón social, NIT y datos de contacto.'
           },
           {
             title: 'Detalle de Empresa',
@@ -259,7 +244,7 @@ export const docSections: DocSection[] = [
       },
       {
         id: 'bot-asistente',
-        title: 'Asistente Virtual ChatBot (Modo Local)',
+        title: 'Asistente Virtual ChatBot',
         description: 'Herramienta de consulta interactiva impulsada por IA para responder preguntas de negocio en tiempo real.',
         mockType: 'chatbot',
         steps: [
@@ -272,9 +257,6 @@ export const docSections: DocSection[] = [
             description: 'Ejemplo: "Resumen de proyectos activos en la empresa X."'
           }
         ],
-        warnings: [
-          'El ChatBot está habilitado únicamente cuando se trabaja en el Entorno Local.'
-        ]
       }
     ]
   },

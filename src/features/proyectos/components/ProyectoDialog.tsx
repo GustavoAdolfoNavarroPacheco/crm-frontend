@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useData } from '@/contexts/DataContext';
+import { useToast } from '@/components/ui/use-toast';
 import { Proyecto, EstadoProyecto } from '@/types';
 import { Loader2, Check, ChevronsUpDown, AlertTriangle } from 'lucide-react';
 import { isDuplicateValue } from '@/lib/utils';
@@ -43,6 +44,7 @@ interface ProyectoDialogProps {
 
 export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps) {
   const { empresas, clientes, categorias, estados, proyectos, addProyecto, updateProyecto } = useData();
+  const { toast } = useToast();
   const [formData, setFormData] = useState({
     nombre: '',
     empresaId: '',
@@ -129,7 +131,7 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
       onClose();
     } catch (error) {
       console.error('Error saving proyecto:', error);
-      alert('Error al guardar el proyecto.');
+      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar el proyecto." });
     } finally {
       setIsSubmitting(false);
     }
@@ -170,17 +172,19 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                     variant="outline"
                     role="combobox"
                     aria-expanded={openEmpresa}
-                    className="w-full justify-between"
+                    className="w-full min-w-0 justify-between"
                   >
-                    {formData.empresaId
-                      ? (formData.clienteId
-                        ? clientes.find(c => c.id === formData.clienteId)?.nombre
-                        : empresas.find(e => e.id === formData.empresaId)?.nombre)
-                      : "Buscar empresa o cliente..."}
+                    <span className="truncate">
+                      {formData.empresaId
+                        ? (formData.clienteId
+                          ? clientes.find(c => c.id === formData.clienteId)?.nombre
+                          : empresas.find(e => e.id === formData.empresaId)?.nombre)
+                        : "Buscar empresa o cliente..."}
+                    </span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[452px] p-0">
+                <PopoverContent className="w-[min(452px,90vw)] p-0">
                   <Command>
                     <CommandInput placeholder="Buscar por nombre o NIT/CC..." />
                     <CommandList>
@@ -201,17 +205,17 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                                 setOpenEmpresa(false);
                               }}
                             >
-                              <div className="flex items-center w-full">
+                              <div className="flex items-center w-full min-w-0">
                                 <Check
                                   className={cn(
-                                    "mr-2 h-4 w-4",
+                                    "mr-2 h-4 w-4 shrink-0",
                                     (formData.empresaId === t.id && !formData.clienteId) ? "opacity-100" : "opacity-0"
                                   )}
                                 />
-                                <span className="mr-2 text-lg">🏢</span>
-                                <div className="flex flex-col">
-                                  <span className="font-medium">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground">NIT: {t.doc}</span>
+                                <span className="mr-2 text-lg shrink-0">🏢</span>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-medium truncate">{t.nombre}</span>
+                                  <span className="text-xs text-muted-foreground truncate">NIT: {t.doc}</span>
                                 </div>
                               </div>
                             </CommandItem>
@@ -234,17 +238,17 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                                 setOpenEmpresa(false);
                               }}
                             >
-                              <div className="flex items-center w-full">
+                              <div className="flex items-center w-full min-w-0">
                                 <Check
                                   className={cn(
-                                    "mr-2 h-4 w-4",
+                                    "mr-2 h-4 w-4 shrink-0",
                                     formData.clienteId === t.id ? "opacity-100" : "opacity-0"
                                   )}
                                 />
-                                <span className="mr-2 text-lg">👤</span>
-                                <div className="flex flex-col">
-                                  <span className="font-medium">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground">CC: {t.doc}</span>
+                                <span className="mr-2 text-lg shrink-0">👤</span>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-medium truncate">{t.nombre}</span>
+                                  <span className="text-xs text-muted-foreground truncate">CC: {t.doc}</span>
                                 </div>
                               </div>
                             </CommandItem>

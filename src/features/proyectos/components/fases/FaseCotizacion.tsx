@@ -83,10 +83,10 @@ const formatCurrency = (value: number) => {
 
 export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
   const { updateProyecto, empresas } = useData();
-  const { isCotizador, isMarianaOrHector, isHector, isGabriela } = useAuth();
+  const { isCotizador, canModify } = useAuth();
   const { toast } = useToast();
 
-  const canEditRolesAndPhases = isMarianaOrHector || isHector || isCotizador || isGabriela;
+  const canEditRolesAndPhases = canModify || isCotizador;
   const [items, setItems] = useState<CotizacionItem[]>(() => {
     if (proyecto.cotizacion && proyecto.cotizacion.length > 0) return proyecto.cotizacion;
     return [
@@ -566,10 +566,10 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                 <SelectItem value="solo_estructura" className="font-bold">🟡 Solo Estructura</SelectItem>
 
                 {/* Opciones restringidas a Mariana, Hector o Gabriela, a menos que el estado actual ya sea uno de estos */}
-                {(isMarianaOrHector || isHector || isGabriela || estadoCotizacion === 'en_proceso') && (
+                {(canModify || estadoCotizacion === 'en_proceso') && (
                   <SelectItem value="en_proceso" className="font-bold">🟠 En Proceso</SelectItem>
                 )}
-                {(isMarianaOrHector || isHector || isGabriela || estadoCotizacion === 'cotizado') && (
+                {(canModify || estadoCotizacion === 'cotizado') && (
                   <SelectItem value="cotizado" className="font-bold">🟢 Cotizado</SelectItem>
                 )}
               </SelectContent>
@@ -704,10 +704,10 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
 
                   <TableCell className="p-2">
                     <div className="flex gap-1 justify-center">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 hover:text-primary" onClick={() => handleAddItem(item.id)} title="Agregar Sub-tarea">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 hover:text-primary" onClick={() => handleAddItem(item.id)} title="Agregar Sub-tarea" aria-label="Agregar Sub-tarea">
                         <FolderPlus className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemoveItem(item.id)} title="Eliminar">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemoveItem(item.id)} title="Eliminar" aria-label="Eliminar">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

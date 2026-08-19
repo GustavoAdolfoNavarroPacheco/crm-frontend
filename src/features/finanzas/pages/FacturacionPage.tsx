@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
@@ -19,8 +19,8 @@ const meses = [
 const availableYears = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
 export default function FacturacionPage() {
-  const { facturas, updateFactura, deleteFactura, comerciales, lineas } = useData();
-  const { isMarianaOrHector } = useAuth();
+  const { facturas, deleteFactura, comerciales, lineas } = useData();
+  const { canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingFactura, setEditingFactura] = useState<Factura | null>(null);
 
@@ -66,14 +66,12 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: 'Comercial',
-      editable: !isMarianaOrHector,
       type: 'select',
       options: comerciales.map(c => ({ value: c.nombre, label: c.nombre }))
     },
     { 
-      key: 'linea', 
-      header: 'Línea', 
-      editable: !isMarianaOrHector,
+      key: 'linea',
+      header: 'Línea',
       type: 'select',
       options: lineas.map(l => ({ value: l.nombre, label: l.nombre }))
     },
@@ -86,7 +84,6 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: 'NIT',
-      editable: !isMarianaOrHector
     },
     {
       key: 'empresaNombre',
@@ -97,7 +94,6 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: 'Empresa',
-      editable: !isMarianaOrHector
     },
     {
       key: 'descripcion',
@@ -108,7 +104,6 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: 'Descripción',
-      editable: !isMarianaOrHector
     },
     {
       key: 'cantidad',
@@ -120,14 +115,12 @@ export default function FacturacionPage() {
       ),
       headerLabel: 'Cantidad',
       type: 'number',
-      editable: !isMarianaOrHector
     },
     {
       key: 'precioUnitario',
       header: 'P. Unitario',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
+      format: (value) => formatCurrency(value),
       type: 'number',
-      editable: !isMarianaOrHector,
     },
     {
       key: 'valorTotal',
@@ -138,8 +131,8 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: 'Valor Total',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="font-bold text-foreground">${(value || 0).toLocaleString('es-CO')}</span>
+      format: (value) => formatCurrency(value),
+      render: (value) => <span className="font-bold text-foreground">{formatCurrency(value)}</span>
     },
     {
       key: 'numeroFactura',
@@ -150,7 +143,6 @@ export default function FacturacionPage() {
         </span>
       ),
       headerLabel: '# Factura',
-      editable: !isMarianaOrHector
     },
   ];
 
@@ -160,24 +152,7 @@ export default function FacturacionPage() {
   };
 
   const handleDelete = (factura: Factura) => {
-    if (confirm(`¿Está seguro de eliminar la factura "${factura.numeroFactura}"?`)) {
-      deleteFactura(factura.id);
-    }
-  };
-
-  const handleCellEdit = (rowId: string, key: string, value: any) => {
-    const factura = facturas.find(f => f.id === rowId);
-    if (!factura) return;
-
-    const updates: Partial<Factura> = { [key]: value };
-
-    if (key === 'cantidad' || key === 'precioUnitario') {
-      const cantidad = key === 'cantidad' ? value : factura.cantidad;
-      const precioUnitario = key === 'precioUnitario' ? value : factura.precioUnitario;
-      updates.valorTotal = (cantidad || 0) * (precioUnitario || 0);
-    }
-
-    updateFactura(rowId, updates);
+    deleteFactura(factura.id);
   };
 
   const handleCloseDialog = () => {
@@ -231,7 +206,7 @@ export default function FacturacionPage() {
             Exportar
           </Button>
 
-          {!isMarianaOrHector && (
+          {canModify && (
             <Button size="sm" onClick={() => setDialogOpen(true)} className="h-8 text-xs">
               <Plus className="h-3.5 w-3.5 mr-1.5" />
               Nueva Factura
@@ -286,6 +261,8 @@ export default function FacturacionPage() {
               <button
                 onClick={() => setSelectedDate('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                title="Limpiar fecha"
+                aria-label="Limpiar fecha"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -301,7 +278,7 @@ export default function FacturacionPage() {
 
         <div className="ml-auto hidden lg:flex items-center gap-2 bg-module/8 px-3 py-1.5 rounded-md border border-module/15">
           <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Total: </span>
-          <span className="text-sm font-bold text-module">${(totalFacturado || 0).toLocaleString('es-CO')}</span>
+          <span className="text-sm font-bold text-module">{formatCurrency(totalFacturado)}</span>
         </div>
       </div>
 
@@ -309,9 +286,10 @@ export default function FacturacionPage() {
         <ExcelTable
           data={filteredFacturas}
           columns={columns}
-          onEdit={!isMarianaOrHector ? handleEdit : undefined}
-          onDelete={!isMarianaOrHector ? handleDelete : undefined}
-          onCellEdit={!isMarianaOrHector ? handleCellEdit : undefined}
+          onEdit={canModify ? handleEdit : undefined}
+          onDelete={canModify ? handleDelete : undefined}
+          deleteConfirmTitle="Eliminar factura"
+          deleteConfirmDescription={(factura) => `¿Está seguro de eliminar la factura "${factura.numeroFactura}"?`}
         />
       </div>
 
@@ -321,7 +299,7 @@ export default function FacturacionPage() {
         </div>
         <div className="lg:hidden bg-module/8 rounded-md px-3 py-1 border border-module/15 order-1 md:order-2 w-full text-center">
           <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Total Facturado: </span>
-          <span className="text-sm font-bold text-module">${(totalFacturado || 0).toLocaleString('es-CO')}</span>
+          <span className="text-sm font-bold text-module">{formatCurrency(totalFacturado)}</span>
         </div>
       </div>
 

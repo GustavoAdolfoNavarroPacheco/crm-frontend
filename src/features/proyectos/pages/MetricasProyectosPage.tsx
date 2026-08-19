@@ -1,21 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BarChart3, PieChart as PieChartIcon, Target, ListFilter, TrendingUp, Briefcase } from 'lucide-react';
+import { BarChart3, PieChart as PieChartIcon, Target, TrendingUp, Briefcase } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
-import { cn } from '@/lib/utils';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip as RechartsTooltip, 
-  ResponsiveContainer, 
-  Cell, 
-  PieChart, 
+import { MetricsHeader } from '@/components/shared/MetricsHeader';
+import { MetricCard } from '@/components/shared/MetricCard';
+import { ChartPanel } from '@/components/shared/ChartPanel';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+  Cell,
+  PieChart,
   Pie,
-  Legend
+  Legend,
 } from 'recharts';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
@@ -32,7 +33,7 @@ export default function MetricasProyectosPage() {
     const filtrados = proyectos.filter(p => {
       const estado = p.estado?.toLowerCase() || '';
       const matchEtapa = etapaFilter === 'all' || p.etapaActual === etapaFilter;
-      const matchEstado = estadoFilter === 'all' 
+      const matchEstado = estadoFilter === 'all'
         ? (!estado.includes('archivado') && !estado.includes('perdido') && !estado.includes('perdida') && !estado.includes('cancelado') && !estado.includes('cancelada'))
         : estado === estadoFilter.toLowerCase();
       const matchComercial = comercialFilter === 'all' || p.comercial === comercialFilter;
@@ -76,12 +77,12 @@ export default function MetricasProyectosPage() {
     return { total, cerrados, efectividad, valorTotal, porEtapa, porFase, porEstado };
   }, [proyectos, etapaFilter, estadoFilter, comercialFilter, lineaFilter]);
 
-  const comerciales = useMemo(() => 
-    Array.from(new Set(proyectos.map(p => p.comercial).filter(Boolean))), 
+  const comerciales = useMemo(() =>
+    Array.from(new Set(proyectos.map(p => p.comercial).filter(Boolean))),
   [proyectos]);
 
-  const lineas = useMemo(() => 
-    Array.from(new Set(proyectos.map(p => p.linea).filter(Boolean))), 
+  const lineas = useMemo(() =>
+    Array.from(new Set(proyectos.map(p => p.linea).filter(Boolean))),
   [proyectos]);
 
   const faseLabels: Record<string, string> = {
@@ -101,25 +102,15 @@ export default function MetricasProyectosPage() {
   }));
 
   return (
-    <div className="space-y-8 p-1 md:p-2 max-w-[1600px] mx-auto pb-12">
-      <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 bg-card p-6 rounded-2xl border shadow-sm">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 bg-primary/10 rounded-lg">
-                <Briefcase className="h-6 w-6 text-primary" />
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
-                Métricas de Proyectos
-            </h1>
-          </div>
-          <p className="text-muted-foreground text-sm font-medium">Panel de control estratégico y estados de avance.</p>
-        </div>
-        
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Comercial</span>
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+      <MetricsHeader
+        icon={<Briefcase className="h-5 w-5 text-primary" />}
+        title="Métricas de Proyectos"
+        description="Panel de control estratégico y estados de avance."
+        filters={
+          <>
             <Select value={comercialFilter} onValueChange={setComercialFilter}>
-              <SelectTrigger className="w-[140px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Comercial" />
               </SelectTrigger>
               <SelectContent>
@@ -129,12 +120,9 @@ export default function MetricasProyectosPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Línea</span>
             <Select value={lineaFilter} onValueChange={setLineaFilter}>
-              <SelectTrigger className="w-[140px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Línea" />
               </SelectTrigger>
               <SelectContent>
@@ -144,12 +132,9 @@ export default function MetricasProyectosPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Estado</span>
             <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-              <SelectTrigger className="w-[140px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Estado" />
               </SelectTrigger>
               <SelectContent>
@@ -162,12 +147,9 @@ export default function MetricasProyectosPage() {
                 <SelectItem value="archivado">Archivado</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Etapa</span>
+
             <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-              <SelectTrigger className="w-[100px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[110px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Etapa" />
               </SelectTrigger>
               <SelectContent>
@@ -176,175 +158,124 @@ export default function MetricasProyectosPage() {
                 <SelectItem value="DEVELOP">DEVELOP</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <MetricCard 
-            title="Proyectos Totales" 
-            value={stats.total} 
-            icon={<BarChart3 className="h-5 w-5" />} 
-            description="Proyectos bajo gestión"
-            trend="+2.5%"
-            trendColor="text-blue-500"
-            color="text-primary" 
-        />
-        <MetricCard 
-            title="Proyectos Cerrados" 
-            value={stats.cerrados} 
-            icon={<Target className="h-5 w-5" />} 
-            description="Objetivos completados"
-            trend="Cierre total"
-            color="text-blue-400" 
-        />
-        <MetricCard 
-            title="Efectividad Comercial" 
-            value={`${stats.efectividad}%`} 
-            icon={<TrendingUp className="h-5 w-5" />} 
-            description="Ratio de cierre exitoso"
-            color="text-blue-500" 
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <MetricCard
+          title="Proyectos Totales"
+          value={stats.total}
+          icon={<BarChart3 />}
+          description="Bajo gestión"
+          trend="+2.5%"
+          trendColor="text-blue-500"
+          color="text-primary"
         />
         <MetricCard
-          title="Valor Cartera Proyectada"
-          value={new Intl.NumberFormat('es-CO', { 
-            style: 'currency', 
-            currency: 'COP', 
+          title="Proyectos Cerrados"
+          value={stats.cerrados}
+          icon={<Target />}
+          description="Objetivos completados"
+          color="text-blue-400"
+        />
+        <MetricCard
+          title="Efectividad Comercial"
+          value={`${stats.efectividad}%`}
+          icon={<TrendingUp />}
+          description="Ratio de cierre exitoso"
+          color="text-blue-500"
+        />
+        <MetricCard
+          title="Cartera Proyectada"
+          value={new Intl.NumberFormat('es-CO', {
+            style: 'currency',
+            currency: 'COP',
             maximumFractionDigits: 0,
             notation: 'compact'
           }).format(stats.valorTotal)}
-          icon={<BarChart3 className="h-5 w-5" />}
+          icon={<BarChart3 />}
           description="Monto total en pipeline"
           color="text-foreground"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 shadow-md border-muted/30 overflow-hidden bg-card/50 backdrop-blur-sm">
-          <CardHeader className="border-b bg-muted/5">
-            <div className="flex items-center justify-between">
-                <div>
-                    <CardTitle className="text-lg font-bold flex items-center gap-2">
-                        <TrendingUp className="h-5 w-5 text-primary" />
-                        Distribución por Fase
-                    </CardTitle>
-                    <CardDescription>Cantidad de proyectos en cada etapa operativa</CardDescription>
-                </div>
-            </div>
-          </CardHeader>
-          <CardContent className="pt-8">
-            <div className="h-[350px] w-full">
-              {formattedFaseData.length > 0 ? (
-                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={formattedFaseData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                        <XAxis
-                            dataKey="displayName"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
-                            angle={-15}
-                            textAnchor="end"
-                        />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-                        <RechartsTooltip
-                            cursor={{ fill: 'hsl(var(--muted))' }}
-                            contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        />
-                        <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={45}>
-                            {formattedFaseData.map((_, index) => (
-                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                        </Bar>
-                    </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground italic">No hay datos para mostrar</div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-md border-muted/30 flex flex-col bg-card/50 backdrop-blur-sm">
-          <CardHeader className="border-b bg-muted/5">
-            <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <PieChartIcon className="h-5 w-5 text-primary" />
-                Estado del Portafolio
-            </CardTitle>
-            <CardDescription>Resumen porcentual de estados</CardDescription>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-center pt-6">
-            <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie
-                            data={stats.porEstado}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={70}
-                            outerRadius={90}
-                            paddingAngle={5}
-                            dataKey="value"
-                        >
-                            {stats.porEstado.map((_, index) => (
-                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                        </Pie>
-                        <RechartsTooltip
-                             contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                        />
-                        <Legend verticalAlign="bottom" height={36}/>
-                    </PieChart>
-                </ResponsiveContainer>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-3 mt-4">
-                {stats.porEtapa.map((item, idx) => (
-                    <div key={item.name} className="p-3 rounded-xl bg-muted/30 border">
-                        <span className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">{item.name}</span>
-                        <span className="text-xl font-extrabold text-foreground">{item.value}</span>
-                    </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
+        <ChartPanel
+          title="Distribución por Fase"
+          icon={<TrendingUp className="h-4 w-4 text-primary shrink-0" />}
+          description="Cantidad de proyectos en cada etapa operativa"
+          className="h-[340px] lg:h-full lg:max-h-[500px] lg:col-span-2"
+          headerExtra={
+            stats.porEtapa.length > 0 && (
+              <div className="flex flex-wrap justify-end gap-1">
+                {stats.porEtapa.map(item => (
+                  <span key={item.name} className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-foreground whitespace-nowrap">
+                    {item.name}: {item.value}
+                  </span>
                 ))}
-            </div>
-          </CardContent>
-        </Card>
+              </div>
+            )
+          }
+        >
+          {formattedFaseData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={formattedFaseData} margin={{ top: 8, right: 16, left: -12, bottom: 12 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                <XAxis
+                  dataKey="displayName"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
+                  angle={-15}
+                  textAnchor="end"
+                />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} width={28} />
+                <RechartsTooltip
+                  cursor={{ fill: 'hsl(var(--muted))' }}
+                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={34}>
+                  {formattedFaseData.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="flex items-center justify-center h-full text-muted-foreground italic text-sm">No hay datos para mostrar</div>
+          )}
+        </ChartPanel>
+
+        <ChartPanel
+          title="Estado del Portafolio"
+          icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
+          description="Resumen porcentual de estados"
+          className="h-[340px] lg:h-full lg:max-h-[500px]"
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={stats.porEstado}
+                cx="50%"
+                cy="50%"
+                innerRadius="45%"
+                outerRadius="70%"
+                paddingAngle={5}
+                dataKey="value"
+              >
+                {stats.porEstado.map((_, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                ))}
+              </Pie>
+              <RechartsTooltip
+                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+              />
+              <Legend verticalAlign="bottom" height={28} wrapperStyle={{ fontSize: 11 }} />
+            </PieChart>
+          </ResponsiveContainer>
+        </ChartPanel>
       </div>
     </div>
-  );
-}
-
-function MetricCard({ 
-    title, 
-    value, 
-    icon, 
-    color, 
-    description, 
-    trend, 
-    trendColor = "text-muted-foreground" 
-}: { 
-    title: string, 
-    value: string | number, 
-    icon: React.ReactNode, 
-    color: string,
-    description?: string,
-    trend?: string,
-    trendColor?: string
-}) {
-  return (
-    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-primary/20 overflow-hidden relative group">
-      <div className={cn("absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity translate-x-2 -translate-y-2", color)}>
-        {icon}
-      </div>
-      <CardHeader className="pb-2 pt-5 px-5">
-        <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-5 pb-5">
-        <div className={cn("text-2xl md:text-3xl font-black mb-1", color)}>{value}</div>
-        <div className="flex items-center justify-between mt-2">
-            <p className="text-[10px] text-muted-foreground font-medium">{description}</p>
-            {trend && <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted", trendColor)}>{trend}</span>}
-        </div>
-      </CardContent>
-    </Card>
   );
 }

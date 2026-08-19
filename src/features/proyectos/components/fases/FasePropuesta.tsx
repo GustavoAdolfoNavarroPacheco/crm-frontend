@@ -221,6 +221,8 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               size="icon"
                               className="h-8 w-8"
                               onClick={() => handleRemoveSavedFile(index)}
+                              title="Eliminar archivo"
+                              aria-label="Eliminar archivo"
                             >
                               <Trash2 className="h-4 w-4 text-red-500" />
                             </Button>
@@ -241,6 +243,8 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               size="icon"
                               className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                               onClick={() => handleRemoveSelectedFile(index)}
+                              title="Quitar archivo seleccionado"
+                              aria-label="Quitar archivo seleccionado"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -313,6 +317,8 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               size="icon"
                               className="h-8 w-8"
                               onClick={() => handleRemoveSavedComercialFile(index)}
+                              title="Eliminar archivo"
+                              aria-label="Eliminar archivo"
                             >
                               <Trash2 className="h-4 w-4 text-red-500" />
                             </Button>
@@ -333,6 +339,8 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
                               size="icon"
                               className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                               onClick={() => handleRemoveSelectedComercialFile(index)}
+                              title="Quitar archivo seleccionado"
+                              aria-label="Quitar archivo seleccionado"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>

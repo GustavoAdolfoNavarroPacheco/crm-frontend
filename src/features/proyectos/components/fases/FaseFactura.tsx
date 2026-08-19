@@ -298,6 +298,8 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
                           className="text-destructive"
                           onClick={() => handleDeleteFactura(factura.id)}
                           disabled={isSaving}
+                          title="Eliminar"
+                          aria-label="Eliminar"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

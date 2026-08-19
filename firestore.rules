@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// Corrige SEC-008: hasta ahora no había reglas versionadas y toda la autorización
+// vivía únicamente en el frontend (SEC-001/SEC-002). Estas reglas son la barrera
+// real del lado del servidor: aunque alguien edite el código del cliente o llame
+// al SDK de Firestore directamente, esto es lo que decide qué puede leer/escribir.
+//
+// Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
+//   { email, role: 'dev' | 'fullservice', isCotizador: boolean, nombre, createdAt }
+// - 'dev'         -> acceso total + puede gestionar allowed_users (crear/editar/borrar usuarios).
+// - 'fullservice' -> acceso total a datos de negocio, SIN poder tocar allowed_users.
+//
+// NO DESPLEGAR sin antes correr `firebase firestore:rules:get` para comparar contra
+// las reglas que estén activas hoy en el proyecto (podrían no existir aún, o ser
+// distintas a lo que asumimos desde el código del repo).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function requesterEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function requesterDoc() {
+      return get(/databases/$(database)/documents/allowed_users/$(requesterEmail()));
+    }
+
+    // Cualquier cuenta con un documento en allowed_users (rol dev o fullservice)
+    // tiene acceso de lectura/escritura a los datos de negocio.
+    function isAuthorizedUser() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/allowed_users/$(requesterEmail()));
+    }
+
+    function isDev() {
+      return request.auth != null
+        && requesterDoc().data.role == 'dev';
+    }
+
+    // --- Gestión de usuarios: solo Dev puede leer/escribir la lista completa. ---
+    // Cada usuario puede leer su propio documento (para que AuthContext determine su rol).
+    match /allowed_users/{email} {
+      allow get: if isDev() || (request.auth != null && requesterEmail() == email);
+      allow list: if isDev();
+      allow write: if isDev();
+    }
+
+    // --- Datos de negocio: cualquier usuario autorizado (dev o fullservice) puede
+    // leer y escribir. Ambos roles tienen acceso total a estas colecciones. ---
+    // Lista exacta de colecciones que el frontend lee/escribe vía el SDK cliente
+    // (ver frontend/src/contexts/DataContext.tsx, llamadas a subscribeToCollection).
+    // Las colecciones "int_*", "seguimiento_empresas", "bot_*", "chats", etc. las usa
+    // únicamente el backend con Firebase Admin SDK, que ignora estas reglas — no
+    // necesitan (ni deben) quedar accesibles desde el cliente.
+    function isBusinessCollection(collection) {
+      return collection in [
+        'empresas', 'clientes', 'proyectos', 'facturas', 'recaudos', 'metas',
+        'categorias', 'sectores', 'ciudades', 'estados', 'comerciales', 'lineas',
+        'proyecciones_productos', 'notificaciones'
+      ];
+    }
+
+    match /{collection}/{docId} {
+      allow read, write: if isBusinessCollection(collection) && isAuthorizedUser();
+    }
+
+    // Todo lo demás: denegado por defecto.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { FilePreview } from '@/components/shared/FilePreview';
 import { useData } from '@/contexts/DataContext';
@@ -34,7 +33,6 @@ export default function ClientesGlobalPage() {
     const { clientes, clientesLoading, empresas, empresasLoading, addCliente, deleteCliente } = useData();
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
-    const [deleteTarget, setDeleteTarget] = useState<Cliente | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [parsingFile, setParsingFile] = useState(false);
     const [confirmingImport, setConfirmingImport] = useState(false);
@@ -92,11 +90,7 @@ export default function ClientesGlobalPage() {
     };
 
     const handleDelete = (cliente: Cliente) => {
-        setDeleteTarget(cliente);
-    };
-
-    const confirmDelete = () => {
-        if (deleteTarget) deleteCliente(deleteTarget.id);
+        deleteCliente(cliente.id);
     };
 
     const handleCloseDialog = () => {
@@ -323,6 +317,8 @@ export default function ClientesGlobalPage() {
                     columns={columns}
                     onEdit={handleEdit}
                     onDelete={handleDelete}
+                    deleteConfirmTitle="Eliminar cliente"
+                    deleteConfirmDescription={(cliente) => `¿Está seguro de eliminar al cliente "${cliente.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
                 />
             </div>
 
@@ -331,15 +327,6 @@ export default function ClientesGlobalPage() {
                 onClose={handleCloseDialog}
                 cliente={editingCliente}
                 empresaId={editingCliente?.empresaId}
-            />
-
-            <ConfirmDialog
-                open={!!deleteTarget}
-                onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-                title="Eliminar cliente"
-                description={`¿Está seguro de eliminar al cliente "${deleteTarget?.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
-                confirmLabel="Eliminar"
-                onConfirm={confirmDelete}
             />
 
             <ImportPreviewDialog

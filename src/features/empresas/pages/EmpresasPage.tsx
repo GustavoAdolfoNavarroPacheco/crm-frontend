@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { EmpresaDialog } from '@/features/empresas/components/EmpresaDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/components/ImportPreviewDialog';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
 import { Empresa, ColumnConfig } from '@/types';
@@ -59,10 +58,9 @@ type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 export default function EmpresasPage() {
   const navigate = useNavigate();
   const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
-  const { isMarianaOrHector } = useAuth();
+  const { canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Empresa | null>(null);
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchField, setSearchField] = useState<'razonSocial' | 'nit'>('razonSocial');
@@ -241,11 +239,7 @@ export default function EmpresasPage() {
   };
 
   const handleDelete = (empresa: Empresa) => {
-    setDeleteTarget(empresa);
-  };
-
-  const confirmDelete = () => {
-    if (deleteTarget) deleteEmpresa(deleteTarget.id);
+    deleteEmpresa(empresa.id);
   };
 
   const handleCloseDialog = () => {
@@ -474,7 +468,7 @@ export default function EmpresasPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          {!isMarianaOrHector && (
+          {canModify && (
             <>
               <input
                 ref={fileInputRef}
@@ -509,7 +503,7 @@ export default function EmpresasPage() {
             <Download className="h-4 w-4 mr-2" />
             Exportar Excel
           </Button>
-          {!isMarianaOrHector && (
+          {canModify && (
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Nueva Empresa
@@ -544,8 +538,10 @@ export default function EmpresasPage() {
           data={displayedEmpresas}
           columns={columns}
           onRowClick={handleRowClick}
-          onEdit={!isMarianaOrHector ? handleEdit : undefined}
-          onDelete={!isMarianaOrHector ? handleDelete : undefined}
+          onEdit={canModify ? handleEdit : undefined}
+          onDelete={canModify ? handleDelete : undefined}
+          deleteConfirmTitle="Eliminar empresa"
+          deleteConfirmDescription={(empresa) => `¿Está seguro de eliminar la empresa "${empresa.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
           getRowIndicatorColor={(row) => duplicateIds.has(row.id) ? 'bg-red-500' : ''}
         />
       </div>
@@ -554,15 +550,6 @@ export default function EmpresasPage() {
         open={dialogOpen}
         onClose={handleCloseDialog}
         empresa={editingEmpresa}
-      />
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title="Eliminar empresa"
-        description={`¿Está seguro de eliminar la empresa "${deleteTarget?.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
-        confirmLabel="Eliminar"
-        onConfirm={confirmDelete}
       />
 
       <ImportPreviewDialog

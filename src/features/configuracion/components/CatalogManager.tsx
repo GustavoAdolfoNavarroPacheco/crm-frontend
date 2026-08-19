@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Loader2, Plus, Pencil, Check, X, Trash2 } from 'lucide-react';
 import { useState } from "react";
 
@@ -32,6 +33,7 @@ export const CatalogManager = ({
     const [isSaving, setIsSaving] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editValue, setEditValue] = useState('');
+    const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
 
     const handleAdd = async () => {
         if (!newValue.trim()) return;
@@ -89,10 +91,10 @@ export const CatalogManager = ({
                                         className="h-8"
                                         autoFocus
                                     />
-                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleSaveEdit(item.id)}>
+                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleSaveEdit(item.id)} title="Guardar" aria-label="Guardar">
                                         <Check className="h-4 w-4" />
                                     </Button>
-                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => setEditingId(null)}>
+                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => setEditingId(null)} title="Cancelar" aria-label="Cancelar">
                                         <X className="h-4 w-4" />
                                     </Button>
                                 </div>
@@ -106,6 +108,8 @@ export const CatalogManager = ({
                                                 size="icon"
                                                 className="h-8 w-8 text-muted-foreground hover:text-primary"
                                                 onClick={() => { setEditingId(item.id); setEditValue(item.nombre); }}
+                                                title="Editar"
+                                                aria-label="Editar"
                                             >
                                                 <Pencil className="h-4 w-4" />
                                             </Button>
@@ -113,7 +117,9 @@ export const CatalogManager = ({
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-8 w-8 text-destructive"
-                                                onClick={() => onDelete(item.id)}
+                                                onClick={() => setDeleteTarget(item)}
+                                                title="Eliminar"
+                                                aria-label="Eliminar"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
@@ -125,6 +131,15 @@ export const CatalogManager = ({
                     ))}
                 </div>
             </CardContent>
+
+            <ConfirmDialog
+                open={!!deleteTarget}
+                onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+                title="Eliminar elemento"
+                description={`¿Está seguro de eliminar "${deleteTarget?.nombre}"?`}
+                confirmLabel="Eliminar"
+                onConfirm={() => { if (deleteTarget) onDelete(deleteTarget.id); }}
+            />
         </Card>
     );
 };

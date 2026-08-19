@@ -10,6 +10,7 @@ import { useCartera } from '@/features/finanzas/hooks/useCartera';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { RecaudoDialog } from '@/features/finanzas/components/RecaudoDialog';
+import { formatCurrency } from '@/lib/utils';
 
 const ESTADO_FINAL_BADGE: Record<EstadoFinalCartera, string> = {
   'Pagado': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
@@ -31,7 +32,7 @@ export default function CarteraEmpresaDetallePage() {
   const navigate = useNavigate();
   const resumenPorEmpresa = useCartera();
   const { recaudos, updateRecaudo, deleteRecaudo } = useData();
-  const { isMarianaOrHector } = useAuth();
+  const { canModify } = useAuth();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRecaudo, setEditingRecaudo] = useState<Recaudo | null>(null);
@@ -88,7 +89,7 @@ export default function CarteraEmpresaDetallePage() {
       headerLabel: 'Días de Mora',
       type: 'number',
       render: (value: number) => (
-        <span className={value > 0 ? 'text-primary font-bold' : 'text-muted-foreground'}>
+        <span className={value > 0 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-muted-foreground'}>
           {value > 0 ? `${value} días` : '—'}
         </span>
       ),
@@ -106,25 +107,25 @@ export default function CarteraEmpresaDetallePage() {
       header: <span className="flex items-center gap-2"><DollarSign className="h-3.5 w-3.5 opacity-70" />Monto Total</span>,
       headerLabel: 'Monto Total',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
+      format: (value) => formatCurrency(value),
     },
     {
       key: 'recaudo',
       header: <span className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 opacity-70" />Recaudo</span>,
       headerLabel: 'Recaudo',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="text-blue-500 font-medium">${(value || 0).toLocaleString('es-CO')}</span>,
+      format: (value) => formatCurrency(value),
+      render: (value) => <span className="text-blue-500 font-medium">{formatCurrency(value)}</span>,
     },
     {
       key: 'saldoPendiente',
       header: <span className="flex items-center gap-2"><AlertCircle className="h-3.5 w-3.5 opacity-70" />Saldo Pendiente</span>,
       headerLabel: 'Saldo Pendiente',
       type: 'number',
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
+      format: (value) => formatCurrency(value),
       render: (value) => (
         <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
-          ${(value || 0).toLocaleString('es-CO')}
+          {formatCurrency(value)}
         </span>
       ),
     },
@@ -142,22 +143,22 @@ export default function CarteraEmpresaDetallePage() {
       key: 'numeroRecaudo',
       header: <span className="flex items-center gap-2"><Hash className="h-3.5 w-3.5 opacity-70" /># Recaudo</span>,
       headerLabel: '# Recaudo',
-      editable: !isMarianaOrHector,
+      editable: canModify,
     },
     {
       key: 'numeroFactura',
       header: <span className="flex items-center gap-2"><Hash className="h-3.5 w-3.5 opacity-70" /># Factura</span>,
       headerLabel: '# Factura',
-      editable: !isMarianaOrHector,
+      editable: canModify,
     },
     {
       key: 'valor',
       header: <span className="flex items-center gap-2"><DollarSign className="h-3.5 w-3.5 opacity-70" />Valor</span>,
       headerLabel: 'Valor',
       type: 'number',
-      editable: !isMarianaOrHector,
-      format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      render: (value) => <span className="font-bold text-blue-500">${(value || 0).toLocaleString('es-CO')}</span>,
+      editable: canModify,
+      format: (value) => formatCurrency(value),
+      render: (value) => <span className="font-bold text-blue-500">{formatCurrency(value)}</span>,
     },
   ];
 
@@ -167,9 +168,7 @@ export default function CarteraEmpresaDetallePage() {
   };
 
   const handleDeleteRecaudo = async (recaudo: Recaudo) => {
-    if (confirm(`¿Está seguro de eliminar el recaudo "${recaudo.numeroRecaudo}"?`)) {
-      await deleteRecaudo(recaudo.id);
-    }
+    await deleteRecaudo(recaudo.id);
   };
 
   const handleCellEditRecaudo = async (rowId: string, key: string, value: unknown) => {
@@ -195,7 +194,7 @@ export default function CarteraEmpresaDetallePage() {
               Estado Final: {empresa.estadoFinal}
             </Badge>
           </div>
-          {!isMarianaOrHector && (
+          {canModify && (
             <Button size="sm" onClick={handleNuevoRecaudo} className="h-8 text-xs w-fit">
               <Plus className="h-3.5 w-3.5 mr-1.5" />
               Nuevo Recaudo
@@ -203,7 +202,7 @@ export default function CarteraEmpresaDetallePage() {
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          Detalle de facturas · Fecha de vencimiento estimada a 30 días de la emisión
+          Detalle de facturas de {new Date().getFullYear()} · Fecha de vencimiento estimada a 30 días de la emisión
         </p>
       </div>
 
@@ -213,7 +212,7 @@ export default function CarteraEmpresaDetallePage() {
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Facturado</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-primary">${(empresa.valorFacturadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-primary">{formatCurrency(empresa.valorFacturadoTotal)}</p>
           </CardContent>
         </Card>
         <Card className="border shadow-sm border-border bg-card">
@@ -221,7 +220,7 @@ export default function CarteraEmpresaDetallePage() {
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Recaudado</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-500">${(empresa.valorRecaudadoTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-500">{formatCurrency(empresa.valorRecaudadoTotal)}</p>
           </CardContent>
         </Card>
         <Card className="border shadow-sm border-border bg-card">
@@ -229,7 +228,7 @@ export default function CarteraEmpresaDetallePage() {
             <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cartera Pendiente</CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-400">${(empresa.carteraPendienteTotal || 0).toLocaleString('es-CO')}</p>
+            <p className="text-lg font-black text-blue-400">{formatCurrency(empresa.carteraPendienteTotal)}</p>
           </CardContent>
         </Card>
       </div>
@@ -250,9 +249,11 @@ export default function CarteraEmpresaDetallePage() {
           <ExcelTable
             data={recaudosDeEstaEmpresa}
             columns={columnasRecaudos}
-            onEdit={!isMarianaOrHector ? handleEditRecaudo : undefined}
-            onDelete={!isMarianaOrHector ? handleDeleteRecaudo : undefined}
-            onCellEdit={!isMarianaOrHector ? handleCellEditRecaudo : undefined}
+            onEdit={canModify ? handleEditRecaudo : undefined}
+            onDelete={canModify ? handleDeleteRecaudo : undefined}
+            deleteConfirmTitle="Eliminar recaudo"
+            deleteConfirmDescription={(recaudo) => `¿Está seguro de eliminar el recaudo "${recaudo.numeroRecaudo}"?`}
+            onCellEdit={canModify ? handleCellEditRecaudo : undefined}
           />
         </div>
       </div>

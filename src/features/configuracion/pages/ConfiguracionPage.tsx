@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
@@ -7,8 +7,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/PasswordInput';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/contexts/DataContext';
@@ -16,9 +15,10 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { CatalogManager } from '@/features/configuracion/components/CatalogManager';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { PaginationBar } from '@/components/ui/pagination-bar';
@@ -34,14 +34,35 @@ const meses = [
 
 const availableYears = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
+type Role = 'dev' | 'fullservice';
+
 interface UserPermission {
     id: string;
     email: string;
     nombre?: string;
-    modifyLocal: boolean;
-    modifyInternational: boolean;
+    role: Role | null;
     isCotizador: boolean;
     createdAt?: Date;
+}
+
+const ROLE_LABELS: Record<Role, string> = {
+  dev: 'Developer',
+  fullservice: 'FullService',
+};
+
+const EMAIL_DOMAIN = '@campuslands.com';
+
+// Convierte "Gustavo Navarro" en un usuario de correo tipo "gustavo.navarro"
+// (solo minúsculas, sin acentos ni caracteres especiales).
+function suggestEmailLocalPart(nombreCompleto: string): string {
+  return nombreCompleto
+    .normalize('NFD').replace(/[̀-ͯ]/g, '') // quita acentos
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join('.')
+    .replace(/[^a-z0-9.]/g, '');
 }
 
 type SortOption = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
@@ -82,27 +103,35 @@ export default function ConfiguracionPage() {
     comerciales, addComercial, updateComercial, deleteComercial,
     lineas, addLinea, updateLinea, deleteLinea,
     metas, addMeta, deleteMeta,
-    allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser, sendPasswordReset
+    allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser
   } = useData();
-  const { isMarianaOrHector } = useAuth();
+  const { canModify, isDev } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const { tab } = useParams<{ tab: string }>();
-  const activeTab = (VALID_TABS as readonly string[]).includes(tab || '') ? (tab as string) : 'categorias';
+  const requestedTabIsValid = (VALID_TABS as readonly string[]).includes(tab || '');
+  // La pestaña "usuarios" es exclusiva de Dev: si alguien sin ese rol llega por URL
+  // directa, se trata como pestaña inválida y cae al valor por defecto.
+  const activeTab = requestedTabIsValid && !(tab === 'usuarios' && !isDev) ? (tab as string) : 'categorias';
+
+  // Redirige la URL (no solo el contenido mostrado) si un usuario sin rol Dev
+  // navega directamente a /configuracion/usuarios.
+  useEffect(() => {
+    if (tab === 'usuarios' && !isDev) {
+      navigate('/configuracion/categorias', { replace: true });
+    }
+  }, [tab, isDev, navigate]);
 
   // Estados para Nueva Meta
   const [newMetaMes, setNewMetaMes] = useState('1'); // Febrero por defecto
   const [newMetaAnio, setNewMetaAnio] = useState('2026');
   const [newMetaTipo, setNewMetaTipo] = useState<'facturacion' | 'recaudo'>('facturacion');
   const [newMetaValor, setNewMetaValor] = useState(0);
+  const [deleteMetaTarget, setDeleteMetaTarget] = useState<{ id: string; label: string } | null>(null);
 
   const [newUserNombre, setNewUserNombre] = useState('');
-  const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserPasswordConfirm, setNewUserPasswordConfirm] = useState('');
-  const [newPermissions, setNewPermissions] = useState({
-    modifyLocal: false,
-    modifyInternational: false,
+  const [newPermissions, setNewPermissions] = useState<{ role: Role, isCotizador: boolean }>({
+    role: 'fullservice',
     isCotizador: false
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -110,48 +139,45 @@ export default function ConfiguracionPage() {
   // Estado para edición de usuario
   const [editingUser, setEditingUser] = useState<UserPermission | null>(null);
 
-  // Estado para edición de información (nombre + contraseña)
+  // Estado para edición de información (nombre)
   const [editingInfoUser, setEditingInfoUser] = useState<UserPermission | null>(null);
   const [editInfoNombre, setEditInfoNombre] = useState('');
-  const [editInfoPassword, setEditInfoPassword] = useState('');
-  const [editInfoPasswordConfirm, setEditInfoPasswordConfirm] = useState('');
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
   // Estados para la tabla de Usuarios y Roles
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('date-desc');
-  const [permissionFilter, setPermissionFilter] = useState<{ modifyLocal: boolean; isCotizador: boolean }>({
-    modifyLocal: false,
+  const [permissionFilter, setPermissionFilter] = useState<{ roleDev: boolean; roleFullservice: boolean; isCotizador: boolean }>({
+    roleDev: false,
+    roleFullservice: false,
     isCotizador: false
   });
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const USERS_PER_PAGE = 8;
 
-  const newUserPasswordMismatch = !!newUserPassword && !!newUserPasswordConfirm && newUserPassword !== newUserPasswordConfirm;
+  const newUserEmailLocal = suggestEmailLocalPart(newUserNombre);
+  const newUserEmail = newUserEmailLocal ? `${newUserEmailLocal}${EMAIL_DOMAIN}` : '';
+  // Dos personas con el mismo nombre generarían el mismo correo (= mismo ID de documento):
+  // sin este chequeo, dar de alta a la segunda sobrescribiría en silencio el acceso de la primera.
+  const newUserEmailTaken = !!newUserEmail
+    && allowedUsers.some(u => (u.email || u.id).toLowerCase() === newUserEmail.toLowerCase());
 
   const handleAddAllowedUser = async () => {
-    if (!newUserNombre.trim() || !newUserEmail.trim() || !newUserEmail.includes('@') || !newUserPassword.trim()) return;
-    if (newUserPassword !== newUserPasswordConfirm) return;
+    if (!newUserNombre.trim() || !newUserEmailLocal || newUserEmailTaken) return;
     setIsSaving(true);
     try {
-      const result = await addAllowedUser(newUserEmail, newUserPassword, newUserNombre, newPermissions);
-      const authorizedEmail = newUserEmail;
+      await addAllowedUser(newUserEmail, newUserNombre, newPermissions);
       setNewUserNombre('');
-      setNewUserEmail('');
-      setNewUserPassword('');
-      setNewUserPasswordConfirm('');
-      setNewPermissions({ modifyLocal: false, modifyInternational: false, isCotizador: false });
+      setNewPermissions({ role: 'fullservice', isCotizador: false });
       setIsAddDialogOpen(false);
-      if (result.passwordReset) {
-        toast({
-          title: "Cuenta ya existente",
-          description: `${authorizedEmail} ya tenía una cuenta creada, así que no se pudo establecer la contraseña ingresada. Se le envió un correo para que la restablezca.`,
-        });
-      } else {
-        toast({ title: "Acceso Concedido", description: `El usuario ${authorizedEmail} ahora puede ingresar.` });
-      }
+      toast({
+        title: "Acceso Concedido",
+        description: `${newUserEmail} ya puede ingresar con su cuenta de Google o Microsoft de Campuslands.`,
+      });
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo autorizar al usuario." });
     } finally {
@@ -178,58 +204,43 @@ export default function ConfiguracionPage() {
     }
   };
 
-  const handleRemoveUser = async (email: string) => {
-    if (confirm(`¿Revocar acceso al usuario ${email}?`)) {
-      try {
-        await removeAllowedUser(email);
-        setSelectedUserIds(prev => {
-          const next = new Set(prev);
-          next.delete(email);
-          return next;
-        });
-        toast({ title: "Acceso Revocado", description: "El usuario ya no tiene acceso al sistema." });
-      } catch (error) {
-        toast({ variant: "destructive", title: "Error", description: "No se pudo revocar el acceso." });
-      }
+  const handleRemoveUser = (email: string) => {
+    setRemoveUserTarget(email);
+  };
+
+  const confirmRemoveUser = async () => {
+    if (!removeUserTarget) return;
+    const email = removeUserTarget;
+    try {
+      await removeAllowedUser(email);
+      setSelectedUserIds(prev => {
+        const next = new Set(prev);
+        next.delete(email);
+        return next;
+      });
+      toast({ title: "Acceso Revocado", description: "El usuario ya no tiene acceso al sistema." });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo revocar el acceso." });
     }
   };
 
-  // Abre el modal de "Editar Información" precargando solo el nombre; los
-  // campos de contraseña arrancan vacíos (en blanco = no cambiar).
   const openEditInfoDialog = (user: UserPermission) => {
     setEditingInfoUser(user);
     setEditInfoNombre(getUserDisplayName(user));
-    setEditInfoPassword('');
-    setEditInfoPasswordConfirm('');
   };
 
-  const editInfoWantsPasswordChange = !!editInfoPassword || !!editInfoPasswordConfirm;
-  const editInfoPasswordMismatch = editInfoWantsPasswordChange && editInfoPassword !== editInfoPasswordConfirm;
-  const editInfoCanSave = !!editingInfoUser
-    && !!editInfoNombre.trim()
-    && !editInfoPasswordMismatch
-    && (!editInfoWantsPasswordChange || (!!editInfoPassword.trim() && !!editInfoPasswordConfirm.trim()));
+  const editInfoCanSave = !!editingInfoUser && !!editInfoNombre.trim();
 
   const handleSaveUserInfo = async () => {
     if (!editingInfoUser || !editInfoCanSave) return;
     setIsSavingInfo(true);
-    const email = editingInfoUser.email || editingInfoUser.id;
     try {
       const nombre = editInfoNombre.trim();
-      // Solo el nombre: no se tocan permisos ni ningún otro dato del usuario.
       if (nombre !== (editingInfoUser.nombre?.trim() || '')) {
         await updateAllowedUser(editingInfoUser.id, { nombre });
       }
-      if (editInfoWantsPasswordChange) {
-        await sendPasswordReset(email);
-      }
       setEditingInfoUser(null);
-      toast({
-        title: "Guardado",
-        description: editInfoWantsPasswordChange
-          ? `Información actualizada. Se envió un correo a ${email} para establecer la nueva contraseña.`
-          : "Información actualizada correctamente.",
-      });
+      toast({ title: "Guardado", description: "Información actualizada correctamente." });
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo actualizar la información del usuario." });
     } finally {
@@ -239,16 +250,18 @@ export default function ConfiguracionPage() {
 
   const filteredUsers = useMemo(() => {
     const query = userSearch.trim().toLowerCase();
-    const activeFilters = Object.entries(permissionFilter).filter(([, v]) => v).map(([k]) => k);
+    const roleFiltersActive = permissionFilter.roleDev || permissionFilter.roleFullservice;
 
     return allowedUsers.filter(user => {
       const displayName = getUserDisplayName(user);
       const matchesSearch = !query
         || displayName.toLowerCase().includes(query)
         || (user.email || user.id).toLowerCase().includes(query);
-      const matchesFilter = activeFilters.length === 0
-        || activeFilters.some(key => (user as any)[key]);
-      return matchesSearch && matchesFilter;
+      const matchesRole = !roleFiltersActive
+        || (permissionFilter.roleDev && user.role === 'dev')
+        || (permissionFilter.roleFullservice && user.role === 'fullservice');
+      const matchesCotizador = !permissionFilter.isCotizador || user.isCotizador;
+      return matchesSearch && matchesRole && matchesCotizador;
     });
   }, [allowedUsers, userSearch, permissionFilter]);
 
@@ -294,9 +307,12 @@ export default function ConfiguracionPage() {
     });
   };
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     if (selectedUserIds.size === 0) return;
-    if (!confirm(`¿Revocar acceso a ${selectedUserIds.size} usuario(s) seleccionado(s)?`)) return;
+    setBulkDeleteConfirmOpen(true);
+  };
+
+  const confirmBulkDelete = async () => {
     try {
       await Promise.all(Array.from(selectedUserIds).map(id => removeAllowedUser(id)));
       toast({ title: "Acceso Revocado", description: "Los usuarios seleccionados ya no tienen acceso al sistema." });
@@ -306,14 +322,16 @@ export default function ConfiguracionPage() {
     }
   };
 
+  // Neutraliza inyección de fórmulas CSV (=, +, -, @ al inicio de una celda) antes de exportar.
+  const csvSafe = (value: string): string => (/^[=+\-@]/.test(value) ? `'${value}` : value);
+
   const handleExportUsersCsv = () => {
-    const header = ['Nombre', 'Correo', 'Puede Modificar', 'Acceso Cotizador', 'Asignado Por', 'Fecha Asignacion'];
+    const header = ['Nombre', 'Correo', 'Rol', 'Acceso Cotizador', 'Fecha Asignacion'];
     const rows = sortedUsers.map(user => [
-      getUserDisplayName(user),
+      csvSafe(getUserDisplayName(user)),
       user.email || user.id,
-      user.modifyLocal ? 'Si' : 'No',
+      user.role ? ROLE_LABELS[user.role] : 'Sin rol',
       user.isCotizador ? 'Si' : 'No',
-      'Admin',
       formatAssignedDate(user.createdAt)
     ]);
     const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -347,7 +365,7 @@ export default function ConfiguracionPage() {
               onAdd={addCategoria}
               onUpdate={updateCategoria}
               onDelete={deleteCategoria}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -359,7 +377,7 @@ export default function ConfiguracionPage() {
               onAdd={addSector}
               onUpdate={updateSector}
               onDelete={deleteSector}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -371,7 +389,7 @@ export default function ConfiguracionPage() {
               onAdd={addCiudad}
               onUpdate={updateCiudad}
               onDelete={deleteCiudad}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -383,7 +401,7 @@ export default function ConfiguracionPage() {
               onAdd={addEstado}
               onUpdate={updateEstado}
               onDelete={deleteEstado}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -395,7 +413,7 @@ export default function ConfiguracionPage() {
               onAdd={addComercial}
               onUpdate={updateComercial}
               onDelete={deleteComercial}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -407,7 +425,7 @@ export default function ConfiguracionPage() {
               onAdd={addLinea}
               onUpdate={updateLinea}
               onDelete={deleteLinea}
-              isReadOnly={isMarianaOrHector}
+              isReadOnly={!canModify}
             />
           </TabsContent>
 
@@ -419,7 +437,7 @@ export default function ConfiguracionPage() {
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     Usuarios y Roles
                   </CardTitle>
-                  {!isMarianaOrHector && (
+                  {isDev && (
                     <Button size="sm" className="h-9" onClick={() => setIsAddDialogOpen(true)}>
                       <Plus className="h-4 w-4 mr-2" />
                       Agregar Usuario
@@ -461,13 +479,19 @@ export default function ConfiguracionPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Permisos</DropdownMenuLabel>
+                      <DropdownMenuLabel>Rol y permisos</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
-                        checked={permissionFilter.modifyLocal}
-                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, modifyLocal: !!checked })); setUserPage(1); }}
+                        checked={permissionFilter.roleDev}
+                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, roleDev: !!checked })); setUserPage(1); }}
                       >
-                        Puede Modificar
+                        Rol Developer
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={permissionFilter.roleFullservice}
+                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, roleFullservice: !!checked })); setUserPage(1); }}
+                      >
+                        Rol FullService
                       </DropdownMenuCheckboxItem>
                       <DropdownMenuCheckboxItem
                         checked={permissionFilter.isCotizador}
@@ -484,7 +508,7 @@ export default function ConfiguracionPage() {
                   </Button>
                 </div>
 
-                {!isMarianaOrHector && selectedUserIds.size > 0 && (
+                {isDev && selectedUserIds.size > 0 && (
                   <div className="flex items-center justify-between bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
                     <span className="text-xs font-medium text-destructive">
                       {selectedUserIds.size} usuario(s) seleccionado(s)
@@ -502,7 +526,7 @@ export default function ConfiguracionPage() {
                   <Table>
                     <TableHeader className="sticky top-0 bg-card z-10">
                       <TableRow>
-                        {!isMarianaOrHector && (
+                        {isDev && (
                           <TableHead className="w-10">
                             <Checkbox
                               checked={allVisibleSelected}
@@ -530,7 +554,7 @@ export default function ConfiguracionPage() {
                         const displayName = getUserDisplayName(user);
                         return (
                           <TableRow key={user.id}>
-                            {!isMarianaOrHector && (
+                            {isDev && (
                               <TableCell>
                                 <Checkbox
                                   checked={selectedUserIds.has(user.id)}
@@ -552,9 +576,14 @@ export default function ConfiguracionPage() {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1.5">
-                                {user.modifyLocal && (
+                                {user.role === 'dev' && (
+                                  <Badge variant="outline" className="border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                    Developer
+                                  </Badge>
+                                )}
+                                {user.role === 'fullservice' && (
                                   <Badge variant="outline" className="border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300">
-                                    Puede Modificar
+                                    FullService
                                   </Badge>
                                 )}
                                 {user.isCotizador && (
@@ -562,7 +591,7 @@ export default function ConfiguracionPage() {
                                     Cotizador
                                   </Badge>
                                 )}
-                                {!user.modifyLocal && !user.isCotizador && (
+                                {!user.role && !user.isCotizador && (
                                   <Badge variant="outline" className="text-muted-foreground">Sin permisos</Badge>
                                 )}
                               </div>
@@ -572,10 +601,10 @@ export default function ConfiguracionPage() {
                               {formatAssignedDate(user.createdAt)}
                             </TableCell>
                             <TableCell className="text-right">
-                              {!isMarianaOrHector && (
+                              {isDev && (
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Más acciones" aria-label="Más acciones">
                                       <MoreVertical className="h-4 w-4" />
                                     </Button>
                                   </DropdownMenuTrigger>
@@ -617,65 +646,55 @@ export default function ConfiguracionPage() {
 
               {/* Modal de Nuevo Usuario */}
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogContent className="sm:max-w-[425px]">
+                <DialogContent className="sm:max-w-[425px] min-w-0">
                   <DialogHeader>
                     <DialogTitle>Agregar Usuario</DialogTitle>
-                    <CardDescription>Autoriza el acceso de un nuevo usuario al sistema.</CardDescription>
+                    <DialogDescription>Autoriza el acceso de un nuevo usuario al sistema.</DialogDescription>
                   </DialogHeader>
-                  <div className="grid gap-4 py-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="new-user-nombre" className="text-xs">Nombre</Label>
+                  <div className="grid gap-4 py-2 min-w-0">
+                    <div className="space-y-1.5 min-w-0">
+                      <Label htmlFor="new-user-nombre" className="text-xs">Nombre y apellido</Label>
                       <Input
                         id="new-user-nombre"
-                        placeholder="Nombre del usuario"
+                        name="new-user-nombre"
+                        placeholder="Nombre y apellido"
                         value={newUserNombre}
                         onChange={(e) => setNewUserNombre(e.target.value)}
                         className="bg-background h-9"
+                        autoComplete="off"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="new-user-email" className="text-xs">Correo</Label>
-                      <Input
-                        id="new-user-email"
-                        placeholder="correo@ejemplo.com"
-                        value={newUserEmail}
-                        onChange={(e) => setNewUserEmail(e.target.value)}
-                        className="bg-background h-9"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="new-user-password" className="text-xs">Contraseña</Label>
-                      <PasswordInput
-                        id="new-user-password"
-                        placeholder="Contraseña"
-                        value={newUserPassword}
-                        onChange={(e) => setNewUserPassword(e.target.value)}
-                        className="bg-background h-9"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="new-user-password-confirm" className="text-xs">Confirmar contraseña</Label>
-                      <PasswordInput
-                        id="new-user-password-confirm"
-                        placeholder="Repita la contraseña"
-                        value={newUserPasswordConfirm}
-                        onChange={(e) => setNewUserPasswordConfirm(e.target.value)}
-                        className="bg-background h-9"
-                        aria-invalid={newUserPasswordMismatch}
-                      />
-                      {newUserPasswordMismatch && (
-                        <p className="text-xs text-destructive">Las contraseñas no coinciden.</p>
+                    <div className="space-y-1.5 min-w-0">
+                      <Label className="text-xs">Correo</Label>
+                      <p
+                        className={cn(
+                          "h-9 w-full min-w-0 flex items-center px-3 rounded-md border bg-muted/40 text-sm truncate",
+                          newUserEmailTaken ? "text-destructive border-destructive/50" : "text-muted-foreground"
+                        )}
+                      >
+                        {newUserEmail || `nombre.apellido${EMAIL_DOMAIN}`}
+                      </p>
+                      {newUserEmailTaken && (
+                        <p className="text-xs text-destructive">
+                          Ya existe un usuario con este correo — edítalo desde la lista en vez de crear uno nuevo.
+                        </p>
                       )}
                     </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="new-user-role" className="text-xs">Rol</Label>
+                      <Select value={newPermissions.role} onValueChange={(v: Role) => setNewPermissions({ ...newPermissions, role: v })}>
+                        <SelectTrigger id="new-user-role" className="bg-background h-9"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fullservice">{ROLE_LABELS.fullservice}</SelectItem>
+                          <SelectItem value="dev">{ROLE_LABELS.dev}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        <strong>{ROLE_LABELS.fullservice}:</strong> acceso total a las secciones, sin poder gestionar usuarios.{' '}
+                        <strong>{ROLE_LABELS.dev}:</strong> además puede crear usuarios y cambiar roles.
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-4">
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id="perm-local"
-                          checked={newPermissions.modifyLocal}
-                          onCheckedChange={(checked) => setNewPermissions({...newPermissions, modifyLocal: !!checked})}
-                        />
-                        <Label htmlFor="perm-local" className="text-xs cursor-pointer">Puede Modificar</Label>
-                      </div>
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id="perm-cot"
@@ -692,10 +711,8 @@ export default function ConfiguracionPage() {
                       onClick={handleAddAllowedUser}
                       disabled={
                         !newUserNombre.trim()
-                        || !newUserEmail.trim()
-                        || !newUserPassword.trim()
-                        || !newUserPasswordConfirm.trim()
-                        || newUserPassword !== newUserPasswordConfirm
+                        || !newUserEmailLocal
+                        || newUserEmailTaken
                         || isSaving
                       }
                     >
@@ -709,12 +726,12 @@ export default function ConfiguracionPage() {
               {/* Modal de Edición de Información (nombre y contraseña) */}
               {editingInfoUser && (
                 <Dialog open={!!editingInfoUser} onOpenChange={(open) => !open && setEditingInfoUser(null)}>
-                  <DialogContent className="sm:max-w-[425px]">
+                  <DialogContent className="sm:max-w-[425px] min-w-0">
                     <DialogHeader>
                       <DialogTitle>Editar Información</DialogTitle>
-                      <CardDescription>
-                        Modifica el nombre y la contraseña de {editingInfoUser.email || editingInfoUser.id}
-                      </CardDescription>
+                      <DialogDescription className="break-all">
+                        Modifica el nombre de {editingInfoUser.email || editingInfoUser.id}
+                      </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
                       <div className="space-y-1.5">
@@ -726,33 +743,6 @@ export default function ConfiguracionPage() {
                           onChange={(e) => setEditInfoNombre(e.target.value)}
                           className="bg-background h-9"
                         />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="edit-info-password" className="text-xs">Nueva contraseña</Label>
-                        <PasswordInput
-                          id="edit-info-password"
-                          placeholder="Dejar en blanco para no cambiar"
-                          value={editInfoPassword}
-                          onChange={(e) => setEditInfoPassword(e.target.value)}
-                          className="bg-background h-9"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="edit-info-password-confirm" className="text-xs">Confirmar nueva contraseña</Label>
-                        <PasswordInput
-                          id="edit-info-password-confirm"
-                          placeholder="Repita la nueva contraseña"
-                          value={editInfoPasswordConfirm}
-                          onChange={(e) => setEditInfoPasswordConfirm(e.target.value)}
-                          className="bg-background h-9"
-                          aria-invalid={editInfoPasswordMismatch}
-                        />
-                        {editInfoPasswordMismatch && (
-                          <p className="text-xs text-destructive">Las contraseñas no coinciden.</p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          Se enviará un correo al usuario para que establezca la nueva contraseña.
-                        </p>
                       </div>
                     </div>
                     <DialogFooter>
@@ -769,21 +759,30 @@ export default function ConfiguracionPage() {
               {/* Modal de Edición de Permisos */}
               {editingUser && (
                 <Dialog open={!!editingUser} onOpenChange={(open) => !open && setEditingUser(null)}>
-                  <DialogContent className="sm:max-w-[425px]">
+                  <DialogContent className="sm:max-w-[425px] min-w-0">
                     <DialogHeader>
                       <DialogTitle>Editar Permisos</DialogTitle>
-                      <CardDescription>
+                      <DialogDescription className="break-all">
                         Modifica los permisos para {editingUser.email || editingUser.id}
-                      </CardDescription>
+                      </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
-                      <div className="flex items-center gap-2">
-                          <Checkbox
-                              id="edit-perm-local"
-                              checked={editingUser.modifyLocal}
-                              onCheckedChange={(checked) => setEditingUser({...editingUser, modifyLocal: !!checked})}
-                          />
-                          <Label htmlFor="edit-perm-local" className="text-sm cursor-pointer">Puede Modificar</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-user-role" className="text-xs">Rol</Label>
+                        <Select
+                          value={editingUser.role ?? undefined}
+                          onValueChange={(v: Role) => setEditingUser({ ...editingUser, role: v })}
+                        >
+                          <SelectTrigger id="edit-user-role" className="bg-background h-9"><SelectValue placeholder="Sin rol" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="fullservice">{ROLE_LABELS.fullservice}</SelectItem>
+                            <SelectItem value="dev">{ROLE_LABELS.dev}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          <strong>{ROLE_LABELS.fullservice}:</strong> acceso total a las secciones, sin poder gestionar usuarios.{' '}
+                          <strong>{ROLE_LABELS.dev}:</strong> además puede crear usuarios y cambiar roles.
+                        </p>
                       </div>
                       <div className="flex items-center gap-2">
                           <Checkbox
@@ -796,10 +795,10 @@ export default function ConfiguracionPage() {
                     </div>
                     <DialogFooter>
                       <Button variant="outline" onClick={() => setEditingUser(null)}>Cancelar</Button>
-                      <Button onClick={async () => {
+                      <Button disabled={!editingUser.role} onClick={async () => {
+                          if (!editingUser.role) return;
                           await updateAllowedUser(editingUser.id, {
-                              modifyLocal: editingUser.modifyLocal,
-                              modifyInternational: editingUser.modifyInternational,
+                              role: editingUser.role,
                               isCotizador: editingUser.isCotizador
                           });
                           setEditingUser(null);
@@ -809,6 +808,24 @@ export default function ConfiguracionPage() {
                   </DialogContent>
                 </Dialog>
               )}
+
+              <ConfirmDialog
+                open={!!removeUserTarget}
+                onOpenChange={(open) => { if (!open) setRemoveUserTarget(null); }}
+                title="Revocar acceso"
+                description={`¿Revocar acceso al usuario ${removeUserTarget}?`}
+                confirmLabel="Revocar acceso"
+                onConfirm={confirmRemoveUser}
+              />
+
+              <ConfirmDialog
+                open={bulkDeleteConfirmOpen}
+                onOpenChange={setBulkDeleteConfirmOpen}
+                title="Revocar acceso"
+                description={`¿Revocar acceso a ${selectedUserIds.size} usuario(s) seleccionado(s)?`}
+                confirmLabel="Revocar acceso"
+                onConfirm={confirmBulkDelete}
+              />
             </Card>
           </TabsContent>
 
@@ -821,7 +838,7 @@ export default function ConfiguracionPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex-1 min-h-0 space-y-6 p-6 overflow-hidden flex flex-col">
-                {!isMarianaOrHector && (
+                {canModify && (
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end bg-muted/30 p-4 rounded-lg border shrink-0">
                     <div className="space-y-1">
                       <label className="text-[10px] font-bold uppercase text-muted-foreground">Año</label>
@@ -894,12 +911,14 @@ export default function ConfiguracionPage() {
                                 </span>
                               </div>
                             </div>
-                            {!isMarianaOrHector && (
+                            {canModify && (
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                onClick={() => deleteMeta(meta.id)}
+                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                                onClick={() => setDeleteMetaTarget({ id: meta.id, label: `${meses[parseInt(meta.mes)]} ${meta.anio} (${meta.tipo === 'facturacion' ? 'Facturación' : 'Recaudo'})` })}
+                                title="Eliminar meta"
+                                aria-label="Eliminar meta"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -911,6 +930,15 @@ export default function ConfiguracionPage() {
                   </div>
                 </div>
               </CardContent>
+
+              <ConfirmDialog
+                open={!!deleteMetaTarget}
+                onOpenChange={(open) => { if (!open) setDeleteMetaTarget(null); }}
+                title="Eliminar meta"
+                description={`¿Está seguro de eliminar la meta "${deleteMetaTarget?.label}"?`}
+                confirmLabel="Eliminar"
+                onConfirm={() => { if (deleteMetaTarget) deleteMeta(deleteMetaTarget.id); }}
+              />
             </Card>
           </TabsContent>
         </div>

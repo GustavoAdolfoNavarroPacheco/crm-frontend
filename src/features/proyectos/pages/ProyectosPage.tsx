@@ -13,14 +13,17 @@ import { cn } from '@/lib/utils';
 import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
 
+// Colores diferenciados por estado: "cerrado" (ganado) usa azul para distinguirlo
+// claramente de "perdido" (rojo/rosa) y "cancelado" (gris) — antes los tres se veían
+// idénticos (el mismo gris neutro), imposibles de distinguir de un vistazo en la tabla.
 const estadoColors: Record<EstadoProyecto, string> = {
   activo: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
   pausado: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  cerrado: 'bg-muted text-muted-foreground border-border',
-  cancelado: 'bg-muted text-muted-foreground border-border',
-  cancelada: 'bg-muted text-muted-foreground border-border',
-  perdido: 'bg-muted text-muted-foreground border-border',
-  perdida: 'bg-muted text-muted-foreground border-border',
+  cerrado: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+  perdido: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+  perdida: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+  cancelado: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+  cancelada: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
   archivado: 'bg-muted text-muted-foreground border-border',
   archivada: 'bg-muted text-muted-foreground border-border',
 };
@@ -28,11 +31,11 @@ const estadoColors: Record<EstadoProyecto, string> = {
 const estadoIndicatorColors: Record<EstadoProyecto, string> = {
   activo: 'bg-emerald-500',
   pausado: 'bg-amber-500',
-  cerrado: 'bg-muted-foreground',
-  cancelado: 'bg-muted-foreground',
-  cancelada: 'bg-muted-foreground',
-  perdido: 'bg-muted-foreground',
-  perdida: 'bg-muted-foreground',
+  cerrado: 'bg-blue-500',
+  perdido: 'bg-rose-500',
+  perdida: 'bg-rose-500',
+  cancelado: 'bg-slate-500',
+  cancelada: 'bg-slate-500',
   archivado: 'bg-muted-foreground/50',
   archivada: 'bg-muted-foreground/50',
 };
@@ -55,7 +58,7 @@ const faseLabels: Record<string, string> = {
 export default function ProyectosPage() {
   const navigate = useNavigate();
   const { proyectos, empresas, categorias, updateProyecto, deleteProyecto } = useData();
-  const { isCotizador, isMarianaOrHector } = useAuth();
+  const { isCotizador, canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProyecto, setEditingProyecto] = useState<Proyecto | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -149,7 +152,7 @@ export default function ProyectosPage() {
         </span>
       ),
       headerLabel: 'Nombre',
-      editable: !isMarianaOrHector
+      editable: canModify
     },
     {
       key: 'categoriaId',
@@ -214,7 +217,7 @@ export default function ProyectosPage() {
     {
       key: 'porcentajeCierre',
       header: '% Cierre',
-      editable: !isMarianaOrHector,
+      editable: canModify,
       type: 'percentage',
       format: (value) => value ? `${value}%` : '-',
     },
@@ -222,7 +225,7 @@ export default function ProyectosPage() {
       key: 'costo',
       header: 'Costo',
       format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      editable: !isMarianaOrHector,
+      editable: canModify,
       type: 'number',
     },
     {
@@ -276,9 +279,7 @@ export default function ProyectosPage() {
   };
 
   const handleDelete = (proyecto: Proyecto) => {
-    if (confirm(`¿Está seguro de eliminar el proyecto "${proyecto.nombre}"?`)) {
-      deleteProyecto(proyecto.id);
-    }
+    deleteProyecto(proyecto.id);
   };
 
   const handleCellEdit = (rowId: string, key: string, value: any) => {
@@ -333,7 +334,7 @@ export default function ProyectosPage() {
             <Download className="h-4 w-4 mr-2" />
             Exportar Excel
           </Button>
-          {!isMarianaOrHector && (
+          {canModify && (
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Nuevo Proyecto
@@ -357,9 +358,11 @@ export default function ProyectosPage() {
           data={filteredProyectos}
           columns={columns}
           onRowClick={handleRowClick}
-          onEdit={!isMarianaOrHector ? handleEdit : undefined}
-          onDelete={!isMarianaOrHector ? handleDelete : undefined}
-          onCellEdit={!isMarianaOrHector ? handleCellEdit : undefined}
+          onEdit={canModify ? handleEdit : undefined}
+          onDelete={canModify ? handleDelete : undefined}
+          deleteConfirmTitle="Eliminar proyecto"
+          deleteConfirmDescription={(proyecto) => `¿Está seguro de eliminar el proyecto "${proyecto.nombre}"?`}
+          onCellEdit={canModify ? handleCellEdit : undefined}
           getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-muted-foreground'}
         />
       </div>

@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { useData } from '@/contexts/DataContext';
+import { useToast } from '@/components/ui/use-toast';
+import { cn, formatCurrency } from '@/lib/utils';
 import { Factura } from '@/types';
 import { Loader2 } from 'lucide-react';
 import {
@@ -38,6 +40,7 @@ interface FacturaDialogProps {
 
 export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
   const { addFactura, updateFactura, empresas, clientes, comerciales, lineas } = useData();
+  const { toast } = useToast();
   const [openSearch, setOpenSearch] = useState(false);
 
   const opcionesTerceros = useMemo(() => [
@@ -97,6 +100,10 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.empresaId) {
+      toast({ variant: "destructive", title: "Falta la empresa o cliente", description: "Selecciona una empresa o cliente antes de guardar la factura." });
+      return;
+    }
     setIsSubmitting(true);
     try {
       const data = {
@@ -113,7 +120,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
       onClose();
     } catch (error) {
       console.error('Error saving factura:', error);
-      alert('Error al guardar la factura.');
+      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar la factura." });
     } finally {
       setIsSubmitting(false);
     }
@@ -157,17 +164,22 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <Label>Empresa o Cliente</Label>
+              <Label>Empresa o Cliente <span className="text-destructive">*</span></Label>
 
               <Popover open={openSearch} onOpenChange={setOpenSearch} modal={true}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-between font-normal bg-background">
-                    {formData.empresaId
-                      ? (formData.clienteId
-                        ? clientes.find(c => c.id === formData.clienteId)?.nombre
-                        : empresas.find(e => e.id === formData.empresaId)?.nombre)
-                      : "Buscar cliente..."}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                  <Button
+                    variant="outline"
+                    className={cn("w-full justify-between font-normal bg-background min-w-0", !formData.empresaId && "border-destructive/50 text-muted-foreground")}
+                  >
+                    <span className="truncate">
+                      {formData.empresaId
+                        ? (formData.clienteId
+                          ? clientes.find(c => c.id === formData.clienteId)?.nombre
+                          : empresas.find(e => e.id === formData.empresaId)?.nombre)
+                        : "Buscar cliente..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
@@ -188,11 +200,11 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
                               value={t.nombre}
                               onSelect={() => handleSelectTercero(t)}
                             >
-                              <div className="flex items-center w-full">
-                                <span className="mr-2 text-lg">🏢</span>
-                                <div className="flex flex-col">
-                                  <span className="font-medium">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground">NIT: {t.doc}</span>
+                              <div className="flex items-center w-full min-w-0">
+                                <span className="mr-2 text-lg shrink-0">🏢</span>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-medium truncate">{t.nombre}</span>
+                                  <span className="text-xs text-muted-foreground truncate">NIT: {t.doc}</span>
                                 </div>
                               </div>
                             </CommandItem>
@@ -211,11 +223,11 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
                               value={t.nombre}
                               onSelect={() => handleSelectTercero(t)}
                             >
-                              <div className="flex items-center w-full">
-                                <span className="mr-2 text-lg">👤</span>
-                                <div className="flex flex-col">
-                                  <span className="font-medium">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground">CC: {t.doc}</span>
+                              <div className="flex items-center w-full min-w-0">
+                                <span className="mr-2 text-lg shrink-0">👤</span>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-medium truncate">{t.nombre}</span>
+                                  <span className="text-xs text-muted-foreground truncate">CC: {t.doc}</span>
                                 </div>
                               </div>
                             </CommandItem>
@@ -267,7 +279,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
               <div className="space-y-2">
                 <Label className="text-primary">Total</Label>
                 <div className="h-10 flex items-center font-bold text-lg">
-                  ${valorTotal.toLocaleString('es-CO')}
+                  {formatCurrency(valorTotal)}
                 </div>
               </div>
             </div>
@@ -278,7 +290,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
           <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" form="factura-form" disabled={isSubmitting}>
+          <Button type="submit" form="factura-form" disabled={isSubmitting || !formData.empresaId}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {factura ? 'Guardar Cambios' : 'Crear Factura'}
           </Button>

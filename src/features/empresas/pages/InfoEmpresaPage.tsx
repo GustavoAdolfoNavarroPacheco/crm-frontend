@@ -25,6 +25,7 @@ import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoSt
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
 import { toast } from 'sonner';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
+import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
 
 const toDateInputValue = (value?: Date) => {
   if (!value) return '';
@@ -52,6 +53,12 @@ export default function InfoEmpresaPage() {
 
   const empresa = empresas.find(e => e.id === empresaId);
   const currency = 'COP';
+
+  // Catálogo de países (cargado bajo demanda) para resolver el código ISO guardado en `pais` a su nombre completo.
+  const [worldCountries, setWorldCountries] = useState<WorldCountriesApi | null>(null);
+  useEffect(() => {
+    loadWorldCountries().then(setWorldCountries);
+  }, []);
 
   // Indicador de guardado, compartido por todos los campos que pasan por handleField.
   const [savedPulse, setSavedPulse] = useState(false);
@@ -107,6 +114,7 @@ export default function InfoEmpresaPage() {
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
   const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, ciudades);
+  const paisNombre = empresa.pais ? (worldCountries?.getCountryByCode(empresa.pais)?.name || empresa.pais) : '';
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];
@@ -313,7 +321,7 @@ export default function InfoEmpresaPage() {
           <p className="text-sm text-muted-foreground flex items-center gap-3 flex-wrap mt-1">
             <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" />{empresa.razonSocial}</span>
             {empresa.nit && <span className="flex items-center gap-1"><Hash className="h-3.5 w-3.5" />{empresa.nit}</span>}
-            <span>{sectorNombre} · {ciudadNombre}</span>
+            <span>{sectorNombre} · {ciudadNombre}{paisNombre && ` · ${paisNombre}`}</span>
           </p>
         </div>
       </div>

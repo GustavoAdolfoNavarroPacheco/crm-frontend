@@ -12,6 +12,7 @@ interface MainLayoutProps {
 export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
+  const isMetricas = pathname.startsWith('/metricas');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';
@@ -37,7 +38,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           <AppSidebar />
           <main className="flex-1 flex flex-col overflow-hidden min-w-0">
             <div className="flex-1 overflow-y-auto">
-              <div className="w-full min-h-full p-2 md:p-4">
+              <div className={cn('w-full p-2 md:p-4 min-h-full', isMetricas && 'lg:h-full lg:flex lg:flex-col')}>
                 {children}
               </div>
             </div>

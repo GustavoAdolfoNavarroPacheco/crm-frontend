@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -45,9 +44,7 @@ export default function ListaClientesPage() {
     };
 
     const handleDelete = (cliente: Cliente) => {
-        if (confirm(`¿Está seguro de eliminar el cliente "${cliente.nombre}"?`)) {
-            deleteCliente(cliente.id);
-        }
+        deleteCliente(cliente.id);
     };
 
     const handleCellEdit = (rowId: string, key: string, value: any) => {
@@ -112,6 +109,8 @@ export default function ListaClientesPage() {
                 columns={columns}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
+                deleteConfirmTitle="Eliminar cliente"
+                deleteConfirmDescription={(cliente) => `¿Está seguro de eliminar el cliente "${cliente.nombre}"?`}
                 onCellEdit={handleCellEdit}
             />
         </div>

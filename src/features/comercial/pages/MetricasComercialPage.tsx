@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { MetricsHeader } from '@/components/shared/MetricsHeader';
+import { MetricCard } from '@/components/shared/MetricCard';
+import { ChartPanel } from '@/components/shared/ChartPanel';
 import { useData } from '@/contexts/DataContext';
 import { SEGUIMIENTO_ETAPAS_ORDER, EtapaSeguimiento, getEtapaSeguimiento } from '@/types/etapa';
-import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import {
   Building2,
@@ -188,46 +190,20 @@ export default function MetricasComercialPage() {
     XLSX.writeFile(wb, `Dashboard_Comercial_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
+  const filtersActive = empresaFilter !== 'all' || sectorFilter !== 'all' || etapaFilter !== 'all' || fechaDesde || fechaHasta;
+
   return (
-    <div className="space-y-8 p-1 md:p-2 max-w-[1600px] mx-auto pb-12">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       {/* ──────────────────── HEADER ──────────────────── */}
-      <header className="flex flex-col gap-6 bg-card p-6 rounded-2xl border shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="p-2 bg-cyan-500/10 rounded-lg">
-                <TrendingUp className="h-6 w-6 text-cyan-600" />
-              </div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
-                Dashboard Comercial
-              </h1>
-            </div>
-            <p className="text-muted-foreground text-sm font-medium">
-              Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas.
-            </p>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              disabled={filteredData.length === 0}
-              className="gap-2"
-            >
-              <Download className="h-4 w-4" />
-              Exportar Excel
-            </Button>
-          </div>
-        </div>
-
-        {/* ──────────────────── FILTERS ──────────────────── */}
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Empresa</span>
+      <MetricsHeader
+        icon={<TrendingUp className="h-5 w-5 text-cyan-600" />}
+        iconClassName="bg-cyan-500/10"
+        title="Dashboard Comercial"
+        description="Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas."
+        filters={
+          <>
             <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[180px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[150px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Empresa" />
               </SelectTrigger>
               <SelectContent>
@@ -237,12 +213,9 @@ export default function MetricasComercialPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Sector</span>
             <Select value={sectorFilter} onValueChange={setSectorFilter}>
-              <SelectTrigger className="w-[160px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Sector" />
               </SelectTrigger>
               <SelectContent>
@@ -252,12 +225,9 @@ export default function MetricasComercialPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Etapa</span>
             <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-              <SelectTrigger className="w-[180px] h-10 shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[140px] h-8 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Etapa" />
               </SelectTrigger>
               <SelectContent>
@@ -267,50 +237,54 @@ export default function MetricasComercialPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Desde</span>
             <Input
               type="date"
               value={fechaDesde}
               onChange={e => setFechaDesde(e.target.value)}
-              className="w-[150px] h-10 shadow-sm border-muted-foreground/20"
+              className="w-[130px] h-8 text-xs md:text-xs shadow-sm border-muted-foreground/20"
             />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Hasta</span>
             <Input
               type="date"
               value={fechaHasta}
               onChange={e => setFechaHasta(e.target.value)}
-              className="w-[150px] h-10 shadow-sm border-muted-foreground/20"
+              className="w-[130px] h-8 text-xs md:text-xs shadow-sm border-muted-foreground/20"
             />
-          </div>
 
-          {(empresaFilter !== 'all' || sectorFilter !== 'all' || etapaFilter !== 'all' || fechaDesde || fechaHasta) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-10 text-xs"
-              onClick={() => {
-                setEmpresaFilter('all');
-                setSectorFilter('all');
-                setEtapaFilter('all');
-                setFechaDesde('');
-                setFechaHasta('');
-              }}
-            >
-              Limpiar filtros
-            </Button>
-          )}
-        </div>
-      </header>
+            {filtersActive && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => {
+                  setEmpresaFilter('all');
+                  setSectorFilter('all');
+                  setEtapaFilter('all');
+                  setFechaDesde('');
+                  setFechaHasta('');
+                }}
+              >
+                Limpiar
+              </Button>
+            )}
+          </>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            disabled={filteredData.length === 0}
+            className="h-8 text-xs gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exportar
+          </Button>
+        }
+      />
 
-      {/* ──────────────────── KPI CARDS ──────────────────── */}
       {datos.length === 0 ? (
-        <Card className="border-dashed flex flex-col items-center justify-center py-16 bg-muted/5">
+        <Card className="min-h-[320px] lg:flex-1 lg:min-h-0 border-dashed flex flex-col items-center justify-center bg-muted/5">
           <ClipboardList className="h-12 w-12 text-muted-foreground/40 mb-4" />
           <p className="text-lg font-semibold text-muted-foreground mb-1">Sin empresas en seguimiento</p>
           <p className="text-sm text-muted-foreground/70 mb-4">
@@ -325,210 +299,192 @@ export default function MetricasComercialPage() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {/* ──────────────────── KPI CARDS ──────────────────── */}
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <MetricCard
-              title="Empresas en Seguimiento"
+              title="En Seguimiento"
               value={kpis.total}
-              icon={<Building2 className="h-5 w-5" />}
+              icon={<Building2 />}
               color="text-primary"
               description="Total filtrado"
             />
             <MetricCard
               title="Con Contacto"
               value={kpis.conContacto}
-              icon={<Activity className="h-5 w-5" />}
+              icon={<Activity />}
               color="text-blue-600"
-              description="Conexión o mensaje enviado"
+              description="Conexión o mensaje"
             />
             <MetricCard
-              title="Reuniones Agendadas"
+              title="Reuniones"
               value={kpis.reunionesAgendadas}
-              icon={<CalendarCheck className="h-5 w-5" />}
+              icon={<CalendarCheck />}
               color="text-blue-400"
-              description="Empresas con reunión marcada"
+              description="Agendadas"
             />
             <MetricCard
               title="Valor Cotizado"
               value={formatCurrency(kpis.valorCotizadoTotal)}
-              icon={<DollarSign className="h-5 w-5" />}
+              icon={<DollarSign />}
               color="text-primary"
-              description="Suma de montos cotizados"
+              description="Suma cotizada"
             />
             <MetricCard
-              title="Empresas Cotizadas"
+              title="Cotizadas"
               value={kpis.cotizadosCount}
-              icon={<CheckCircle2 className="h-5 w-5" />}
+              icon={<CheckCircle2 />}
               color="text-blue-500"
-              description="Con cotización enviada"
+              description="Con cotización"
             />
             <MetricCard
-              title="Tasa de Conversión"
+              title="Conversión"
               value={`${kpis.tasaConversion.toFixed(1)}%`}
-              icon={<TrendingUp className="h-5 w-5" />}
+              icon={<TrendingUp />}
               color="text-blue-300"
               description="Cotizado / Total"
             />
           </div>
 
           {/* ──────────────────── CHARTS ──────────────────── */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Weekly Activity */}
-            <Card className="shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm overflow-hidden">
-              <CardHeader className="border-b bg-muted/5">
-                <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <Activity className="h-5 w-5 text-cyan-500" />
-                  Actividad Semanal
-                </CardTitle>
-                <CardDescription>Contactos registrados por día de la semana</CardDescription>
-              </CardHeader>
-              <CardContent className="pt-8 px-2 md:px-6">
-                <div className="h-[320px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={weeklyActivity} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                      <XAxis
-                        dataKey="name"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12, fontWeight: 600 }}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                        allowDecimals={false}
-                      />
-                      <RechartsTooltip
-                        cursor={{ fill: 'hsl(var(--muted))' }}
-                        contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                        formatter={(value: number) => [`${value} contactos`, '']}
-                      />
-                      <Bar
-                        dataKey="actividades"
-                        fill="#2ca1ff"
-                        radius={[6, 6, 0, 0]}
-                        barSize={36}
-                      >
-                        {weeklyActivity.map((entry, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill={entry.actividades > 0 ? '#2ca1ff' : 'hsl(var(--muted))'}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="flex flex-col gap-3 lg:flex-1 lg:min-h-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:flex-1 lg:min-h-0">
+              {/* Weekly Activity */}
+              <ChartPanel
+                title="Actividad Semanal"
+                icon={<Activity className="h-4 w-4 text-cyan-500 shrink-0" />}
+                description="Contactos registrados por día de la semana"
+                className="h-[280px] lg:h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={weeklyActivity} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                      allowDecimals={false}
+                      width={28}
+                    />
+                    <RechartsTooltip
+                      cursor={{ fill: 'hsl(var(--muted))' }}
+                      contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                      formatter={(value: number) => [`${value} contactos`, '']}
+                    />
+                    <Bar dataKey="actividades" radius={[6, 6, 0, 0]} barSize={30}>
+                      {weeklyActivity.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.actividades > 0 ? '#2ca1ff' : 'hsl(var(--muted))'}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartPanel>
 
-            {/* Pipeline / Funnel */}
-            <Card className="shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm overflow-hidden">
-              <CardHeader className="border-b bg-muted/5">
-                <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <Target className="h-5 w-5 text-cyan-500" />
-                  Embudo de Seguimiento (Pipeline)
-                </CardTitle>
-                <CardDescription>Distribución de empresas por etapa</CardDescription>
-              </CardHeader>
-              <CardContent className="pt-8 px-2 md:px-6">
-                <div className="h-[320px] w-full">
+              {/* Pipeline / Funnel */}
+              <ChartPanel
+                title="Embudo de Seguimiento"
+                icon={<Target className="h-4 w-4 text-cyan-500 shrink-0" />}
+                description="Distribución de empresas por etapa"
+                className="h-[280px] lg:h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={pipelineData} layout="vertical" margin={{ top: 0, right: 20, left: 8, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
+                    <XAxis
+                      type="number"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                      allowDecimals={false}
+                    />
+                    <YAxis
+                      dataKey="name"
+                      type="category"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
+                      width={110}
+                    />
+                    <RechartsTooltip
+                      cursor={{ fill: 'hsl(var(--muted))' }}
+                      contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                      formatter={(value: number) => [`${value} empresas`, '']}
+                    />
+                    <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={20}>
+                      {pipelineData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartPanel>
+            </div>
+
+            {/* ──────────────────── SECTOR DISTRIBUTION + SUMMARY ──────────────────── */}
+            {/* Siempre se renderiza (aunque sectorDistribution esté vacío) para que el
+                mensaje de "sin resultados" del Resumen de Empresas pueda mostrarse. */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
+                <ChartPanel
+                  title="Distribución por Sector"
+                  description="Proporción de empresas por industria"
+                  className="h-[280px] lg:h-full"
+                >
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={pipelineData} layout="vertical" margin={{ top: 0, right: 30, left: 20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
-                      <XAxis
-                        type="number"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                        allowDecimals={false}
-                      />
-                      <YAxis
-                        dataKey="name"
-                        type="category"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
-                        width={130}
-                      />
-                      <RechartsTooltip
-                        cursor={{ fill: 'hsl(var(--muted))' }}
-                        contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                        formatter={(value: number) => [`${value} empresas`, '']}
-                      />
-                      <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={28}>
-                        {pipelineData.map((entry, index) => (
+                    <PieChart>
+                      <Pie
+                        data={sectorDistribution}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="40%"
+                        outerRadius="65%"
+                        dataKey="value"
+                        paddingAngle={3}
+                        stroke="none"
+                      >
+                        {sectorDistribution.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.fill} />
                         ))}
-                      </Bar>
-                    </BarChart>
+                      </Pie>
+                      <RechartsTooltip
+                        contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                        formatter={(value: number, name: string) => [`${value} empresas`, name]}
+                      />
+                      <Legend
+                        verticalAlign="bottom"
+                        iconType="circle"
+                        iconSize={7}
+                        wrapperStyle={{ fontSize: 11 }}
+                        formatter={(value: string) => <span className="text-[11px] text-muted-foreground">{value}</span>}
+                      />
+                    </PieChart>
                   </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+                </ChartPanel>
 
-          {/* ──────────────────── SECTOR DISTRIBUTION ──────────────────── */}
-          {sectorDistribution.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <Card className="shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm overflow-hidden lg:col-span-1">
-                <CardHeader className="border-b bg-muted/5">
-                  <CardTitle className="text-lg font-bold">Distribución por Sector</CardTitle>
-                  <CardDescription>Proporción de empresas por industria</CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <div className="h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={sectorDistribution}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={55}
-                          outerRadius={100}
-                          dataKey="value"
-                          paddingAngle={3}
-                          stroke="none"
-                        >
-                          {sectorDistribution.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                          ))}
-                        </Pie>
-                        <RechartsTooltip
-                          contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                          formatter={(value: number, name: string) => [`${value} empresas`, name]}
-                        />
-                        <Legend
-                          verticalAlign="bottom"
-                          iconType="circle"
-                          iconSize={8}
-                          formatter={(value: string) => <span className="text-xs text-muted-foreground">{value}</span>}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Summary Table */}
-              <Card className="shadow-lg border-muted/20 bg-card/50 backdrop-blur-sm overflow-hidden lg:col-span-2">
-                <CardHeader className="border-b bg-muted/5">
-                  <CardTitle className="text-lg font-bold">Resumen de Empresas</CardTitle>
-                  <CardDescription>
-                    {filteredData.length} empresas {filteredData.length !== datos.length ? `(filtradas de ${datos.length} total)` : 'en total'}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-4 px-0">
-                  <div className="max-h-[300px] overflow-y-auto">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0">
-                        <tr>
-                          <th className="text-left px-4 py-2">Empresa</th>
-                          <th className="text-left px-4 py-2">Sector</th>
-                          <th className="text-left px-4 py-2">Etapa</th>
-                          <th className="text-right px-4 py-2">Monto Cotizado</th>
-                          <th className="text-left px-4 py-2">Contacto</th>
-                          <th className="text-left px-4 py-2">Fecha</th>
+                {/* Summary Table */}
+                <ChartPanel
+                  title="Resumen de Empresas"
+                  description={`${filteredData.length} empresas ${filteredData.length !== datos.length ? `(filtradas de ${datos.length})` : 'en total'}`}
+                  className="h-[280px] lg:h-full md:col-span-2"
+                  contentClassName="p-0"
+                >
+                  <div className="h-full overflow-y-auto custom-scrollbar">
+                    <table className="w-full text-xs">
+                      <thead className="sticky top-0 bg-card z-10">
+                        <tr className="border-b">
+                          <th className="text-left px-3 py-1.5">Empresa</th>
+                          <th className="text-left px-3 py-1.5">Sector</th>
+                          <th className="text-left px-3 py-1.5">Etapa</th>
+                          <th className="text-right px-3 py-1.5">Monto</th>
+                          <th className="text-left px-3 py-1.5">Contacto</th>
+                          <th className="text-left px-3 py-1.5">Fecha</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -536,22 +492,22 @@ export default function MetricasComercialPage() {
                           const fecha = d.fecha ? (d.fecha instanceof Date ? d.fecha : new Date(d.fecha)) : undefined;
                           return (
                             <tr key={d.id} className="border-t border-border/40 hover:bg-muted/20 transition-colors">
-                              <td className="px-4 py-2.5 font-medium">{d.nombre}</td>
-                              <td className="px-4 py-2.5 text-muted-foreground">{d.sectorNombre || '—'}</td>
-                              <td className="px-4 py-2.5">
+                              <td className="px-3 py-1.5 font-medium truncate max-w-[140px]">{d.nombre}</td>
+                              <td className="px-3 py-1.5 text-muted-foreground">{d.sectorNombre || '—'}</td>
+                              <td className="px-3 py-1.5">
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] font-bold"
+                                  className="text-[10px] font-bold px-1.5 py-0"
                                   style={{ borderColor: FUNNEL_COLORS[d.etapa] || '#94a3b8', color: FUNNEL_COLORS[d.etapa] || '#94a3b8' }}
                                 >
                                   {d.etapa}
                                 </Badge>
                               </td>
-                              <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                              <td className="px-3 py-1.5 text-right font-medium tabular-nums">
                                 {d.cotizado ? formatCurrency(d.montoCotizado || 0) : '—'}
                               </td>
-                              <td className="px-4 py-2.5 text-muted-foreground">{d.contactos?.[0]?.nombre || d.contacto || '—'}</td>
-                              <td className="px-4 py-2.5 text-muted-foreground tabular-nums">
+                              <td className="px-3 py-1.5 text-muted-foreground">{d.contactos?.[0]?.nombre || d.contacto || '—'}</td>
+                              <td className="px-3 py-1.5 text-muted-foreground tabular-nums">
                                 {fecha && !isNaN(fecha.getTime()) ? fecha.toLocaleDateString('es-CO') : '—'}
                               </td>
                             </tr>
@@ -559,8 +515,8 @@ export default function MetricasComercialPage() {
                         })}
                         {filteredData.length > 50 && (
                           <tr>
-                            <td colSpan={6} className="px-4 py-3 text-center text-xs text-muted-foreground">
-                              Mostrando 50 de {filteredData.length} empresas. Exporta el Excel para ver todas.
+                            <td colSpan={6} className="px-3 py-2 text-center text-[10px] text-muted-foreground">
+                              Mostrando 50 de {filteredData.length}. Exporta el Excel para ver todas.
                             </td>
                           </tr>
                         )}
@@ -572,38 +528,11 @@ export default function MetricasComercialPage() {
                       </div>
                     )}
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+                </ChartPanel>
+              </div>
+          </div>
         </>
       )}
     </div>
-  );
-}
-
-/* ──────────────────── METRIC CARD COMPONENT ──────────────────── */
-function MetricCard({ title, value, icon, color, description }: {
-  title: string;
-  value: string | number;
-  icon: React.ReactNode;
-  color: string;
-  description?: string;
-}) {
-  return (
-    <Card className="border shadow-sm transition-all hover:shadow-md hover:border-primary/40 overflow-hidden relative group">
-      <div className={cn("absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity translate-x-2 -translate-y-2", color)}>
-        {icon}
-      </div>
-      <CardHeader className="pb-2 pt-5 px-5">
-        <CardTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-tight">
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-5 pb-5 flex flex-col justify-between min-h-[90px]">
-        <div className={cn("text-xl md:text-2xl font-black mb-1 truncate", color)}>{value}</div>
-        <p className="text-[10px] text-muted-foreground font-medium">{description}</p>
-      </CardContent>
-    </Card>
   );
 }

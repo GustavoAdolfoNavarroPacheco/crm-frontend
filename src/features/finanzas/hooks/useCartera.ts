@@ -24,13 +24,14 @@ export function computeCartera(
   recaudos: { numeroFactura: string; valor: number }[],
   hoy: Date = new Date()
 ): CarteraEmpresaResumen[] {
-  const facturas2026 = facturas.filter(f => {
+  const anioActual = hoy.getFullYear();
+  const facturasDelAnio = facturas.filter(f => {
     const fecha = f.fecha instanceof Date ? f.fecha : new Date(f.fecha);
-    return fecha.getFullYear() === 2026;
+    return fecha.getFullYear() === anioActual;
   });
 
   const porEmpresa = new Map<string, Factura[]>();
-  facturas2026.forEach(f => {
+  facturasDelAnio.forEach(f => {
     if (!f.empresaId) return;
     if (!porEmpresa.has(f.empresaId)) porEmpresa.set(f.empresaId, []);
     porEmpresa.get(f.empresaId)!.push(f);

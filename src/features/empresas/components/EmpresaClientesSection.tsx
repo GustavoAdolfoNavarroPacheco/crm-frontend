@@ -34,7 +34,7 @@ interface EmpresaClientesSectionProps {
 
 export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClientesSectionProps) {
   const { getClientesByEmpresa, addCliente, deleteCliente } = useData();
-  const { isMarianaOrHector } = useAuth();
+  const { canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cliente | null>(null);
@@ -212,7 +212,7 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
           <CardDescription>{clientes.length} cliente{clientes.length !== 1 ? 's' : ''} registrado{clientes.length !== 1 ? 's' : ''}</CardDescription>
         </div>
         <div className="flex gap-1 shrink-0">
-          {!isMarianaOrHector && (
+          {canModify && (
             <>
               <input
                 ref={fileInputRef}
@@ -236,7 +236,7 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
           <Button variant="ghost" size="icon" className="h-7 w-7" title="Exportar Excel" onClick={handleExportExcel}>
             <Download className="h-3.5 w-3.5" />
           </Button>
-          {!isMarianaOrHector && (
+          {canModify && (
             <Button variant="outline" size="icon" className="h-7 w-7" title="Nuevo Cliente" onClick={() => setDialogOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
             </Button>
@@ -261,7 +261,7 @@ export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClie
                     {c.rol && <span>{rolLabel(c.rol)}</span>}
                   </div>
                 </div>
-                {!isMarianaOrHector && (
+                {canModify && (
                   <div className="flex gap-1 shrink-0">
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(c)}>
                       <Pencil className="h-3.5 w-3.5" />

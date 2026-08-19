@@ -12,17 +12,14 @@ import {
 } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { storage, firebaseConfig, auth } from '@/firebase';
+import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
-import { initializeApp, deleteApp } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 
 interface UserPermission {
     id: string; // email
     email: string;
     nombre?: string;
-    modifyLocal: boolean;
-    modifyInternational: boolean;
+    role: 'dev' | 'fullservice' | null;
     isCotizador: boolean;
     createdAt?: Date;
 }
@@ -107,17 +104,20 @@ interface DataContextType {
 
   // Auth / Users
   allowedUsers: UserPermission[];
-  addAllowedUser: (email: string, pass: string, nombre: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => Promise<{ passwordReset: boolean }>;
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => Promise<void>;
+  addAllowedUser: (email: string, nombre: string, permissions: { role: 'dev' | 'fullservice', isCotizador: boolean }) => Promise<void>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, role: 'dev' | 'fullservice', isCotizador: boolean }>) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
-  sendPasswordReset: (email: string) => Promise<void>;
   canModify: boolean;
+  isDev: boolean;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModifyLocal, currentUser } = useAuth();
+  const { isAuthorized, canModify: canModifyFromAuth, isDev, currentUser } = useAuth();
+  // La colección allowed_users solo la puede *listar* un Dev (ver firestore.rules) —
+  // los demás roles pueden leer únicamente su propio documento, vía AuthContext.
+  const canListUsers = isDev;
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -135,7 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [productosProyeccion, setProductosProyeccion] = useState<ProductoProyeccion[]>([]);
   const [allowedUsers, setAllowedUsers] = useState<UserPermission[]>([]);
 
-  const canModify = canModifyLocal;
+  const canModify = canModifyFromAuth;
 
   useEffect(() => {
     if (!isAuthorized) {
@@ -182,14 +182,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const unsubLines = subscribeToCollection<Linea>('lineas', setLineas);
     const unsubProds = subscribeToCollection<ProductoProyeccion>('proyecciones_productos', setProductosProyeccion);
 
-    const unsubUsers = subscribeToCollection<UserPermission>("allowed_users", setAllowedUsers);
+    // Solo un Dev puede listar la colección completa (ver firestore.rules); para los
+    // demás roles, intentar suscribirse solo produciría un permission-denied inútil.
+    let unsubUsers = () => {};
+    if (canListUsers) {
+      unsubUsers = subscribeToCollection<UserPermission>("allowed_users", setAllowedUsers);
+    } else {
+      setAllowedUsers([]);
+    }
 
     return () => {
       unsubEmpresas(); unsubClientes(); unsubProyectos(); unsubFacturas(); unsubRecaudos(); unsubMetas();
       unsubCats(); unsubSectors(); unsubCities(); unsubStates(); unsubComs(); unsubLines(); unsubProds();
       unsubUsers();
     };
-  }, [isAuthorized]);
+  }, [isAuthorized, canListUsers]);
 
   // CRUD Operations using service
   const addEmpresa = async (empresa: Omit<Empresa, 'id' | 'createdAt'>) => {
@@ -419,47 +426,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await deleteObject(ref(storage, url));
   };
 
-  const addAllowedUser = async (email: string, pass: string, nombre: string, permissions: { modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }) => {
+  // No crea ninguna cuenta de Firebase Auth: solo autoriza el correo en Firestore.
+  // La cuenta se crea sola la primera vez que esa persona entra con Google/Microsoft
+  // (login manual con contraseña fue eliminado del sistema).
+  const addAllowedUser = async (email: string, nombre: string, permissions: { role: 'dev' | 'fullservice', isCotizador: boolean }) => {
+    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
     const normalized = email.toLowerCase().trim();
-
-    // Create user in Auth without logging out current user
-    const secondaryApp = initializeApp(firebaseConfig, "Secondary");
-    const secondaryAuth = getAuth(secondaryApp);
-
-    let passwordReset = false;
-    try {
-        await createUserWithEmailAndPassword(secondaryAuth, email, pass);
-        await deleteApp(secondaryApp); // Clean up
-    } catch (e: any) {
-        await deleteApp(secondaryApp); // Clean up even on error
-        if (e.code === 'auth/email-already-in-use') {
-            // The account already exists (e.g. previously created via SSO), so the password
-            // typed here can't be applied client-side — send a reset email instead so the
-            // user can set a working password themselves.
-            await sendPasswordResetEmail(auth, normalized);
-            passwordReset = true;
-        } else {
-            console.error("Error creating auth user:", e);
-            throw e;
-        }
-    }
-
-    // Save permissions in Firestore
     await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now() });
-
-    return { passwordReset };
   };
 
-  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, modifyLocal: boolean, modifyInternational: boolean, isCotizador: boolean }>) => {
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, role: 'dev' | 'fullservice', isCotizador: boolean }>) => {
+    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
     await updateItem("allowed_users", email, data);
   };
 
   const removeAllowedUser = async (email: string) => {
+    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
     await deleteItem("allowed_users", email);
-  };
-
-  const sendPasswordReset = async (email: string) => {
-    await sendPasswordResetEmail(auth, email.toLowerCase().trim());
   };
 
   return (
@@ -478,8 +461,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       lineas, addLinea, updateLinea, deleteLinea,
       productosProyeccion, addProductoProyeccion, updateProductoProyeccion, deleteProductoProyeccion,
       uploadFile, deleteFile,
-      allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser, sendPasswordReset,
-      canModify
+      allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
+      canModify, isDev
     }}>
       {children}
     </DataContext.Provider>

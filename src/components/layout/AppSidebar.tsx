@@ -152,7 +152,7 @@ function SlidingIndicator({
 
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
-  const { logout, currentUser, isCotizador, isMarianaOrHector, isHector } = useAuth();
+  const { logout, currentUser, isCotizador, canModify, isDev } = useAuth();
   const collapsed = state === 'collapsed';
   const location = useLocation();
 
@@ -173,6 +173,10 @@ export function AppSidebar() {
   const filteredMainMenu = mainMenuItems
     .filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key));
 
+  // "Usuarios" es exclusivo de Dev: FullService no debe verlo en la barra lateral.
+  const filteredConfiguracionItems = configuracionItems
+    .filter((i) => i.key !== 'config-usuarios' || isDev);
+
   const activeKey = useMemo(() => {
     if (isMetricasRoute) {
       if (collapsed || !metricasOpen) return 'metricas';
@@ -181,13 +185,13 @@ export function AppSidebar() {
     }
     if (isConfiguracionRoute) {
       if (collapsed || !configOpen) return 'configuracion';
-      const sub = configuracionItems.find((c) => isActivePath(c.url));
+      const sub = filteredConfiguracionItems.find((c) => isActivePath(c.url));
       return sub ? sub.key : 'configuracion';
     }
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, collapsed, metricasOpen, configOpen]);
+  }, [location.pathname, isCotizador, isDev, collapsed, metricasOpen, configOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
@@ -306,7 +310,7 @@ export function AppSidebar() {
             )}
             <SidebarMenu>
               {/* Configuración: acordeón abriendo hacia arriba */}
-              {!isMarianaOrHector && !isHector && (
+              {canModify && (
                 <div className="relative flex flex-col gap-1">
                   <div
                     className={cn(
@@ -321,7 +325,7 @@ export function AppSidebar() {
                     }}
                   >
                     <div className="overflow-hidden">
-                      {configuracionItems.map((item) => (
+                      {filteredConfiguracionItems.map((item) => (
                         <SidebarMenuItem key={item.key}>
                           <SidebarMenuButton
                             asChild

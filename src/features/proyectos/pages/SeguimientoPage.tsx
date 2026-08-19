@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { useData } from '@/contexts/DataContext';
-import { EtapaProyecto, FaseStart } from '@/types';
+import { EtapaProyecto, FaseStart, FaseDevelop } from '@/types';
 import { FaseIdentificacion } from '@/features/proyectos/components/fases/FaseIdentificacion';
 import { FaseTrazabilidad } from '@/features/proyectos/components/fases/FaseTrazabilidad';
 import { FaseAlcances } from '@/features/proyectos/components/fases/FaseAlcances';
@@ -30,7 +30,6 @@ import { FaseKickOff } from '@/features/proyectos/components/fases/FaseKickOff';
 import { FaseFactura } from '@/features/proyectos/components/fases/FaseFactura';
 import { FaseEntrega } from '@/features/proyectos/components/fases/FaseEntrega';
 import { FaseProyeccion } from '@/features/proyectos/components/fases/FaseProyeccion';
-import { FaseRecaudos } from '@/features/proyectos/components/fases/FaseRecaudos';
 import { ProyectoTimeline } from '@/features/proyectos/components/ProyectoTimeline';
 import {
   Dialog,
@@ -46,6 +45,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 const fasesStartDefault: { id: FaseStart; label: string }[] = [
   { id: 'proyeccion', label: 'Proyección' },
@@ -77,6 +77,30 @@ export default function SeguimientoPage() {
   const [activeFase, setActiveFase] = useState<string>(isCotizador ? 'cotizacion' : (proyecto?.faseActual || 'proyeccion'));
   const [activeEtapa, setActiveEtapa] = useState<EtapaProyecto>(isCotizador ? 'START' : (proyecto?.etapaActual || 'START'));
   const [timelineOpen, setTimelineOpen] = useState(false);
+
+  // Detección de cambios sin guardar en la fase activa: cambiar de fase/etapa
+  // desmonta el componente actual (ver key más abajo) y descarta cualquier campo
+  // sin guardar. Escuchamos input/change dentro del contenido de la fase para
+  // advertir antes de que eso pase. No captura selects/checkboxes que se editan
+  // sin tocar ningún campo de texto — es una salvaguarda parcial, no exhaustiva.
+  const [isDirty, setIsDirty] = useState(false);
+  const [pendingFase, setPendingFase] = useState<string | null>(null);
+  const [pendingEtapa, setPendingEtapa] = useState<EtapaProyecto | null>(null);
+  const [deleteFaseTarget, setDeleteFaseTarget] = useState<{ id: string; label: string } | null>(null);
+
+  useEffect(() => {
+    setIsDirty(false);
+  }, [activeFase]);
+
+  const handleFaseContentInteraction = (e: React.SyntheticEvent) => {
+    const button = (e.target as HTMLElement).closest('button');
+    if (button && /guardar/i.test(button.textContent || '')) {
+      // Un clic en "Guardar Fase" deja la fase sin cambios pendientes.
+      setIsDirty(false);
+      return;
+    }
+    setIsDirty(true);
+  };
 
   const fasesStart = isCotizador 
     ? [{ id: 'cotizacion' as FaseStart, label: 'Cotización' }]
@@ -148,16 +172,48 @@ export default function SeguimientoPage() {
     );
   }
 
-  const handleEtapaChange = (etapa: EtapaProyecto) => {
-    const primeraFase = etapa === 'START' ? 'proyeccion' : 'recaudos';
+  const proceedEtapaChange = (etapa: EtapaProyecto) => {
+    const primeraFase = etapa === 'START' ? 'proyeccion' : 'kickoff';
     setActiveEtapa(etapa);
     setActiveFase(primeraFase);
   };
 
-  const handleFaseChange = (fase: string) => {
-    setActiveFase(fase);
+  const handleEtapaChange = (etapa: EtapaProyecto) => {
+    if (etapa === activeEtapa) return;
+    if (isDirty) {
+      setPendingEtapa(etapa);
+    } else {
+      proceedEtapaChange(etapa);
+    }
   };
 
+  const handleFaseChange = (fase: string) => {
+    if (fase === activeFase) return;
+    if (isDirty) {
+      setPendingFase(fase);
+    } else {
+      setActiveFase(fase);
+    }
+  };
+
+
+  const kickoffExists = (proyecto.fasesOrden || fasesDevelopDefault).some(f => f.id === 'kickoff');
+
+  const handleRestoreKickOff = async () => {
+    const currentFases = proyecto.fasesOrden || [...fasesDevelopDefault];
+    if (currentFases.some(f => f.id === 'kickoff')) return;
+    try {
+      await updateProyecto(proyecto.id, {
+        fasesOrden: [{ id: 'kickoff', label: 'Kick Off', type: 'kickoff' }, ...currentFases],
+        faseActual: 'kickoff' as FaseDevelop,
+        faseGuardada: 'kickoff' as FaseDevelop,
+      });
+      setActiveFase('kickoff');
+    } catch (error) {
+      console.error('Error restoring kickoff fase:', error);
+      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo recrear la fase Kick Off.' });
+    }
+  };
 
   const handleAddFase = async (tipo: 'factura' | 'entrega') => {
     const currentFases = proyecto.fasesOrden || [...fasesDevelopDefault];
@@ -189,10 +245,19 @@ export default function SeguimientoPage() {
     }
   };
 
-  const handleDeleteFase = (faseId: string) => {
+  const handleDeleteFase = (faseId: string, faseLabel: string) => {
+    setDeleteFaseTarget({ id: faseId, label: faseLabel });
+  };
+
+  const confirmDeleteFase = async () => {
+    if (!deleteFaseTarget) return;
+    const faseId = deleteFaseTarget.id;
     const currentFases = proyecto.fasesOrden || [...fasesDevelopDefault];
 
-    if (currentFases.length <= 1) return;
+    if (currentFases.length <= 1) {
+      setDeleteFaseTarget(null);
+      return;
+    }
 
     const newFases = currentFases.filter(f => f.id !== faseId);
 
@@ -203,10 +268,20 @@ export default function SeguimientoPage() {
       newActiveFase = newFases[newIndex]?.id as any;
     }
 
-    updateProyecto(proyecto.id, {
-      fasesOrden: newFases,
-      faseActual: newActiveFase
-    });
+    try {
+      await updateProyecto(proyecto.id, {
+        fasesOrden: newFases,
+        faseActual: newActiveFase
+      });
+      if (activeFase === faseId && newActiveFase) {
+        setActiveFase(newActiveFase);
+      }
+    } catch (error) {
+      console.error('Error deleting fase:', error);
+      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo eliminar la fase.' });
+    } finally {
+      setDeleteFaseTarget(null);
+    }
   };
 
   const renderFaseContent = () => {
@@ -268,7 +343,7 @@ export default function SeguimientoPage() {
       <div className="shrink-0 space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/proyectos')} className="h-7 w-7 text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="icon" onClick={() => navigate('/proyectos')} className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Volver a proyectos" aria-label="Volver a proyectos">
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <Breadcrumb>
@@ -353,7 +428,7 @@ export default function SeguimientoPage() {
                     <ContextMenuContent>
                       <ContextMenuItem
                         className="text-destructive focus:text-destructive"
-                        onClick={() => handleDeleteFase(fase.id)}
+                        onClick={() => handleDeleteFase(fase.id, fase.label)}
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
                         Eliminar
@@ -371,6 +446,12 @@ export default function SeguimientoPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
+                    {!kickoffExists && (
+                      <DropdownMenuItem onClick={handleRestoreKickOff}>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Kick Off
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => handleAddFase('factura')}>
                       <Receipt className="h-4 w-4 mr-2" />
                       Factura
@@ -388,7 +469,12 @@ export default function SeguimientoPage() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto pt-2 pr-2">
-        <div key={`${proyecto.id}-${activeFase}`} className="h-full">
+        <div
+          key={`${proyecto.id}-${activeFase}`}
+          className="h-full"
+          onInputCapture={handleFaseContentInteraction}
+          onChangeCapture={handleFaseContentInteraction}
+        >
           {renderFaseContent()}
         </div>
       </div>
@@ -402,6 +488,29 @@ export default function SeguimientoPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingFase || !!pendingEtapa}
+        onOpenChange={(open) => { if (!open) { setPendingFase(null); setPendingEtapa(null); } }}
+        title="Cambios sin guardar"
+        description="Esta fase tiene cambios que no se han guardado. Si continúas, se perderán."
+        confirmLabel="Descartar y continuar"
+        onConfirm={() => {
+          if (pendingEtapa) proceedEtapaChange(pendingEtapa);
+          else if (pendingFase) setActiveFase(pendingFase);
+          setPendingFase(null);
+          setPendingEtapa(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!deleteFaseTarget}
+        onOpenChange={(open) => { if (!open) setDeleteFaseTarget(null); }}
+        title="Eliminar fase"
+        description={`¿Está seguro de eliminar la fase "${deleteFaseTarget?.label}"? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        onConfirm={confirmDeleteFase}
+      />
     </div>
   );
 }

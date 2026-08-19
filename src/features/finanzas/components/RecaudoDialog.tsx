@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useData } from '@/contexts/DataContext';
+import { useToast } from '@/components/ui/use-toast';
 import { Recaudo } from '@/types';
 import { Loader2, Calendar, User, Hash, Building2, Wallet, DollarSign, FileText } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,6 +23,7 @@ interface RecaudoDialogProps {
 
 export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
   const { addRecaudo, updateRecaudo, comerciales, lineas, empresas } = useData();
+  const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState<Omit<Recaudo, 'id' | 'createdAt'>>({
     fecha: new Date(),
@@ -78,6 +80,7 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
       onClose();
     } catch (error) {
       console.error('Error saving recaudo:', error);
+      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar el recaudo." });
     } finally {
       setIsSaving(false);
     }
