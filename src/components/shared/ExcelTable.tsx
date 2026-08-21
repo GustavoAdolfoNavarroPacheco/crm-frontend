@@ -333,7 +333,7 @@ export function ExcelTable<T extends { id: string }>({
                     isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-border/50"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 group">
                     <button
                       className="flex flex-1 items-center gap-1 font-semibold hover:text-primary transition-colors text-left"
                       onClick={() => handleSort(colKey)}
@@ -603,7 +603,10 @@ function FilterPopover<T>({
           variant="ghost"
           size="sm"
           className={cn(
-            "h-8 w-8 p-0 data-[state=open]:bg-popover-foreground/10 text-popover-foreground/70 hover:text-popover-foreground hover:bg-popover-foreground/10",
+            "h-8 p-0 shrink-0 overflow-hidden transition-all duration-150",
+            "w-0 opacity-0 group-hover:w-8 group-hover:opacity-100 focus-visible:w-8 focus-visible:opacity-100 data-[state=open]:w-8 data-[state=open]:opacity-100",
+            isFiltered && "w-8 opacity-100",
+            "data-[state=open]:bg-popover-foreground/10 text-popover-foreground/70 hover:text-popover-foreground hover:bg-popover-foreground/10",
             isFiltered && "text-popover-foreground bg-popover-foreground/15 hover:bg-popover-foreground/25"
           )}
         >

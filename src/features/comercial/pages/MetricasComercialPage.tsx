@@ -8,7 +8,8 @@ import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { useData } from '@/contexts/DataContext';
-import { SEGUIMIENTO_ETAPAS_ORDER, EtapaSeguimiento, getEtapaSeguimiento } from '@/types/etapa';
+import { SEGUIMIENTO_ETAPAS_ORDER, EtapaSeguimiento, getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
+import { CHART_COLORS } from '@/lib/chartColors';
 import * as XLSX from 'xlsx';
 import {
   Building2,
@@ -34,16 +35,6 @@ import {
   Pie,
   Legend,
 } from 'recharts';
-
-// Color palette for the funnel / pipeline (etapas de Seguimiento)
-const FUNNEL_COLORS: Record<string, string> = {
-  'Sin Contacto': '#71717a',
-  'Conexión': '#3b82f6',
-  '1er Mensaje': '#06b6d4',
-  'Pitch / WhatsApp': '#8b5cf6',
-  'Reunión': '#f59e0b',
-  'Cotizado': '#10b981',
-};
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -146,7 +137,7 @@ export default function MetricasComercialPage() {
     return SEGUIMIENTO_ETAPAS_ORDER.map(etapa => ({
       name: etapa,
       value: countByEtapa[etapa] || 0,
-      fill: FUNNEL_COLORS[etapa] || '#94a3b8',
+      fill: ETAPA_COLORS[etapa] || '#94a3b8',
     }));
   }, [filteredData]);
 
@@ -157,12 +148,11 @@ export default function MetricasComercialPage() {
       countBySector[d.sectorNombre] = (countBySector[d.sectorNombre] || 0) + 1;
     });
 
-    const SECTOR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
     return Object.entries(countBySector)
       .map(([name, value], i) => ({
         name,
         value,
-        fill: SECTOR_COLORS[i % SECTOR_COLORS.length],
+        fill: CHART_COLORS[i % CHART_COLORS.length],
       }))
       .sort((a, b) => b.value - a.value);
   }, [filteredData]);
@@ -478,27 +468,27 @@ export default function MetricasComercialPage() {
                   <div className="h-full overflow-y-auto custom-scrollbar">
                     <table className="w-full text-xs">
                       <thead className="sticky top-0 bg-card z-10">
-                        <tr className="border-b">
-                          <th className="text-left px-3 py-1.5">Empresa</th>
-                          <th className="text-left px-3 py-1.5">Sector</th>
-                          <th className="text-left px-3 py-1.5">Etapa</th>
-                          <th className="text-right px-3 py-1.5">Monto</th>
-                          <th className="text-left px-3 py-1.5">Contacto</th>
-                          <th className="text-left px-3 py-1.5">Fecha</th>
+                        <tr className="border-b border-border">
+                          <th className="text-left px-3 py-1.5 font-bold text-foreground">Empresa</th>
+                          <th className="text-left px-3 py-1.5 font-bold text-foreground">Sector</th>
+                          <th className="text-left px-3 py-1.5 font-bold text-foreground">Etapa</th>
+                          <th className="text-right px-3 py-1.5 font-bold text-foreground">Monto</th>
+                          <th className="text-left px-3 py-1.5 font-bold text-foreground">Contacto</th>
+                          <th className="text-left px-3 py-1.5 font-bold text-foreground">Fecha</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filteredData.slice(0, 50).map(d => {
                           const fecha = d.fecha ? (d.fecha instanceof Date ? d.fecha : new Date(d.fecha)) : undefined;
                           return (
-                            <tr key={d.id} className="border-t border-border/40 hover:bg-muted/20 transition-colors">
+                            <tr key={d.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                               <td className="px-3 py-1.5 font-medium truncate max-w-[140px]">{d.nombre}</td>
                               <td className="px-3 py-1.5 text-muted-foreground">{d.sectorNombre || '—'}</td>
                               <td className="px-3 py-1.5">
                                 <Badge
                                   variant="outline"
                                   className="text-[10px] font-bold px-1.5 py-0"
-                                  style={{ borderColor: FUNNEL_COLORS[d.etapa] || '#94a3b8', color: FUNNEL_COLORS[d.etapa] || '#94a3b8' }}
+                                  style={{ borderColor: ETAPA_COLORS[d.etapa] || '#94a3b8', color: ETAPA_COLORS[d.etapa] || '#94a3b8' }}
                                 >
                                   {d.etapa}
                                 </Badge>

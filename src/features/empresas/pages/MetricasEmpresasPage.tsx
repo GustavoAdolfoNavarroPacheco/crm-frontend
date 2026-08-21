@@ -6,6 +6,8 @@ import { Building2, Globe, Laptop, Landmark, PieChart as PieChartIcon, TrendingU
 import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { CHART_COLORS } from '@/lib/chartColors';
 import {
   BarChart,
   Bar,
@@ -18,8 +20,6 @@ import {
   Pie,
   Legend
 } from 'recharts';
-
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
@@ -163,28 +163,36 @@ export default function MetricasEmpresasPage() {
           description="Presencia geográfica de las empresas"
           className="h-[340px] lg:h-full lg:col-span-2"
         >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart layout="vertical" data={metricas.porCiudad} margin={{ top: 4, left: 8, right: 20, bottom: 4 }}>
-              <XAxis type="number" hide />
-              <YAxis
-                dataKey="name"
-                type="category"
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
-                width={90}
-              />
-              <RechartsTooltip
-                cursor={{ fill: 'transparent' }}
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-              />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={18}>
-                {metricas.porCiudad.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          {metricas.porCiudad.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart layout="vertical" data={metricas.porCiudad} margin={{ top: 4, left: 8, right: 20, bottom: 4 }}>
+                <XAxis type="number" hide />
+                <YAxis
+                  dataKey="name"
+                  type="category"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
+                  width={90}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: 'transparent' }}
+                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                />
+                <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={18}>
+                  {metricas.porCiudad.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <EmptyState
+              icon={<Globe />}
+              title="No hay datos para mostrar"
+              description="Ajusta los filtros para ver la distribución de empresas por ciudad."
+            />
+          )}
         </ChartPanel>
 
         <ChartPanel
@@ -193,25 +201,34 @@ export default function MetricasEmpresasPage() {
           description="Segmentación por tipo de industria"
           className="h-[340px] lg:h-full lg:max-h-[460px]"
         >
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={metricas.porSector}
-                innerRadius="40%"
-                outerRadius="65%"
-                paddingAngle={5}
-                dataKey="value"
-              >
-                {metricas.porSector.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <RechartsTooltip
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-              />
-              <Legend verticalAlign="bottom" height={28} wrapperStyle={{ fontSize: 11 }} />
-            </PieChart>
-          </ResponsiveContainer>
+          {metricas.porSector.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={metricas.porSector}
+                  innerRadius="40%"
+                  outerRadius="65%"
+                  paddingAngle={5}
+                  dataKey="value"
+                  stroke="none"
+                >
+                  {metricas.porSector.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                />
+                <Legend verticalAlign="bottom" iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <EmptyState
+              icon={<PieChartIcon />}
+              title="No hay datos para mostrar"
+              description="Ajusta los filtros para ver la segmentación por sector económico."
+            />
+          )}
         </ChartPanel>
       </div>
     </div>

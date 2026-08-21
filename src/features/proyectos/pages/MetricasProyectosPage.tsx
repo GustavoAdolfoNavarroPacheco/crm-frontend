@@ -6,6 +6,8 @@ import { ESTADOS_PROYECTO_ORDENADOS } from '@/features/proyectos/data/estadosPro
 import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { CHART_COLORS, getEstadoColorHex } from '@/lib/chartColors';
 import {
   BarChart,
   Bar,
@@ -19,8 +21,6 @@ import {
   Pie,
   Legend,
 } from 'recharts';
-
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
 
 export default function MetricasProyectosPage() {
   const { proyectos, estados } = useData();
@@ -238,13 +238,17 @@ export default function MetricasProyectosPage() {
                 />
                 <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={34}>
                   {formattedFaseData.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex items-center justify-center h-full text-muted-foreground italic text-sm">No hay datos para mostrar</div>
+            <EmptyState
+              icon={<BarChart3 />}
+              title="No hay datos para mostrar"
+              description="Ajusta los filtros para ver la distribución de proyectos por fase."
+            />
           )}
         </ChartPanel>
 
@@ -260,19 +264,20 @@ export default function MetricasProyectosPage() {
                 data={stats.porEstado}
                 cx="50%"
                 cy="50%"
-                innerRadius="45%"
-                outerRadius="70%"
+                innerRadius="40%"
+                outerRadius="65%"
                 paddingAngle={5}
                 dataKey="value"
+                stroke="none"
               >
-                {stats.porEstado.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                {stats.porEstado.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={getEstadoColorHex(entry.name)} />
                 ))}
               </Pie>
               <RechartsTooltip
                 contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
               />
-              <Legend verticalAlign="bottom" height={28} wrapperStyle={{ fontSize: 11 }} />
+              <Legend verticalAlign="bottom" iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
             </PieChart>
           </ResponsiveContainer>
         </ChartPanel>

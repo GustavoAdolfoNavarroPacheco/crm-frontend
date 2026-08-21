@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { useData } from '@/contexts/DataContext';
@@ -8,6 +7,8 @@ import { formatCurrency } from '@/lib/utils';
 import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { CHART_COLORS } from '@/lib/chartColors';
 import {
   AreaChart,
   Area,
@@ -20,8 +21,6 @@ import {
   Bar,
   Cell
 } from 'recharts';
-
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#64748b'];
 
 export default function MetricasCarteraPage() {
   const { facturas, proyectos, metas, empresas } = useData();
@@ -143,6 +142,15 @@ export default function MetricasCarteraPage() {
         }
       />
 
+      {metricas.chartData.length === 0 ? (
+        <EmptyState
+          className="lg:flex-1 lg:min-h-0 min-h-[320px]"
+          icon={<DollarSign />}
+          title="Sin facturas registradas"
+          description="Registra facturas o ajusta los filtros para ver la tendencia de facturación y el cumplimiento de metas."
+        />
+      ) : (
+      <>
       <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-2.5">
         <MetricCard
           title="Total Facturado"
@@ -158,40 +166,42 @@ export default function MetricasCarteraPage() {
           const current = metricas.chartData.find((d: any) => d.key === key);
 
           if (!current || current.meta === 0) return (
-            <Card className="md:col-span-2 h-full border-dashed flex items-center justify-center bg-muted/5 px-3">
-                <p className="text-xs text-muted-foreground font-medium flex items-center gap-2 text-center">
-                    <Calendar className="h-4 w-4 shrink-0" />
-                    Sin metas definidas para {now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}
-                </p>
-            </Card>
+            <div className="md:col-span-2 h-full">
+              <MetricCard
+                title="Cumplimiento del Mes"
+                icon={<Target />}
+                emptyState={{
+                  icon: <Calendar className="h-4 w-4 shrink-0" />,
+                  message: `Sin metas definidas para ${now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}`,
+                }}
+              />
+            </div>
           );
 
           const porcentaje = Math.min(110, (current.facturado / current.meta) * 100);
 
           return (
-            <Card className="md:col-span-2 h-full border shadow-sm relative overflow-hidden bg-card border-border flex flex-col justify-center px-4 py-2.5">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
-                    Cumplimiento del Mes
-                </span>
-                <span className="text-xl font-black text-primary">{porcentaje.toFixed(1)}%</span>
-              </div>
-              <div className="flex items-baseline gap-2 mb-1.5">
-                <span className="text-lg font-black text-foreground">{formatCurrency(current.facturado)}</span>
-                <span className="text-xs text-muted-foreground font-medium">de {formatCurrency(current.meta)}</span>
-              </div>
-              <Progress value={Math.min(100, porcentaje)} className="h-2 [&>div]:bg-primary" />
-            </Card>
+            <div className="md:col-span-2 h-full">
+              <MetricCard
+                title="Cumplimiento del Mes"
+                icon={<Target />}
+                value={`${porcentaje.toFixed(1)}%`}
+                description={`${formatCurrency(current.facturado)} de ${formatCurrency(current.meta)}`}
+                color="text-primary"
+              >
+                <Progress value={Math.min(100, porcentaje)} className="h-2 mt-1 [&>div]:bg-primary" />
+              </MetricCard>
+            </div>
           );
         })()}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 lg:flex-1 lg:min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
         <ChartPanel
           title="Tendencia de Facturación vs Metas"
           icon={<BarChart3 className="h-4 w-4 text-blue-500 shrink-0" />}
           description="Historial de ventas mensuales comparadas con objetivos"
-          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-3"
+          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-2"
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={metricas.chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
@@ -214,6 +224,7 @@ export default function MetricasCarteraPage() {
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                 tickFormatter={(value) => `$${(value / 1000000).toFixed(0)}M`}
                 width={40}
+                domain={[0, 'dataMax']}
               />
               <RechartsTooltip
                 contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
@@ -252,13 +263,15 @@ export default function MetricasCarteraPage() {
               />
               <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={30}>
                 {metricas.porAnio.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                 ))}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </ChartPanel>
       </div>
+      </>
+      )}
     </div>
   );
 }

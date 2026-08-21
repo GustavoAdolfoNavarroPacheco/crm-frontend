@@ -14,6 +14,8 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 interface DocSectionCardProps {
   section: DocSection;
@@ -27,9 +29,9 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
 
   return (
-    <div
+    <Card
       id={section.id}
-      className="rounded-xl border border-border/80 bg-card shadow-sm transition-all duration-300 scroll-mt-20 overflow-hidden"
+      className="transition-all duration-300 scroll-mt-20 overflow-hidden"
     >
       {/* Cabecera de la Sección */}
       <div className="p-4 md:p-6 bg-card border-b border-border/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -39,9 +41,12 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/20">
+              <Badge
+                variant="outline"
+                className="uppercase tracking-wider text-[10px] font-bold bg-primary/10 text-primary border-primary/20"
+              >
                 {section.badge}
-              </span>
+              </Badge>
               <span className="text-xs text-muted-foreground font-mono">ID: #{section.id}</span>
             </div>
             <h3 className="text-xl font-bold text-foreground">{section.title}</h3>
@@ -72,10 +77,10 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
           )}
 
           {section.subsections.map((sub) => (
-            <div
+            <Card
               key={sub.id}
               id={sub.id}
-              className="p-4 md:p-5 rounded-lg border border-border/60 bg-card space-y-4 shadow-2xs scroll-mt-24"
+              className="p-4 md:p-5 space-y-4 scroll-mt-24"
             >
               <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2">
                 <h4 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -151,10 +156,10 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
                   </ul>
                 </div>
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 };

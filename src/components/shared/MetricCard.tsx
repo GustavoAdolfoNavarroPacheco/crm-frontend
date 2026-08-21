@@ -4,12 +4,16 @@ import { cn } from '@/lib/utils';
 
 interface MetricCardProps {
   title: string;
-  value: string | number;
+  value?: string | number;
   icon: ReactNode;
   color?: string;
   description?: string;
   trend?: string;
   trendColor?: string;
+  /** Cuando está presente, reemplaza value/description/trend por un estado "sin dato" atenuado. */
+  emptyState?: { message: string; icon?: ReactNode };
+  /** Contenido extra renderizado debajo de la fila estándar (p. ej. una barra de progreso). */
+  children?: ReactNode;
 }
 
 /**
@@ -24,7 +28,23 @@ export function MetricCard({
   description,
   trend,
   trendColor = 'text-muted-foreground',
+  emptyState,
+  children,
 }: MetricCardProps) {
+  if (emptyState) {
+    return (
+      <Card className="h-full border border-dashed shadow-sm overflow-hidden flex flex-col justify-center px-3.5 py-2.5 gap-1 bg-muted/5">
+        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide leading-none truncate">
+          {title}
+        </p>
+        <p className="text-xs text-muted-foreground font-medium flex items-center gap-2">
+          {emptyState.icon}
+          {emptyState.message}
+        </p>
+      </Card>
+    );
+  }
+
   return (
     <Card className="h-full border shadow-sm transition-colors hover:border-primary/30 overflow-hidden flex flex-col justify-center px-3.5 py-2.5 gap-1.5">
       <div className="flex items-center gap-2 min-w-0">
@@ -46,6 +66,7 @@ export function MetricCard({
       {description && (
         <p className="text-[10px] text-muted-foreground/80 font-medium truncate pl-9">{description}</p>
       )}
+      {children}
     </Card>
   );
 }

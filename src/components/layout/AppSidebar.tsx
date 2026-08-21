@@ -39,7 +39,7 @@ const mainMenuItems = [
 const metricasItems = [
   { key: 'metricas-proyectos', title: 'Proyectos', url: '/metricas/proyectos' },
   { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' },
-  { key: 'metricas-cartera', title: 'Cartera', url: '/metricas/cartera' },
+  { key: 'metricas-cartera', title: 'Facturación', url: '/metricas/cartera' },
   { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial' },
 ];
 
