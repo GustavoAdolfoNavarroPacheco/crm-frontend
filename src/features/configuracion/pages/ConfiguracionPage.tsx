@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
-  Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical
+  Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
+  Eye, TriangleAlert,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { CatalogManager } from '@/features/configuracion/components/CatalogManager';
+import { CategoriasSectoresManager } from '@/features/configuracion/components/CategoriasSectoresManager';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -26,6 +28,10 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
+import {
+  RoleSlug, ROLE_LABELS, ALL_ROLES, FULL_ACCESS_ROLES, RESTRICTED_VIEW_ROLES,
+  canEditUser, isCoordinadorOperacionesOnly
+} from '@/lib/permissions';
 
 const meses = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -34,20 +40,29 @@ const meses = [
 
 const availableYears = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
-type Role = 'dev' | 'fullservice';
-
 interface UserPermission {
     id: string;
     email: string;
     nombre?: string;
-    role: Role | null;
+    roles: RoleSlug[];
     isCotizador: boolean;
     createdAt?: Date;
 }
 
-const ROLE_LABELS: Record<Role, string> = {
-  dev: 'Developer',
-  fullservice: 'FullService',
+// Colores de badge por rol (mismo estilo que usaban antes 'dev'/'fullservice'), ciclados
+// para los roles nuevos — puramente visual, no afecta la lógica de permisos.
+const ROLE_BADGE_CLASSES: Record<RoleSlug, string> = {
+  dev: 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  ceo: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  'coordinador-operaciones': 'border-orange-400/40 bg-orange-500/10 text-orange-700 dark:text-orange-300',
+  fullservice: 'border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  'fullservice-desarrollo': 'border-indigo-400/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  'ia-academy': 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  'teach-leap': 'border-cyan-400/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+  formacion: 'border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
+  'area-ti': 'border-blue-400/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  'area-cartera': 'border-teal-400/40 bg-teal-500/10 text-teal-700 dark:text-teal-300',
+  'area-gerencia': 'border-lime-400/40 bg-lime-500/10 text-lime-700 dark:text-lime-300',
 };
 
 const EMAIL_DOMAIN = '@campuslands.com';
@@ -94,6 +109,105 @@ function formatAssignedDate(date?: Date): string {
   return date.toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
+// Muestra el motivo real (nuestros mensajes de permisos, o el de Firestore) en vez de un
+// "no se pudo" genérico que no dice nada — y siempre deja el detalle completo en consola.
+function describeUserActionError(error: unknown, fallback: string): string {
+  console.error(error);
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+// Selector de varios roles a la vez (multi-rol). Cada fila muestra su propio nivel de
+// acceso (no hay que recordar en qué columna/grupo estaba) y al final se ve, en una sola
+// frase, qué va a poder hacer el usuario con la combinación elegida — así no hay que
+// adivinar el resultado de marcar varias casillas a la vez.
+function RolePicker({
+  roles, selected, onChange,
+}: {
+  roles: RoleSlug[];
+  selected: RoleSlug[];
+  onChange: (roles: RoleSlug[]) => void;
+}) {
+  const toggle = (role: RoleSlug, checked: boolean) => {
+    onChange(checked ? [...selected, role] : selected.filter(r => r !== role));
+  };
+
+  const fullAccess = roles.filter(r => FULL_ACCESS_ROLES.includes(r));
+  const restrictedView = roles.filter(r => RESTRICTED_VIEW_ROLES.includes(r));
+
+  const renderRow = (role: RoleSlug) => {
+    const isFull = FULL_ACCESS_ROLES.includes(role);
+    const checked = selected.includes(role);
+    return (
+      <label
+        key={role}
+        htmlFor={`role-${role}`}
+        className={cn(
+          'flex items-center justify-between gap-3 rounded-md border px-2.5 py-2 cursor-pointer transition-colors',
+          checked ? 'border-primary/40 bg-primary/5' : 'border-transparent hover:bg-muted/50'
+        )}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Checkbox id={`role-${role}`} checked={checked} onCheckedChange={(c) => toggle(role, !!c)} />
+          <span className="text-sm truncate">{ROLE_LABELS[role]}</span>
+        </span>
+        <Badge
+          variant="outline"
+          className={cn(
+            'text-[9px] uppercase font-bold shrink-0 gap-1',
+            isFull
+              ? 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+              : 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+          )}
+        >
+          {isFull ? <ShieldCheck className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+          {isFull ? 'Acceso total' : 'Solo lectura'}
+        </Badge>
+      </label>
+    );
+  };
+
+  const effectiveFullAccess = selected.some(r => FULL_ACCESS_ROLES.includes(r));
+  const effectiveRestrictedView = !effectiveFullAccess && selected.some(r => RESTRICTED_VIEW_ROLES.includes(r));
+
+  return (
+    <div className="space-y-2.5">
+      <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
+        {fullAccess.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Acceso total a todo el sistema</p>
+            <div className="space-y-1">{fullAccess.map(renderRow)}</div>
+          </div>
+        )}
+        {restrictedView.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Solo ver Empresas, Métricas Empresas y Usuarios</p>
+            <div className="space-y-1">{restrictedView.map(renderRow)}</div>
+          </div>
+        )}
+      </div>
+
+      {/* Resultado en una frase: evita tener que deducir qué gana la combinación elegida. */}
+      <div
+        className={cn(
+          'flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs',
+          effectiveFullAccess && 'border-amber-400/30 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+          effectiveRestrictedView && 'border-sky-400/30 bg-sky-500/5 text-sky-700 dark:text-sky-300',
+          !effectiveFullAccess && !effectiveRestrictedView && 'border-destructive/30 bg-destructive/5 text-destructive'
+        )}
+      >
+        {effectiveFullAccess && <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+        {effectiveRestrictedView && <Eye className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+        {!effectiveFullAccess && !effectiveRestrictedView && <TriangleAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+        <span>
+          {effectiveFullAccess && 'Con estos roles: acceso total a todas las secciones, incluida la gestión de usuarios.'}
+          {effectiveRestrictedView && 'Con estos roles: solo puede ver Empresas, Métricas > Empresas y Usuarios (sin editar nada).'}
+          {!effectiveFullAccess && !effectiveRestrictedView && 'Sin roles seleccionados: no tendrá acceso a ningún módulo del sistema.'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function ConfiguracionPage() {
   const {
     categorias, addCategoria, updateCategoria, deleteCategoria,
@@ -103,24 +217,45 @@ export default function ConfiguracionPage() {
     comerciales, addComercial, updateComercial, deleteComercial,
     lineas, addLinea, updateLinea, deleteLinea,
     metas, addMeta, deleteMeta,
-    allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser
+    allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
+    proyectos, empresas
   } = useData();
-  const { canModify, isDev } = useAuth();
+  const { canModify, canManageUsers, hasRestrictedView, roles: currentUserRoles } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const { tab } = useParams<{ tab: string }>();
   const requestedTabIsValid = (VALID_TABS as readonly string[]).includes(tab || '');
-  // La pestaña "usuarios" es exclusiva de Dev: si alguien sin ese rol llega por URL
-  // directa, se trata como pestaña inválida y cae al valor por defecto.
-  const activeTab = requestedTabIsValid && !(tab === 'usuarios' && !isDev) ? (tab as string) : 'categorias';
+  // "usuarios" es visible para quien gestiona usuarios o tiene un rol de solo-vista
+  // (lectura); el resto de las pestañas (catálogos) son exclusivas de acceso total.
+  const canAccessTab = (t: string) => (t === 'usuarios' ? (canManageUsers || hasRestrictedView) : canModify);
+  const defaultTab = canModify ? 'categorias' : 'usuarios';
+  const activeTab = requestedTabIsValid && canAccessTab(tab || '') ? (tab as string) : defaultTab;
 
-  // Redirige la URL (no solo el contenido mostrado) si un usuario sin rol Dev
-  // navega directamente a /configuracion/usuarios.
+  // Redirige la URL (no solo el contenido mostrado) si el usuario actual no puede
+  // acceder a la pestaña solicitada.
   useEffect(() => {
-    if (tab === 'usuarios' && !isDev) {
-      navigate('/configuracion/categorias', { replace: true });
+    if (tab && !canAccessTab(tab)) {
+      navigate(`/configuracion/${defaultTab}`, { replace: true });
     }
-  }, [tab, isDev, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, canModify, canManageUsers, hasRestrictedView, navigate]);
+
+  // Conteo de uso en tiempo real para Categorías y Sectores
+  const proyectosCountByCategoria = useMemo(() => {
+    const map: Record<string, number> = {};
+    proyectos.forEach(p => {
+      if (p.categoriaId) map[p.categoriaId] = (map[p.categoriaId] || 0) + 1;
+    });
+    return map;
+  }, [proyectos]);
+
+  const empresasCountBySector = useMemo(() => {
+    const map: Record<string, number> = {};
+    empresas.forEach(e => {
+      if (e.sector) map[e.sector] = (map[e.sector] || 0) + 1;
+    });
+    return map;
+  }, [empresas]);
 
   // Estados para Nueva Meta
   const [newMetaMes, setNewMetaMes] = useState('1'); // Febrero por defecto
@@ -130,11 +265,16 @@ export default function ConfiguracionPage() {
   const [deleteMetaTarget, setDeleteMetaTarget] = useState<{ id: string; label: string } | null>(null);
 
   const [newUserNombre, setNewUserNombre] = useState('');
-  const [newPermissions, setNewPermissions] = useState<{ role: Role, isCotizador: boolean }>({
-    role: 'fullservice',
+  const [newPermissions, setNewPermissions] = useState<{ roles: RoleSlug[], isCotizador: boolean }>({
+    roles: ['fullservice'],
     isCotizador: false
   });
   const [isSaving, setIsSaving] = useState(false);
+  // Un Coordinador de Operaciones "puro" no puede otorgarle (ni conservarle) el rol CEO
+  // a nadie — se le oculta esa opción del selector, coherente con firestore.rules.
+  const selectableRoles = isCoordinadorOperacionesOnly(currentUserRoles)
+    ? ALL_ROLES.filter((r) => r !== 'ceo')
+    : ALL_ROLES;
 
   // Estado para edición de usuario
   const [editingUser, setEditingUser] = useState<UserPermission | null>(null);
@@ -148,11 +288,8 @@ export default function ConfiguracionPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('date-desc');
-  const [permissionFilter, setPermissionFilter] = useState<{ roleDev: boolean; roleFullservice: boolean; isCotizador: boolean }>({
-    roleDev: false,
-    roleFullservice: false,
-    isCotizador: false
-  });
+  const [roleFilter, setRoleFilter] = useState<Set<RoleSlug>>(new Set());
+  const [cotizadorFilter, setCotizadorFilter] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
@@ -172,14 +309,14 @@ export default function ConfiguracionPage() {
     try {
       await addAllowedUser(newUserEmail, newUserNombre, newPermissions);
       setNewUserNombre('');
-      setNewPermissions({ role: 'fullservice', isCotizador: false });
+      setNewPermissions({ roles: ['fullservice'], isCotizador: false });
       setIsAddDialogOpen(false);
       toast({
         title: "Acceso Concedido",
         description: `${newUserEmail} ya puede ingresar con su cuenta de Google o Microsoft de Campuslands.`,
       });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo autorizar al usuario." });
+      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo autorizar al usuario.") });
     } finally {
       setIsSaving(false);
     }
@@ -220,7 +357,7 @@ export default function ConfiguracionPage() {
       });
       toast({ title: "Acceso Revocado", description: "El usuario ya no tiene acceso al sistema." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo revocar el acceso." });
+      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo revocar el acceso.") });
     }
   };
 
@@ -242,28 +379,44 @@ export default function ConfiguracionPage() {
       setEditingInfoUser(null);
       toast({ title: "Guardado", description: "Información actualizada correctamente." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo actualizar la información del usuario." });
+      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo actualizar la información del usuario.") });
     } finally {
       setIsSavingInfo(false);
     }
   };
 
+  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
+
+  const handleSavePermissions = async () => {
+    if (!editingUser || editingUser.roles.length === 0) return;
+    setIsSavingPermissions(true);
+    try {
+      await updateAllowedUser(editingUser.id, {
+        roles: editingUser.roles,
+        isCotizador: editingUser.isCotizador
+      });
+      setEditingUser(null);
+      toast({ title: "Guardado", description: "Permisos actualizados correctamente." });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudieron actualizar los permisos.") });
+    } finally {
+      setIsSavingPermissions(false);
+    }
+  };
+
   const filteredUsers = useMemo(() => {
     const query = userSearch.trim().toLowerCase();
-    const roleFiltersActive = permissionFilter.roleDev || permissionFilter.roleFullservice;
 
     return allowedUsers.filter(user => {
       const displayName = getUserDisplayName(user);
       const matchesSearch = !query
         || displayName.toLowerCase().includes(query)
         || (user.email || user.id).toLowerCase().includes(query);
-      const matchesRole = !roleFiltersActive
-        || (permissionFilter.roleDev && user.role === 'dev')
-        || (permissionFilter.roleFullservice && user.role === 'fullservice');
-      const matchesCotizador = !permissionFilter.isCotizador || user.isCotizador;
+      const matchesRole = roleFilter.size === 0 || user.roles.some(r => roleFilter.has(r));
+      const matchesCotizador = !cotizadorFilter || user.isCotizador;
       return matchesSearch && matchesRole && matchesCotizador;
     });
-  }, [allowedUsers, userSearch, permissionFilter]);
+  }, [allowedUsers, userSearch, roleFilter, cotizadorFilter]);
 
   const sortedUsers = useMemo(() => {
     const list = [...filteredUsers];
@@ -289,12 +442,15 @@ export default function ConfiguracionPage() {
   const userEndIndex = Math.min(userStartIndex + USERS_PER_PAGE, sortedUsers.length);
   const paginatedUsers = sortedUsers.slice(userStartIndex, userEndIndex);
 
-  const allVisibleSelected = paginatedUsers.length > 0 && paginatedUsers.every(u => selectedUserIds.has(u.id));
+  // Las filas de un usuario con rol CEO que el actor (Coordinador de Operaciones "puro")
+  // no puede editar quedan fuera de la selección masiva y de "seleccionar todos".
+  const editablePaginatedUsers = paginatedUsers.filter(u => canEditUser(currentUserRoles, u.roles));
+  const allVisibleSelected = editablePaginatedUsers.length > 0 && editablePaginatedUsers.every(u => selectedUserIds.has(u.id));
 
   const toggleSelectAllVisible = (checked: boolean) => {
     setSelectedUserIds(prev => {
       const next = new Set(prev);
-      paginatedUsers.forEach(u => checked ? next.add(u.id) : next.delete(u.id));
+      editablePaginatedUsers.forEach(u => checked ? next.add(u.id) : next.delete(u.id));
       return next;
     });
   };
@@ -318,7 +474,7 @@ export default function ConfiguracionPage() {
       toast({ title: "Acceso Revocado", description: "Los usuarios seleccionados ya no tienen acceso al sistema." });
       setSelectedUserIds(new Set());
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo revocar el acceso de algunos usuarios." });
+      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo revocar el acceso de algunos usuarios.") });
     }
   };
 
@@ -330,7 +486,7 @@ export default function ConfiguracionPage() {
     const rows = sortedUsers.map(user => [
       csvSafe(getUserDisplayName(user)),
       user.email || user.id,
-      user.role ? ROLE_LABELS[user.role] : 'Sin rol',
+      user.roles.length > 0 ? user.roles.map(r => ROLE_LABELS[r]).join(' + ') : 'Sin rol',
       user.isCotizador ? 'Si' : 'No',
       formatAssignedDate(user.createdAt)
     ]);
@@ -358,25 +514,33 @@ export default function ConfiguracionPage() {
       >
         <div className="flex-1 min-h-0 overflow-hidden">
           <TabsContent value="categorias" className="h-full m-0">
-            <CatalogManager
-              title="Categorías de Proyectos"
-              placeholder="Nueva categoría..."
-              items={categorias}
-              onAdd={addCategoria}
-              onUpdate={updateCategoria}
-              onDelete={deleteCategoria}
+            <CategoriasSectoresManager
+              categorias={categorias}
+              sectores={sectores}
+              proyectosCountByCategoria={proyectosCountByCategoria}
+              empresasCountBySector={empresasCountBySector}
+              onAddCategoria={addCategoria}
+              onUpdateCategoria={updateCategoria}
+              onDeleteCategoria={deleteCategoria}
+              onAddSector={addSector}
+              onUpdateSector={updateSector}
+              onDeleteSector={deleteSector}
               isReadOnly={!canModify}
             />
           </TabsContent>
 
           <TabsContent value="sectores" className="h-full m-0">
-            <CatalogManager
-              title="Sectores Empresariales"
-              placeholder="Nuevo sector..."
-              items={sectores}
-              onAdd={addSector}
-              onUpdate={updateSector}
-              onDelete={deleteSector}
+            <CategoriasSectoresManager
+              categorias={categorias}
+              sectores={sectores}
+              proyectosCountByCategoria={proyectosCountByCategoria}
+              empresasCountBySector={empresasCountBySector}
+              onAddCategoria={addCategoria}
+              onUpdateCategoria={updateCategoria}
+              onDeleteCategoria={deleteCategoria}
+              onAddSector={addSector}
+              onUpdateSector={updateSector}
+              onDeleteSector={deleteSector}
               isReadOnly={!canModify}
             />
           </TabsContent>
@@ -437,7 +601,7 @@ export default function ConfiguracionPage() {
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     Usuarios y Roles
                   </CardTitle>
-                  {isDev && (
+                  {canManageUsers && (
                     <Button size="sm" className="h-9" onClick={() => setIsAddDialogOpen(true)}>
                       <Plus className="h-4 w-4 mr-2" />
                       Agregar Usuario
@@ -478,24 +642,29 @@ export default function ConfiguracionPage() {
                         Filtrar
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
                       <DropdownMenuLabel>Rol y permisos</DropdownMenuLabel>
                       <DropdownMenuSeparator />
+                      {ALL_ROLES.map(r => (
+                        <DropdownMenuCheckboxItem
+                          key={r}
+                          checked={roleFilter.has(r)}
+                          onCheckedChange={(checked) => {
+                            setRoleFilter(prev => {
+                              const next = new Set(prev);
+                              if (checked) next.add(r); else next.delete(r);
+                              return next;
+                            });
+                            setUserPage(1);
+                          }}
+                        >
+                          Rol {ROLE_LABELS[r]}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                      <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
-                        checked={permissionFilter.roleDev}
-                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, roleDev: !!checked })); setUserPage(1); }}
-                      >
-                        Rol Developer
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem
-                        checked={permissionFilter.roleFullservice}
-                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, roleFullservice: !!checked })); setUserPage(1); }}
-                      >
-                        Rol FullService
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem
-                        checked={permissionFilter.isCotizador}
-                        onCheckedChange={(checked) => { setPermissionFilter(p => ({ ...p, isCotizador: !!checked })); setUserPage(1); }}
+                        checked={cotizadorFilter}
+                        onCheckedChange={(checked) => { setCotizadorFilter(!!checked); setUserPage(1); }}
                       >
                         Acceso Cotizador
                       </DropdownMenuCheckboxItem>
@@ -508,7 +677,7 @@ export default function ConfiguracionPage() {
                   </Button>
                 </div>
 
-                {isDev && selectedUserIds.size > 0 && (
+                {canManageUsers && selectedUserIds.size > 0 && (
                   <div className="flex items-center justify-between bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
                     <span className="text-xs font-medium text-destructive">
                       {selectedUserIds.size} usuario(s) seleccionado(s)
@@ -526,7 +695,7 @@ export default function ConfiguracionPage() {
                   <Table>
                     <TableHeader className="sticky top-0 bg-card z-10">
                       <TableRow>
-                        {isDev && (
+                        {canManageUsers && (
                           <TableHead className="w-10">
                             <Checkbox
                               checked={allVisibleSelected}
@@ -552,13 +721,15 @@ export default function ConfiguracionPage() {
                       )}
                       {paginatedUsers.map(user => {
                         const displayName = getUserDisplayName(user);
+                        const canEditThisUser = canEditUser(currentUserRoles, user.roles);
                         return (
                           <TableRow key={user.id}>
-                            {isDev && (
+                            {canManageUsers && (
                               <TableCell>
                                 <Checkbox
                                   checked={selectedUserIds.has(user.id)}
                                   onCheckedChange={(checked) => toggleSelectUser(user.id, !!checked)}
+                                  disabled={!canEditThisUser}
                                   aria-label={`Seleccionar ${displayName}`}
                                 />
                               </TableCell>
@@ -576,22 +747,17 @@ export default function ConfiguracionPage() {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1.5">
-                                {user.role === 'dev' && (
-                                  <Badge variant="outline" className="border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                                    Developer
+                                {user.roles.map(r => (
+                                  <Badge key={r} variant="outline" className={ROLE_BADGE_CLASSES[r]}>
+                                    {ROLE_LABELS[r]}
                                   </Badge>
-                                )}
-                                {user.role === 'fullservice' && (
-                                  <Badge variant="outline" className="border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300">
-                                    FullService
-                                  </Badge>
-                                )}
+                                ))}
                                 {user.isCotizador && (
                                   <Badge variant="outline" className="border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                                     Cotizador
                                   </Badge>
                                 )}
-                                {!user.role && !user.isCotizador && (
+                                {user.roles.length === 0 && !user.isCotizador && (
                                   <Badge variant="outline" className="text-muted-foreground">Sin permisos</Badge>
                                 )}
                               </div>
@@ -601,10 +767,17 @@ export default function ConfiguracionPage() {
                               {formatAssignedDate(user.createdAt)}
                             </TableCell>
                             <TableCell className="text-right">
-                              {isDev && (
+                              {canManageUsers && (
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Más acciones" aria-label="Más acciones">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      disabled={!canEditThisUser}
+                                      title={canEditThisUser ? "Más acciones" : "No puedes editar al CEO"}
+                                      aria-label="Más acciones"
+                                    >
                                       <MoreVertical className="h-4 w-4" />
                                     </Button>
                                   </DropdownMenuTrigger>
@@ -681,17 +854,14 @@ export default function ConfiguracionPage() {
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="new-user-role" className="text-xs">Rol</Label>
-                      <Select value={newPermissions.role} onValueChange={(v: Role) => setNewPermissions({ ...newPermissions, role: v })}>
-                        <SelectTrigger id="new-user-role" className="bg-background h-9"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fullservice">{ROLE_LABELS.fullservice}</SelectItem>
-                          <SelectItem value="dev">{ROLE_LABELS.dev}</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label className="text-xs">Roles</Label>
+                      <RolePicker
+                        roles={selectableRoles}
+                        selected={newPermissions.roles}
+                        onChange={(roles) => setNewPermissions({ ...newPermissions, roles })}
+                      />
                       <p className="text-xs text-muted-foreground">
-                        <strong>{ROLE_LABELS.fullservice}:</strong> acceso total a las secciones, sin poder gestionar usuarios.{' '}
-                        <strong>{ROLE_LABELS.dev}:</strong> además puede crear usuarios y cambiar roles.
+                        Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-4">
@@ -713,6 +883,7 @@ export default function ConfiguracionPage() {
                         !newUserNombre.trim()
                         || !newUserEmailLocal
                         || newUserEmailTaken
+                        || newPermissions.roles.length === 0
                         || isSaving
                       }
                     >
@@ -768,20 +939,14 @@ export default function ConfiguracionPage() {
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
                       <div className="space-y-1.5">
-                        <Label htmlFor="edit-user-role" className="text-xs">Rol</Label>
-                        <Select
-                          value={editingUser.role ?? undefined}
-                          onValueChange={(v: Role) => setEditingUser({ ...editingUser, role: v })}
-                        >
-                          <SelectTrigger id="edit-user-role" className="bg-background h-9"><SelectValue placeholder="Sin rol" /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="fullservice">{ROLE_LABELS.fullservice}</SelectItem>
-                            <SelectItem value="dev">{ROLE_LABELS.dev}</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <Label className="text-xs">Roles</Label>
+                        <RolePicker
+                          roles={selectableRoles}
+                          selected={editingUser.roles}
+                          onChange={(roles) => setEditingUser({ ...editingUser, roles })}
+                        />
                         <p className="text-xs text-muted-foreground">
-                          <strong>{ROLE_LABELS.fullservice}:</strong> acceso total a las secciones, sin poder gestionar usuarios.{' '}
-                          <strong>{ROLE_LABELS.dev}:</strong> además puede crear usuarios y cambiar roles.
+                          Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -795,15 +960,10 @@ export default function ConfiguracionPage() {
                     </div>
                     <DialogFooter>
                       <Button variant="outline" onClick={() => setEditingUser(null)}>Cancelar</Button>
-                      <Button disabled={!editingUser.role} onClick={async () => {
-                          if (!editingUser.role) return;
-                          await updateAllowedUser(editingUser.id, {
-                              role: editingUser.role,
-                              isCotizador: editingUser.isCotizador
-                          });
-                          setEditingUser(null);
-                          toast({ title: "Guardado", description: "Permisos actualizados correctamente." });
-                      }}>Guardar Cambios</Button>
+                      <Button disabled={editingUser.roles.length === 0 || isSavingPermissions} onClick={handleSavePermissions}>
+                        {isSavingPermissions && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                        Guardar Cambios
+                      </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>

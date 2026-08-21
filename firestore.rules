@@ -6,9 +6,20 @@ rules_version = '2';
 // al SDK de Firestore directamente, esto es lo que decide qué puede leer/escribir.
 //
 // Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
-//   { email, role: 'dev' | 'fullservice', isCotizador: boolean, nombre, createdAt }
-// - 'dev'         -> acceso total + puede gestionar allowed_users (crear/editar/borrar usuarios).
-// - 'fullservice' -> acceso total a datos de negocio, SIN poder tocar allowed_users.
+//   { email, roles: string[], isCotizador: boolean, nombre, createdAt }
+// (multi-rol: un usuario puede tener varios roles a la vez; sus permisos son la
+// unión de todos ellos — ver frontend/src/lib/permissions.ts, misma lógica espejada aquí)
+//
+// - 'dev', 'fullservice', 'ceo', 'coordinador-operaciones'
+//     -> acceso total a datos de negocio (lectura + escritura).
+// - 'dev', 'ceo', 'coordinador-operaciones'
+//     -> además pueden gestionar allowed_users (crear/editar/borrar usuarios), EXCEPTO
+//        que un usuario cuyo único rol de gestión es 'coordinador-operaciones' (sin 'ceo'
+//        ni 'dev') no puede crear/editar/borrar a ningún usuario que tenga el rol 'ceo'.
+// - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
+//   'teach-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
+//     -> solo lectura de datos de negocio, y pueden leer/listar allowed_users (para ver
+//        la pestaña Usuarios en modo lectura), pero no pueden escribir ninguna de las dos.
 //
 // NO DESPLEGAR sin antes correr `firebase firestore:rules:get` para comparar contra
 // las reglas que estén activas hoy en el proyecto (podrían no existir aún, o ser
@@ -25,43 +36,107 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/allowed_users/$(requesterEmail()));
     }
 
-    // Cualquier cuenta con un documento en allowed_users (rol dev o fullservice)
-    // tiene acceso de lectura/escritura a los datos de negocio.
+    // Compatibilidad con documentos que aún no pasaron por la migración a `roles` (array):
+    // si no existe ese campo, se deriva del `role` (string) legado. Debe desplegarse ANTES
+    // de correr el script de migración, o justo después — funciona en ambos casos, así el
+    // orden de despliegue (reglas vs. datos) no deja a nadie sin acceso.
+    function requesterRoles() {
+      return 'roles' in requesterDoc().data
+        ? requesterDoc().data.roles
+        : (requesterDoc().data.role != null ? [requesterDoc().data.role] : []);
+    }
+
+    // Cualquier cuenta con un documento en allowed_users (cualquier rol) tiene
+    // acceso de lectura a los datos de negocio.
     function isAuthorizedUser() {
       return request.auth != null
         && exists(/databases/$(database)/documents/allowed_users/$(requesterEmail()));
     }
 
-    function isDev() {
+    function hasFullAccess() {
       return request.auth != null
-        && requesterDoc().data.role == 'dev';
+        && requesterRoles().hasAny(['dev', 'fullservice', 'ceo', 'coordinador-operaciones']);
     }
 
-    // --- Gestión de usuarios: solo Dev puede leer/escribir la lista completa. ---
-    // Cada usuario puede leer su propio documento (para que AuthContext determine su rol).
+    function hasRestrictedView() {
+      return request.auth != null
+        && !hasFullAccess()
+        && requesterRoles().hasAny([
+          'fullservice-desarrollo', 'ia-academy', 'teach-leap', 'formacion',
+          'area-ti', 'area-cartera', 'area-gerencia'
+        ]);
+    }
+
+    function canManageUsers() {
+      return request.auth != null
+        && requesterRoles().hasAny(['dev', 'ceo', 'coordinador-operaciones']);
+    }
+
+    // Coordinador de Operaciones "puro": tiene ese rol y ningún rol que lo eleve
+    // por encima de la restricción (ni 'ceo' ni 'dev').
+    function isCoordinadorOperacionesOnly() {
+      return request.auth != null
+        && requesterRoles().hasAny(['coordinador-operaciones'])
+        && !requesterRoles().hasAny(['ceo', 'dev']);
+    }
+
+    // Evita que alguien se quite a sí mismo el único rol que le permite gestionar usuarios
+    // (incidente real: pasó sin aviso desde la UI antes de esta regla). Si ocurre, nadie
+    // desde esa sesión puede deshacerlo — debe hacerlo otro Dev/CEO/Coordinador de Operaciones.
+    function selfLosingUserManagement(email) {
+      return requesterEmail() == email
+        && canManageUsers()
+        && !('roles' in request.resource.data && request.resource.data.roles.hasAny(['dev', 'ceo', 'coordinador-operaciones']));
+    }
+
+    // --- Gestión de usuarios ---
+    // Lectura: quien gestiona usuarios, quien tiene solo-vista (ve la pestaña Usuarios en
+    // modo lectura), o cualquiera leyendo su propio documento (para que AuthContext
+    // determine sus roles).
+    // Escritura: solo quien gestiona usuarios, y un Coordinador de Operaciones "puro" no
+    // puede crear/editar/borrar a ningún usuario con rol 'ceo' (ni antes ni después del
+    // cambio, para que tampoco pueda quitarle o darle ese rol a alguien). Tampoco nadie
+    // puede revocarse su propio acceso, ni quitarse su propio rol de gestión de usuarios.
     match /allowed_users/{email} {
-      allow get: if isDev() || (request.auth != null && requesterEmail() == email);
-      allow list: if isDev();
-      allow write: if isDev();
+      allow get: if canManageUsers() || hasRestrictedView() || (request.auth != null && requesterEmail() == email);
+      allow list: if canManageUsers() || hasRestrictedView();
+      allow create: if canManageUsers()
+        && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles));
+      allow update: if canManageUsers()
+        && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
+        && !selfLosingUserManagement(email);
+      allow delete: if canManageUsers()
+        && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
+        && requesterEmail() != email;
     }
 
-    // --- Datos de negocio: cualquier usuario autorizado (dev o fullservice) puede
-    // leer y escribir. Ambos roles tienen acceso total a estas colecciones. ---
+    // --- Datos de negocio ---
+    // Lectura: cualquier usuario autorizado (cualquier rol), incluidos los de solo-vista
+    // (lo necesitan para Empresas y Métricas > Empresas).
+    // Escritura: solo roles de acceso total. 'notificaciones' es la excepción: marcar una
+    // notificación como leída es una operación de cualquier usuario autenticado, no una
+    // edición de negocio (ver frontend/src/services/notificationService.ts).
     // Lista exacta de colecciones que el frontend lee/escribe vía el SDK cliente
     // (ver frontend/src/contexts/DataContext.tsx, llamadas a subscribeToCollection).
     // Las colecciones "int_*", "seguimiento_empresas", "bot_*", "chats", etc. las usa
     // únicamente el backend con Firebase Admin SDK, que ignora estas reglas — no
     // necesitan (ni deben) quedar accesibles desde el cliente.
-    function isBusinessCollection(collection) {
+    function isFullAccessCollection(collection) {
       return collection in [
         'empresas', 'clientes', 'proyectos', 'facturas', 'recaudos', 'metas',
         'categorias', 'sectores', 'ciudades', 'estados', 'comerciales', 'lineas',
-        'proyecciones_productos', 'notificaciones'
+        'proyecciones_productos'
       ];
     }
 
+    function isBusinessCollection(collection) {
+      return isFullAccessCollection(collection) || collection == 'notificaciones';
+    }
+
     match /{collection}/{docId} {
-      allow read, write: if isBusinessCollection(collection) && isAuthorizedUser();
+      allow read: if isBusinessCollection(collection) && isAuthorizedUser();
+      allow write: if collection == 'notificaciones' && isAuthorizedUser();
+      allow write: if isFullAccessCollection(collection) && isAuthorizedUser() && hasFullAccess();
     }
 
     // Todo lo demás: denegado por defecto.

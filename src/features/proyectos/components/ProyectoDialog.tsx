@@ -12,10 +12,14 @@ import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ESTADOS_PROYECTO_ORDENADOS } from '@/features/proyectos/data/estadosProyecto';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/components/ui/use-toast';
 import { Proyecto, EstadoProyecto } from '@/types';
@@ -284,22 +288,40 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
               <div className="grid gap-2">
                 <Label htmlFor="estado">Estado</Label>
                 <Select
-                  value={formData.estado}
+                  value={formData.estado?.toLowerCase() || 'activo'}
                   onValueChange={(value: EstadoProyecto) => setFormData(prev => ({ ...prev, estado: value }))}
                 >
-                  <SelectTrigger>
-                    <SelectValue />
+                  <SelectTrigger id="estado">
+                    <SelectValue placeholder="Seleccionar estado" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="activo">Activo</SelectItem>
-                    <SelectItem value="pausado">Pausado</SelectItem>
-                    <SelectItem value="cerrado">Cerrado</SelectItem>
-                    <SelectItem value="cancelado">Cancelado</SelectItem>
-                    {estados.filter(e => !['activo', 'pausado', 'cerrado', 'cancelado'].includes(e.nombre.toLowerCase())).map(estado => (
-                      <SelectItem key={estado.id} value={estado.nombre.toLowerCase()}>
-                        {estado.nombre}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      <SelectLabel className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 py-1.5">
+                        Flujo de Avance (1 a 5)
+                      </SelectLabel>
+                      {ESTADOS_PROYECTO_ORDENADOS.filter(e => e.grupo === 'flujo').map((estado) => (
+                        <SelectItem key={estado.value} value={estado.value}>
+                          <div className="flex items-center gap-2">
+                            <span className={cn('h-2 w-2 rounded-full shrink-0', estado.dotColor)} />
+                            <span className="font-medium">{estado.label}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 py-1.5">
+                        Otros Estados
+                      </SelectLabel>
+                      {ESTADOS_PROYECTO_ORDENADOS.filter(e => e.grupo === 'especial').map((estado) => (
+                        <SelectItem key={estado.value} value={estado.value}>
+                          <div className="flex items-center gap-2">
+                            <span className={cn('h-2 w-2 rounded-full shrink-0', estado.dotColor)} />
+                            <span>{estado.label}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>

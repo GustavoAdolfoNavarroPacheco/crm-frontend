@@ -14,12 +14,13 @@ import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
+import { RoleSlug, canEditUser, canManageUsers as canManageUsersFromRoles } from '@/lib/permissions';
 
 interface UserPermission {
     id: string; // email
     email: string;
     nombre?: string;
-    role: 'dev' | 'fullservice' | null;
+    roles: RoleSlug[];
     isCotizador: boolean;
     createdAt?: Date;
 }
@@ -104,20 +105,21 @@ interface DataContextType {
 
   // Auth / Users
   allowedUsers: UserPermission[];
-  addAllowedUser: (email: string, nombre: string, permissions: { role: 'dev' | 'fullservice', isCotizador: boolean }) => Promise<void>;
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, role: 'dev' | 'fullservice', isCotizador: boolean }>) => Promise<void>;
+  addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean }) => Promise<void>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
   canModify: boolean;
-  isDev: boolean;
+  canManageUsers: boolean;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModify: canModifyFromAuth, isDev, currentUser } = useAuth();
-  // La colección allowed_users solo la puede *listar* un Dev (ver firestore.rules) —
-  // los demás roles pueden leer únicamente su propio documento, vía AuthContext.
-  const canListUsers = isDev;
+  const { isAuthorized, canModify: canModifyFromAuth, canManageUsers, hasRestrictedView, roles: currentUserRoles, currentUser } = useAuth();
+  // La colección allowed_users la puede *listar* quien gestiona usuarios (ver firestore.rules)
+  // o un rol de solo-vista (necesita ver la pestaña Usuarios en modo lectura) — los demás roles
+  // pueden leer únicamente su propio documento, vía AuthContext.
+  const canListUsers = canManageUsers || hasRestrictedView;
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -429,19 +431,49 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // No crea ninguna cuenta de Firebase Auth: solo autoriza el correo en Firestore.
   // La cuenta se crea sola la primera vez que esa persona entra con Google/Microsoft
   // (login manual con contraseña fue eliminado del sistema).
-  const addAllowedUser = async (email: string, nombre: string, permissions: { role: 'dev' | 'fullservice', isCotizador: boolean }) => {
-    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
+  // Un Coordinador de Operaciones "puro" no puede tocar a ningún usuario con rol CEO — esto es
+  // defensa en profundidad (UI); la barrera real está en firestore.rules.
+  const assertCanEditTarget = (email: string) => {
+    const target = allowedUsers.find(u => u.id === email.toLowerCase().trim());
+    if (target && !canEditUser(currentUserRoles, target.roles)) {
+      throw new Error('No autorizado: no puedes editar a un usuario con rol CEO.');
+    }
+  };
+
+  const addAllowedUser = async (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean }) => {
+    if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
+    if (!canEditUser(currentUserRoles, permissions.roles)) {
+      throw new Error('No autorizado: no puedes asignar el rol CEO.');
+    }
     const normalized = email.toLowerCase().trim();
     await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now() });
   };
 
-  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, role: 'dev' | 'fullservice', isCotizador: boolean }>) => {
-    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
+  const isEditingSelf = (email: string) => currentUser?.email?.toLowerCase() === email.toLowerCase().trim();
+
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => {
+    if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
+    assertCanEditTarget(email);
+    if (data.roles) {
+      if (!canEditUser(currentUserRoles, data.roles)) {
+        throw new Error('No autorizado: no puedes asignar el rol CEO.');
+      }
+      // Evita quedar bloqueado por accidente: si te quitas a ti mismo el único rol que te
+      // deja gestionar usuarios, nadie desde tu sesión puede deshacerlo — debe hacerlo otro
+      // administrador. Ver AUDITORIA: incidente real donde esto pasó sin aviso.
+      if (isEditingSelf(email) && !canManageUsersFromRoles(data.roles)) {
+        throw new Error('No puedes quitarte a ti mismo tu rol de gestión de usuarios. Pídele a otro Developer, CEO o Coordinador de Operaciones que lo haga.');
+      }
+    }
     await updateItem("allowed_users", email, data);
   };
 
   const removeAllowedUser = async (email: string) => {
-    if (!isDev) throw new Error('No autorizado: se requiere rol Dev para gestionar usuarios.');
+    if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
+    if (isEditingSelf(email)) {
+      throw new Error('No puedes revocar tu propio acceso. Pídele a otro Developer, CEO o Coordinador de Operaciones que lo haga.');
+    }
+    assertCanEditTarget(email);
     await deleteItem("allowed_users", email);
   };
 
@@ -462,7 +494,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       productosProyeccion, addProductoProyeccion, updateProductoProyeccion, deleteProductoProyeccion,
       uploadFile, deleteFile,
       allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
-      canModify, isDev
+      canModify, canManageUsers
     }}>
       {children}
     </DataContext.Provider>

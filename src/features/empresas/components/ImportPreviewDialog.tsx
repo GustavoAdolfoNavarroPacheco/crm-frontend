@@ -19,6 +19,7 @@ export interface ImportPreviewRow {
   nit: string;
   sectorNombre: string;
   ciudadNombre: string;
+  pais?: string;
   facturacionAnual: number;
   porcentajeTecnologia: number;
   cantidadEmpleados: number;

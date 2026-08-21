@@ -21,7 +21,13 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
-import { ArrowUpDown, ArrowUp, ArrowDown, Filter, Pencil, Trash2, CheckCircle2 } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, Filter, Pencil, Trash2, CheckCircle2, MoreVertical, Settings } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
 
@@ -358,7 +364,18 @@ export function ExcelTable<T extends { id: string }>({
             })}
 
             {(onEdit || onDelete) && (
-              <TableHead className="w-24 text-center text-popover-foreground font-semibold">Acciones</TableHead>
+              <TableHead
+                className={cn(
+                  "w-12 text-center text-popover-foreground font-semibold sticky top-0",
+                  compact ? "h-8 px-1" : "h-14 p-2",
+                  headerClassName || "bg-popover hover:bg-popover/90"
+                )}
+                title="Acciones"
+              >
+                <div className="flex items-center justify-center" aria-label="Acciones">
+                  <Settings className="h-4 w-4 opacity-70" />
+                </div>
+              </TableHead>
             )}
           </TableRow>
         </TableHeader>
@@ -476,32 +493,51 @@ export function ExcelTable<T extends { id: string }>({
                   );
                 })}
                 {(onEdit || onDelete) && (
-                  <TableCell className="text-center" onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center justify-center gap-1">
-                      {onEdit && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 transition-colors"
-                          onClick={() => onEdit(row)}
-                          title="Editar"
-                          aria-label="Editar"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {onDelete && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors"
-                          onClick={() => setDeleteTarget(row)}
-                          title="Eliminar"
-                          aria-label="Eliminar"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
+                  <TableCell
+                    className={cn("text-center w-12", compact ? "py-1 px-1" : "p-2")}
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-center">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                            title="Acciones"
+                            aria-label="Acciones"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-36">
+                          {onEdit && (
+                            <DropdownMenuItem
+                              className="cursor-pointer gap-2"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit(row);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4 text-primary" />
+                              <span>Editar</span>
+                            </DropdownMenuItem>
+                          )}
+                          {onDelete && (
+                            <DropdownMenuItem
+                              className="cursor-pointer gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(row);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              <span>Eliminar</span>
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </TableCell>
                 )}

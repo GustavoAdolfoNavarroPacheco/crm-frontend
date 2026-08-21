@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
@@ -22,7 +22,7 @@ import {
 import { LocationSelector } from '@/components/shared/LocationSelector';
 import { useData } from '@/contexts/DataContext';
 import { Empresa } from '@/types';
-import { Loader2, AlertTriangle, X } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 import { isDuplicateValue } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -33,7 +33,7 @@ interface EmpresaDialogProps {
 }
 
 export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
-  const { empresas, sectores, addEmpresa, updateEmpresa, uploadFile } = useData();
+  const { empresas, sectores, addEmpresa, updateEmpresa } = useData();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     nombre: '',
@@ -46,11 +46,8 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     facturacionAnual: 0,
     porcentajeTecnologia: 0,
     cantidadEmpleados: 0,
-    requerimientoArchivo: '',
   });
-  const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const nitDuplicado = useMemo(
     () => isDuplicateValue(empresas, e => e.nit || '', formData.nit, empresa?.id),
@@ -75,7 +72,6 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         facturacionAnual: empresa.facturacionAnual || 0,
         porcentajeTecnologia: empresa.porcentajeTecnologia || 0,
         cantidadEmpleados: empresa.cantidadEmpleados || 0,
-        requerimientoArchivo: empresa.requerimientoArchivo || '',
       });
     } else {
       setFormData({
@@ -89,9 +85,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
         facturacionAnual: 0,
         porcentajeTecnologia: 0,
         cantidadEmpleados: 0,
-        requerimientoArchivo: '',
       });
-      setFile(null);
     }
   }, [empresa, open]);
 
@@ -103,12 +97,6 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     setIsSubmitting(true);
     try {
       const updatedData = { ...formData };
-
-      if (file) {
-        const path = `empresas/${formData.nombre.replace(/\s+/g, '_')}_${Date.now()}_requerimiento.pdf`;
-        const url = await uploadFile(file, path);
-        updatedData.requerimientoArchivo = url;
-      }
 
       if (empresa) {
         await updateEmpresa(empresa.id, updatedData);
@@ -258,47 +246,6 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                 value={formData.cantidadEmpleados || ''}
                 onChange={(e) => setFormData(prev => ({ ...prev, cantidadEmpleados: parseInt(e.target.value, 10) || 0 }))}
               />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="requerimientoArchivo">Requerimiento (PDF)</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  ref={fileInputRef}
-                  id="requerimientoArchivo"
-                  type="file"
-                  accept=".pdf"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      setFile(f);
-                      setFormData(prev => ({ ...prev, requerimientoArchivo: f.name }));
-                    }
-                  }}
-                  className="cursor-pointer"
-                />
-                {formData.requerimientoArchivo && (
-                  <>
-                    <span className="text-sm text-muted-foreground truncate max-w-[160px]">
-                      {formData.requerimientoArchivo.split('/').pop()}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                      title="Quitar archivo"
-                      onClick={() => {
-                        setFile(null);
-                        setFormData(prev => ({ ...prev, requerimientoArchivo: '' }));
-                        if (fileInputRef.current) fileInputRef.current.value = '';
-                      }}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </>
-                )}
-              </div>
             </div>
           </div>
 

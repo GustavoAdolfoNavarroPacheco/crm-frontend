@@ -124,17 +124,28 @@ export function LocationSelector({
     });
   };
 
-  // ── Departamento/Estado/Provincia (países distintos de Colombia): ya no es un selector
-  // interactivo — se completa automáticamente al elegir una ciudad de la lista curada.
+  // ── Departamento/Estado/Provincia (países distintos de Colombia): se completa automáticamente al
+  // elegir una ciudad de la lista curada, pero también se permite editar/escribir libremente.
+  const handleDepartamentoLibreChange = (value: string) => {
+    onLocationChange({
+      pais: effectivePais,
+      paisNombre,
+      ciudadId: ciudadValue,
+      ciudadNombre: ciudadValue,
+      departamentoId: value,
+      departamentoNombre: value,
+    });
+  };
+
   const handleCiudadLibreChange = (value: string) => {
-    // Texto libre (no seleccionado de la lista): no se conoce su departamento/estado, se limpia.
+    const match = citiesOfSelection.find(c => normalizeSearchText(c.name) === normalizeSearchText(value));
     onLocationChange({
       pais: effectivePais,
       paisNombre,
       ciudadId: value,
       ciudadNombre: value,
-      departamentoId: '',
-      departamentoNombre: '',
+      departamentoId: match ? match.state : departamentoValue,
+      departamentoNombre: match ? match.state : departamentoValue,
     });
   };
 
@@ -603,17 +614,17 @@ export function LocationSelector({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* 1. Departamento / Estado / Provincia: se completa solo al elegir la ciudad, no es editable */}
+          {/* 1. Departamento / Estado / Provincia: se completa al elegir la ciudad o se puede escribir libremente */}
           <div className="grid gap-2">
             <Label htmlFor="estado-input">Departamento / Estado / Provincia</Label>
             <Input
               id="estado-input"
               value={departamentoValue}
-              readOnly
-              disabled
-              placeholder="Se completa al elegir la ciudad"
-              title="Se completa automáticamente al seleccionar la ciudad"
-              className="bg-muted/50 text-xs md:text-sm cursor-not-allowed disabled:cursor-not-allowed disabled:opacity-100"
+              onChange={(e) => handleDepartamentoLibreChange(e.target.value)}
+              disabled={disabled}
+              placeholder="Ej: Florida, Texas, Aragón..."
+              title="Departamento, Estado o Provincia"
+              className="bg-background text-xs md:text-sm"
             />
           </div>
 

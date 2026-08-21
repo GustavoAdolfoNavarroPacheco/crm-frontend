@@ -10,24 +10,25 @@ import {
     signOut
 } from "firebase/auth";
 import { toast } from "sonner";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
-
-export type UserRole = 'dev' | 'fullservice' | null;
+import { RoleSlug, normalizeRoles, hasFullAccess, hasRestrictedView, canManageUsers as canManageUsersFn } from "@/lib/permissions";
 
 interface Permissions {
-    role: UserRole;
+    roles: RoleSlug[];
     isCotizador: boolean;
 }
 
 interface AuthContextType {
     currentUser: User | null;
     isAuthorized: boolean;
-    role: UserRole;
-    /** Puede gestionar usuarios: crearlos, cambiar su rol, revocar acceso. */
-    isDev: boolean;
+    roles: RoleSlug[];
+    /** Puede gestionar usuarios: crearlos, cambiar sus roles, revocar acceso. */
+    canManageUsers: boolean;
     /** Acceso de edición a las secciones de negocio (empresas, proyectos, facturación, catálogos...). */
     canModify: boolean;
+    /** Solo tiene roles departamentales de solo lectura (Empresas / Métricas Empresas / Usuarios). */
+    hasRestrictedView: boolean;
     isCotizador: boolean;
     loading: boolean;
     login: () => Promise<void>;
@@ -44,54 +45,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [permissions, setPermissions] = useState<Permissions>({
-        role: null,
+        roles: [],
         isCotizador: false
     });
     const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
         { email: string; credential: OAuthCredential } | null
     >(null);
 
-    const checkAuthorization = async (user: User) => {
-        try {
-            if (!user.email) return false;
+    // Escucha en vivo (onSnapshot, no una lectura única) el documento de permisos del
+    // usuario logueado. Antes se leía una sola vez con getDoc() al iniciar sesión: si tu
+    // rol cambiaba después (por ejemplo, al editar tus propios permisos, o porque otro
+    // admin te lo cambia), la sesión seguía mostrando la UI con el permiso viejo hasta
+    // recargar la página — y una acción podía fallar en el servidor con un error confuso
+    // porque firestore.rules sí veía el rol nuevo. Con onSnapshot, roles/isCotizador se
+    // mantienen sincronizados con Firestore todo el tiempo que dure la sesión.
+    useEffect(() => {
+        let unsubDoc: (() => void) | null = null;
+
+        const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+            if (unsubDoc) {
+                unsubDoc();
+                unsubDoc = null;
+            }
+
+            setCurrentUser(user);
+
+            if (!user || !user.email) {
+                setIsAuthorized(false);
+                setPermissions({ roles: [], isCotizador: false });
+                setLoading(false);
+                return;
+            }
 
             const normalizedEmail = user.email.toLowerCase();
-            const userDoc = await getDoc(doc(db, "allowed_users", normalizedEmail));
-
-            if (userDoc.exists()) {
-                const data = userDoc.data();
-                const role: UserRole = data.role === 'dev' || data.role === 'fullservice' ? data.role : null;
-                setPermissions({
-                    role,
-                    isCotizador: data.isCotizador || false
-                });
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Error checking authorization:", error);
-            return false;
-        }
-    };
-
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (user) => {
-            if (user) {
-                const authorized = await checkAuthorization(user);
-                setIsAuthorized(authorized);
-                setCurrentUser(user);
-            } else {
-                setCurrentUser(null);
-                setIsAuthorized(false);
-                setPermissions({
-                    role: null,
-                    isCotizador: false
-                });
-            }
-            setLoading(false);
+            unsubDoc = onSnapshot(
+                doc(db, "allowed_users", normalizedEmail),
+                (userDoc) => {
+                    if (userDoc.exists()) {
+                        const data = userDoc.data();
+                        // Compatibilidad con documentos que aún no pasaron por la migración a
+                        // `roles` (array): si no existe, se deriva del campo `role` (string) legado.
+                        const roles = Array.isArray(data.roles)
+                            ? normalizeRoles(data.roles)
+                            : normalizeRoles(data.role ? [data.role] : []);
+                        setPermissions({
+                            roles,
+                            isCotizador: data.isCotizador || false
+                        });
+                        setIsAuthorized(true);
+                    } else {
+                        setPermissions({ roles: [], isCotizador: false });
+                        setIsAuthorized(false);
+                    }
+                    setLoading(false);
+                },
+                (error) => {
+                    console.error("Error escuchando permisos del usuario:", error);
+                    setPermissions({ roles: [], isCotizador: false });
+                    setIsAuthorized(false);
+                    setLoading(false);
+                }
+            );
         });
 
-        return unsubscribe;
+        return () => {
+            unsubscribeAuth();
+            if (unsubDoc) unsubDoc();
+        };
     }, []);
 
     // Vincula Microsoft en cuanto el usuario entra con el proveedor que ya tenía.
@@ -173,16 +193,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const isDev = permissions.role === 'dev';
-    const canModify = permissions.role === 'dev' || permissions.role === 'fullservice';
+    const canModify = hasFullAccess(permissions.roles);
+    const canManageUsers = canManageUsersFn(permissions.roles);
+    const restrictedView = hasRestrictedView(permissions.roles);
 
     return (
         <AuthContext.Provider value={{
             currentUser,
             isAuthorized,
-            role: permissions.role,
-            isDev,
+            roles: permissions.roles,
+            canManageUsers,
             canModify,
+            hasRestrictedView: restrictedView,
             isCotizador: permissions.isCotizador,
             loading,
             login, 

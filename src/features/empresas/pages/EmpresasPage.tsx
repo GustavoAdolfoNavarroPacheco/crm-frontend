@@ -14,7 +14,6 @@ import { Empresa, ColumnConfig } from '@/types';
 import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
-import { FilePreview } from '@/components/shared/FilePreview';
 import { useAuth } from '@/contexts/AuthContext';
 import { findDuplicateIds } from '@/lib/utils';
 import { addItem } from '@/services/firebaseService';
@@ -76,8 +75,8 @@ export default function EmpresasPage() {
     return sectores.find(s => s.id === sectorId)?.nombre || '-';
   };
 
-  const getCiudadNombre = (ciudadId: string, departamentoId?: string) => {
-    return getLocationDisplayName(ciudadId, departamentoId, ciudades);
+  const getCiudadNombre = (ciudadId: string, departamentoId?: string, paisCode?: string) => {
+    return getLocationDisplayName(ciudadId, departamentoId, ciudades, paisCode);
   };
 
   // Catálogo de países (cargado bajo demanda) para resolver el código ISO guardado en `pais` a su nombre completo.
@@ -86,9 +85,18 @@ export default function EmpresasPage() {
     loadWorldCountries().then(setWorldCountries);
   }, []);
 
-  const getPaisNombre = (isoCode?: string) => {
-    if (!isoCode) return '';
-    return worldCountries?.getCountryByCode(isoCode)?.name || isoCode;
+  const getPaisNombre = (isoCodeOrName?: string) => {
+    if (!isoCodeOrName) return 'Colombia';
+    const trimmed = isoCodeOrName.trim();
+    if (!trimmed || trimmed.toUpperCase() === 'CO' || trimmed.toLowerCase() === 'colombia') {
+      return 'Colombia';
+    }
+    const byCode = worldCountries?.getCountryByCode(trimmed.toUpperCase());
+    if (byCode) return byCode.name;
+    const byName = worldCountries?.getAllCountries().find(
+      c => c.name.toLowerCase() === trimmed.toLowerCase() || c.isoCode.toLowerCase() === trimmed.toLowerCase()
+    );
+    return byName?.name || trimmed;
   };
 
   // Detecta empresas repetidas (mismo NIT, o misma razón social si el NIT está vacío) para facilitar su limpieza.
@@ -160,7 +168,7 @@ export default function EmpresasPage() {
         </span>
       ),
       headerLabel: 'Ciudad',
-      render: (value, row) => getCiudadNombre(value, row.departamento),
+      render: (value, row) => getCiudadNombre(value, row.departamento, row.pais),
     },
     {
       key: 'pais',
@@ -217,16 +225,6 @@ export default function EmpresasPage() {
       render: (value) => value ? Number(value).toLocaleString('es-CO') : '-',
       type: 'number'
     },
-    {
-      key: 'requerimientoArchivo',
-      header: 'Req.',
-      headerLabel: 'Requerimiento',
-      render: (value) => value ? (
-        <div onClick={(e) => e.stopPropagation()}>
-          <FilePreview filename={value} label="Ver Archivo" compact />
-        </div>
-      ) : '-',
-    },
   ];
 
   const handleRowClick = (empresa: Empresa) => {
@@ -253,12 +251,11 @@ export default function EmpresasPage() {
       'Razón Social': empresa.razonSocial || empresa.nombre,
       'Nombre Comercial': empresa.nombre,
       'Sector': getSectorNombre(empresa.sector),
-      'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento),
+      'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento, empresa.pais),
       'País': getPaisNombre(empresa.pais),
       'Facturacion Anual Aprox.': empresa.facturacionAnual || 0,
       'Utilidad Neta': empresa.porcentajeTecnologia || 0,
       'Cant. Empleados': empresa.cantidadEmpleados || 0,
-      'Archivo Requerimiento': empresa.requerimientoArchivo || '',
     }));
 
     const ws = XLSX.utils.json_to_sheet(dataToExport);

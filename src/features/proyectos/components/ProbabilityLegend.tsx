@@ -9,16 +9,24 @@ export const PROBABILITIES = [
     { value: 0, label: '0% - Sin probabilidad', color: 'bg-red-500', textColor: 'text-red-950 dark:text-red-50', border: 'border-red-500' },
 ];
 
-export function ProbabilityLegend() {
+export function ProbabilityLegend({ className }: { className?: string }) {
     return (
-        <div className="flex flex-wrap items-center gap-3 p-2 bg-muted/30 rounded-lg border border-border/50">
-            <span className="text-xs font-bold text-muted-foreground mr-1">PROBABILIDAD:</span>
-            {PROBABILITIES.map((p) => (
-                <div key={p.value} className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-border bg-background/50">
-                    <div className={cn("w-3 h-3 rounded-full shadow-sm", p.color)} />
-                    <span className="text-[10px] font-semibold whitespace-nowrap">{p.label}</span>
-                </div>
-            ))}
+        <div className={cn("flex flex-wrap items-center gap-1.5 md:gap-2", className)}>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mr-1 shrink-0">
+                Probabilidad:
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+                {PROBABILITIES.map((p) => (
+                    <div
+                        key={p.value}
+                        className="flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-border/70 bg-background/80 shadow-xs text-[10px] font-medium text-foreground/90 transition-colors"
+                        title={p.label}
+                    >
+                        <div className={cn("w-2 h-2 rounded-full shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/10", p.color)} />
+                        <span className="whitespace-nowrap">{p.label}</span>
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }

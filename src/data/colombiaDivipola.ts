@@ -1363,9 +1363,26 @@ export function getCiudadesByDepartamento(departamentoId: string): CiudadData[] 
   return CIUDADES_COLOMBIA.filter(c => c.departamentoId === departamentoId);
 }
 
-export function formatLocationName(ciudadIdOrName?: string, departamentoId?: string): string {
+export function formatLocationName(
+  ciudadIdOrName?: string,
+  departamentoId?: string,
+  paisCode?: string
+): string {
   if (!ciudadIdOrName) return '—';
-  
+
+  const isForeign = paisCode && paisCode.toUpperCase() !== 'CO' && paisCode.toLowerCase() !== 'colombia';
+
+  // Para ubicaciones fuera de Colombia: no buscar en DIVIPOLA de Colombia
+  if (isForeign) {
+    if (departamentoId && departamentoId.trim()) {
+      if (ciudadIdOrName.trim().toLowerCase() === departamentoId.trim().toLowerCase()) {
+        return ciudadIdOrName.trim();
+      }
+      return `${ciudadIdOrName.trim()} (${departamentoId.trim()})`;
+    }
+    return ciudadIdOrName.trim();
+  }
+
   // 1. Mapeo legado prioritario
   const legacy = LEGACY_LOCATION_MAP[ciudadIdOrName];
   if (legacy) {
@@ -1375,19 +1392,25 @@ export function formatLocationName(ciudadIdOrName?: string, departamentoId?: str
   // 2. Búsqueda en catálogo DIVIPOLA oficial
   const ciudad = getCiudadById(ciudadIdOrName);
   if (ciudad) {
+    // Si viene con un departamento explícito que difiere del departamento de DIVIPOLA, usar el explícito
+    if (departamentoId && departamentoId.trim() && isNaN(Number(departamentoId))) {
+      const depto = getDepartamentoById(departamentoId);
+      const deptoName = depto ? depto.nombre : departamentoId.trim();
+      if (ciudad.nombre.toLowerCase() === deptoName.toLowerCase()) return ciudad.nombre;
+      return `${ciudad.nombre} (${deptoName})`;
+    }
     if (ciudad.nombre === ciudad.departamentoNombre || !ciudad.departamentoNombre) {
       return ciudad.nombre;
     }
     return `${ciudad.nombre} (${ciudad.departamentoNombre})`;
   }
 
-  // 3. Si viene con departamentoId explícito
-  if (departamentoId) {
+  // 3. Si viene con departamentoId explícito (código DANE o nombre de estado)
+  if (departamentoId && departamentoId.trim()) {
     const depto = getDepartamentoById(departamentoId);
-    if (depto) {
-      if (ciudadIdOrName === depto.nombre) return ciudadIdOrName;
-      return `${ciudadIdOrName} (${depto.nombre})`;
-    }
+    const deptoName = depto ? depto.nombre : departamentoId.trim();
+    if (ciudadIdOrName.trim().toLowerCase() === deptoName.toLowerCase()) return ciudadIdOrName.trim();
+    return `${ciudadIdOrName.trim()} (${deptoName})`;
   }
 
   return ciudadIdOrName;
@@ -1396,19 +1419,20 @@ export function formatLocationName(ciudadIdOrName?: string, departamentoId?: str
 export function getLocationDisplayName(
   ciudadIdOrName?: string,
   departamentoId?: string,
-  ciudadesCatalog?: { id: string; nombre: string }[]
+  ciudadesCatalog?: { id: string; nombre: string }[],
+  paisCode?: string
 ): string {
   if (!ciudadIdOrName) return '-';
 
   // Siempre "Ciudad (Departamento)"; si no resuelve contra el catálogo DIVIPOLA,
   // cae de vuelta al texto original (cubre ciudades fuera de Colombia).
-  const location = formatLocationName(ciudadIdOrName, departamentoId);
+  const location = formatLocationName(ciudadIdOrName, departamentoId, paisCode);
   if (location && location !== '—') return location;
 
   if (ciudadesCatalog && ciudadesCatalog.length > 0) {
     const match = ciudadesCatalog.find(c => c.id === ciudadIdOrName);
     if (match) {
-      const matchLoc = formatLocationName(match.nombre, departamentoId);
+      const matchLoc = formatLocationName(match.nombre, departamentoId, paisCode);
       if (matchLoc && matchLoc !== '—') return matchLoc;
       return match.nombre;
     }

@@ -8,6 +8,7 @@ import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ProyectoDialog } from '@/features/proyectos/components/ProyectoDialog';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, ColumnConfig, EstadoProyecto } from '@/types';
+import { getEstadoProyectoConfig } from '@/features/proyectos/data/estadosProyecto';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
@@ -174,15 +175,18 @@ export default function ProyectosPage() {
         </span>
       ),
       headerLabel: 'Estado',
-      render: (value: EstadoProyecto) => (
-        <Badge
-          className={cn(estadoColors[value] || 'bg-muted text-muted-foreground', "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit")}
-          variant="outline"
-        >
-          <div className={cn("h-1.5 w-1.5 rounded-full", estadoIndicatorColors[value] || 'bg-muted-foreground')} />
-          {(value || 'desconocido').charAt(0).toUpperCase() + (value || 'desconocido').slice(1)}
-        </Badge>
-      ),
+      render: (value: EstadoProyecto) => {
+        const config = getEstadoProyectoConfig(value);
+        return (
+          <Badge
+            className={cn(config.badgeColor, "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit")}
+            variant="outline"
+          >
+            <div className={cn("h-1.5 w-1.5 rounded-full", config.dotColor)} />
+            {config.label}
+          </Badge>
+        );
+      },
     },
     {
       key: 'cotizacion', // Dummy key for semaforo

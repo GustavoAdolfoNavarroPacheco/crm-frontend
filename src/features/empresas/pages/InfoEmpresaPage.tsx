@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Empresa } from '@/types';
 import {
   getEtapaSeguimiento, getEtapaIndex, SEGUIMIENTO_STAGES,
@@ -50,9 +51,10 @@ export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
+  const { canModify } = useAuth();
 
   const empresa = empresas.find(e => e.id === empresaId);
-  const currency = 'COP';
+  const currency: 'COP' | 'USD' = 'COP';
 
   // Catálogo de países (cargado bajo demanda) para resolver el código ISO guardado en `pais` a su nombre completo.
   const [worldCountries, setWorldCountries] = useState<WorldCountriesApi | null>(null);
@@ -113,18 +115,25 @@ export default function InfoEmpresaPage() {
   }
 
   const sectorNombre = sectores.find(s => s.id === empresa.sector)?.nombre || '-';
-  const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, ciudades);
-  const paisNombre = empresa.pais ? (worldCountries?.getCountryByCode(empresa.pais)?.name || empresa.pais) : '';
+  const ciudadNombre = getLocationDisplayName(empresa.ciudad, empresa.departamento, ciudades, empresa.pais);
+  const paisNombre = (() => {
+    const p = empresa.pais?.trim();
+    if (!p || p.toUpperCase() === 'CO' || p.toLowerCase() === 'colombia') return 'Colombia';
+    return worldCountries?.getCountryByCode(p.toUpperCase())?.name || p;
+  })();
   const etapa = getEtapaSeguimiento(empresa);
   const currentIndex = getEtapaIndex(empresa);
   const contactos = empresa.contactos || [];
   const documentos = empresa.documentos || [];
 
   const formatCurrency = (value: number) =>
-    new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-CO', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+    new Intl.NumberFormat((currency as string) === 'USD' ? 'en-US' : 'es-CO', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
 
   // Único punto de guardado: todo cambio pasa por aquí, así que un solo aviso "Guardado" cubre toda la página.
+  // canModify también se revisa dentro de DataContext.updateEmpresa (y en firestore.rules, la barrera real);
+  // se repite aquí para no disparar el pulso "Guardado" en un rol de solo lectura.
   const handleField = (data: Partial<Empresa>) => {
+    if (!canModify) return;
     updateEmpresa(empresa.id, data);
     setSavedPulse(true);
     if (pulseTimeoutRef.current) clearTimeout(pulseTimeoutRef.current);
@@ -357,23 +366,26 @@ export default function InfoEmpresaPage() {
                 : 'Haga clic en una etapa para avanzar o retroceder. Al terminar, guarde el avance.'}
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={empresa.avanceGuardado ? 'outline' : 'default'}
-            className="gap-1.5 shrink-0"
-            onClick={toggleAvanceGuardado}
-          >
-            {empresa.avanceGuardado ? <Pencil className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-            {empresa.avanceGuardado ? 'Editar Avance' : 'Guardar Avance'}
-          </Button>
+          {canModify && (
+            <Button
+              type="button"
+              size="sm"
+              variant={empresa.avanceGuardado ? 'outline' : 'default'}
+              className="gap-1.5 shrink-0"
+              onClick={toggleAvanceGuardado}
+            >
+              {empresa.avanceGuardado ? <Pencil className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+              {empresa.avanceGuardado ? 'Editar Avance' : 'Guardar Avance'}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
-          <SeguimientoStepper currentIndex={currentIndex} highlightIndex={viewIndex} onSelect={handleStageClick} />
+          <SeguimientoStepper currentIndex={currentIndex} highlightIndex={viewIndex} onSelect={canModify ? handleStageClick : setViewIndex} />
 
-          <label className="flex items-center gap-3 cursor-pointer w-fit transition-colors">
+          <label className="flex items-center gap-3 w-fit transition-colors">
             <Checkbox
               checked={!!empresa.pendientesAceptadas}
+              disabled={!canModify}
               onCheckedChange={(checked) => handleField({ pendientesAceptadas: checked === true })}
             />
             <span className="text-sm font-medium">Pendientes Aceptadas</span>
@@ -398,10 +410,10 @@ export default function InfoEmpresaPage() {
                   </div>
                 )}
 
-                {empresa.avanceGuardado ? (
+                {empresa.avanceGuardado || !canModify ? (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <Lock className="h-3 w-3" />
-                    Bloqueada — presione "Editar Avance" para agregar una nota
+                    {canModify ? 'Bloqueada — presione "Editar Avance" para agregar una nota' : 'Solo lectura'}
                   </p>
                 ) : (
                   <div className="flex gap-2 items-start">
@@ -434,9 +446,9 @@ export default function InfoEmpresaPage() {
                     value={toDateInputValue(empresa.fechaReunion)}
                     onChange={(e) => handleField({ fechaReunion: e.target.value ? new Date(e.target.value) : undefined })}
                     className={`w-full ${DATE_INPUT_CLASS}`}
-                    disabled={!!empresa.avanceGuardado}
+                    disabled={!!empresa.avanceGuardado || !canModify}
                   />
-                  {empresa.avanceGuardado && (
+                  {(empresa.avanceGuardado || !canModify) && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Lock className="h-3 w-3" />
                       Bloqueada
@@ -455,9 +467,9 @@ export default function InfoEmpresaPage() {
                       onChange={(val) => handleField({ montoCotizado: val })}
                       currency={currency}
                       className="w-full"
-                      disabled={!!empresa.avanceGuardado}
+                      disabled={!!empresa.avanceGuardado || !canModify}
                     />
-                    {empresa.avanceGuardado && (
+                    {(empresa.avanceGuardado || !canModify) && (
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
                         <Lock className="h-3 w-3" />
                         Bloqueada
@@ -479,7 +491,7 @@ export default function InfoEmpresaPage() {
               <CardTitle className="text-base">Datos de Contacto</CardTitle>
               <CardDescription>Registrada el {formatDateEs(empresa.createdAt)}</CardDescription>
             </div>
-            {editingContactId !== NEW_CONTACT_ID && (
+            {canModify && editingContactId !== NEW_CONTACT_ID && (
               <Button type="button" size="icon" variant="outline" className="h-7 w-7 shrink-0" title="Añadir contacto" onClick={startAddContact}>
                 <Plus className="h-3.5 w-3.5" />
               </Button>
@@ -507,14 +519,16 @@ export default function InfoEmpresaPage() {
                           Agregado el {c.fechaAgregado ? formatDateEs(c.fechaAgregado) : '—'}
                         </p>
                       </div>
-                      <div className="flex gap-1 shrink-0">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEditContact(c)}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteContactTarget(c)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      {canModify && (
+                        <div className="flex gap-1 shrink-0">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEditContact(c)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteContactTarget(c)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -535,27 +549,29 @@ export default function InfoEmpresaPage() {
               </CardTitle>
               <CardDescription>Sin límite de archivos</CardDescription>
             </div>
-            <div className="shrink-0">
-              <input
-                ref={docsInputRef}
-                type="file"
-                multiple
-                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.png,.jpg,.jpeg"
-                className="hidden"
-                onChange={handleUploadDocuments}
-              />
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className="h-7 w-7"
-                title="Subir Documentos"
-                onClick={() => docsInputRef.current?.click()}
-                disabled={uploadingDocs}
-              >
-                {uploadingDocs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-              </Button>
-            </div>
+            {canModify && (
+              <div className="shrink-0">
+                <input
+                  ref={docsInputRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={handleUploadDocuments}
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="h-7 w-7"
+                  title="Subir Documentos"
+                  onClick={() => docsInputRef.current?.click()}
+                  disabled={uploadingDocs}
+                >
+                  {uploadingDocs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            )}
           </CardHeader>
           <CardContent className="flex-1 min-h-0 overflow-y-auto pt-0">
             {documentos.length === 0 ? (
@@ -588,15 +604,17 @@ export default function InfoEmpresaPage() {
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Descargar" onClick={() => handleDownloadDocument(doc)}>
                         <Download className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-destructive hover:text-destructive"
-                        title="Eliminar"
-                        onClick={() => setDeleteDocTarget(doc)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canModify && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          title="Eliminar"
+                          onClick={() => setDeleteDocTarget(doc)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -608,16 +626,18 @@ export default function InfoEmpresaPage() {
         <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-300 fill-mode-both">
           <CardHeader className="shrink-0 flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base">Observaciones</CardTitle>
-            {observacionesUnlocked ? (
-              <Button type="button" variant="default" size="sm" className="h-7 px-2 text-xs gap-1" onClick={saveObservaciones}>
-                <Save className="h-3 w-3" />
-                Guardar
-              </Button>
-            ) : (
-              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={() => setObservacionesUnlocked(true)}>
-                <Pencil className="h-3 w-3" />
-                Editar
-              </Button>
+            {canModify && (
+              observacionesUnlocked ? (
+                <Button type="button" variant="default" size="sm" className="h-7 px-2 text-xs gap-1" onClick={saveObservaciones}>
+                  <Save className="h-3 w-3" />
+                  Guardar
+                </Button>
+              ) : (
+                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={() => setObservacionesUnlocked(true)}>
+                  <Pencil className="h-3 w-3" />
+                  Editar
+                </Button>
+              )
             )}
           </CardHeader>
           <CardContent className="flex-1 min-h-0 flex flex-col pt-0">

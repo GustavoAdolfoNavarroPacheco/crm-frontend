@@ -44,10 +44,7 @@ const metricasItems = [
 ];
 
 const configuracionItems = [
-  { key: 'config-categorias', title: 'Categorías', url: '/configuracion/categorias' },
-  { key: 'config-sectores', title: 'Sectores', url: '/configuracion/sectores' },
-  { key: 'config-ciudades', title: 'Ciudades', url: '/configuracion/ciudades' },
-  { key: 'config-estados', title: 'Estados Proyectos', url: '/configuracion/estados' },
+  { key: 'config-categorias', title: 'Categorías y Sectores', url: '/configuracion/categorias' },
   { key: 'config-comerciales', title: 'Comerciales', url: '/configuracion/comerciales' },
   { key: 'config-lineas', title: 'Líneas', url: '/configuracion/lineas' },
   { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
@@ -152,7 +149,7 @@ function SlidingIndicator({
 
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
-  const { logout, currentUser, isCotizador, canModify, isDev } = useAuth();
+  const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView } = useAuth();
   const collapsed = state === 'collapsed';
   const location = useLocation();
 
@@ -170,28 +167,45 @@ export function AppSidebar() {
     if (isConfiguracionRoute) setConfigOpen(true);
   }, [isConfiguracionRoute]);
 
-  const filteredMainMenu = mainMenuItems
-    .filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key));
+  // Con acceso total: menú principal completo (ajustado por Cotizador, sin cambios).
+  // Con solo roles de solo-vista: únicamente "Empresas". Sin ninguno de los dos: nada.
+  const filteredMainMenu = canModify
+    ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
+    : hasRestrictedView
+      ? mainMenuItems.filter((i) => i.key === 'empresas')
+      : [];
 
-  // "Usuarios" es exclusivo de Dev: FullService no debe verlo en la barra lateral.
-  const filteredConfiguracionItems = configuracionItems
-    .filter((i) => i.key !== 'config-usuarios' || isDev);
+  const filteredMetricasItems = canModify
+    ? metricasItems
+    : hasRestrictedView
+      ? metricasItems.filter((i) => i.key === 'metricas-empresas')
+      : [];
+
+  // "Usuarios" es visible para quien gestiona usuarios o para un rol de solo-vista (lectura);
+  // el resto de los sub-ítems de Configuración son exclusivos de acceso total.
+  const filteredConfiguracionItems = canModify
+    ? configuracionItems.filter((i) => i.key !== 'config-usuarios' || canManageUsers)
+    : hasRestrictedView
+      ? configuracionItems.filter((i) => i.key === 'config-usuarios')
+      : [];
 
   const activeKey = useMemo(() => {
     if (isMetricasRoute) {
       if (collapsed || !metricasOpen) return 'metricas';
-      const sub = metricasItems.find((m) => isActivePath(m.url));
+      const sub = filteredMetricasItems.find((m) => isActivePath(m.url));
       return sub ? sub.key : 'metricas';
     }
     if (isConfiguracionRoute) {
       if (collapsed || !configOpen) return 'configuracion';
-      const sub = filteredConfiguracionItems.find((c) => isActivePath(c.url));
+      const sub = filteredConfiguracionItems.find((c) =>
+        isActivePath(c.url) || (c.key === 'config-categorias' && location.pathname === '/configuracion/sectores')
+      );
       return sub ? sub.key : 'configuracion';
     }
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, isDev, collapsed, metricasOpen, configOpen]);
+  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, collapsed, metricasOpen, configOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
@@ -236,7 +250,8 @@ export function AppSidebar() {
                     </SidebarMenuItem>
                   ))}
 
-                  {/* Métricas: grupo expandible */}
+                  {/* Métricas: grupo expandible (oculto si no hay ningún sub-ítem visible) */}
+                  {filteredMetricasItems.length > 0 && (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       isActive={activeKey === 'metricas'}
@@ -256,7 +271,9 @@ export function AppSidebar() {
                       )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  )}
 
+                  {filteredMetricasItems.length > 0 && (
                   <div
                     className={cn(
                       'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
@@ -270,7 +287,7 @@ export function AppSidebar() {
                     }}
                   >
                     <div className="overflow-hidden">
-                      {metricasItems.map((item) => (
+                      {filteredMetricasItems.map((item) => (
                         <SidebarMenuItem key={item.key}>
                           <SidebarMenuButton
                             asChild
@@ -287,6 +304,7 @@ export function AppSidebar() {
                       ))}
                     </div>
                   </div>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -310,7 +328,7 @@ export function AppSidebar() {
             )}
             <SidebarMenu>
               {/* Configuración: acordeón abriendo hacia arriba */}
-              {canModify && (
+              {filteredConfiguracionItems.length > 0 && (
                 <div className="relative flex flex-col gap-1">
                   <div
                     className={cn(

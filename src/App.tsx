@@ -9,6 +9,7 @@ import { NotificationProvider } from "@/contexts/NotificationContext";
 import { NotificationToaster } from "@/components/layout/NotificationToaster";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
+import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { db } from "@/firebase";
@@ -104,23 +105,25 @@ const App = () => {
                     <MainLayout>
                       <Routes>
                         <Route path="/" element={<Navigate to="/empresas" replace />} />
-                        <Route path="/proyeccion" element={<ProyeccionPage />} />
-                        <Route path="/lista-clientes" element={<ListaClientesPage />} />
-                        <Route path="/empresas" element={<EmpresasPage />} />
-                        <Route path="/empresas/:empresaId" element={<InfoEmpresaPage />} />
-                        <Route path="/clientes" element={<ClientesGlobalPage />} />
-                        <Route path="/proyectos" element={<ProyectosPage />} />
-                        <Route path="/proyectos/:proyectoId/seguimiento" element={<SeguimientoPage />} />
-                        <Route path="/facturacion" element={<FacturacionPage />} />
-                        <Route path="/cartera" element={<CarteraPage />} />
-                        <Route path="/cartera/:empresaId" element={<CarteraEmpresaDetallePage />} />
-                        <Route path="/chatbot" element={<ChatBotPage />} />
-                        <Route path="/metricas/proyectos" element={<MetricasProyectosPage />} />
-                        <Route path="/metricas/empresas" element={<MetricasEmpresasPage />} />
-                        <Route path="/metricas/cartera" element={<MetricasCarteraPage />} />
-                        <Route path="/metricas/comercial" element={<MetricasComercialPage />} />
+                        <Route path="/proyeccion" element={<RequireModuleAccess module="proyeccion"><ProyeccionPage /></RequireModuleAccess>} />
+                        <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
+                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><EmpresasPage /></RequireModuleAccess>} />
+                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><InfoEmpresaPage /></RequireModuleAccess>} />
+                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ClientesGlobalPage /></RequireModuleAccess>} />
+                        <Route path="/proyectos" element={<RequireModuleAccess module="proyectos"><ProyectosPage /></RequireModuleAccess>} />
+                        <Route path="/proyectos/:proyectoId/seguimiento" element={<RequireModuleAccess module="proyectos"><SeguimientoPage /></RequireModuleAccess>} />
+                        <Route path="/facturacion" element={<RequireModuleAccess module="facturacion"><FacturacionPage /></RequireModuleAccess>} />
+                        <Route path="/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
+                        <Route path="/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
+                        <Route path="/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
+                        <Route path="/metricas/proyectos" element={<RequireModuleAccess module="metricas-proyectos"><MetricasProyectosPage /></RequireModuleAccess>} />
+                        <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
+                        <Route path="/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
+                        <Route path="/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
-                        <Route path="/configuracion/:tab" element={<ConfiguracionPage />} />
+                        {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
+                            aquí solo se exige poder entrar a la sección (acceso total o solo-vista de Usuarios). */}
+                        <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-usuarios"><ConfiguracionPage /></RequireModuleAccess>} />
                         <Route path="/documentacion" element={<DocumentacionPage />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>

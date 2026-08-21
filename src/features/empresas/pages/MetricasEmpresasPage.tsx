@@ -48,7 +48,7 @@ export default function MetricasEmpresasPage() {
     // Por ciudad
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
-        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades);
+        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
         acc[ciudad] = (acc[ciudad] || 0) + 1;
         return acc;
       }, {} as Record<string, number>)

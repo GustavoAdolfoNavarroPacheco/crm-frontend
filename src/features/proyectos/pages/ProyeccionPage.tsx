@@ -2,12 +2,26 @@ import React, { useMemo } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Download } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Layers, Package, Plus, ChevronRight, ChevronDown } from 'lucide-react';
+import {
+    Download,
+    Layers,
+    Package,
+    Plus,
+    ChevronRight,
+    ChevronDown,
+    Settings2,
+    LayoutGrid,
+    TrendingUp,
+    Calendar,
+    SlidersHorizontal,
+    Sparkles,
+    RotateCcw
+} from 'lucide-react';
 import {
     Dialog,
     DialogContent,
@@ -22,7 +36,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProbabilityLegend, getProbabilityStyle, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
-import { Settings2, LayoutGrid } from 'lucide-react';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
 
 const meses = [
@@ -316,145 +329,204 @@ export default function ProyeccionPage() {
         return final.filter(c => !hiddenColumns.includes(String(c.key)));
     }, [selectedYear, expandedMonth, hiddenColumns, handleProductCellEdit, toggleMonth]);
 
+    const activeItemCount = (viewMode === 'project' ? tableData : productTableData).filter(r => !r.isTotal).length;
+
     return (
-        <div className="flex flex-col h-full gap-4 overflow-hidden">
-            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-baseline gap-4 shrink-0">
-                <div>
-                    <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">Proyección Anual</h2>
-                    <p className="text-xs md:text-sm text-muted-foreground">
-                        Resumen de proyecciones mensuales por empresa y proyecto.
+        <div className="flex flex-col h-full gap-3.5 overflow-hidden">
+            {/* 1. Nivel Superior: Identificación, Título, Modo de Vista y Exportar */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                        <div className="p-1.5 rounded-lg bg-primary/10 text-primary border border-primary/20 shadow-xs">
+                            <TrendingUp className="h-5 w-5" />
+                        </div>
+                        <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                            Proyección Anual
+                        </h2>
+                        <Badge variant="outline" className="text-[11px] font-medium bg-muted/50 border-border/80 px-2.5 py-0.5">
+                            {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
+                        </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                        Resumen y planificación mensual de ingresos proyectados por cliente y producto para el año {selectedYear}.
                     </p>
                 </div>
-                
-                <div className="hidden md:block">
-                    <ProbabilityLegend />
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 md:gap-4 shrink-0">
-                    <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as any)} className="bg-muted p-0.5 rounded-lg shrink-0">
-                        <ToggleGroupItem value="project" aria-label="Por Proyecto" className="text-[10px] md:text-xs h-8 px-2">
-                            <Layers className="h-3 w-3 mr-1.5" />
+                {/* Controles Principales de Vista y Acción */}
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <ToggleGroup
+                        type="single"
+                        value={viewMode}
+                        onValueChange={(v) => v && setViewMode(v as any)}
+                        className="bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
+                    >
+                        <ToggleGroupItem
+                            value="project"
+                            aria-label="Por Proyecto"
+                            className="text-xs h-8 px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                        >
+                            <Layers className="h-3.5 w-3.5 mr-1.5" />
                             Proyectos
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="product" aria-label="Por Producto" className="text-[10px] md:text-xs h-8 px-2">
-                            <Package className="h-3 w-3 mr-1.5" />
+                        <ToggleGroupItem
+                            value="product"
+                            aria-label="Por Producto"
+                            className="text-xs h-8 px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                        >
+                            <Package className="h-3.5 w-3.5 mr-1.5" />
                             Productos
                         </ToggleGroupItem>
                     </ToggleGroup>
 
                     {viewMode === 'product' && (
-                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8 text-xs shrink-0">
+                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8 text-xs shrink-0 shadow-xs">
                             <Plus className="h-3.5 w-3.5 mr-1.5" />
-                            Agregar
+                            Agregar Producto
                         </Button>
                     )}
 
-                    <div className="flex gap-2 shrink-0">
-                        <Select value={selectedColorFilter} onValueChange={setSelectedColorFilter}>
-                            <SelectTrigger className="w-[130px] md:w-[150px] h-8 text-xs">
-                                <SelectValue placeholder="Probabilidad" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">Todas las prob.</SelectItem>
-                                {PROBABILITIES.map(p => (
-                                    <SelectItem key={p.value} value={p.value.toString()}>
-                                        <div className="flex items-center gap-2">
-                                            <div className={cn("w-2 h-2 rounded-full", p.color)} />
-                                            <span className="text-[10px]">{p.label}</span>
-                                        </div>
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Select value={selectedYear} onValueChange={setSelectedYear}>
-                            <SelectTrigger className="w-[85px] md:w-[100px] h-8 text-xs">
-                                <SelectValue placeholder="Año" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {availableYears.map(y => (
-                                    <SelectItem key={y} value={y}>{y}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs">
-                            <Download className="h-3.5 w-3.5 mr-1.5" />
-                            Exportar
-                        </Button>
-
-                        <Popover>
-                            <PopoverTrigger asChild>
-                                <Button variant="outline" size="sm" className="h-8 text-xs">
-                                    <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
-                                    Columnas
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-56 p-4" align="end">
-                                <div className="space-y-4">
-                                    <div className="flex items-center justify-between border-b pb-2">
-                                        <h4 className="font-bold text-sm">Gestionar Columnas</h4>
-                                        <Settings2 className="h-4 w-4 text-muted-foreground" />
-                                    </div>
-                                    <div className="space-y-2 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-                                        <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Generales</div>
-                                        {[
-                                            { key: 'empresa', label: 'Empresa' },
-                                            { key: 'proyecto', label: 'Proyecto' },
-                                            { key: 'total', label: 'Total General' }
-                                        ].map(col => (
-                                            <div key={col.key} className="flex items-center gap-2 hover:bg-muted/50 p-1 rounded transition-colors">
-                                                <Checkbox 
-                                                    id={`col-${col.key}`} 
-                                                    checked={!hiddenColumns.includes(col.key)} 
-                                                    onCheckedChange={() => toggleColumnVisibility(col.key)}
-                                                />
-                                                <Label htmlFor={`col-${col.key}`} className="text-xs cursor-pointer flex-1">{col.label}</Label>
-                                            </div>
-                                        ))}
-                                        
-                                        <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Meses</div>
-                                        {meses.map(mes => (
-                                            <div key={mes} className="flex items-center gap-2 hover:bg-muted/50 p-1 rounded transition-colors">
-                                                <Checkbox 
-                                                    id={`col-${mes}`} 
-                                                    checked={!hiddenColumns.includes(mes)} 
-                                                    onCheckedChange={() => toggleColumnVisibility(mes)}
-                                                />
-                                                <Label htmlFor={`col-${mes}`} className="text-xs cursor-pointer flex-1">{mes}</Label>
-                                            </div>
-                                        ))}
-
-                                        {viewMode === 'product' && (
-                                            <>
-                                                <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Producto</div>
-                                                <div className="flex items-center gap-2 hover:bg-muted/50 p-1 rounded transition-colors">
-                                                    <Checkbox 
-                                                        id="col-ticketPromedio" 
-                                                        checked={!hiddenColumns.includes('ticketPromedio')} 
-                                                        onCheckedChange={() => toggleColumnVisibility('ticketPromedio')}
-                                                    />
-                                                    <Label htmlFor="col-ticketPromedio" className="text-xs cursor-pointer flex-1">Ticket Promedio</Label>
-                                                </div>
-                                            </>
-                                        )}
-                                    </div>
-                                    <Button 
-                                        variant="ghost" 
-                                        size="sm" 
-                                        className="w-full text-[10px] h-7 text-primary hover:text-primary hover:bg-primary/5"
-                                        onClick={() => setHiddenColumns([])}
-                                    >
-                                        Restablecer todas
-                                    </Button>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
+                    <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs shrink-0 shadow-xs">
+                        <Download className="h-3.5 w-3.5 mr-1.5" />
+                        Exportar Excel
+                    </Button>
                 </div>
             </div>
 
-            <Card className="flex-1 min-h-0 border-none shadow-md bg-card/50 backdrop-blur-sm overflow-hidden flex flex-col">
-                <CardHeader className="py-2 px-4 shrink-0">
-                    <CardTitle className="text-sm font-semibold">Tabla de Proyecciones</CardTitle>
+            {/* 2. Nivel Secundario: Barra de Filtros + Leyenda de Probabilidades */}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 p-2 px-3 rounded-xl border border-border/70 bg-card/60 backdrop-blur-xs shadow-xs shrink-0">
+                {/* Filtros de Datos */}
+                <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 text-muted-foreground mr-1">
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        <span className="text-[11px] font-bold uppercase tracking-wider">Filtros:</span>
+                    </div>
+
+                    {/* Selector de Año */}
+                    <Select value={selectedYear} onValueChange={setSelectedYear}>
+                        <SelectTrigger className="w-[100px] h-8 text-xs bg-background/80 border-border/80 shadow-xs">
+                            <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
+                            <SelectValue placeholder="Año" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {availableYears.map(y => (
+                                <SelectItem key={y} value={y} className="text-xs">{y}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    {/* Filtro de Probabilidad */}
+                    <Select value={selectedColorFilter} onValueChange={setSelectedColorFilter}>
+                        <SelectTrigger className="w-[145px] md:w-[155px] h-8 text-xs bg-background/80 border-border/80 shadow-xs">
+                            <SelectValue placeholder="Probabilidad" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all" className="text-xs font-medium">Todas las prob.</SelectItem>
+                            {PROBABILITIES.map(p => (
+                                <SelectItem key={p.value} value={p.value.toString()} className="text-xs">
+                                    <div className="flex items-center gap-2">
+                                        <div className={cn("w-2 h-2 rounded-full shrink-0 shadow-xs", p.color)} />
+                                        <span>{p.label}</span>
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    {/* Personalización de Columnas Visibles */}
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" size="sm" className="h-8 text-xs bg-background/80 border-border/80 shadow-xs">
+                                <LayoutGrid className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                                Columnas
+                                {hiddenColumns.length > 0 && (
+                                    <span className="ml-1.5 px-1.5 py-0.2 text-[9px] font-bold bg-primary/15 text-primary rounded-full">
+                                        -{hiddenColumns.length}
+                                    </span>
+                                )}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-60 p-4 shadow-xl border-border" align="start">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between border-b pb-2">
+                                    <h4 className="font-bold text-xs text-foreground">Gestionar Columnas</h4>
+                                    <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                </div>
+                                <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1.5 custom-scrollbar">
+                                    <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Generales</div>
+                                    {[
+                                        { key: 'empresa', label: 'Empresa' },
+                                        { key: 'proyecto', label: 'Proyecto' },
+                                        { key: 'total', label: 'Total General' }
+                                    ].map(col => (
+                                        <div key={col.key} className="flex items-center gap-2 hover:bg-muted/50 p-1.5 rounded-md transition-colors">
+                                            <Checkbox
+                                                id={`col-${col.key}`}
+                                                checked={!hiddenColumns.includes(col.key)}
+                                                onCheckedChange={() => toggleColumnVisibility(col.key)}
+                                            />
+                                            <Label htmlFor={`col-${col.key}`} className="text-xs cursor-pointer flex-1 font-normal">{col.label}</Label>
+                                        </div>
+                                    ))}
+
+                                    <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Meses</div>
+                                    {meses.map(mes => (
+                                        <div key={mes} className="flex items-center gap-2 hover:bg-muted/50 p-1.5 rounded-md transition-colors">
+                                            <Checkbox
+                                                id={`col-${mes}`}
+                                                checked={!hiddenColumns.includes(mes)}
+                                                onCheckedChange={() => toggleColumnVisibility(mes)}
+                                            />
+                                            <Label htmlFor={`col-${mes}`} className="text-xs cursor-pointer flex-1 font-normal">{mes}</Label>
+                                        </div>
+                                    ))}
+
+                                    {viewMode === 'product' && (
+                                        <>
+                                            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Producto</div>
+                                            <div className="flex items-center gap-2 hover:bg-muted/50 p-1.5 rounded-md transition-colors">
+                                                <Checkbox
+                                                    id="col-ticketPromedio"
+                                                    checked={!hiddenColumns.includes('ticketPromedio')}
+                                                    onCheckedChange={() => toggleColumnVisibility('ticketPromedio')}
+                                                />
+                                                <Label htmlFor="col-ticketPromedio" className="text-xs cursor-pointer flex-1 font-normal">Ticket Promedio</Label>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="w-full text-xs h-7.5 text-primary hover:text-primary hover:bg-primary/10 font-medium"
+                                    onClick={() => setHiddenColumns([])}
+                                >
+                                    <RotateCcw className="h-3 w-3 mr-1.5" />
+                                    Restablecer columnas
+                                </Button>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
+                </div>
+
+                {/* Leyenda de Probabilidades */}
+                <div className="pt-2 lg:pt-0 border-t lg:border-t-0 border-border/40 shrink-0">
+                    <ProbabilityLegend />
+                </div>
+            </div>
+
+            {/* 3. Contenedor de la Tabla Principal */}
+            <Card className="flex-1 min-h-0 border border-border/70 shadow-sm bg-card overflow-hidden flex flex-col rounded-xl">
+                <CardHeader className="py-2.5 px-4 shrink-0 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">
+                    <CardTitle className="text-xs md:text-sm font-semibold flex items-center gap-2">
+                        <span>{viewMode === 'project' ? 'Matriz de Proyecciones por Proyecto' : 'Matriz de Proyecciones por Producto'}</span>
+                        <span className="text-muted-foreground font-normal text-xs">
+                            ({activeItemCount} {activeItemCount === 1 ? 'registro' : 'registros'})
+                        </span>
+                    </CardTitle>
+                    <span className="text-[11px] text-muted-foreground hidden sm:inline-flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-primary/70" />
+                        Haz clic en celdas numéricas para editar valor o probabilidad
+                    </span>
                 </CardHeader>
                 <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
                     <ExcelTable<any>
@@ -469,28 +541,30 @@ export default function ProyeccionPage() {
                 </CardContent>
             </Card>
 
+            {/* 4. Modal para Crear Nuevo Producto */}
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent>
+                <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
                         <DialogTitle>Crear Nuevo Producto</DialogTitle>
                         <DialogDescription>
-                            Ingrese los detalles del nuevo producto para la proyección.
+                            Ingrese los detalles del nuevo producto para la matriz de proyección.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="name" className="text-right">
+                    <div className="grid gap-4 py-3">
+                        <div className="grid grid-cols-4 items-center gap-3">
+                            <Label htmlFor="name" className="text-right text-xs font-medium">
                                 Nombre
                             </Label>
                             <Input
                                 id="name"
                                 value={newProduct.nombre}
                                 onChange={(e) => setNewProduct({ ...newProduct, nombre: e.target.value })}
-                                className="col-span-3"
+                                className="col-span-3 h-8 text-xs"
+                                placeholder="Ej. Licencias Cloud"
                             />
                         </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="ticket" className="text-right">
+                        <div className="grid grid-cols-4 items-center gap-3">
+                            <Label htmlFor="ticket" className="text-right text-xs font-medium">
                                 Ticket Promedio
                             </Label>
                             <Input
@@ -498,12 +572,18 @@ export default function ProyeccionPage() {
                                 type="number"
                                 value={newProduct.ticketPromedio}
                                 onChange={(e) => setNewProduct({ ...newProduct, ticketPromedio: Number(e.target.value) })}
-                                className="col-span-3"
+                                className="col-span-3 h-8 text-xs"
+                                placeholder="0"
                             />
                         </div>
                     </div>
-                    <DialogFooter>
-                        <Button type="submit" onClick={handleSaveProduct}>Guardar</Button>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" size="sm" onClick={() => setIsCreateOpen(false)} className="h-8 text-xs">
+                            Cancelar
+                        </Button>
+                        <Button type="submit" size="sm" onClick={handleSaveProduct} className="h-8 text-xs">
+                            Guardar Producto
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

@@ -17,7 +17,6 @@ export interface Empresa {
   // el nombre para no perder los valores ya guardados.
   porcentajeTecnologia?: number;
   cantidadEmpleados?: number;
-  requerimientoArchivo?: string;
   /** Código ISO 3166-1 alpha-2 (ej. 'CO', 'US'). Vacío se trata como Colombia por compatibilidad con registros existentes. */
   pais?: string;
 
