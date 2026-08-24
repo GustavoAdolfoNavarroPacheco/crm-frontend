@@ -246,6 +246,13 @@ export default function ProyeccionPage() {
                         width: '100px',
                         editable: true,
                         type: 'number' as const,
+                        editExtra: (row: ProductoRow) => (
+                            <ProbabilityEditPicker
+                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
+                                isFacturado={false}
+                                onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
+                            />
+                        ),
                         render: (val: any, row: ProductoRow) => {
                             const isOverride = row[`${mes}_is_override`];
                             return (
