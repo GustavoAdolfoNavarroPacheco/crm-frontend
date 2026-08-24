@@ -354,16 +354,23 @@ export default function ProyeccionPage() {
 
                 {/* Controles Principales de Vista y Acción */}
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {viewMode === 'product' && (
+                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8 text-xs shrink-0 shadow-xs">
+                            <Plus className="h-3.5 w-3.5 mr-1.5" />
+                            Agregar Producto
+                        </Button>
+                    )}
+
                     <ToggleGroup
                         type="single"
                         value={viewMode}
                         onValueChange={(v) => v && setViewMode(v as any)}
-                        className="bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
+                        className="h-8 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
                     >
                         <ToggleGroupItem
                             value="project"
                             aria-label="Por Proyecto"
-                            className="text-xs h-8 px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            className="text-xs h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
                         >
                             <Layers className="h-3.5 w-3.5 mr-1.5" />
                             Proyectos
@@ -371,19 +378,12 @@ export default function ProyeccionPage() {
                         <ToggleGroupItem
                             value="product"
                             aria-label="Por Producto"
-                            className="text-xs h-8 px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            className="text-xs h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
                         >
                             <Package className="h-3.5 w-3.5 mr-1.5" />
                             Productos
                         </ToggleGroupItem>
                     </ToggleGroup>
-
-                    {viewMode === 'product' && (
-                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8 text-xs shrink-0 shadow-xs">
-                            <Plus className="h-3.5 w-3.5 mr-1.5" />
-                            Agregar Producto
-                        </Button>
-                    )}
 
                     <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs shrink-0 shadow-xs">
                         <Download className="h-3.5 w-3.5 mr-1.5" />

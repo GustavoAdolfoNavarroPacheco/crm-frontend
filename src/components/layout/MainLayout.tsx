@@ -37,7 +37,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         <div className="flex-1 flex overflow-hidden min-h-0">
           <AppSidebar />
           <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
               <div className={cn('w-full p-2 md:p-4 min-h-full', isMetricas && 'lg:h-full lg:flex lg:flex-col')}>
                 {children}
               </div>
