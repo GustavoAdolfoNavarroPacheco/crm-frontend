@@ -327,6 +327,9 @@ export interface ColumnConfig<T> {
   render?: (value: any, row: T) => React.ReactNode;
   format?: (value: any) => string;
   className?: string;
+  /** Contenido adicional mostrado dentro del popover de edición de la celda (p. ej. un
+   *  selector de probabilidad), debajo del campo de valor. */
+  editExtra?: (row: T) => React.ReactNode;
 }
 
 // Proyección de Productos

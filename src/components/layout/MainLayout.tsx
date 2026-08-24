@@ -13,6 +13,10 @@ export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
   const isMetricas = pathname.startsWith('/metricas');
+  // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
+  // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
+  // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
+  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';
@@ -38,7 +42,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           <AppSidebar />
           <main className="flex-1 flex flex-col overflow-hidden min-w-0">
             <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-              <div className={cn('w-full p-2 md:p-4 min-h-full', isMetricas && 'lg:h-full lg:flex lg:flex-col')}>
+              <div className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:h-full lg:flex lg:flex-col')}>
                 {children}
               </div>
             </div>

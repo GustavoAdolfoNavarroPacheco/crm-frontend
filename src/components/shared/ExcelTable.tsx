@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useLayoutEffect, type CSSProperties } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,6 +48,9 @@ interface ExcelTableProps<T extends { id: string }> {
   headerClassName?: string;
   stickyColumnCount?: number;
   compact?: boolean;
+  /** Filas que representan un resumen (p. ej. "TOTAL GENERAL"): se excluyen del conteo/paginación
+   *  y se renderizan siempre visibles, fijas al fondo del área de scroll de la tabla. */
+  isSummaryRow?: (row: T) => boolean;
 }
 
 type SortDirection = 'asc' | 'desc' | null;
@@ -74,9 +77,20 @@ export function ExcelTable<T extends { id: string }>({
   headerClassName,
   stickyColumnCount = 1,
   compact = false,
+  isSummaryRow,
 }: ExcelTableProps<T>) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: null });
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
+
+  // Las filas de resumen (p. ej. "TOTAL GENERAL") no participan del filtrado/orden/paginación
+  // de la tabla: siempre se muestran, fijas al final del área visible.
+  const { bodyData, summaryData } = useMemo(() => {
+    if (!isSummaryRow) return { bodyData: data, summaryData: [] as T[] };
+    const body: T[] = [];
+    const summary: T[] = [];
+    data.forEach(row => (isSummaryRow(row) ? summary : body).push(row));
+    return { bodyData: body, summaryData: summary };
+  }, [data, isSummaryRow]);
 
   const getPixelWidth = (width: string | number | undefined) => {
     if (!width) return 0;
@@ -85,7 +99,8 @@ export function ExcelTable<T extends { id: string }>({
     return 0;
   };
 
-  const stickyOffsets = useMemo(() => {
+  // Offsets declarados (usados como valor inicial, antes de poder medir el DOM real).
+  const fallbackStickyOffsets = useMemo(() => {
     let currentOffset = 0;
     return columns.map(col => {
       const offset = currentOffset;
@@ -95,6 +110,40 @@ export function ExcelTable<T extends { id: string }>({
       return offset;
     });
   }, [columns]);
+
+  // Offsets reales de las columnas fijas (sticky), medidos en el DOM: el ancho declarado
+  // (column.width) es solo una sugerencia para <table> (table-layout: auto), así que si el
+  // contenido de una columna es más ancho que su valor declarado, el offset de la siguiente
+  // columna fija queda desalineado y su contenido se solapa durante el scroll horizontal.
+  const headerCellRefs = useRef<Array<HTMLTableCellElement | null>>([]);
+  const [measuredStickyOffsets, setMeasuredStickyOffsets] = useState<number[] | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      let currentOffset = 0;
+      const next = columns.map((col, index) => {
+        const offset = currentOffset;
+        if (index < stickyColumnCount) {
+          const el = headerCellRefs.current[index];
+          currentOffset += el ? el.getBoundingClientRect().width : getPixelWidth(col.width);
+        }
+        return offset;
+      });
+      // Evita renders redundantes cuando los props padre cambian de referencia (p. ej. un
+      // callback de edición no memoizado) pero los anchos reales no cambiaron.
+      setMeasuredStickyOffsets(prev =>
+        prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [columns, stickyColumnCount, bodyData, summaryData]);
+
+  const stickyOffsets = measuredStickyOffsets && measuredStickyOffsets.length === columns.length
+    ? measuredStickyOffsets
+    : fallbackStickyOffsets;
+
   const [filters, setFilters] = useState<FilterConfig>({});
   const [editingCell, setEditingCell] = useState<{ rowId: string; key: string } | null>(null);
   const [editValue, setEditValue] = useState<string>('');
@@ -164,7 +213,7 @@ export function ExcelTable<T extends { id: string }>({
     columns.forEach(col => {
       const colKey = String(col.key);
       values[colKey] = new Set();
-      data.forEach(row => {
+      bodyData.forEach(row => {
         const displayVal = getDisplayValue(row, col);
         if (displayVal !== '') {
           values[colKey].add(displayVal);
@@ -172,7 +221,7 @@ export function ExcelTable<T extends { id: string }>({
       });
     });
     return values;
-  }, [data, columns]);
+  }, [bodyData, columns]);
 
   const toggleFilter = (key: string, value: string) => {
     setFilters(prev => {
@@ -209,7 +258,7 @@ export function ExcelTable<T extends { id: string }>({
   }
 
   const filteredAndSortedData = useMemo(() => {
-    let result = [...data];
+    let result = [...bodyData];
 
     Object.entries(filters).forEach(([key, selectedValues]) => {
       if (selectedValues && selectedValues.length > 0) {
@@ -244,7 +293,7 @@ export function ExcelTable<T extends { id: string }>({
     }
 
     return result;
-  }, [data, filters, sortConfig, columns]);
+  }, [bodyData, filters, sortConfig, columns]);
 
   const [page, setPage] = useState(1);
 
@@ -305,10 +354,196 @@ export function ExcelTable<T extends { id: string }>({
       : <ArrowDown className="h-4 w-4" />;
   };
 
+  const renderDataRow = (row: T, isSummary: boolean) => (
+    <TableRow
+      key={row.id}
+      className={cn(
+        "hover:bg-module/5 transition-colors border-b border-border/50 group relative",
+        onRowClick && !isSummary && "cursor-pointer",
+        isSummary && "hover:bg-transparent"
+      )}
+      onClick={() => !isSummary && onRowClick?.(row)}
+    >
+      {columns.map((column, colIndex) => {
+        const cellValue = getCellValue(row, String(column.key));
+        const isEditing = editingCell?.rowId === row.id && editingCell?.key === column.key;
+
+        const isSticky = colIndex < stickyColumnCount;
+        const zIndex = isSummary ? (isSticky ? 6 : 4) : (isSticky ? 1 : undefined);
+        const stickyStyle: CSSProperties = {
+          ...(isSticky ? { left: `${stickyOffsets[colIndex]}px` } : {}),
+          ...(zIndex !== undefined ? { zIndex } : {}),
+        };
+
+        const cellShadow = isSummary && isSticky
+          ? "shadow-[2px_-2px_5px_-2px_rgba(0,0,0,0.15)]"
+          : isSummary
+          ? "shadow-[0_-2px_5px_-2px_rgba(0,0,0,0.15)]"
+          : isSticky
+          ? "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]"
+          : undefined;
+
+        return (
+          <TableCell
+            key={`${row.id}-${String(column.key)}`}
+            style={stickyStyle}
+            className={cn(
+              "border-r border-border last:border-r-0",
+              colIndex === 0 && getRowIndicatorColor && "pl-4 relative",
+              (isSticky || isSummary) && "sticky bg-card",
+              isSummary && "bottom-0",
+              cellShadow,
+              column.className,
+              compact ? "py-1 px-1" : "p-4",
+              isEditing && !isSticky && "relative"
+            )}
+            onClick={(e) => {
+              if (column.editable && onCellEdit) {
+                e.stopPropagation();
+                startEditing(row.id, String(column.key), cellValue);
+              }
+            }}
+          >
+            {colIndex === 0 && getRowIndicatorColor && (
+              <div
+                className={cn(
+                  "absolute left-0 top-0 bottom-0 w-1 transition-all group-hover:w-1.5",
+                  getRowIndicatorColor(row) || "bg-transparent"
+                )}
+              />
+            )}
+            {isEditing ? (
+              <div
+                className="absolute z-30 top-1/2 left-0 -translate-y-1/2 flex flex-col gap-1.5 min-w-[210px] bg-card border border-border rounded-md shadow-lg p-1.5"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-1">
+                  {column.type === 'number' ? (
+                    <CurrencyInput
+                      value={parseFloat(editValue) || 0}
+                      onChange={(val) => setEditValue(String(val))}
+                      className="h-7 text-sm"
+                      autoFocus
+                    />
+                  ) : column.type === 'percentage' ? (
+                    <Input
+                      type="number"
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveEdit();
+                        if (e.key === 'Escape') cancelEdit();
+                      }}
+                      className="h-7 text-sm"
+                      autoFocus
+                      min={0}
+                      max={100}
+                      placeholder="%"
+                    />
+                  ) : (
+                    <Input
+                      type={column.type === 'date' ? 'date' : 'text'}
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveEdit();
+                        if (e.key === 'Escape') cancelEdit();
+                      }}
+                      className="h-7 text-sm"
+                      autoFocus
+                    />
+                  )}
+                  <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={saveEdit} title="Guardar" aria-label="Guardar">
+                    ✓
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={cancelEdit} title="Cancelar" aria-label="Cancelar">
+                    ✕
+                  </Button>
+                </div>
+                {column.editExtra && (
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-border/60">
+                    {column.editExtra(row)}
+                  </div>
+                )}
+              </div>
+            ) : column.render ? (
+              column.render(cellValue, row)
+            ) : (
+              <span
+                className={cn(
+                  "block truncate max-w-[320px]",
+                  column.editable && "cursor-text hover:bg-muted/50 px-1 -mx-1 rounded"
+                )}
+                title={formatCellValue(cellValue, column)}
+              >
+                {formatCellValue(cellValue, column)}
+              </span>
+            )}
+          </TableCell>
+        );
+      })}
+      {(onEdit || onDelete) && (
+        <TableCell
+          className={cn(
+            "text-center w-12",
+            compact ? "py-1 px-1" : "p-2",
+            isSummary && "sticky bottom-0 bg-card shadow-[0_-2px_5px_-2px_rgba(0,0,0,0.15)]"
+          )}
+          onClick={e => e.stopPropagation()}
+        >
+          {!isSummary && (
+            <div className="flex items-center justify-center">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
+                    title="Acciones"
+                    aria-label="Acciones"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  {onEdit && (
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEdit(row);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4 text-primary" />
+                      <span>Editar</span>
+                    </DropdownMenuItem>
+                  )}
+                  {onDelete && (
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTarget(row);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Eliminar</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
+        </TableCell>
+      )}
+    </TableRow>
+  );
+
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm relative">
     <div className="flex-1 overflow-auto min-h-0">
-      <table className={cn("w-full caption-bottom", compact ? "text-[11px]" : "text-sm")}>
+      <table className={cn("w-full caption-bottom", compact ? "text-xs" : "text-sm")}>
         <TableHeader className={cn(headerClassName || "bg-popover", "sticky top-0 z-[5]")}>
           <TableRow className={cn("border-b-0", !headerClassName && "hover:bg-popover/90")}>
             {columns.map((column, index) => {
@@ -321,6 +556,7 @@ export function ExcelTable<T extends { id: string }>({
               return (
                 <TableHead
                   key={colKey}
+                  ref={(el) => { headerCellRefs.current[index] = el; }}
                   style={{
                     width: column.width,
                     ...stickyStyle
@@ -390,160 +626,9 @@ export function ExcelTable<T extends { id: string }>({
               </TableCell>
             </TableRow>
           ) : (
-            paginatedData.map(row => (
-              <TableRow
-                key={row.id}
-                className={cn(
-                  "hover:bg-module/5 transition-colors border-b border-border/50 group relative",
-                  onRowClick && "cursor-pointer"
-                )}
-                onClick={() => onRowClick?.(row)}
-              >
-                {columns.map((column, colIndex) => {
-                  const cellValue = getCellValue(row, String(column.key));
-                  const isEditing = editingCell?.rowId === row.id && editingCell?.key === column.key;
-
-                  const isSticky = colIndex < stickyColumnCount;
-                  const stickyStyle = isSticky ? { left: `${stickyOffsets[colIndex]}px`, zIndex: 1 } : {};
-
-                  return (
-                    <TableCell
-                      key={`${row.id}-${String(column.key)}`}
-                      style={stickyStyle}
-                      className={cn(
-                        "border-r border-border last:border-r-0",
-                        colIndex === 0 && getRowIndicatorColor && "pl-4 relative",
-                        isSticky && "sticky bg-card shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]",
-                        column.className,
-                        compact ? "py-1 px-1" : "p-4"
-                      )}
-                      onClick={(e) => {
-                        if (column.editable && onCellEdit) {
-                          e.stopPropagation();
-                          startEditing(row.id, String(column.key), cellValue);
-                        }
-                      }}
-                    >
-                      {colIndex === 0 && getRowIndicatorColor && (
-                        <div
-                          className={cn(
-                            "absolute left-0 top-0 bottom-0 w-1 transition-all group-hover:w-1.5",
-                            getRowIndicatorColor(row) || "bg-transparent"
-                          )}
-                        />
-                      )}
-                      {isEditing ? (
-                        <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                          {column.type === 'number' ? (
-                            <CurrencyInput
-                              value={parseFloat(editValue) || 0}
-                              onChange={(val) => setEditValue(String(val))}
-                              className="h-7 text-sm"
-                              autoFocus
-                            />
-                          ) : column.type === 'percentage' ? (
-                            <Input
-                              type="number"
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') saveEdit();
-                                if (e.key === 'Escape') cancelEdit();
-                              }}
-                              className="h-7 text-sm"
-                              autoFocus
-                              min={0}
-                              max={100}
-                              placeholder="%"
-                            />
-                          ) : (
-                            <Input
-                              type={column.type === 'date' ? 'date' : 'text'}
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') saveEdit();
-                                if (e.key === 'Escape') cancelEdit();
-                              }}
-                              className="h-7 text-sm"
-                              autoFocus
-                            />
-                          )}
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={saveEdit} title="Guardar" aria-label="Guardar">
-                            ✓
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit} title="Cancelar" aria-label="Cancelar">
-                            ✕
-                          </Button>
-                        </div>
-                      ) : column.render ? (
-                        column.render(cellValue, row)
-                      ) : (
-                        <span
-                          className={cn(
-                            "block truncate max-w-[320px]",
-                            column.editable && "cursor-text hover:bg-muted/50 px-1 -mx-1 rounded"
-                          )}
-                          title={formatCellValue(cellValue, column)}
-                        >
-                          {formatCellValue(cellValue, column)}
-                        </span>
-                      )}
-                    </TableCell>
-                  );
-                })}
-                {(onEdit || onDelete) && (
-                  <TableCell
-                    className={cn("text-center w-12", compact ? "py-1 px-1" : "p-2")}
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <div className="flex items-center justify-center">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
-                            title="Acciones"
-                            aria-label="Acciones"
-                            onClick={e => e.stopPropagation()}
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-36">
-                          {onEdit && (
-                            <DropdownMenuItem
-                              className="cursor-pointer gap-2"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onEdit(row);
-                              }}
-                            >
-                              <Pencil className="h-4 w-4 text-primary" />
-                              <span>Editar</span>
-                            </DropdownMenuItem>
-                          )}
-                          {onDelete && (
-                            <DropdownMenuItem
-                              className="cursor-pointer gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteTarget(row);
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              <span>Eliminar</span>
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </TableCell>
-                )}
-              </TableRow>
-            ))
+            paginatedData.map(row => renderDataRow(row, false))
           )}
+          {summaryData.map(row => renderDataRow(row, true))}
         </TableBody>
       </table>
     </div>

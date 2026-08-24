@@ -28,6 +28,7 @@ export default {
         dark_surf_2: "#18181b",
         dark_surf_3: "#202024",
         black: {
+          DEFAULT: '#000000',
           50: '#e6e6e6',
           100: '#b0b0b0',
           200: '#8a8a8a',

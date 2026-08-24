@@ -45,6 +45,42 @@ const meses = [
 
 const availableYears = ['2025', '2026', '2027', '2028', '2029', '2030'];
 
+// Selector de probabilidad, visible dentro del popover de edición de celda (no solo al hacer
+// hover), con los mismos 5 colores que la leyenda para que sea reconocible de inmediato.
+function ProbabilityEditPicker({
+    probabilidad,
+    isFacturado,
+    onChange,
+}: {
+    probabilidad: number | undefined;
+    isFacturado: boolean;
+    onChange: (value: number) => void;
+}) {
+    if (isFacturado) {
+        return <span className="text-[10px] text-primary font-semibold">Facturado (100% automático)</span>;
+    }
+    return (
+        <div className="flex items-center gap-1.5">
+            <span className="text-[10px] text-muted-foreground font-medium shrink-0">Probabilidad:</span>
+            <div className="flex items-center gap-1">
+                {PROBABILITIES.map(p => (
+                    <button
+                        key={p.value}
+                        type="button"
+                        title={p.label}
+                        onClick={() => onChange(p.value)}
+                        className={cn(
+                            "w-4 h-4 rounded-full shrink-0 transition-transform hover:scale-110",
+                            p.color,
+                            probabilidad === p.value && "ring-2 ring-offset-1 ring-foreground"
+                        )}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export default function ProyeccionPage() {
     const {
         selectedYear, setSelectedYear,
@@ -93,6 +129,13 @@ export default function ProyeccionPage() {
                 width: '100px',
                 editable: true,
                 type: 'number' as const,
+                editExtra: (row: ProyeccionRow) => (
+                    <ProbabilityEditPicker
+                        probabilidad={row[mes + '_probabilidad'] as number | undefined}
+                        isFacturado={(row[mes + '_facturado'] as number) > 0}
+                        onChange={(val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
+                    />
+                ),
                 render: (value: any, row: ProyeccionRow) => {
                     const facturado = row[mes + '_facturado'] as number;
                     const isMatch = facturado > 0;
@@ -263,6 +306,13 @@ export default function ProyeccionPage() {
                         width: '110px',
                         editable: true,
                         type: 'number' as const,
+                        editExtra: (row: ProductoRow) => (
+                            <ProbabilityEditPicker
+                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
+                                isFacturado={false}
+                                onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
+                            />
+                        ),
                         render: (val: any, row: ProductoRow) => {
                             const isOverride = row[`${mes}_is_override`];
                             const probabilidad = row[`${mes}_probabilidad`] as number | undefined;
@@ -414,24 +464,6 @@ export default function ProyeccionPage() {
                         </SelectContent>
                     </Select>
 
-                    {/* Filtro de Probabilidad */}
-                    <Select value={selectedColorFilter} onValueChange={setSelectedColorFilter}>
-                        <SelectTrigger className="w-[145px] md:w-[155px] h-8 text-xs bg-background/80 border-border/80 shadow-xs">
-                            <SelectValue placeholder="Probabilidad" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all" className="text-xs font-medium">Todas las prob.</SelectItem>
-                            {PROBABILITIES.map(p => (
-                                <SelectItem key={p.value} value={p.value.toString()} className="text-xs">
-                                    <div className="flex items-center gap-2">
-                                        <div className={cn("w-2 h-2 rounded-full shrink-0 shadow-xs", p.color)} />
-                                        <span>{p.label}</span>
-                                    </div>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-
                     {/* Personalización de Columnas Visibles */}
                     <Popover>
                         <PopoverTrigger asChild>
@@ -456,7 +488,6 @@ export default function ProyeccionPage() {
                                     {[
                                         { key: 'empresa', label: 'Empresa' },
                                         { key: 'proyecto', label: 'Proyecto' },
-                                        { key: 'total', label: 'Total General' }
                                     ].map(col => (
                                         <div key={col.key} className="flex items-center gap-2 hover:bg-muted/50 p-1.5 rounded-md transition-colors">
                                             <Checkbox
@@ -467,6 +498,16 @@ export default function ProyeccionPage() {
                                             <Label htmlFor={`col-${col.key}`} className="text-xs cursor-pointer flex-1 font-normal">{col.label}</Label>
                                         </div>
                                     ))}
+
+                                    <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Filas de resumen</div>
+                                    <div className="flex items-center gap-2 hover:bg-muted/50 p-1.5 rounded-md transition-colors">
+                                        <Checkbox
+                                            id="col-total"
+                                            checked={!hiddenColumns.includes('total')}
+                                            onCheckedChange={() => toggleColumnVisibility('total')}
+                                        />
+                                        <Label htmlFor="col-total" className="text-xs cursor-pointer flex-1 font-normal">Fila "Total General"</Label>
+                                    </div>
 
                                     <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mt-3 mb-1">Meses</div>
                                     {meses.map(mes => (
@@ -508,9 +549,9 @@ export default function ProyeccionPage() {
                     </Popover>
                 </div>
 
-                {/* Leyenda de Probabilidades */}
+                {/* Leyenda de Probabilidades (funciona también como filtro) */}
                 <div className="pt-2 lg:pt-0 border-t lg:border-t-0 border-border/40 shrink-0">
-                    <ProbabilityLegend />
+                    <ProbabilityLegend selectedValue={selectedColorFilter} onSelect={setSelectedColorFilter} />
                 </div>
             </div>
 
@@ -537,6 +578,7 @@ export default function ProyeccionPage() {
                         headerClassName={viewMode === 'product' ? "bg-popover text-popover-foreground hover:bg-popover/90" : undefined}
                         stickyColumnCount={2}
                         compact={true}
+                        isSummaryRow={(row) => !!row.isTotal}
                     />
                 </CardContent>
             </Card>
