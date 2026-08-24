@@ -397,9 +397,9 @@ export default function ProyeccionPage() {
                         <div className="p-1.5 rounded-lg bg-primary/10 text-primary border border-primary/20 shadow-xs">
                             <TrendingUp className="h-5 w-5" />
                         </div>
-                        <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
                             Proyección Anual
-                        </h2>
+                        </h1>
                         <Badge variant="outline" className="text-[11px] font-medium bg-muted/50 border-border/80 px-2.5 py-0.5">
                             {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
                         </Badge>
@@ -412,8 +412,8 @@ export default function ProyeccionPage() {
                 {/* Controles Principales de Vista y Acción */}
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
                     {viewMode === 'product' && (
-                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8 text-xs shrink-0 shadow-xs">
-                            <Plus className="h-3.5 w-3.5 mr-1.5" />
+                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
+                            <Plus className="h-4 w-4 mr-2" />
                             Agregar Producto
                         </Button>
                     )}
@@ -422,28 +422,28 @@ export default function ProyeccionPage() {
                         type="single"
                         value={viewMode}
                         onValueChange={(v) => v && setViewMode(v as any)}
-                        className="h-8 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
+                        className="h-9 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
                     >
                         <ToggleGroupItem
                             value="project"
                             aria-label="Por Proyecto"
-                            className="text-xs h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
                         >
-                            <Layers className="h-3.5 w-3.5 mr-1.5" />
+                            <Layers className="h-4 w-4 mr-2" />
                             Proyectos
                         </ToggleGroupItem>
                         <ToggleGroupItem
                             value="product"
                             aria-label="Por Producto"
-                            className="text-xs h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
                         >
-                            <Package className="h-3.5 w-3.5 mr-1.5" />
+                            <Package className="h-4 w-4 mr-2" />
                             Productos
                         </ToggleGroupItem>
                     </ToggleGroup>
 
-                    <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs shrink-0 shadow-xs">
-                        <Download className="h-3.5 w-3.5 mr-1.5" />
+                    <Button variant="outline" size="sm" onClick={handleExportExcel} className="shrink-0 shadow-xs">
+                        <Download className="h-4 w-4 mr-2" />
                         Exportar Excel
                     </Button>
                 </div>
@@ -474,8 +474,8 @@ export default function ProyeccionPage() {
                     {/* Personalización de Columnas Visibles */}
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" size="sm" className="h-8 text-xs bg-background/80 border-border/80 shadow-xs">
-                                <LayoutGrid className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                            <Button variant="outline" size="sm" className="bg-background/80 border-border/80 shadow-xs">
+                                <LayoutGrid className="h-4 w-4 mr-2 text-muted-foreground" />
                                 Columnas
                                 {hiddenColumns.length > 0 && (
                                     <span className="ml-1.5 px-1.5 py-0.2 text-[9px] font-bold bg-primary/15 text-primary rounded-full">

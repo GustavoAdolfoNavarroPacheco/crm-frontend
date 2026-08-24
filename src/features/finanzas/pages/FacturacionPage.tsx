@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
@@ -194,25 +195,39 @@ export default function FacturacionPage() {
     <div className="flex flex-col h-full gap-3 md:gap-4 overflow-hidden">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 shrink-0">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-foreground">Facturación</h2>
+          <h1 className="text-xl md:text-2xl font-bold text-foreground">Facturación</h1>
           <p className="text-xs md:text-sm text-muted-foreground">
             Gestione las facturas generales del sistema
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs">
-            <Download className="h-3.5 w-3.5 mr-1.5" />
+          <Button variant="outline" size="sm" onClick={handleExportExcel}>
+            <Download className="h-4 w-4 mr-2" />
             Exportar
           </Button>
 
           {canModify && (
-            <Button size="sm" onClick={() => setDialogOpen(true)} className="h-8 text-xs">
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
               Nueva Factura
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Total: misma tarjeta que usa Cartera para el mismo tipo de dato (total monetario de página) */}
+      <div className="shrink-0">
+        <Card className="border shadow-sm border-border bg-card w-full sm:w-56">
+          <CardHeader className="p-3 pb-1">
+            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Total Facturado
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-3 pt-0">
+            <p className="text-lg font-black text-primary">{formatCurrency(totalFacturado)}</p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Panel de Filtros */}
@@ -275,11 +290,6 @@ export default function FacturacionPage() {
             Limpiar
           </Button>
         )}
-
-        <div className="ml-auto hidden lg:flex items-center gap-2 bg-module/8 px-3 py-1.5 rounded-md border border-module/15">
-          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Total: </span>
-          <span className="text-sm font-bold text-module">{formatCurrency(totalFacturado)}</span>
-        </div>
       </div>
 
       <div className="flex-1 min-h-0 bg-card rounded-lg border border-border overflow-hidden">
@@ -293,14 +303,8 @@ export default function FacturacionPage() {
         />
       </div>
 
-      <div className="flex flex-col md:flex-row items-center justify-between gap-2 shrink-0 pt-1">
-        <div className="text-[10px] md:text-xs text-muted-foreground order-2 md:order-1">
-          Mostrando <span className="font-medium text-foreground">{filteredFacturas.length}</span> de <span className="font-medium text-foreground">{facturas.length}</span> facturas
-        </div>
-        <div className="lg:hidden bg-module/8 rounded-md px-3 py-1 border border-module/15 order-1 md:order-2 w-full text-center">
-          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Total Facturado: </span>
-          <span className="text-sm font-bold text-module">{formatCurrency(totalFacturado)}</span>
-        </div>
+      <div className="shrink-0 pt-1 text-[10px] md:text-xs text-muted-foreground">
+        Mostrando <span className="font-medium text-foreground">{filteredFacturas.length}</span> de <span className="font-medium text-foreground">{facturas.length}</span> facturas
       </div>
 
       <FacturaDialog

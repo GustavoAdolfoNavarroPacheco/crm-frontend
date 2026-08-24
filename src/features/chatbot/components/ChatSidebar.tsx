@@ -64,11 +64,16 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
     <div className="w-full md:w-[360px] flex flex-col border-r border-border h-full bg-card shrink-0">
       {/* Sidebar Header */}
       <div className="p-4 border-b border-border bg-muted/20 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MessageCircle className="h-5 w-5 text-primary" />
-          <h1 className="text-lg font-bold">ChatBot WhatsApp</h1>
+        <div>
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-primary" />
+            <h1 className="text-2xl font-bold text-foreground">ChatBot WhatsApp</h1>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Gestiona las conversaciones de WhatsApp y decide cuándo responde la IA o un asesor humano.
+          </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <Button 
             variant="ghost" 
             size="icon" 
@@ -109,7 +114,7 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
             </Button>
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Define la URL base donde corre tu bot. Por defecto es <code className="bg-muted px-1 py-0.5 rounded">http://localhost:8000</code>.
+            Define la URL base donde corre tu bot. En desarrollo local, por defecto es <code className="bg-muted px-1 py-0.5 rounded">http://localhost:8000</code>; en producción debe configurarse aquí (o mediante la variable de build <code className="bg-muted px-1 py-0.5 rounded">VITE_CHATBOT_API_URL</code>).
           </p>
         </div>
       )}
@@ -120,7 +125,11 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
           <AlertCircle className="h-4 w-4 shrink-0" />
           <div className="flex-1">
             <strong>Servidor Desconectado</strong>
-            <p className="text-[10px] opacity-90">No se pudo contactar a {apiUrl}. Enciende el backend BotWhatsApp.</p>
+            <p className="text-[10px] opacity-90">
+              {apiUrl
+                ? `No se pudo contactar a ${apiUrl}. Enciende el backend BotWhatsApp.`
+                : 'No hay una URL de backend configurada. Defínela en Configuración para conectar el ChatBot.'}
+            </p>
           </div>
           <Button 
             size="sm" 

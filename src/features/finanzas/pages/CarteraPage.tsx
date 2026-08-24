@@ -105,7 +105,7 @@ export default function CarteraPage() {
     <div className="flex flex-col h-full gap-4 overflow-hidden">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 shrink-0">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-foreground">Cartera</h2>
+          <h1 className="text-xl md:text-2xl font-bold text-foreground">Cartera</h1>
           <p className="text-sm text-muted-foreground">
             Vista por empresa. Haga clic en una fila para ver el detalle de sus facturas.
             {' '}Solo incluye facturas de {new Date().getFullYear()}.

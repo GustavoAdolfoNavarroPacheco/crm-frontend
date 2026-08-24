@@ -18,9 +18,12 @@ export function useChatBot() {
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isTogglingAi, setIsTogglingAi] = useState(false);
   
-  // API Config state
+  // API Config state: localStorage override > env var de build > localhost solo en dev
+  // (en producción sin configurar, queda vacío para no simular una conexión inalcanzable).
   const [apiUrl, setApiUrl] = useState(() => {
-    return localStorage.getItem('chatbot_api_url') || import.meta.env.VITE_CHATBOT_API_URL || 'http://localhost:8000';
+    return localStorage.getItem('chatbot_api_url')
+      || import.meta.env.VITE_CHATBOT_API_URL
+      || (import.meta.env.DEV ? 'http://localhost:8000' : '');
   });
   const [showSettings, setShowSettings] = useState(false);
   const [tempApiUrl, setTempApiUrl] = useState(apiUrl);

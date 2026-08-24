@@ -266,7 +266,7 @@ export default function ClientesGlobalPage() {
                 <div>
                     <div className="flex items-center gap-2">
                         <Users className="h-5 w-5 text-primary" />
-                        <h2 className="text-xl font-bold text-foreground">Todos los Clientes</h2>
+                        <h1 className="text-2xl font-bold text-foreground">Todos los Clientes</h1>
                     </div>
                     <p className="text-xs text-muted-foreground">
                         Listado general de clientes registrados en todas las empresas
@@ -285,17 +285,16 @@ export default function ClientesGlobalPage() {
                         size="sm"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={parsingFile}
-                        className="h-8 text-xs"
                     >
-                        {parsingFile ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Upload className="h-3.5 w-3.5 mr-2" />}
+                        {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
                         {parsingFile ? 'Leyendo...' : 'Importar Excel'}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs">
-                        <Download className="h-3.5 w-3.5 mr-2" />
+                    <Button variant="outline" size="sm" onClick={handleExportExcel}>
+                        <Download className="h-4 w-4 mr-2" />
                         Exportar Excel
                     </Button>
-                    <Button size="sm" onClick={handleAddNew} className="h-8 text-xs">
-                        <Plus className="h-3.5 w-3.5 mr-2" />
+                    <Button size="sm" onClick={handleAddNew}>
+                        <Plus className="h-4 w-4 mr-2" />
                         Nuevo Cliente
                     </Button>
                 </div>

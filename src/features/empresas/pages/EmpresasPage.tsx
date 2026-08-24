@@ -194,7 +194,7 @@ export default function EmpresasPage() {
         const etapa = getEtapaSeguimiento(row);
         const color = ETAPA_COLORS[etapa] || '#94a3b8';
         return (
-          <Badge variant="outline" className="text-[10px] font-bold whitespace-nowrap" style={{ borderColor: color, color }}>
+          <Badge variant="outline" className="text-xs font-bold whitespace-nowrap" style={{ borderColor: color, color }}>
             {etapa}
           </Badge>
         );
@@ -459,7 +459,7 @@ export default function EmpresasPage() {
     <div className="flex flex-col h-full gap-4">
       <div className="flex items-center justify-between shrink-0">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Empresas</h2>
+          <h1 className="text-2xl font-bold text-foreground">Empresas</h1>
           <p className="text-muted-foreground text-sm">
             Gestione las empresas y haga clic en una fila para ver su Info Empresa
           </p>

@@ -1,8 +1,19 @@
 import { Chat, ChatMessage } from '@/types';
 
-// Resolves the API URL dynamically, checking localStorage first, then env, then default
+// Resolves the API URL dynamically: localStorage override, then build-time env var, then (dev only)
+// a localhost default. En producción, si no hay override ni VITE_CHATBOT_API_URL, no se asume
+// localhost:8000 (sería inalcanzable) — queda vacío para que el estado "Servidor Desconectado"
+// sea honesto en vez de simular una conexión a una dirección que nunca podrá responder.
 const getBaseUrl = (): string => {
-  return localStorage.getItem('chatbot_api_url') || import.meta.env.VITE_CHATBOT_API_URL || 'http://localhost:8000';
+  const url = localStorage.getItem('chatbot_api_url')
+    || import.meta.env.VITE_CHATBOT_API_URL
+    || (import.meta.env.DEV ? 'http://localhost:8000' : '');
+  // Sin URL configurada, no se intenta un fetch relativo contra el propio origen del CRM
+  // (produciría un error de red o de parseo JSON confuso) — se falla explícitamente aquí.
+  if (!url) {
+    throw new Error('No hay una URL de backend del ChatBot configurada.');
+  }
+  return url;
 };
 
 export interface ApiResponse<T> {

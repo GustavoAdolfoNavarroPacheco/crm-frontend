@@ -242,7 +242,7 @@ export function AppSidebar() {
                         className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
                         ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
                       >
-                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                        <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                           <item.icon className="h-5 w-5 shrink-0" />
                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                         </NavLink>
