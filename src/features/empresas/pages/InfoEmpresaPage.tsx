@@ -51,7 +51,7 @@ export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
-  const { canModify } = useAuth();
+  const { canModifyEmpresas: canModify } = useAuth();
 
   const empresa = empresas.find(e => e.id === empresaId);
   const currency: 'COP' | 'USD' = 'COP';

@@ -18,8 +18,13 @@ rules_version = '2';
 //        ni 'dev') no puede crear/editar/borrar a ningún usuario que tenga el rol 'ceo'.
 // - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
 //   'teach-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
-//     -> solo lectura de datos de negocio, y pueden leer/listar allowed_users (para ver
-//        la pestaña Usuarios en modo lectura), pero no pueden escribir ninguna de las dos.
+//     -> solo lectura de datos de negocio de acceso total (proyectos, facturas, etc.),
+//        y pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo
+//        lectura), pero no pueden escribir ninguna de las dos.
+// - Empresas y sus catálogos asociados ('empresas', 'clientes', 'sectores', 'ciudades')
+//     -> lectura Y escritura para CUALQUIER usuario con documento en allowed_users
+//        (cualquier rol, incluidos los departamentales de solo-vista arriba), ya que
+//        Empresas es un apartado general, no exclusivo de FullService.
 //
 // NO DESPLEGAR sin antes correr `firebase firestore:rules:get` para comparar contra
 // las reglas que estén activas hoy en el proyecto (podrían no existir aún, o ser
@@ -113,7 +118,8 @@ service cloud.firestore {
     // --- Datos de negocio ---
     // Lectura: cualquier usuario autorizado (cualquier rol), incluidos los de solo-vista
     // (lo necesitan para Empresas y Métricas > Empresas).
-    // Escritura: solo roles de acceso total. 'notificaciones' es la excepción: marcar una
+    // Escritura: depende de la colección — ver isEmpresasWriteCollection() vs.
+    // isFullAccessOnlyCollection() abajo. 'notificaciones' es la excepción: marcar una
     // notificación como leída es una operación de cualquier usuario autenticado, no una
     // edición de negocio (ver frontend/src/services/notificationService.ts).
     // Lista exacta de colecciones que el frontend lee/escribe vía el SDK cliente
@@ -121,12 +127,25 @@ service cloud.firestore {
     // Las colecciones "int_*", "seguimiento_empresas", "bot_*", "chats", etc. las usa
     // únicamente el backend con Firebase Admin SDK, que ignora estas reglas — no
     // necesitan (ni deben) quedar accesibles desde el cliente.
-    function isFullAccessCollection(collection) {
+
+    // Empresas (y sus catálogos: contactos, sectores, ciudades) son editables por
+    // cualquier rol con acceso (ver frontend/src/lib/permissions.ts, canModifyEmpresas()).
+    function isEmpresasWriteCollection(collection) {
+      return collection in ['empresas', 'clientes', 'sectores', 'ciudades'];
+    }
+
+    // El resto de datos de negocio (Proyectos, Facturación, Cartera, Proyección y sus
+    // catálogos exclusivos) sigue exigiendo un rol de acceso total.
+    function isFullAccessOnlyCollection(collection) {
       return collection in [
-        'empresas', 'clientes', 'proyectos', 'facturas', 'recaudos', 'metas',
-        'categorias', 'sectores', 'ciudades', 'estados', 'comerciales', 'lineas',
+        'proyectos', 'facturas', 'recaudos', 'metas',
+        'categorias', 'estados', 'comerciales', 'lineas',
         'proyecciones_productos'
       ];
+    }
+
+    function isFullAccessCollection(collection) {
+      return isEmpresasWriteCollection(collection) || isFullAccessOnlyCollection(collection);
     }
 
     function isBusinessCollection(collection) {
@@ -136,7 +155,8 @@ service cloud.firestore {
     match /{collection}/{docId} {
       allow read: if isBusinessCollection(collection) && isAuthorizedUser();
       allow write: if collection == 'notificaciones' && isAuthorizedUser();
-      allow write: if isFullAccessCollection(collection) && isAuthorizedUser() && hasFullAccess();
+      allow write: if isEmpresasWriteCollection(collection) && isAuthorizedUser();
+      allow write: if isFullAccessOnlyCollection(collection) && isAuthorizedUser() && hasFullAccess();
     }
 
     // Todo lo demás: denegado por defecto.

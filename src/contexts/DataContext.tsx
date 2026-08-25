@@ -115,7 +115,7 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModify: canModifyFromAuth, canManageUsers, hasRestrictedView, roles: currentUserRoles, currentUser } = useAuth();
+  const { isAuthorized, canModify: canModifyFromAuth, canModifyEmpresas: canModifyEmpresasFromAuth, canManageUsers, hasRestrictedView, roles: currentUserRoles, currentUser } = useAuth();
   // La colección allowed_users la puede *listar* quien gestiona usuarios (ver firestore.rules)
   // o un rol de solo-vista (necesita ver la pestaña Usuarios en modo lectura) — los demás roles
   // pueden leer únicamente su propio documento, vía AuthContext.
@@ -138,6 +138,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [allowedUsers, setAllowedUsers] = useState<UserPermission[]>([]);
 
   const canModify = canModifyFromAuth;
+  const canModifyEmpresas = canModifyEmpresasFromAuth;
 
   useEffect(() => {
     if (!isAuthorized) {
@@ -202,7 +203,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // CRUD Operations using service
   const addEmpresa = async (empresa: Omit<Empresa, 'id' | 'createdAt'>) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     const ref = await addItem('empresas', empresa);
     crearNotificacion({
       tipo: 'empresa_registro',
@@ -215,12 +216,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   const updateEmpresa = async (id: string, data: Partial<Empresa>) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     await updateItem('empresas', id, data);
   };
 
   const deleteEmpresa = async (id: string) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     const snap = empresas.find(e => e.id === id);
     await deleteItem('empresas', id);
     if (snap && currentUser?.email) {
@@ -238,7 +239,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   const addCliente = async (cliente: Omit<Cliente, 'id' | 'createdAt'>) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     await addItem('clientes', cliente);
     const empresaNombre = empresas.find(e => e.id === cliente.empresaId)?.nombre || 'la empresa';
     crearNotificacion({
@@ -250,12 +251,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   const updateCliente = async (id: string, data: Partial<Cliente>) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     await updateItem('clientes', id, data);
   };
 
   const deleteCliente = async (id: string) => {
-    if (!canModify) return;
+    if (!canModifyEmpresas) return;
     const snap = clientes.find(c => c.id === id);
     await deleteItem('clientes', id);
     if (snap && currentUser?.email) {
@@ -398,13 +399,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const updateCategoria = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('categorias', id, { nombre }); };
   const deleteCategoria = async (id: string) => { if (!canModify) return; await deleteItem('categorias', id); };
 
-  const addSector = async (nombre: string) => { if (!canModify) return; await addItem('sectores', { nombre }); };
-  const updateSector = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('sectores', id, { nombre }); };
-  const deleteSector = async (id: string) => { if (!canModify) return; await deleteItem('sectores', id); };
+  const addSector = async (nombre: string) => { if (!canModifyEmpresas) return; await addItem('sectores', { nombre }); };
+  const updateSector = async (id: string, nombre: string) => { if (!canModifyEmpresas) return; await updateItem('sectores', id, { nombre }); };
+  const deleteSector = async (id: string) => { if (!canModifyEmpresas) return; await deleteItem('sectores', id); };
 
-  const addCiudad = async (nombre: string) => { if (!canModify) return; await addItem('ciudades', { nombre }); };
-  const updateCiudad = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('ciudades', id, { nombre }); };
-  const deleteCiudad = async (id: string) => { if (!canModify) return; await deleteItem('ciudades', id); };
+  const addCiudad = async (nombre: string) => { if (!canModifyEmpresas) return; await addItem('ciudades', { nombre }); };
+  const updateCiudad = async (id: string, nombre: string) => { if (!canModifyEmpresas) return; await updateItem('ciudades', id, { nombre }); };
+  const deleteCiudad = async (id: string) => { if (!canModifyEmpresas) return; await deleteItem('ciudades', id); };
 
   const addEstado = async (nombre: string) => { if (!canModify) return; await addItem('estados', { nombre }); };
   const updateEstado = async (id: string, nombre: string) => { if (!canModify) return; await updateItem('estados', id, { nombre }); };
@@ -462,7 +463,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // deja gestionar usuarios, nadie desde tu sesión puede deshacerlo — debe hacerlo otro
       // administrador. Ver AUDITORIA: incidente real donde esto pasó sin aviso.
       if (isEditingSelf(email) && !canManageUsersFromRoles(data.roles)) {
-        throw new Error('No puedes quitarte a ti mismo tu rol de gestión de usuarios. Pídele a otro Developer, CEO o Coordinador de Operaciones que lo haga.');
+        throw new Error('No puedes quitarte a ti mismo tu rol de gestión de usuarios. Pídele a otro DEV, CEO o Coordinador de Operaciones que lo haga.');
       }
     }
     await updateItem("allowed_users", email, data);
@@ -471,7 +472,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const removeAllowedUser = async (email: string) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     if (isEditingSelf(email)) {
-      throw new Error('No puedes revocar tu propio acceso. Pídele a otro Developer, CEO o Coordinador de Operaciones que lo haga.');
+      throw new Error('No puedes revocar tu propio acceso. Pídele a otro DEV, CEO o Coordinador de Operaciones que lo haga.');
     }
     assertCanEditTarget(email);
     await deleteItem("allowed_users", email);

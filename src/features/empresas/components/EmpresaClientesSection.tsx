@@ -34,7 +34,7 @@ interface EmpresaClientesSectionProps {
 
 export function EmpresaClientesSection({ empresaId, empresaNombre }: EmpresaClientesSectionProps) {
   const { getClientesByEmpresa, addCliente, deleteCliente } = useData();
-  const { canModify } = useAuth();
+  const { canModifyEmpresas: canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cliente | null>(null);

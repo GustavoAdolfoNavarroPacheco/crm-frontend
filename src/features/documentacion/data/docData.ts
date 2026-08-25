@@ -44,7 +44,7 @@ export const docSections: DocSection[] = [
       },
       {
         id: 'intro-permisos',
-        title: 'Roles de Usuario (Developer y FullService)',
+        title: 'Roles de Usuario (DEV y FullService)',
         description: 'El acceso se autoriza por correo corporativo (@campuslands.com) desde el panel de Configuración > Usuarios, e inicia sesión únicamente con Google o Microsoft. Cada usuario autorizado tiene uno de dos roles.',
         steps: [
           {
@@ -52,7 +52,7 @@ export const docSections: DocSection[] = [
             description: 'Acceso total a todas las secciones del sistema (empresas, proyectos, facturación, cartera, catálogos), sin poder gestionar usuarios ni roles.'
           },
           {
-            title: 'Developer',
+            title: 'DEV',
             description: 'Todo lo anterior, más la capacidad de crear usuarios, revocar accesos y cambiar el rol de cualquier usuario desde Configuración > Usuarios.'
           }
         ]

@@ -57,7 +57,7 @@ type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 export default function EmpresasPage() {
   const navigate = useNavigate();
   const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
-  const { canModify } = useAuth();
+  const { canModifyEmpresas: canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);

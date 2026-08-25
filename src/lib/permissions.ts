@@ -19,7 +19,7 @@ export type RoleSlug =
   | 'area-gerencia';
 
 export const ROLE_LABELS: Record<RoleSlug, string> = {
-  dev: 'Developer',
+  dev: 'DEV',
   fullservice: 'FullService',
   ceo: 'CEO',
   'coordinador-operaciones': 'Coordinador de Operaciones',
@@ -102,6 +102,11 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   if (hasFullAccess(roles)) return true;
   if (hasRestrictedView(roles)) return RESTRICTED_VIEW_MODULES.includes(module);
   return false;
+}
+
+/** Empresas (y sus catálogos: clientes/contactos, sectores, ciudades) son editables por cualquier rol válido. */
+export function canModifyEmpresas(roles: RoleSlug[]): boolean {
+  return roles.length > 0;
 }
 
 /** Tiene 'coordinador-operaciones' y ningún rol que lo eleve por encima de esa restricción. */

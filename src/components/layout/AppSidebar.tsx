@@ -23,11 +23,17 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 
-const mainMenuItems = [
-  { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 },
+const empresasItem = { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 };
+
+// Módulos exclusivos del rol FullService. Cuando un rol admin (Dev, CEO,
+// Coordinador de Operaciones) los ve, quedan agrupados dentro del desplegable
+// "FullService ▾"; cuando el propio rol fullservice los ve, se muestran planos
+// (ver mainMenuItems más abajo).
+const fullServiceMainItems = [
   { key: 'proyectos', title: 'Proyectos', url: '/proyectos', icon: FolderKanban },
   { key: 'facturacion', title: 'Facturación', url: '/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/cartera', icon: Wallet },
@@ -36,12 +42,25 @@ const mainMenuItems = [
   { key: 'chatbot', title: 'ChatBot', url: '/chatbot', icon: MessageSquare },
 ];
 
+const mainMenuItems = [empresasItem, ...fullServiceMainItems];
+
+const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };
+
+// Orden histórico mostrado a quien ve las 4 métricas juntas (rol fullservice plano):
+// Proyectos, Empresas, Facturación, Comercial.
 const metricasItems = [
   { key: 'metricas-proyectos', title: 'Proyectos', url: '/metricas/proyectos' },
-  { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' },
+  metricasEmpresasItem,
   { key: 'metricas-cartera', title: 'Facturación', url: '/metricas/cartera' },
   { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial' },
 ];
+
+// Métricas exclusivas de FullService: se anidan dentro del desplegable
+// "FullService ▾" para roles admin (con el título prefijado "Métricas ·" para
+// no confundirlas con los módulos principales de arriba, p. ej. "Facturación").
+const fullServiceMetricasItemsLabeled = metricasItems
+  .filter((i) => i.key !== 'metricas-empresas')
+  .map((i) => ({ ...i, title: `Métricas · ${i.title}` }));
 
 const configuracionItems = [
   { key: 'config-categorias', title: 'Categorías y Sectores', url: '/configuracion/categorias' },
@@ -149,13 +168,28 @@ function SlidingIndicator({
 
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
-  const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView } = useAuth();
+  const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles } = useAuth();
   const collapsed = state === 'collapsed';
   const location = useLocation();
 
   const isActivePath = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
-  const isMetricasRoute = location.pathname.startsWith('/metricas');
+
+  // El rol fullservice sigue viendo su menú plano, igual que hoy. Los demás roles de
+  // acceso total (dev, ceo, coordinador-operaciones) "supervisan" ese departamento
+  // desde el desplegable "FullService ▾" en vez de verlo como ítems planos.
+  const isFullServiceRole = roles.includes('fullservice');
+  const isAdminGrouped = canModify && !isFullServiceRole;
+
+  const isMetricasRouteRaw = location.pathname.startsWith('/metricas');
+  const isMetricasEmpresasRoute = location.pathname.startsWith('/metricas/empresas');
   const isConfiguracionRoute = location.pathname.startsWith('/configuracion');
+  const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
+  const isFullServiceMetricsRoute = isMetricasRouteRaw && !isMetricasEmpresasRoute;
+
+  // Para roles admin, "Métricas" solo cubre /metricas/empresas: las otras 3 rutas de
+  // métricas ahora viven dentro del desplegable FullService.
+  const isMetricasRoute = isAdminGrouped ? isMetricasEmpresasRoute : isMetricasRouteRaw;
+  const isFullServiceRoute = isAdminGrouped && (isFullServiceMainRoute || isFullServiceMetricsRoute);
 
   const [metricasOpen, setMetricasOpen] = useState(isMetricasRoute);
   useEffect(() => {
@@ -167,19 +201,32 @@ export function AppSidebar() {
     if (isConfiguracionRoute) setConfigOpen(true);
   }, [isConfiguracionRoute]);
 
-  // Con acceso total: menú principal completo (ajustado por Cotizador, sin cambios).
-  // Con solo roles de solo-vista: únicamente "Empresas". Sin ninguno de los dos: nada.
-  const filteredMainMenu = canModify
+  const [fullServiceOpen, setFullServiceOpen] = useState(isFullServiceRoute);
+  useEffect(() => {
+    if (isFullServiceRoute) setFullServiceOpen(true);
+  }, [isFullServiceRoute]);
+
+  // Con acceso total + rol fullservice: menú principal completo y plano (ajustado por
+  // Cotizador), igual que siempre. Con acceso total y rol admin (sin fullservice): solo
+  // Empresas arriba, el resto vive en el desplegable "FullService ▾". Con solo roles de
+  // solo-vista: únicamente "Empresas". Sin ninguno de los tres: nada.
+  const filteredMainMenu = isFullServiceRole && canModify
     ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
-    : hasRestrictedView
-      ? mainMenuItems.filter((i) => i.key === 'empresas')
+    : canModify || hasRestrictedView
+      ? [empresasItem]
       : [];
 
-  const filteredMetricasItems = canModify
+  const filteredMetricasItems = isFullServiceRole && canModify
     ? metricasItems
-    : hasRestrictedView
-      ? metricasItems.filter((i) => i.key === 'metricas-empresas')
+    : canModify || hasRestrictedView
+      ? [metricasEmpresasItem]
       : [];
+
+  // Ítems del desplegable "FullService ▾": los 6 módulos exclusivos + sus 3 métricas
+  // anidadas (con título prefijado para distinguirlas de los módulos de arriba).
+  const filteredFullServiceItems = isAdminGrouped
+    ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled]
+    : [];
 
   // "Usuarios" es visible para quien gestiona usuarios o para un rol de solo-vista (lectura);
   // el resto de los sub-ítems de Configuración son exclusivos de acceso total.
@@ -190,6 +237,11 @@ export function AppSidebar() {
       : [];
 
   const activeKey = useMemo(() => {
+    if (isFullServiceRoute) {
+      if (collapsed || !fullServiceOpen) return 'fullservice';
+      const sub = filteredFullServiceItems.find((i) => isActivePath(i.url));
+      return sub ? sub.key : 'fullservice';
+    }
     if (isMetricasRoute) {
       if (collapsed || !metricasOpen) return 'metricas';
       const sub = filteredMetricasItems.find((m) => isActivePath(m.url));
@@ -205,12 +257,12 @@ export function AppSidebar() {
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, collapsed, metricasOpen, configOpen]);
+  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, isFullServiceRole, collapsed, metricasOpen, configOpen, fullServiceOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
-  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, collapsed]);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, fullServiceOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
@@ -288,6 +340,68 @@ export function AppSidebar() {
                   >
                     <div className="overflow-hidden">
                       {filteredMetricasItems.map((item) => (
+                        <SidebarMenuItem key={item.key}>
+                          <SidebarMenuButton
+                            asChild
+                            size="sm"
+                            isActive={activeKey === item.key}
+                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                          >
+                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </div>
+                  </div>
+                  )}
+
+                  {/* Separador antes del desplegable "FullService", solo para roles admin
+                      (Dev, CEO, Coordinador de Operaciones) que no son ellos mismos FullService */}
+                  {filteredFullServiceItems.length > 0 && (
+                    <Separator className="my-2 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
+                  )}
+
+                  {/* FullService: grupo expandible con los módulos y métricas exclusivos del rol FullService */}
+                  {filteredFullServiceItems.length > 0 && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      isActive={activeKey === 'fullservice'}
+                      tooltip="FullService"
+                      onClick={() => setFullServiceOpen((v) => !v)}
+                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                      ref={(el) => { indicator.itemRefs.current['fullservice'] = el; }}
+                    >
+                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                        <FolderKanban className="h-5 w-5 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">FullService</span>
+                      </span>
+                      {!collapsed && (
+                        <ChevronRight
+                          className={cn('h-4 w-4 opacity-60 transition-transform duration-300', fullServiceOpen && 'rotate-90')}
+                        />
+                      )}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  )}
+
+                  {filteredFullServiceItems.length > 0 && (
+                  <div
+                    className={cn(
+                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                      collapsed && 'hidden'
+                    )}
+                    style={{ gridTemplateRows: fullServiceOpen ? '1fr' : '0fr' }}
+                    onTransitionEnd={(e) => {
+                      if (e.target === e.currentTarget) {
+                        indicator.measure();
+                      }
+                    }}
+                  >
+                    <div className="overflow-hidden">
+                      {filteredFullServiceItems.map((item) => (
                         <SidebarMenuItem key={item.key}>
                           <SidebarMenuButton
                             asChild

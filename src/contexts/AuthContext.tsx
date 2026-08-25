@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
-import { RoleSlug, normalizeRoles, hasFullAccess, hasRestrictedView, canManageUsers as canManageUsersFn } from "@/lib/permissions";
+import { RoleSlug, normalizeRoles, hasFullAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
 interface Permissions {
     roles: RoleSlug[];
@@ -25,8 +25,10 @@ interface AuthContextType {
     roles: RoleSlug[];
     /** Puede gestionar usuarios: crearlos, cambiar sus roles, revocar acceso. */
     canManageUsers: boolean;
-    /** Acceso de edición a las secciones de negocio (empresas, proyectos, facturación, catálogos...). */
+    /** Acceso de edición a las secciones de negocio (proyectos, facturación, catálogos exclusivos de FullService...). */
     canModify: boolean;
+    /** Acceso de edición a Empresas y sus catálogos asociados (clientes/contactos, sectores, ciudades): cualquier rol válido. */
+    canModifyEmpresas: boolean;
     /** Solo tiene roles departamentales de solo lectura (Empresas / Métricas Empresas / Usuarios). */
     hasRestrictedView: boolean;
     isCotizador: boolean;
@@ -194,6 +196,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const canModify = hasFullAccess(permissions.roles);
+    const canModifyEmpresas = canModifyEmpresasFn(permissions.roles);
     const canManageUsers = canManageUsersFn(permissions.roles);
     const restrictedView = hasRestrictedView(permissions.roles);
 
@@ -204,6 +207,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             roles: permissions.roles,
             canManageUsers,
             canModify,
+            canModifyEmpresas,
             hasRestrictedView: restrictedView,
             isCotizador: permissions.isCotizador,
             loading,
