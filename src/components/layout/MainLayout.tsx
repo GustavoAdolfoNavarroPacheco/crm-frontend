@@ -16,7 +16,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
   // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
   // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
-  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion');
+  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';

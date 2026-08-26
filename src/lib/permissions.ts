@@ -76,6 +76,7 @@ export type ModuleKey =
   | 'metricas-empresas'
   | 'metricas-cartera'
   | 'metricas-comercial'
+  | 'dashboard-ia-academy'
   | 'config-categorias'
   | 'config-comerciales'
   | 'config-lineas'
@@ -100,6 +101,9 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
 
 export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   if (hasFullAccess(roles)) return true;
+  // El Dashboard de IA Academy es exclusivo de ese rol: no se abre a los demás
+  // roles de solo-vista (teach-leap, formación, área-ti, ...) vía RESTRICTED_VIEW_MODULES.
+  if (module === 'dashboard-ia-academy') return roles.includes('ia-academy');
   if (hasRestrictedView(roles)) return RESTRICTED_VIEW_MODULES.includes(module);
   return false;
 }

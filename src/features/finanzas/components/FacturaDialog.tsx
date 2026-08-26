@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Building2, User } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -193,7 +193,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
 
                       {/* GRUPO EMPRESAS */}
                       {listaEmpresas.length > 0 && (
-                        <CommandGroup heading="🏢 Empresas">
+                        <CommandGroup heading="Empresas">
                           {listaEmpresas.map((t) => (
                             <CommandItem
                               key={t.id}
@@ -201,7 +201,9 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
                               onSelect={() => handleSelectTercero(t)}
                             >
                               <div className="flex items-center w-full min-w-0">
-                                <span className="mr-2 text-lg shrink-0">🏢</span>
+                                <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                                  <Building2 className="h-4 w-4" />
+                                </span>
                                 <div className="flex flex-col min-w-0">
                                   <span className="font-medium truncate">{t.nombre}</span>
                                   <span className="text-xs text-muted-foreground truncate">NIT: {t.doc}</span>
@@ -216,7 +218,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
 
                       {/* GRUPO CLIENTES */}
                       {listaClientes.length > 0 && (
-                        <CommandGroup heading="👤 Clientes">
+                        <CommandGroup heading="Clientes">
                           {listaClientes.map((t) => (
                             <CommandItem
                               key={t.id}
@@ -224,7 +226,9 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
                               onSelect={() => handleSelectTercero(t)}
                             >
                               <div className="flex items-center w-full min-w-0">
-                                <span className="mr-2 text-lg shrink-0">👤</span>
+                                <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
+                                  <User className="h-4 w-4" />
+                                </span>
                                 <div className="flex flex-col min-w-0">
                                   <span className="font-medium truncate">{t.nombre}</span>
                                   <span className="text-xs text-muted-foreground truncate">CC: {t.doc}</span>

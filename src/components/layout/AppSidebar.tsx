@@ -11,6 +11,7 @@ import {
   Users,
   ChevronRight,
   MessageSquare,
+  LayoutDashboard,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -28,6 +29,11 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 
 const empresasItem = { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 };
+
+// Dashboard exclusivo del rol IA Academy (más los roles de acceso total, que lo
+// "supervisan" igual que el resto de módulos). No se muestra a los demás roles
+// de solo-vista (teach-leap, formación, área-ti, ...).
+const iaAcademyDashboardItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
 
 // Módulos exclusivos del rol FullService. Cuando un rol admin (Dev, CEO,
 // Coordinador de Operaciones) los ve, quedan agrupados dentro del desplegable
@@ -210,11 +216,16 @@ export function AppSidebar() {
   // Cotizador), igual que siempre. Con acceso total y rol admin (sin fullservice): solo
   // Empresas arriba, el resto vive en el desplegable "FullService ▾". Con solo roles de
   // solo-vista: únicamente "Empresas". Sin ninguno de los tres: nada.
-  const filteredMainMenu = isFullServiceRole && canModify
-    ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
-    : canModify || hasRestrictedView
-      ? [empresasItem]
-      : [];
+  const showIaAcademyDashboard = canModify || roles.includes('ia-academy');
+
+  const filteredMainMenu = [
+    ...(showIaAcademyDashboard ? [iaAcademyDashboardItem] : []),
+    ...(isFullServiceRole && canModify
+      ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
+      : canModify || hasRestrictedView
+        ? [empresasItem]
+        : []),
+  ];
 
   const filteredMetricasItems = isFullServiceRole && canModify
     ? metricasItems

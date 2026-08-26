@@ -16,10 +16,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { useData } from '@/contexts/DataContext';
 import { Cliente, ROL_CLIENTE_OPTIONS } from '@/types';
-import { Loader2, AlertTriangle } from 'lucide-react';
-import { isDuplicateValue } from '@/lib/utils';
+import { Loader2, AlertTriangle, Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { isDuplicateValue, cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 const CELULAR_REGEX = /^[0-9+\-\s()]{7,20}$/;
@@ -36,6 +49,7 @@ interface ClienteDialogProps {
 export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDialogProps) {
   const { clientes, empresas, addCliente, updateCliente, uploadFile } = useData();
   const [selectedEmpresaId, setSelectedEmpresaId] = useState('');
+  const [openEmpresa, setOpenEmpresa] = useState(false);
   const effectiveEmpresaId = empresaId || selectedEmpresaId;  const [formData, setFormData] = useState({
     nombre: '',
     cargo: '',
@@ -124,16 +138,61 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                 {cliente ? (
                   <Input value={empresas.find(e => e.id === cliente.empresaId)?.nombre || ''} disabled />
                 ) : (
-                  <Select value={selectedEmpresaId} onValueChange={setSelectedEmpresaId}>
-                    <SelectTrigger id="empresaSelect">
-                      <SelectValue placeholder="Seleccionar empresa" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(e => (
-                        <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover open={openEmpresa} onOpenChange={setOpenEmpresa}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        id="empresaSelect"
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={openEmpresa}
+                        className="w-full min-w-0 justify-between font-normal"
+                      >
+                        <span className="truncate">
+                          {selectedEmpresaId
+                            ? empresas.find(e => e.id === selectedEmpresaId)?.nombre
+                            : "Seleccionar empresa..."}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Buscar por nombre o NIT..." />
+                        <CommandList>
+                          <CommandEmpty>No se encontró.</CommandEmpty>
+                          <CommandGroup heading="Empresas">
+                            {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(e => (
+                              <CommandItem
+                                key={e.id}
+                                value={`${e.nombre} ${e.nit}`}
+                                onSelect={() => {
+                                  setSelectedEmpresaId(e.id);
+                                  setOpenEmpresa(false);
+                                }}
+                              >
+                                <div className="flex items-center w-full min-w-0">
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4 shrink-0",
+                                      selectedEmpresaId === e.id ? "opacity-100" : "opacity-0"
+                                    )}
+                                  />
+                                  <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                                    <Building2 className="h-4 w-4" />
+                                  </span>
+                                  <div className="flex flex-col min-w-0">
+                                    <span className="font-medium truncate">{e.nombre}</span>
+                                    <span className="text-xs text-muted-foreground truncate">NIT: {e.nit}</span>
+                                  </div>
+                                </div>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                 )}
               </div>
             )}

@@ -31,6 +31,7 @@ import ProyeccionPage from "@/features/proyectos/pages/ProyeccionPage";
 import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
 import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
 import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
+import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboardPage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
 import NotFound from "@/features/core/pages/NotFound";
@@ -120,6 +121,7 @@ const App = () => {
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
                         <Route path="/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
                         <Route path="/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
                             aquí solo se exige poder entrar a la sección (acceso total o solo-vista de Usuarios). */}

@@ -117,7 +117,7 @@ export default function MetricasCarteraPage() {
         filters={
           <>
             <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[160px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Empresa" />
               </SelectTrigger>
               <SelectContent>

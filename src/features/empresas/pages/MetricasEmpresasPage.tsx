@@ -105,7 +105,7 @@ export default function MetricasEmpresasPage() {
             </Select>
 
             <Select value={ciudadFilter} onValueChange={setCiudadFilter}>
-              <SelectTrigger className="w-[150px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Ciudad" />
               </SelectTrigger>
               <SelectContent>

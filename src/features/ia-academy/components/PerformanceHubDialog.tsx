@@ -1,0 +1,74 @@
+import { ChevronDown } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { FORMACIONES_ACTIVAS, PERFORMANCE_SUMMARY, getFormacionAvance } from '../data/mockData';
+
+interface PerformanceHubDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/**
+ * Detalle de "Performance Hub": resumen general (formaciones activas, avance
+ * promedio, sesiones completadas) y el avance individual de cada formación,
+ * con su próxima sesión — la lista se desplaza cuando hay más formaciones de
+ * las que caben en el panel visible.
+ */
+export function PerformanceHubDialog({ open, onOpenChange }: PerformanceHubDialogProps) {
+  const { activos, avancePromedio, sesionesRealizadas, sesionesTotales } = PERFORMANCE_SUMMARY;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Progreso de formaciones activas</DialogTitle>
+          <DialogDescription>
+            Avance de sesiones completadas sobre el total de cada formación activa.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3">
+          <div className="text-center">
+            <p className="text-lg font-bold text-foreground">{activos}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">Formaciones activas</p>
+          </div>
+          <div className="text-center border-x">
+            <p className="text-lg font-bold text-foreground">{avancePromedio}%</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">Avance promedio</p>
+          </div>
+          <div className="text-center">
+            <p className="text-lg font-bold text-foreground">
+              {sesionesRealizadas}/{sesionesTotales}
+            </p>
+            <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">Sesiones completadas</p>
+          </div>
+        </div>
+
+        <div className="relative">
+          <div className="flex flex-col gap-4 max-h-[220px] overflow-y-auto pr-2">
+            {FORMACIONES_ACTIVAS.map((f) => {
+              const avance = getFormacionAvance(f);
+              return (
+                <div key={f.nombre}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">{f.nombre}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Próxima sesión: {f.proximaSesion}</p>
+                    </div>
+                    <span className="text-sm font-semibold text-foreground shrink-0">{avance.toFixed(1)}%</span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full rounded-full overflow-hidden bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${avance}%` }} />
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {f.sesionesCompletadas} de {f.sesionesTotales} sesiones completadas
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          <ChevronDown className="absolute -bottom-1 right-0 h-4 w-4 text-muted-foreground/60 pointer-events-none" />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

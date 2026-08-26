@@ -193,7 +193,7 @@ export default function MetricasComercialPage() {
         filters={
           <>
             <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[150px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Empresa" />
               </SelectTrigger>
               <SelectContent>
@@ -205,7 +205,7 @@ export default function MetricasComercialPage() {
             </Select>
 
             <Select value={sectorFilter} onValueChange={setSectorFilter}>
-              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[170px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Sector" />
               </SelectTrigger>
               <SelectContent>
@@ -217,7 +217,7 @@ export default function MetricasComercialPage() {
             </Select>
 
             <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-              <SelectTrigger className="w-[140px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[160px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Etapa" />
               </SelectTrigger>
               <SelectContent>
@@ -232,13 +232,13 @@ export default function MetricasComercialPage() {
               type="date"
               value={fechaDesde}
               onChange={e => setFechaDesde(e.target.value)}
-              className="w-[130px] h-8 text-xs md:text-xs shadow-sm border-muted-foreground/20"
+              className="w-[150px] h-8 px-2.5 text-xs md:text-xs shadow-sm border-muted-foreground/20"
             />
             <Input
               type="date"
               value={fechaHasta}
               onChange={e => setFechaHasta(e.target.value)}
-              className="w-[130px] h-8 text-xs md:text-xs shadow-sm border-muted-foreground/20"
+              className="w-[150px] h-8 px-2.5 text-xs md:text-xs shadow-sm border-muted-foreground/20"
             />
 
             {filtersActive && (

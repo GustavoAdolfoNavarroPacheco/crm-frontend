@@ -27,8 +27,6 @@ export default function MetricasProyectosPage() {
 
   const [etapaFilter, setEtapaFilter] = useState<string>('all');
   const [estadoFilter, setEstadoFilter] = useState<string>('all');
-  const [comercialFilter, setComercialFilter] = useState<string>('all');
-  const [lineaFilter, setLineaFilter] = useState<string>('all');
 
   const stats = useMemo(() => {
     const filtrados = proyectos.filter(p => {
@@ -37,9 +35,7 @@ export default function MetricasProyectosPage() {
       const matchEstado = estadoFilter === 'all'
         ? (!estado.includes('archivado') && !estado.includes('perdido') && !estado.includes('perdida') && !estado.includes('cancelado') && !estado.includes('cancelada'))
         : estado === estadoFilter.toLowerCase();
-      const matchComercial = comercialFilter === 'all' || p.comercial === comercialFilter;
-      const matchLinea = lineaFilter === 'all' || p.linea === lineaFilter;
-      return matchEtapa && matchEstado && matchComercial && matchLinea;
+      return matchEtapa && matchEstado;
     });
 
     const total = filtrados.length;
@@ -76,15 +72,7 @@ export default function MetricasProyectosPage() {
     ).map(([name, value]) => ({ name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), value }));
 
     return { total, cerrados, efectividad, valorTotal, porEtapa, porFase, porEstado };
-  }, [proyectos, etapaFilter, estadoFilter, comercialFilter, lineaFilter]);
-
-  const comerciales = useMemo(() =>
-    Array.from(new Set(proyectos.map(p => p.comercial).filter(Boolean))),
-  [proyectos]);
-
-  const lineas = useMemo(() =>
-    Array.from(new Set(proyectos.map(p => p.linea).filter(Boolean))),
-  [proyectos]);
+  }, [proyectos, etapaFilter, estadoFilter]);
 
   const faseLabels: Record<string, string> = {
     trazabilidad: 'Trazabilidad',
@@ -110,32 +98,8 @@ export default function MetricasProyectosPage() {
         description="Panel de control estratégico y estados de avance."
         filters={
           <>
-            <Select value={comercialFilter} onValueChange={setComercialFilter}>
-              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Comercial" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {comerciales.map(c => (
-                  <SelectItem key={c} value={c!}>{c}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={lineaFilter} onValueChange={setLineaFilter}>
-              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Línea" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas</SelectItem>
-                {lineas.map(l => (
-                  <SelectItem key={l} value={l!}>{l}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-              <SelectTrigger className="w-[130px] h-8 text-xs shadow-sm border-muted-foreground/20">
+              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
                 <SelectValue placeholder="Estado" />
               </SelectTrigger>
               <SelectContent>
