@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils';
 interface DashboardCardProps {
   label: string;
   title: ReactNode;
-  titleClassName?: string;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
@@ -15,10 +14,10 @@ interface DashboardCardProps {
 
 /**
  * Shell visual compartido por las 6 tarjetas del dashboard: mismo Card, radio,
- * borde y hover que el resto de la app (ver MetricCard/ChartPanel), para que
- * este dashboard se sienta parte del mismo Design System, no de uno aparte.
+ * borde, hover y jerarquía tipográfica de título (15px/700) que el resto de la
+ * app, para que este dashboard se sienta parte del mismo Design System.
  */
-export function DashboardCard({ label, title, titleClassName, children, className, contentClassName, onClick }: DashboardCardProps) {
+export function DashboardCard({ label, title, children, className, contentClassName, onClick }: DashboardCardProps) {
   return (
     <Card
       className={cn(
@@ -40,7 +39,7 @@ export function DashboardCard({ label, title, titleClassName, children, classNam
     >
       <div className="min-w-0 shrink-0">
         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">{label}</p>
-        <h2 className={cn('mt-1 text-sm md:text-[15px] font-bold leading-snug text-foreground', titleClassName)}>
+        <h2 className="mt-1 text-sm md:text-[15px] font-bold leading-snug text-foreground">
           {title}
         </h2>
       </div>

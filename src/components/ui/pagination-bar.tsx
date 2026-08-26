@@ -11,6 +11,7 @@ interface PaginationBarProps {
   onPageChange: (page: number) => void;
   compact?: boolean;
   itemLabel?: string;
+  className?: string;
 }
 
 // Genera la lista de números de página a mostrar, con "..." cuando hay
@@ -42,6 +43,7 @@ export function PaginationBar({
   onPageChange,
   compact = false,
   itemLabel = 'registros',
+  className,
 }: PaginationBarProps) {
   if (totalItems === 0) return null;
 
@@ -54,6 +56,7 @@ export function PaginationBar({
       className={cn(
         'flex shrink-0 flex-col-reverse items-center justify-between gap-2 border-t border-border bg-card sm:flex-row',
         compact ? 'px-2 py-1.5' : 'px-4 py-3',
+        className,
       )}
     >
       <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'text-xs')}>

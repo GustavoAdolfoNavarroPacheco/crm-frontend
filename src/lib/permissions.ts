@@ -50,7 +50,7 @@ export const ALL_ROLES: RoleSlug[] = [
 /** Roles con acceso total a todas las secciones de negocio (equivalente al `dev` original). */
 export const FULL_ACCESS_ROLES: RoleSlug[] = ['dev', 'fullservice', 'ceo', 'coordinador-operaciones'];
 
-/** Roles departamentales de solo lectura: Empresas / Métricas Empresas / Usuarios (lectura). */
+/** Roles departamentales de solo lectura: Empresas / Clientes / Métricas Empresas / Usuarios (lectura). */
 export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
   'fullservice-desarrollo',
   'ia-academy',
@@ -77,6 +77,7 @@ export type ModuleKey =
   | 'metricas-cartera'
   | 'metricas-comercial'
   | 'dashboard-ia-academy'
+  | 'formaciones-ia-academy'
   | 'config-categorias'
   | 'config-comerciales'
   | 'config-lineas'
@@ -84,7 +85,7 @@ export type ModuleKey =
   | 'config-usuarios';
 
 /** Módulos visibles para un usuario cuyo único acceso viene de roles restringidos. */
-const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'metricas-empresas', 'config-usuarios'];
+const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'clientes', 'metricas-empresas', 'config-usuarios'];
 
 export function hasFullAccess(roles: RoleSlug[]): boolean {
   return roles.some((r) => FULL_ACCESS_ROLES.includes(r));
@@ -101,9 +102,10 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
 
 export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   if (hasFullAccess(roles)) return true;
-  // El Dashboard de IA Academy es exclusivo de ese rol: no se abre a los demás
-  // roles de solo-vista (teach-leap, formación, área-ti, ...) vía RESTRICTED_VIEW_MODULES.
-  if (module === 'dashboard-ia-academy') return roles.includes('ia-academy');
+  // El Dashboard y Formaciones de IA Academy son exclusivos de ese rol: no se
+  // abren a los demás roles de solo-vista (teach-leap, formación, área-ti, ...)
+  // vía RESTRICTED_VIEW_MODULES.
+  if (module === 'dashboard-ia-academy' || module === 'formaciones-ia-academy') return roles.includes('ia-academy');
   if (hasRestrictedView(roles)) return RESTRICTED_VIEW_MODULES.includes(module);
   return false;
 }

@@ -97,21 +97,90 @@ export interface FocusMetric {
   valor: number;
   detalle: string;
   progreso: number;
+}
+
+// Las 3 barras usan el color de marca por defecto (igual que Performance Hub):
+// el color de una barra de progreso es el mismo en todo el dashboard, no varía
+// por categoría.
+export const FOCUS_METRICS: FocusMetric[] = [
+  { key: 'rol-top', label: 'ROL TOP', nombre: 'OPERATIVO', valor: 17, detalle: '50% del total', progreso: 50 },
+  { key: 'tipo-plan', label: 'TIPO DE PLAN', nombre: 'Odyssey', valor: 15, detalle: '60% del total', progreso: 60 },
+  { key: 'gratuitas', label: 'GRATUITAS', nombre: '34 formaciones', valor: 34, detalle: '10% sobre la base disponible', progreso: 10 },
+];
+
+export interface PlanDistribucion {
+  nombre: string;
+  formaciones: number;
+}
+
+// Detalle del bloque "Tipo de plan" — Odyssey (15) coincide con el 60% del
+// total ya mostrado en la tarjeta ("En Foco"): 15 / (15 + 10) = 60%.
+export const PLANES_DISTRIBUCION: PlanDistribucion[] = [
+  { nombre: 'Odyssey', formaciones: 15 },
+  { nombre: 'Booster', formaciones: 10 },
+];
+
+export interface ClienteEstado {
+  key: string;
+  nombre: string;
+  cantidad: number;
   color: string;
 }
 
-export const FOCUS_METRICS: FocusMetric[] = [
-  { key: 'rol-top', label: 'ROL TOP', nombre: 'OPERATIVO', valor: 17, detalle: '50% del total', progreso: 50, color: CHART_COLORS[0] }, // azul
-  { key: 'tipo-plan', label: 'TIPO DE PLAN', nombre: 'Odyssey', valor: 15, detalle: '60% del total', progreso: 60, color: CHART_COLORS[4] }, // cian
-  { key: 'gratuitas', label: 'GRATUITAS', nombre: '34 formaciones', valor: 34, detalle: '10% sobre la base disponible', progreso: 10, color: CHART_COLORS[1] }, // verde
+// Snapshot actual de clientes por estado (no es un embudo histórico: un
+// cliente está en un único estado, no "pasó" por todos). Base: 199 clientes.
+export const CLIENTES_ESTADOS: ClienteEstado[] = [
+  { key: 'interesados', nombre: 'Interesados', cantidad: 7, color: CHART_COLORS[7] }, // gris — etapa inicial, sin volumen
+  { key: 'inscritos', nombre: 'Inscritos', cantidad: 30, color: CHART_COLORS[0] }, // azul
+  { key: 'en-formacion', nombre: 'En formación', cantidad: 71, color: CHART_COLORS[3] }, // morado
+  { key: 'formados', nombre: 'Formados', cantidad: 36, color: CHART_COLORS[1] }, // verde
+  { key: 'retirados', nombre: 'Retirados', cantidad: 55, color: CHART_COLORS[6] }, // naranja
+  { key: 'deserto', nombre: 'Desertó', cantidad: 0, color: CHART_COLORS[7] }, // gris — sin volumen
 ];
 
+function findEstadoCantidad(key: string): number {
+  return CLIENTES_ESTADOS.find((e) => e.key === key)?.cantidad ?? 0;
+}
+
+export function getClientesTotal(): number {
+  return CLIENTES_ESTADOS.reduce((acc, e) => acc + e.cantidad, 0);
+}
+
+/** % de un estado sobre el total de clientes (sin redondear). */
+export function getEstadoPorcentaje(estado: ClienteEstado): number {
+  const total = getClientesTotal();
+  return total > 0 ? (estado.cantidad / total) * 100 : 0;
+}
+
+/** Conversión: formados sobre el total de clientes. */
+export function getConversion(): number {
+  const total = getClientesTotal();
+  return total > 0 ? (findEstadoCantidad('formados') / total) * 100 : 0;
+}
+
+/** Clientes que ya avanzaron más allá de "Interesado" — denominador de finalización y pérdida. */
+function getClientesAccionables(): number {
+  return getClientesTotal() - findEstadoCantidad('interesados');
+}
+
+/** Finalización: formados sobre clientes accionables (ya avanzaron más allá de interesado). */
+export function getFinalizacion(): number {
+  const accionables = getClientesAccionables();
+  return accionables > 0 ? (findEstadoCantidad('formados') / accionables) * 100 : 0;
+}
+
+/** Pérdida: retirados + desertó sobre clientes accionables. */
+export function getPerdida(): number {
+  const accionables = getClientesAccionables();
+  return accionables > 0
+    ? ((findEstadoCantidad('retirados') + findEstadoCantidad('deserto')) / accionables) * 100
+    : 0;
+}
+
 export const RESUMEN_SUMMARY = {
-  conversion: 18.1,
+  conversion: Math.round(getConversion() * 10) / 10,
   conversionLabel: 'Interesados vs formados',
   modalidad: '8 horas',
   modalidadLabel: 'Formato principal',
   sesiones: '31 sesiones',
 };
-
-export const DASHBOARD_PERIODO = 'Agosto 2026';

@@ -44,7 +44,7 @@ export function PerformanceHubDialog({ open, onOpenChange }: PerformanceHubDialo
         </div>
 
         <div className="relative">
-          <div className="flex flex-col gap-4 max-h-[220px] overflow-y-auto pr-2">
+          <div className="custom-scrollbar flex flex-col gap-4 max-h-[220px] overflow-y-auto pr-2">
             {FORMACIONES_ACTIVAS.map((f) => {
               const avance = getFormacionAvance(f);
               return (

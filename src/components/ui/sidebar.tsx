@@ -144,7 +144,7 @@ const Sidebar = React.forwardRef<
     headerOffset?: string;
   }
 >(({ side = "left", variant = "sidebar", collapsible = "offcanvas", expandOnHover = false, headerOffset, className, children, ...props }, ref) => {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, setOpen } = useSidebar();
 
   if (collapsible === "none") {
     return (
@@ -204,6 +204,23 @@ const Sidebar = React.forwardRef<
               ),
         )}
       />
+      {/* En modo expandOnHover, el panel flota sobre el contenido en vez de
+          empujarlo (arriba). Este fondo señala que ese contenido no está
+          activo mientras la barra está expandida, y colapsa al primer roce
+          o clic — igual que alejar el mouse del panel. */}
+      {expandOnHover && (
+        <div
+          aria-hidden="true"
+          onMouseEnter={() => setOpen(false)}
+          onClick={() => setOpen(false)}
+          style={headerOffset ? { top: headerOffset, height: `calc(100svh - ${headerOffset})` } : undefined}
+          className={cn(
+            "fixed inset-x-0 z-20 bg-black/40 transition-opacity duration-200 ease-linear",
+            headerOffset ? "" : "inset-y-0",
+            state === "expanded" ? "opacity-100" : "opacity-0 pointer-events-none",
+          )}
+        />
+      )}
       <div
         style={headerOffset ? { top: headerOffset, height: `calc(100svh - ${headerOffset})` } : undefined}
         className={cn(

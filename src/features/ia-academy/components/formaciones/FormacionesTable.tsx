@@ -1,0 +1,155 @@
+import { ArrowUp, ArrowDown, ArrowUpDown, MoreVertical } from 'lucide-react';
+import { toast } from 'sonner';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import { Formacion, ESTADO_FORMACION_COLOR, formatDinero } from '../../data/formacionesData';
+
+const notifyProximamente = (accion: string) =>
+  toast.info('Próximamente', { description: `${accion} estará disponible pronto.` });
+
+export type FormacionSortKey = 'nombre' | 'dinero' | 'fechaInicio';
+export type SortDirection = 'asc' | 'desc';
+
+interface SortableHeadProps {
+  sortKey: FormacionSortKey;
+  activeSort: FormacionSortKey | null;
+  direction: SortDirection;
+  onSort: (key: FormacionSortKey) => void;
+  className?: string;
+  children: React.ReactNode;
+}
+
+function SortableHead({ sortKey, activeSort, direction, onSort, className, children }: SortableHeadProps) {
+  const isActive = activeSort === sortKey;
+  const Icon = isActive ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+
+  return (
+    <TableHead className={cn('whitespace-nowrap', className)}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {children}
+        <Icon className={cn('h-3 w-3', isActive ? 'text-primary' : 'opacity-40')} />
+      </button>
+    </TableHead>
+  );
+}
+
+interface FormacionesTableProps {
+  formaciones: Formacion[];
+  sortKey: FormacionSortKey | null;
+  sortDirection: SortDirection;
+  onSort: (key: FormacionSortKey) => void;
+}
+
+export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }: FormacionesTableProps) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <Table>
+        <TableHeader className="bg-popover/80">
+          <TableRow>
+            <SortableHead sortKey="nombre" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
+              Formación
+            </SortableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Estado
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Empresa
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Plan
+            </TableHead>
+            <SortableHead sortKey="dinero" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
+              Dinero
+            </SortableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Trainer
+            </TableHead>
+            <SortableHead sortKey="fechaInicio" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
+              Inicio
+            </SortableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Fin
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
+              Horas
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
+              Sesiones
+            </TableHead>
+            <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
+              Personas
+            </TableHead>
+            <TableHead className="w-10" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {formaciones.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={12} className="py-10 text-center text-sm text-muted-foreground">
+                No se encontraron formaciones con estos filtros.
+              </TableCell>
+            </TableRow>
+          )}
+          {formaciones.map((f) => (
+            <TableRow key={f.id}>
+              <TableCell className="min-w-[220px]">
+                <p className="text-sm font-semibold text-foreground truncate">{f.nombre}</p>
+                <p className="text-xs text-muted-foreground truncate">{f.descripcion}</p>
+              </TableCell>
+              <TableCell>
+                <span
+                  className={cn(
+                    'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                    ESTADO_FORMACION_COLOR[f.estado],
+                  )}
+                >
+                  {f.estado}
+                </span>
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{f.empresa ?? '-'}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{f.plan}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{formatDinero(f.dinero)}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{f.trainer ?? 'Sin trainer'}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{f.fechaInicio ?? '-'}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{f.fechaFin ?? '-'}</TableCell>
+              <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
+                {f.horasRealizadas}/{f.horasTotales}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
+                {f.sesionesRealizadas}/{f.sesionesTotales}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
+                {f.personasActuales}/{f.personasCapacidad}
+              </TableCell>
+              <TableCell>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Acciones de la formación"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => notifyProximamente('Ver detalle')}>Ver detalle</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => notifyProximamente('Editar formación')}>Editar</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => notifyProximamente('Eliminar formación')} className="text-destructive">
+                      Eliminar
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

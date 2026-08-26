@@ -11,7 +11,7 @@
     /* Paleta de marca CampusLands — escala azul (blue-50..900) */
     --background: 0 0% 90%;      /* black-50 */
     --foreground: 0 0% 0%;       /* black-500 */
-    --surface-accent: 0 0% 90%;  /* black-50 */
+    --surface-accent: 206 100% 96%; /* blue-50 */
 
     --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
