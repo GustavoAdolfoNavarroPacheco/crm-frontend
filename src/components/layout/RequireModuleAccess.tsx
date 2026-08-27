@@ -14,9 +14,9 @@ interface RequireModuleAccessProps {
  * que filtra el sidebar, así ambos nunca se desincronizan.
  */
 const RequireModuleAccess: React.FC<RequireModuleAccessProps> = ({ module, children }) => {
-    const { roles } = useAuth();
+    const { roles, currentUser } = useAuth();
 
-    if (!canAccessModule(roles, module)) {
+    if (!canAccessModule(roles, module, currentUser?.email)) {
         return <Navigate to="/empresas" replace />;
     }
 

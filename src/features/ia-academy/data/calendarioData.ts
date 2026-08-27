@@ -49,46 +49,10 @@ export const LEYENDA_CALENDARIO: { label: string; trainer: string | null }[] = [
   { label: 'Sin trainer', trainer: null },
 ];
 
-// Semana del 24 al 29 de agosto de 2026 — mismo período que usa el resto de datos de
-// ejemplo del Dashboard de IA Academy.
-export const BLOQUES_CALENDARIO: BloqueCalendario[] = [
-  // Lunes 24
-  { id: 'b-01', trainer: 'Juan Florez', dia: '2026-08-24', horaInicio: '08:00', horaFin: '12:00', empresa: 'Comultrasan', sesion: '1. Sesión' },
-  { id: 'b-02', trainer: null, dia: '2026-08-24', horaInicio: '09:00', horaFin: '11:00', empresa: 'Reuniones', sesion: '3. Impulso Empresarial' },
-  { id: 'b-03', trainer: 'Juan Florez', dia: '2026-08-24', horaInicio: '12:00', horaFin: '13:00', empresa: 'Megamall', sesion: '4. Sesión' },
-  { id: 'b-04', trainer: 'Santiago Laguado', dia: '2026-08-24', horaInicio: '13:00', horaFin: '15:30', empresa: 'Alafecha - Creación de agentes', sesion: 'Sesión' },
-  { id: 'b-05', trainer: 'Jorge Cristancho', dia: '2026-08-24', horaInicio: '13:00', horaFin: '14:30', empresa: 'Comultrasan', sesion: 'Sesión 2' },
-
-  // Martes 25
-  { id: 'b-06', trainer: 'Jorge Cristancho', dia: '2026-08-25', horaInicio: '08:00', horaFin: '10:00', empresa: 'Cajasan - Impacto social', sesion: '1. Sesión' },
-  { id: 'b-07', trainer: 'Juan Florez', dia: '2026-08-25', horaInicio: '08:00', horaFin: '09:00', empresa: 'Comultrasan', sesion: '2. Sesión' },
-  { id: 'b-08', trainer: 'Sergio Rojas', dia: '2026-08-25', horaInicio: '09:00', horaFin: '11:00', empresa: 'CJ - Formación Zona Franca', sesion: '1. Sesión' },
-  { id: 'b-09', trainer: 'Sergio Rojas', dia: '2026-08-25', horaInicio: '09:00', horaFin: '10:00', empresa: 'Soliplast', sesion: '1. Sesión' },
-  { id: 'b-10', trainer: 'Juan Florez', dia: '2026-08-25', horaInicio: '13:00', horaFin: '15:00', empresa: 'Comultrasan', sesion: '3. Sesión' },
-  { id: 'b-11', trainer: 'Santiago Laguado', dia: '2026-08-25', horaInicio: '16:00', horaFin: '17:00', empresa: 'Formación VIP - Sec. Educación', sesion: '6. Sesión' },
-  { id: 'b-12', trainer: 'Jorge Cristancho', dia: '2026-08-25', horaInicio: '18:00', horaFin: '20:00', empresa: 'Claude IA - Consuegra VIP', sesion: '7. Sesión' },
-
-  // Miércoles 26
-  { id: 'b-13', trainer: 'Jorge Cristancho', dia: '2026-08-26', horaInicio: '08:00', horaFin: '10:00', empresa: 'Cajasan - Impacto social', sesion: '2. Sesión' },
-  { id: 'b-14', trainer: 'Juan Florez', dia: '2026-08-26', horaInicio: '08:00', horaFin: '10:00', empresa: 'Comultrasan', sesion: '3. Sesión' },
-  { id: 'b-15', trainer: 'Sergio Rojas', dia: '2026-08-26', horaInicio: '09:00', horaFin: '10:00', empresa: 'Soliplast', sesion: '2. Sesión' },
-  { id: 'b-16', trainer: 'Juan Florez', dia: '2026-08-26', horaInicio: '13:00', horaFin: '15:00', empresa: 'Comultrasan', sesion: 'Sesión' },
-  { id: 'b-17', trainer: 'Jorge Cristancho', dia: '2026-08-26', horaInicio: '18:00', horaFin: '20:00', empresa: 'Claude IA - Consuegra VIP', sesion: '8. Sesión' },
-
-  // Jueves 27
-  { id: 'b-18', trainer: 'Jorge Cristancho', dia: '2026-08-27', horaInicio: '08:00', horaFin: '10:00', empresa: 'Cajasan - Impacto social', sesion: '3. Sesión' },
-  { id: 'b-19', trainer: 'Santiago Laguado', dia: '2026-08-27', horaInicio: '08:00', horaFin: '11:00', empresa: 'Formación IA | Grafosoft', sesion: '1. Sesión' },
-  { id: 'b-20', trainer: 'Sergio Rojas', dia: '2026-08-27', horaInicio: '09:00', horaFin: '11:00', empresa: 'CJ - Formación Zona Franca', sesion: '2. Sesión' },
-  { id: 'b-21', trainer: 'Juan Florez', dia: '2026-08-27', horaInicio: '13:00', horaFin: '15:00', empresa: 'Comultrasan', sesion: '4. Sesión' },
-  { id: 'b-22', trainer: 'Jorge Cristancho', dia: '2026-08-27', horaInicio: '18:00', horaFin: '20:00', empresa: 'Claude IA - Consuegra VIP', sesion: '9. Sesión' },
-
-  // Viernes 28
-  { id: 'b-23', trainer: 'Jorge Cristancho', dia: '2026-08-28', horaInicio: '08:00', horaFin: '10:00', empresa: 'Cajasan - Impacto social', sesion: '4. Sesión' },
-  { id: 'b-24', trainer: 'Sergio Rojas', dia: '2026-08-28', horaInicio: '09:00', horaFin: '10:00', empresa: 'Soliplast', sesion: '3. Sesión' },
-  { id: 'b-25', trainer: 'Santiago Laguado', dia: '2026-08-28', horaInicio: '09:00', horaFin: '11:00', empresa: 'Ma peñalosa', sesion: '12. Sesión' },
-  { id: 'b-26', trainer: 'Santiago Laguado', dia: '2026-08-28', horaInicio: '14:00', horaFin: '16:00', empresa: 'Alafecha - Creación de agentes', sesion: 'Sesión' },
-  { id: 'b-27', trainer: 'Santiago Laguado', dia: '2026-08-28', horaInicio: '16:00', horaFin: '17:00', empresa: 'Formación VIP - Sec. Educación', sesion: '7. Sesión' },
-];
+// Reiniciado a 0 (sin registros) a pedido explícito. Copia de la semilla anterior (semana
+// del 24-29 de agosto de 2026, 27 bloques) en
+// backups/ia-academy-datos-2026-08-27/calendarioData.ts.bak por si hace falta restaurarla.
+export const BLOQUES_CALENDARIO: BloqueCalendario[] = [];
 
 // ---------------------------------------------------------------------------
 // Helpers de fecha/hora compartidos entre la grilla (CalendarioPage) y el

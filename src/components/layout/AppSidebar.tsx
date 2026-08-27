@@ -14,6 +14,8 @@ import {
   LayoutDashboard,
   GraduationCap,
   CalendarDays,
+  Contact,
+  UserCog,
   LucideIcon,
 } from 'lucide-react';
 import {
@@ -31,7 +33,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLE_LABELS, RoleSlug } from '@/lib/permissions';
+import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin } from '@/lib/permissions';
 
 interface NavItem {
   key: string;
@@ -46,19 +48,29 @@ const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clien
 const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
 const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/formaciones', icon: GraduationCap };
 const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/calendario', icon: CalendarDays };
+const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/estudiantes', icon: Contact };
 const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
+const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/usuarios', icon: UserCog };
 
 // Ítems del desplegable "IA Academy ▾" que ven DEV/CEO/Coordinador de Operaciones (quienes
 // supervisan el área sin ser ellos mismos el rol ia-academy) — mismo set que ve el propio
-// rol ia-academy, pero agrupado bajo "FullService ▾" en vez de aplanado.
-const iaAcademyAdminItems = [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyPermisosItem];
+// rol ia-academy (más Usuarios, que para ellos siempre está incluido: no aplica la
+// restricción por correo que sí aplica a los trainers del propio rol ia-academy).
+const iaAcademyAdminItems = [
+  iaAcademyDashboardItem,
+  iaAcademyFormacionesItem,
+  iaAcademyCalendarioItem,
+  iaAcademyEstudiantesItem,
+  iaAcademyPermisosItem,
+  iaAcademyUsuariosItem,
+];
 
 // Ítems exclusivos de cada rol de área, mostrados bajo su propia sección
 // ("IA Academy", etc.) en la barra lateral de los roles de solo-vista. Hoy solo
 // IA Academy tiene módulos propios; los demás roles de área quedan sin esta
 // sección hasta que tengan uno.
 const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
-  'ia-academy': [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem],
+  'ia-academy': [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyEstudiantesItem],
 };
 
 // Módulos exclusivos del rol FullService. Cuando un rol admin (Dev, CEO,
@@ -105,6 +117,7 @@ const configuracionItems = [
   { key: 'config-lineas', title: 'Líneas', url: '/configuracion/lineas' },
   { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
   iaAcademyPermisosItem,
+  iaAcademyUsuariosItem,
   { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
 ];
 
@@ -241,7 +254,11 @@ export function AppSidebar() {
 
   const isMetricasRouteRaw = location.pathname.startsWith('/metricas');
   const isMetricasEmpresasRoute = location.pathname.startsWith('/metricas/empresas');
-  const isConfiguracionRoute = location.pathname.startsWith('/configuracion');
+  // "/usuarios" (Usuarios de IA Academy) vive fuera de "/configuracion" mismo pero se
+  // gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
+  // ruta de Configuración aquí; para los roles admin, isIaAcademyAdminRoute (más abajo,
+  // que también matchea "/usuarios") se revisa primero y gana.
+  const isConfiguracionRoute = location.pathname.startsWith('/configuracion') || location.pathname.startsWith('/usuarios');
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = isMetricasRouteRaw && !isMetricasEmpresasRoute;
   const isIaAcademyAdminRoute =
@@ -282,7 +299,7 @@ export function AppSidebar() {
   const showIaAcademyDashboard = (canModify || roles.includes('ia-academy')) && !isAdminGrouped;
 
   const filteredMainMenu = [
-    ...(showIaAcademyDashboard ? [iaAcademyDashboardItem, iaAcademyFormacionesItem] : []),
+    ...(showIaAcademyDashboard ? [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyEstudiantesItem] : []),
     ...(isFullServiceRole && canModify
       ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
       : canModify || hasRestrictedView
@@ -313,17 +330,24 @@ export function AppSidebar() {
   // "&& !isAdminGrouped" para no mostrarlo dos veces.
   const canSeePermisos = roles.includes('ia-academy') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
 
-  // "Usuarios" es visible para quien gestiona usuarios o para un rol de solo-vista (lectura);
-  // el resto de los sub-ítems de Configuración son exclusivos de acceso total (salvo Permisos,
-  // que tiene su propia regla arriba).
+  // Usuarios de IA Academy: mismo patrón que Permisos, pero además restringido por correo —
+  // dentro del rol ia-academy solo los admins del área (por correo) lo ven, no los trainers.
+  const canSeeUsuariosIaAcademy = roles.includes('ia-academy') && isIaAcademyUsuariosAdmin(currentUser?.email);
+
+  // "Usuarios" (config-usuarios) es visible para quien gestiona usuarios; el resto de los
+  // sub-ítems de Configuración son exclusivos de acceso total (salvo Permisos y Usuarios de
+  // IA Academy, que tienen su propia regla arriba).
   const filteredConfiguracionItems = canModify
     ? configuracionItems.filter((i) => {
         if (i.key === 'config-usuarios') return canManageUsers;
         if (i.key === 'config-permisos') return canSeePermisos && !isAdminGrouped;
+        if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminGrouped;
         return true;
       })
     : hasRestrictedView
-      ? configuracionItems.filter((i) => i.key === 'config-usuarios' || (i.key === 'config-permisos' && canSeePermisos))
+      ? configuracionItems.filter(
+          (i) => (i.key === 'config-permisos' && canSeePermisos) || (i.key === 'usuarios-ia-academy' && canSeeUsuariosIaAcademy),
+        )
       : [];
 
   // Barra lateral de los roles de área (solo-vista): 3 secciones fijas —

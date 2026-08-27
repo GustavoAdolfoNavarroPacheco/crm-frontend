@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '../data/formacionesData';
@@ -47,6 +48,7 @@ function mergeHours(hours: number[]): { horaInicio: string; horaFin: string }[] 
 }
 
 export default function CalendarioPage() {
+  const navigate = useNavigate();
   const [weekStart, setWeekStart] = useState(() => new Date(2026, 7, 24));
   const [trainerFilter, setTrainerFilter] = useState('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -209,11 +211,12 @@ export default function CalendarioPage() {
           </span>
           <button
             type="button"
-            title="Selecciona horas libres en la grilla; cada bloque continuo se convierte en una sesión"
-            aria-label="Ayuda sobre la selección"
+            onClick={() => navigate('/calendario/integraciones')}
+            title="Integraciones"
+            aria-label="Integraciones"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <Info className="h-3.5 w-3.5" />
+            <Plug className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"

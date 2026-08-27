@@ -37,6 +37,9 @@ import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
 import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
+import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
+import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
+import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
 import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
@@ -133,6 +136,10 @@ const App = () => {
                         <Route path="/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
                         <Route path="/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />
                         <Route path="/calendario" element={<RequireModuleAccess module="calendario-ia-academy"><CalendarioPage /></RequireModuleAccess>} />
+                        <Route path="/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
+                        <Route path="/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
+                        <Route path="/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
+                        <Route path="/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
