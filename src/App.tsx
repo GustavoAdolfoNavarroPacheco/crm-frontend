@@ -27,12 +27,17 @@ import MetricasProyectosPage from "@/features/proyectos/pages/MetricasProyectosP
 import MetricasEmpresasPage from "@/features/empresas/pages/MetricasEmpresasPage";
 import MetricasCarteraPage from "@/features/finanzas/pages/MetricasCarteraPage";
 import ConfiguracionPage from "@/features/configuracion/pages/ConfiguracionPage";
+import PermisosPage from "@/features/configuracion/pages/PermisosPage";
 import ProyeccionPage from "@/features/proyectos/pages/ProyeccionPage";
 import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
 import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
 import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
 import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboardPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
+import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
+import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
+import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
+import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
 import NotFound from "@/features/core/pages/NotFound";
@@ -99,6 +104,7 @@ const App = () => {
             <NotificationToaster />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/registro/:id" element={<RegistroAsistentePage />} />
 
               <Route
                 path="/*"
@@ -124,7 +130,11 @@ const App = () => {
                         <Route path="/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
                         <Route path="/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
+                        <Route path="/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
+                        <Route path="/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />
+                        <Route path="/calendario" element={<RequireModuleAccess module="calendario-ia-academy"><CalendarioPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
+                        <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
                             aquí solo se exige poder entrar a la sección (acceso total o solo-vista de Usuarios). */}
                         <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-usuarios"><ConfiguracionPage /></RequireModuleAccess>} />

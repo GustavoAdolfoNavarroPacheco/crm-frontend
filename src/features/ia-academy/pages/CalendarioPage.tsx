@@ -1,0 +1,343 @@
+import { useMemo, useState } from 'react';
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { TRAINERS_FORMACION } from '../data/formacionesData';
+import {
+  BloqueCalendario,
+  LEYENDA_CALENDARIO,
+  getTrainerColor,
+  layoutBloquesDelDia,
+  toMinutes,
+  addDays,
+  toISO,
+  formatHora,
+  parseFechaCortaToISO,
+  DIA_NOMBRES,
+  MES_ABREV,
+  START_HOUR,
+  HOURS,
+  GRID_HEIGHT,
+  ROW_HEIGHT,
+} from '../data/calendarioData';
+import { useBloquesCalendario } from '../data/calendarioStore';
+import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
+import { CrearSesionDialog, RangoSeleccionado } from '../components/calendario/CrearSesionDialog';
+
+interface PermisoBlock {
+  id: string;
+  trainer: string;
+  horaInicio: string;
+  horaFin: string;
+  motivo: string;
+}
+
+function mergeHours(hours: number[]): { horaInicio: string; horaFin: string }[] {
+  const sorted = [...hours].sort((a, b) => a - b);
+  const groups: { start: number; end: number }[] = [];
+  sorted.forEach((h) => {
+    const last = groups[groups.length - 1];
+    if (last && last.end === h) last.end = h + 1;
+    else groups.push({ start: h, end: h + 1 });
+  });
+  return groups.map((g) => ({
+    horaInicio: `${String(g.start).padStart(2, '0')}:00`,
+    horaFin: `${String(g.end).padStart(2, '0')}:00`,
+  }));
+}
+
+export default function CalendarioPage() {
+  const [weekStart, setWeekStart] = useState(() => new Date(2026, 7, 24));
+  const [trainerFilter, setTrainerFilter] = useState('all');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const solicitudes = useSolicitudesPermiso();
+  const todosBloques = useBloquesCalendario();
+
+  const dias = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const diasISO = useMemo(() => dias.map(toISO), [dias]);
+
+  const rangeLabel = useMemo(() => {
+    const start = dias[0];
+    const end = dias[5];
+    return `${start.getDate()} ${MES_ABREV[start.getMonth()]} - ${end.getDate()} ${MES_ABREV[end.getMonth()]} ${end.getFullYear()}`;
+  }, [dias]);
+
+  const toggleHour = (iso: string, hour: number) => {
+    const key = `${iso}|${hour}`;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  // Sin filtrar por trainer: se usa para saber qué horas ya están ocupadas (no se puede
+  // seleccionar una hora ocupada por OTRO trainer solo porque el filtro esté puesto en uno).
+  const allBloquesByDia = useMemo(() => {
+    const map = new Map<string, BloqueCalendario[]>();
+    todosBloques.forEach((b) => {
+      if (!diasISO.includes(b.dia)) return;
+      const list = map.get(b.dia) ?? [];
+      list.push(b);
+      map.set(b.dia, list);
+    });
+    return map;
+  }, [todosBloques, diasISO]);
+
+  const allPermisosByDia = useMemo(() => {
+    const map = new Map<string, PermisoBlock[]>();
+    solicitudes
+      .filter((s) => s.estado === 'Aprobado')
+      .forEach((s) => {
+        const iso = parseFechaCortaToISO(s.fecha);
+        if (!diasISO.includes(iso)) return;
+        const list = map.get(iso) ?? [];
+        list.push({ id: `permiso-${s.id}`, trainer: s.trainer, horaInicio: s.horaInicio, horaFin: s.horaFin, motivo: s.motivo });
+        map.set(iso, list);
+      });
+    return map;
+  }, [solicitudes, diasISO]);
+
+  // Filtradas por trainer: lo que realmente se pinta en la grilla.
+  const bloquesByDia = useMemo(() => {
+    if (trainerFilter === 'all') return allBloquesByDia;
+    const map = new Map<string, BloqueCalendario[]>();
+    allBloquesByDia.forEach((list, iso) => {
+      const filtered = list.filter((b) => (trainerFilter === 'sin-trainer' ? b.trainer === null : b.trainer === trainerFilter));
+      if (filtered.length) map.set(iso, filtered);
+    });
+    return map;
+  }, [allBloquesByDia, trainerFilter]);
+
+  const permisoBlocksByDia = useMemo(() => {
+    if (trainerFilter === 'all') return allPermisosByDia;
+    const map = new Map<string, PermisoBlock[]>();
+    allPermisosByDia.forEach((list, iso) => {
+      const filtered = trainerFilter === 'sin-trainer' ? [] : list.filter((p) => p.trainer === trainerFilter);
+      if (filtered.length) map.set(iso, filtered);
+    });
+    return map;
+  }, [allPermisosByDia, trainerFilter]);
+
+  const isHourOccupied = (iso: string, hour: number): boolean => {
+    const hStart = hour * 60;
+    const hEnd = hStart + 60;
+    const overlaps = (s: string, e: string) => toMinutes(s) < hEnd && toMinutes(e) > hStart;
+    const bloques = allBloquesByDia.get(iso) ?? [];
+    const permisos = allPermisosByDia.get(iso) ?? [];
+    return bloques.some((b) => overlaps(b.horaInicio, b.horaFin)) || permisos.some((p) => overlaps(p.horaInicio, p.horaFin));
+  };
+
+  const rangosSeleccionados: RangoSeleccionado[] = useMemo(() => {
+    const porDia = new Map<string, number[]>();
+    selected.forEach((key) => {
+      const [iso, hStr] = key.split('|');
+      const list = porDia.get(iso) ?? [];
+      list.push(Number(hStr));
+      porDia.set(iso, list);
+    });
+    const resumen: RangoSeleccionado[] = [];
+    porDia.forEach((hours, iso) => {
+      mergeHours(hours).forEach((r) => resumen.push({ dia: iso, ...r }));
+    });
+    return resumen.sort((a, b) => (a.dia === b.dia ? toMinutes(a.horaInicio) - toMinutes(b.horaInicio) : a.dia.localeCompare(b.dia)));
+  }, [selected]);
+
+  return (
+    <div className="flex h-full flex-col gap-3 overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight leading-tight text-foreground">
+          <CalendarDays className="h-5 w-5 text-primary" />
+          Calendario administrativo
+        </h1>
+      </header>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setWeekStart((d) => addDays(d, -7))}
+            aria-label="Semana anterior"
+            title="Semana anterior"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="whitespace-nowrap px-1.5 text-xs font-semibold text-foreground">{rangeLabel}</span>
+          <button
+            type="button"
+            onClick={() => setWeekStart((d) => addDays(d, 7))}
+            aria-label="Semana siguiente"
+            title="Semana siguiente"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <Select value={trainerFilter} onValueChange={setTrainerFilter}>
+          <SelectTrigger className="h-9 w-[180px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+            <SelectValue placeholder="Trainer" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los trainers</SelectItem>
+            {TRAINERS_FORMACION.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+            <SelectItem value="sin-trainer">Sin trainer</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {LEYENDA_CALENDARIO.map((l) => (
+            <span key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className={cn('h-2 w-2 rounded-full', getTrainerColor(l.trainer).dot)} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            {rangosSeleccionados.length} bloques de sesión
+          </span>
+          <button
+            type="button"
+            title="Selecciona horas libres en la grilla; cada bloque continuo se convierte en una sesión"
+            aria-label="Ayuda sobre la selección"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Info className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDialogOpen(true)}
+            title="Crear sesión desde calendario"
+            aria-label="Crear sesión desde calendario"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <h2 className="shrink-0 text-base font-bold text-foreground">Selección de bloques</h2>
+
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-sm">
+        <div className="min-w-[900px]">
+          <div className="sticky top-0 z-20 grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
+            <div className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hora</div>
+            {dias.map((d, i) => (
+              <div key={diasISO[i]} className="border-l border-border px-2 py-2 text-center">
+                <p className="text-xs font-bold text-foreground">
+                  {DIA_NOMBRES[i]} <span className="font-normal text-muted-foreground">{d.getDate()} {MES_ABREV[d.getMonth()]}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-[64px_repeat(6,minmax(0,1fr))]">
+            <div>
+              {HOURS.map((h) => (
+                <div
+                  key={h}
+                  style={{ height: ROW_HEIGHT }}
+                  className="flex items-start justify-end border-b border-border/60 px-2 pt-1 text-[11px] text-muted-foreground"
+                >
+                  {formatHora(h)}
+                </div>
+              ))}
+            </div>
+
+            {dias.map((_, i) => {
+              const iso = diasISO[i];
+              const bloques = layoutBloquesDelDia(bloquesByDia.get(iso) ?? []);
+              const permisos = layoutBloquesDelDia(permisoBlocksByDia.get(iso) ?? []);
+              return (
+                <div key={iso} className="relative border-l border-border" style={{ height: GRID_HEIGHT }}>
+                  {HOURS.map((h, idx) => (
+                    <div
+                      key={h}
+                      className="absolute left-0 right-0 border-b border-border/60"
+                      style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
+                    />
+                  ))}
+
+                  {HOURS.map((h, idx) => {
+                    if (isHourOccupied(iso, h)) return null;
+                    const key = `${iso}|${h}`;
+                    const isSelected = selected.has(key);
+                    return (
+                      <button
+                        key={`empty-${h}`}
+                        type="button"
+                        onClick={() => toggleHour(iso, h)}
+                        title={`Seleccionar ${formatHora(h)}`}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          'absolute left-0 right-0 transition-colors',
+                          isSelected ? 'bg-primary/20 ring-1 ring-inset ring-primary' : 'hover:bg-accent/40',
+                        )}
+                        style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
+                      />
+                    );
+                  })}
+
+                  {bloques.map((b) => {
+                    const color = getTrainerColor(b.trainer);
+                    const top = ((toMinutes(b.horaInicio) - START_HOUR * 60) / 60) * ROW_HEIGHT;
+                    const height = ((toMinutes(b.horaFin) - toMinutes(b.horaInicio)) / 60) * ROW_HEIGHT;
+                    return (
+                      <div
+                        key={b.id}
+                        title={`${b.empresa} · ${b.sesion} · ${b.horaInicio}-${b.horaFin} · ${b.trainer ?? 'Sin trainer'}`}
+                        style={{ top, height, left: `${(b.col / b.cols) * 100}%`, width: `${(1 / b.cols) * 100}%` }}
+                        className={cn(
+                          'pointer-events-none absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] leading-tight shadow-sm',
+                          color.block,
+                        )}
+                      >
+                        <p className="truncate font-bold">{b.empresa}</p>
+                        <p className="truncate opacity-80">{b.sesion}</p>
+                      </div>
+                    );
+                  })}
+
+                  {permisos.map((p) => {
+                    const top = ((toMinutes(p.horaInicio) - START_HOUR * 60) / 60) * ROW_HEIGHT;
+                    const height = ((toMinutes(p.horaFin) - toMinutes(p.horaInicio)) / 60) * ROW_HEIGHT;
+                    return (
+                      <div
+                        key={p.id}
+                        title={`Permiso · ${p.trainer} · ${p.motivo} · ${p.horaInicio}-${p.horaFin}`}
+                        style={{ top, height, left: `${(p.col / p.cols) * 100}%`, width: `${(1 / p.cols) * 100}%` }}
+                        className="pointer-events-none absolute overflow-hidden rounded-md border border-border bg-muted px-1.5 py-1 text-left text-[10px] leading-tight text-muted-foreground"
+                      >
+                        <p className="truncate font-bold text-foreground">Permiso</p>
+                        <p className="truncate">{p.trainer}</p>
+                        <p className="truncate">{p.motivo}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <CrearSesionDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        rangosSeleccionados={rangosSeleccionados}
+        onCreated={() => setSelected(new Set())}
+      />
+    </div>
+  );
+}

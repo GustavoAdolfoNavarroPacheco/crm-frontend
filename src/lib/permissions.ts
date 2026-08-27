@@ -78,11 +78,13 @@ export type ModuleKey =
   | 'metricas-comercial'
   | 'dashboard-ia-academy'
   | 'formaciones-ia-academy'
+  | 'calendario-ia-academy'
   | 'config-categorias'
   | 'config-comerciales'
   | 'config-lineas'
   | 'config-metas'
-  | 'config-usuarios';
+  | 'config-usuarios'
+  | 'config-permisos';
 
 /** Módulos visibles para un usuario cuyo único acceso viene de roles restringidos. */
 const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'clientes', 'metricas-empresas', 'config-usuarios'];
@@ -101,6 +103,13 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
 }
 
 export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
+  // Permisos y Calendario (herramientas administrativas de IA Academy) son exclusivos de ese
+  // rol: se abren a él y a quienes supervisan el área (DEV, CEO, Coordinador de Operaciones),
+  // pero NO al resto de acceso total (p. ej. FullService) ni a otros roles de solo-vista — se
+  // revisa antes que hasFullAccess porque FullService también tiene acceso total.
+  if (module === 'config-permisos' || module === 'calendario-ia-academy') {
+    return roles.includes('ia-academy') || roles.some((r) => (['dev', 'ceo', 'coordinador-operaciones'] as RoleSlug[]).includes(r));
+  }
   if (hasFullAccess(roles)) return true;
   // El Dashboard y Formaciones de IA Academy son exclusivos de ese rol: no se
   // abren a los demás roles de solo-vista (teach-leap, formación, área-ti, ...)

@@ -1,4 +1,5 @@
 import { ArrowUp, ArrowDown, ArrowUpDown, MoreVertical } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -46,6 +47,8 @@ interface FormacionesTableProps {
 }
 
 export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }: FormacionesTableProps) {
+  const navigate = useNavigate();
+
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <Table>
@@ -96,7 +99,18 @@ export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }
             </TableRow>
           )}
           {formaciones.map((f) => (
-            <TableRow key={f.id}>
+            <TableRow
+              key={f.id}
+              tabIndex={0}
+              onClick={() => navigate(`/formaciones/${f.id}`)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate(`/formaciones/${f.id}`);
+                }
+              }}
+              className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
               <TableCell className="min-w-[220px]">
                 <p className="text-sm font-semibold text-foreground truncate">{f.nombre}</p>
                 <p className="text-xs text-muted-foreground truncate">{f.descripcion}</p>
@@ -132,13 +146,14 @@ export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }
                     <button
                       type="button"
                       aria-label="Acciones de la formación"
+                      onClick={(e) => e.stopPropagation()}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => notifyProximamente('Ver detalle')}>Ver detalle</DropdownMenuItem>
+                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuItem onSelect={() => navigate(`/formaciones/${f.id}`)}>Ver detalle</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => notifyProximamente('Editar formación')}>Editar</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => notifyProximamente('Eliminar formación')} className="text-destructive">
                       Eliminar

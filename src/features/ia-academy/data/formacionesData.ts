@@ -15,6 +15,7 @@ export type EstadoFormacion =
   | 'Gratuito';
 export type TipoOrganizacion = 'Empresa' | 'Natural';
 export type PlanFormacion = 'Booster' | 'Odyssey';
+export type ModalidadFormacion = 'Presencial' | 'Virtual' | 'Híbrida';
 
 export interface Formacion {
   id: string;
@@ -25,6 +26,8 @@ export interface Formacion {
   tipoOrganizacion: TipoOrganizacion;
   empresa: string | null;
   plan: PlanFormacion;
+  /** Opcional: el registro no lo captura para las 30 formaciones semilla, solo las creadas desde el formulario. */
+  modalidad?: ModalidadFormacion;
   dinero: number;
   trainer: string | null;
   fechaInicio: string | null;
@@ -173,7 +176,7 @@ export const FORMACIONES: Formacion[] = [
   },
   {
     id: 'f-08',
-    nombre: 'Formación para Niños Genios',
+    nombre: 'Formación para Niños Genios 😊 🚀',
     descripcion: 'Cursos cortos',
     estado: 'Pendiente',
     tipoOrganizacion: 'Natural',
@@ -625,6 +628,15 @@ export const ESTADOS_FORMACION: EstadoFormacion[] = [
 // Orden y valores tal cual el filtro "Categoría" real (Natural antes que Empresa).
 export const TIPOS_ORGANIZACION_FORMACION: TipoOrganizacion[] = ['Natural', 'Empresa'];
 
+export const MODALIDADES_FORMACION: ModalidadFormacion[] = ['Presencial', 'Virtual', 'Híbrida'];
+
+// Horas/sesiones por defecto según el plan, usadas al crear una formación desde
+// el formulario (el plan histórico ya sigue este mismo patrón en los datos semilla).
+export const PLAN_DEFAULTS: Record<PlanFormacion, { horasTotales: number; sesionesTotales: number }> = {
+  Booster: { horasTotales: 8, sesionesTotales: 4 },
+  Odyssey: { horasTotales: 16, sesionesTotales: 6 },
+};
+
 // Orden y valores tal cual el filtro "Trainer" real — lista fija (no derivada de
 // los datos) para que los 4 trainers reales aparezcan siempre, incluso si algún
 // registro de la demo no los usa.
@@ -654,4 +666,53 @@ export const ESTADO_FORMACION_COLOR: Record<EstadoFormacion, string> = {
   Cancelada: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
   Reprogramada: 'border-orange-400/40 bg-orange-500/10 text-orange-700 dark:text-orange-300',
   Gratuito: 'border-indigo-400/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+};
+
+// ---------------------------------------------------------------------------
+// Sesiones: la programación concreta (fecha/hora/lugar/responsable) de una
+// formación. Una formación puede tener varias; sesionesTotales en Formacion es
+// la meta planeada, esto es lo que ya quedó efectivamente agendado.
+// ---------------------------------------------------------------------------
+
+export type EstadoSesion = 'Programada' | 'Realizada' | 'Cancelada';
+
+export interface Sesion {
+  id: string;
+  formacionId: string;
+  estado: EstadoSesion;
+  modalidad: ModalidadFormacion;
+  nombre: string;
+  descripcion: string;
+  /** Ya formateada (p. ej. "1 sept 2026"), igual que fechaInicio/fechaFin en Formacion. */
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  responsable: string;
+  participantesActuales: number;
+  participantesCapacidad: number;
+  ubicacion: string;
+}
+
+export const SESIONES: Sesion[] = [
+  {
+    id: 's-01',
+    formacionId: 'f-08',
+    estado: 'Programada',
+    modalidad: 'Presencial',
+    nombre: 'Formación para genios',
+    descripcion: 'Formación para genios',
+    fecha: '1 sept 2026',
+    horaInicio: '16:00',
+    horaFin: '18:00',
+    responsable: 'Jorge Castañeda',
+    participantesActuales: 0,
+    participantesCapacidad: 1,
+    ubicacion: 'Campuslands, Bucaramanga, Santander',
+  },
+];
+
+export const ESTADO_SESION_COLOR: Record<EstadoSesion, string> = {
+  Programada: 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  Realizada: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  Cancelada: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
 };

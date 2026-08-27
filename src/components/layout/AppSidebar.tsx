@@ -13,6 +13,7 @@ import {
   MessageSquare,
   LayoutDashboard,
   GraduationCap,
+  CalendarDays,
   LucideIcon,
 } from 'lucide-react';
 import {
@@ -44,13 +45,20 @@ const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clien
 
 const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
 const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/formaciones', icon: GraduationCap };
+const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/calendario', icon: CalendarDays };
+const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
+
+// Ítems del desplegable "IA Academy ▾" que ven DEV/CEO/Coordinador de Operaciones (quienes
+// supervisan el área sin ser ellos mismos el rol ia-academy) — mismo set que ve el propio
+// rol ia-academy, pero agrupado bajo "FullService ▾" en vez de aplanado.
+const iaAcademyAdminItems = [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyPermisosItem];
 
 // Ítems exclusivos de cada rol de área, mostrados bajo su propia sección
 // ("IA Academy", etc.) en la barra lateral de los roles de solo-vista. Hoy solo
 // IA Academy tiene módulos propios; los demás roles de área quedan sin esta
 // sección hasta que tengan uno.
 const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
-  'ia-academy': [iaAcademyDashboardItem, iaAcademyFormacionesItem],
+  'ia-academy': [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem],
 };
 
 // Módulos exclusivos del rol FullService. Cuando un rol admin (Dev, CEO,
@@ -96,6 +104,7 @@ const configuracionItems = [
   { key: 'config-comerciales', title: 'Comerciales', url: '/configuracion/comerciales' },
   { key: 'config-lineas', title: 'Líneas', url: '/configuracion/lineas' },
   { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
+  iaAcademyPermisosItem,
   { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
 ];
 
@@ -235,6 +244,8 @@ export function AppSidebar() {
   const isConfiguracionRoute = location.pathname.startsWith('/configuracion');
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = isMetricasRouteRaw && !isMetricasEmpresasRoute;
+  const isIaAcademyAdminRoute =
+    isAdminGrouped && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
 
   // Para roles admin, "Métricas" solo cubre /metricas/empresas: las otras 3 rutas de
   // métricas ahora viven dentro del desplegable FullService.
@@ -246,21 +257,29 @@ export function AppSidebar() {
     if (isMetricasRoute) setMetricasOpen(true);
   }, [isMetricasRoute]);
 
-  const [configOpen, setConfigOpen] = useState(isConfiguracionRoute);
+  // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
+  // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
+  const [configOpen, setConfigOpen] = useState(isConfiguracionRoute && !isIaAcademyAdminRoute);
   useEffect(() => {
-    if (isConfiguracionRoute) setConfigOpen(true);
-  }, [isConfiguracionRoute]);
+    if (isConfiguracionRoute && !isIaAcademyAdminRoute) setConfigOpen(true);
+  }, [isConfiguracionRoute, isIaAcademyAdminRoute]);
 
   const [fullServiceOpen, setFullServiceOpen] = useState(isFullServiceRoute);
   useEffect(() => {
     if (isFullServiceRoute) setFullServiceOpen(true);
   }, [isFullServiceRoute]);
 
+  const [iaAcademyOpen, setIaAcademyOpen] = useState(isIaAcademyAdminRoute);
+  useEffect(() => {
+    if (isIaAcademyAdminRoute) setIaAcademyOpen(true);
+  }, [isIaAcademyAdminRoute]);
+
   // Con acceso total + rol fullservice: menú principal completo y plano (ajustado por
   // Cotizador), igual que siempre. Con acceso total y rol admin (sin fullservice): solo
-  // Empresas arriba, el resto vive en el desplegable "FullService ▾". Con solo roles de
-  // solo-vista: únicamente "Empresas". Sin ninguno de los tres: nada.
-  const showIaAcademyDashboard = canModify || roles.includes('ia-academy');
+  // Empresas arriba, Dashboard/Formaciones/Permisos de IA Academy viven en su propio
+  // desplegable ("IA Academy ▾", debajo de "FullService ▾"). Con solo roles de solo-vista:
+  // únicamente "Empresas". Sin ninguno de los tres: nada.
+  const showIaAcademyDashboard = (canModify || roles.includes('ia-academy')) && !isAdminGrouped;
 
   const filteredMainMenu = [
     ...(showIaAcademyDashboard ? [iaAcademyDashboardItem, iaAcademyFormacionesItem] : []),
@@ -270,6 +289,10 @@ export function AppSidebar() {
         ? [empresasItem]
         : []),
   ];
+
+  // Ítems del desplegable "IA Academy ▾": solo para roles admin (DEV, CEO, Coordinador de
+  // Operaciones) — el propio rol ia-academy ya los ve aplanados en su sección de área.
+  const filteredIaAcademyAdminItems = isAdminGrouped ? iaAcademyAdminItems : [];
 
   const filteredMetricasItems = isFullServiceRole && canModify
     ? metricasItems
@@ -283,12 +306,24 @@ export function AppSidebar() {
     ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled]
     : [];
 
+  // Permisos (revisión de solicitudes de trainers) es exclusivo de IA Academy y de quienes
+  // supervisan esa área (DEV, CEO, Coordinador de Operaciones) — ni el resto de acceso total
+  // (FullService) ni los demás roles de solo-vista lo ven. Para los roles admin vive dentro
+  // del desplegable "IA Academy ▾" (filteredIaAcademyAdminItems), no aquí — de ahí el
+  // "&& !isAdminGrouped" para no mostrarlo dos veces.
+  const canSeePermisos = roles.includes('ia-academy') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+
   // "Usuarios" es visible para quien gestiona usuarios o para un rol de solo-vista (lectura);
-  // el resto de los sub-ítems de Configuración son exclusivos de acceso total.
+  // el resto de los sub-ítems de Configuración son exclusivos de acceso total (salvo Permisos,
+  // que tiene su propia regla arriba).
   const filteredConfiguracionItems = canModify
-    ? configuracionItems.filter((i) => i.key !== 'config-usuarios' || canManageUsers)
+    ? configuracionItems.filter((i) => {
+        if (i.key === 'config-usuarios') return canManageUsers;
+        if (i.key === 'config-permisos') return canSeePermisos && !isAdminGrouped;
+        return true;
+      })
     : hasRestrictedView
-      ? configuracionItems.filter((i) => i.key === 'config-usuarios')
+      ? configuracionItems.filter((i) => i.key === 'config-usuarios' || (i.key === 'config-permisos' && canSeePermisos))
       : [];
 
   // Barra lateral de los roles de área (solo-vista): 3 secciones fijas —
@@ -300,6 +335,14 @@ export function AppSidebar() {
   const restrictedFlatItems = [empresasItem, clientesItem, ...areaItems, metricasGeneralesItem];
 
   const activeKey = useMemo(() => {
+    // IA Academy admin (/configuracion/permisos incluida) se revisa antes que Configuración:
+    // para DEV/CEO/Coordinador de Operaciones esa ruta vive en el desplegable "IA Academy ▾",
+    // no en el acordeón de Configuración del footer.
+    if (isIaAcademyAdminRoute) {
+      if (collapsed || !iaAcademyOpen) return 'ia-academy-admin';
+      const sub = filteredIaAcademyAdminItems.find((i) => isActivePath(i.url));
+      return sub ? sub.key : 'ia-academy-admin';
+    }
     // Configuración vive en el footer y es la misma para todos los roles — se
     // revisa primero, antes de la rama de roles de área, para que el indicador
     // también baje ahí (p. ej. a "Usuarios") igual que ya hace con DEV/CEO/etc.
@@ -327,12 +370,12 @@ export function AppSidebar() {
     const main = filteredMainMenu.find((i) => isActivePath(i.url));
     return main ? main.key : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, isFullServiceRole, collapsed, metricasOpen, configOpen, fullServiceOpen]);
+  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, isFullServiceRole, collapsed, metricasOpen, configOpen, fullServiceOpen, iaAcademyOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
-  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, fullServiceOpen, collapsed]);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, fullServiceOpen, iaAcademyOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
@@ -556,6 +599,63 @@ export function AppSidebar() {
                   >
                     <div className="overflow-hidden">
                       {filteredFullServiceItems.map((item) => (
+                        <SidebarMenuItem key={item.key}>
+                          <SidebarMenuButton
+                            asChild
+                            size="sm"
+                            isActive={activeKey === item.key}
+                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                          >
+                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                            </NavLink>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </div>
+                  </div>
+                  )}
+
+                  {/* IA Academy: grupo expandible con Dashboard, Formaciones y Permisos, debajo de
+                      "FullService ▾" — solo para DEV/CEO/Coordinador de Operaciones. */}
+                  {filteredIaAcademyAdminItems.length > 0 && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      isActive={activeKey === 'ia-academy-admin'}
+                      tooltip="IA Academy"
+                      onClick={() => setIaAcademyOpen((v) => !v)}
+                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                      ref={(el) => { indicator.itemRefs.current['ia-academy-admin'] = el; }}
+                    >
+                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                        <GraduationCap className="h-5 w-5 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">IA Academy</span>
+                      </span>
+                      {!collapsed && (
+                        <ChevronRight
+                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', iaAcademyOpen && 'rotate-90')}
+                        />
+                      )}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  )}
+
+                  {filteredIaAcademyAdminItems.length > 0 && (
+                  <div
+                    className={cn(
+                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                      collapsed && 'hidden'
+                    )}
+                    style={{ gridTemplateRows: iaAcademyOpen ? '1fr' : '0fr' }}
+                    onTransitionEnd={(e) => {
+                      if (e.target === e.currentTarget) {
+                        indicator.measure();
+                      }
+                    }}
+                  >
+                    <div className="overflow-hidden">
+                      {filteredIaAcademyAdminItems.map((item) => (
                         <SidebarMenuItem key={item.key}>
                           <SidebarMenuButton
                             asChild

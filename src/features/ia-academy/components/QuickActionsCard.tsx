@@ -1,4 +1,5 @@
 import { Plus, Presentation, CalendarDays, UserPlus, Building2, LucideIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DashboardCard } from './DashboardCard';
 import { QUICK_ACTIONS } from '../data/mockData';
@@ -12,6 +13,16 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 export function QuickActionsCard({ className }: { className?: string }) {
+  const navigate = useNavigate();
+
+  const handleAction = (key: string, nombre: string) => {
+    if (key === 'nueva-formacion') {
+      navigate('/formaciones/nueva');
+      return;
+    }
+    toast.info('Próximamente', { description: `${nombre} estará disponible pronto.` });
+  };
+
   return (
     <DashboardCard
       label="Acciones Rápidas"
@@ -25,7 +36,7 @@ export function QuickActionsCard({ className }: { className?: string }) {
           <button
             key={action.key}
             type="button"
-            onClick={() => toast.info('Próximamente', { description: `${action.nombre} estará disponible pronto.` })}
+            onClick={() => handleAction(action.key, action.nombre)}
             className="group flex items-center gap-3 rounded-lg px-2 py-2 text-left cursor-pointer transition-all duration-150 hover:-translate-y-px hover:bg-accent"
           >
             <span

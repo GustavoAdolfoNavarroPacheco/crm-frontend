@@ -1,4 +1,5 @@
 import { MoreVertical } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,8 +10,23 @@ const notifyProximamente = (accion: string) =>
   toast.info('Próximamente', { description: `${accion} estará disponible pronto.` });
 
 export function FormacionCard({ formacion }: { formacion: Formacion }) {
+  const navigate = useNavigate();
+
+  const goToDetalle = () => navigate(`/formaciones/${formacion.id}`);
+
   return (
-    <Card className="flex flex-col p-4 shadow-sm transition-colors hover:border-primary/30">
+    <Card
+      role="button"
+      tabIndex={0}
+      onClick={goToDetalle}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          goToDetalle();
+        }
+      }}
+      className="flex cursor-pointer flex-col p-4 shadow-sm transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <div className="flex items-start justify-between gap-2">
         <span
           className={cn(
@@ -69,13 +85,14 @@ export function FormacionCard({ formacion }: { formacion: Formacion }) {
             <button
               type="button"
               aria-label="Acciones de la formación"
+              onClick={(e) => e.stopPropagation()}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <MoreVertical className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => notifyProximamente('Ver detalle')}>Ver detalle</DropdownMenuItem>
+          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+            <DropdownMenuItem onSelect={goToDetalle}>Ver detalle</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => notifyProximamente('Editar formación')}>Editar</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => notifyProximamente('Eliminar formación')} className="text-destructive">
               Eliminar

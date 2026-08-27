@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/FormacionesToolbar';
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable, FormacionSortKey, SortDirection } from '../components/formaciones/FormacionesTable';
-import { FORMACIONES } from '../data/formacionesData';
+import { useFormaciones } from '../data/formacionesStore';
 
 const PAGE_SIZE = 6;
 
@@ -16,6 +16,8 @@ function parseFecha(fecha: string | null): number | null {
 }
 
 export default function FormacionesPage() {
+  const navigate = useNavigate();
+  const formaciones = useFormaciones();
   const [vista, setVista] = useState<FormacionesVista>('cards');
   const [estado, setEstado] = useState('all');
   const [categoria, setCategoria] = useState('all');
@@ -27,7 +29,7 @@ export default function FormacionesPage() {
 
   const filtered = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return FORMACIONES.filter((f) => {
+    return formaciones.filter((f) => {
       const matchEstado = estado === 'all' || f.estado === estado;
       const matchCategoria = categoria === 'all' || f.tipoOrganizacion === categoria;
       const matchTrainer = trainer === 'all' || f.trainer === trainer;
@@ -38,7 +40,7 @@ export default function FormacionesPage() {
         (f.trainer?.toLowerCase().includes(q) ?? false);
       return matchEstado && matchCategoria && matchTrainer && matchBusqueda;
     });
-  }, [estado, categoria, trainer, busqueda]);
+  }, [formaciones, estado, categoria, trainer, busqueda]);
 
   const sorted = useMemo(() => {
     if (!sortKey) return filtered;
@@ -89,7 +91,7 @@ export default function FormacionesPage() {
           type="button"
           aria-label="Nueva formación"
           title="Nueva formación"
-          onClick={() => toast.info('Próximamente', { description: 'Crear una nueva formación estará disponible pronto.' })}
+          onClick={() => navigate('/formaciones/nueva')}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
         >
           <Plus className="h-5 w-5" />
