@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { FORMACIONES_ACTIVAS, PERFORMANCE_SUMMARY, getFormacionAvance } from '../data/mockData';
+import { useDashboardMetrics, getFormacionAvance } from '../data/dashboardMetrics';
 
 interface PerformanceHubDialogProps {
   open: boolean;
@@ -14,6 +14,7 @@ interface PerformanceHubDialogProps {
  * las que caben en el panel visible.
  */
 export function PerformanceHubDialog({ open, onOpenChange }: PerformanceHubDialogProps) {
+  const { performanceSummary: PERFORMANCE_SUMMARY, formacionesActivas: FORMACIONES_ACTIVAS } = useDashboardMetrics();
   const { activos, avancePromedio, sesionesRealizadas, sesionesTotales } = PERFORMANCE_SUMMARY;
 
   return (

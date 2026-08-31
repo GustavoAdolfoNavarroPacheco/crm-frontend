@@ -12,6 +12,7 @@ import {
   MoreVertical,
   ChevronLeft,
   X,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ import { useEstudiantes, useEstudiantesMetrics } from '../data/estudiantesStore'
 import { useFormaciones } from '../data/formacionesStore';
 import { CrearEstudianteDialog } from '../components/estudiantes/CrearEstudianteDialog';
 import { DetalleEstudianteDialog } from '../components/estudiantes/DetalleEstudianteDialog';
+import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
 
 const ITEMS_PER_PAGE = 15;
 
@@ -55,7 +57,9 @@ export default function EstudiantesPage() {
   // Modales
   const [crearOpen, setCrearOpen] = useState(false);
   const [detalleOpen, setDetalleOpen] = useState(false);
+  const [certPreviewOpen, setCertPreviewOpen] = useState(false);
   const [estudianteSeleccionado, setEstudianteSeleccionado] = useState<Estudiante | null>(null);
+  const [certEstudiante, setCertEstudiante] = useState<Estudiante | null>(null);
 
   // Lista filtrada
   const filteredEstudiantes = useMemo(() => {
@@ -466,6 +470,15 @@ export default function EstudiantesPage() {
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => {
+                              setCertEstudiante(est);
+                              setCertPreviewOpen(true);
+                            }}
+                          >
+                            <Award className="h-3.5 w-3.5 text-primary mr-1.5" />
+                            Emitir Certificado (PDF)
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
                               navigator.clipboard.writeText(est.correo);
                               toast.success('Correo copiado', { description: est.correo });
                             }}
@@ -530,6 +543,11 @@ export default function EstudiantesPage() {
         estudiante={estudianteSeleccionado}
         open={detalleOpen}
         onOpenChange={setDetalleOpen}
+      />
+      <CertificatePreviewDialog
+        open={certPreviewOpen}
+        onOpenChange={setCertPreviewOpen}
+        estudiante={certEstudiante}
       />
     </div>
   );

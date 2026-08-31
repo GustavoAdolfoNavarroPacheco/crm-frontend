@@ -43,14 +43,3 @@ export const ESTADO_ESTUDIANTE_STYLES: Record<
   },
 };
 
-// Reiniciado a 0 (sin registros) a pedido explícito. Copia de la semilla anterior (22
-// estudiantes) en backups/ia-academy-datos-2026-08-27/estudiantesData.ts.bak.
-export const ESTUDIANTES_SEED: Estudiante[] = [];
-
-// Reiniciado a 0 (sin registros) a pedido explícito — valores anteriores en el backup citado arriba.
-export const METRICAS_BASE_ESTUDIANTES = {
-  total: 0,
-  formados: 0,
-  enFormacion: 0,
-  sinIniciar: 0,
-};

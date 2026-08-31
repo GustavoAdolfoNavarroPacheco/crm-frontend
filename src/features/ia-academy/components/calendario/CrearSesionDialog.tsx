@@ -14,8 +14,19 @@ import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION, MODALIDADES_FORMACION, ModalidadFormacion } from '../../data/formacionesData';
 import { useFormaciones } from '../../data/formacionesStore';
 import { addSesion } from '../../data/sesionesStore';
-import { addBloques } from '../../data/calendarioStore';
-import { START_HOUR, END_HOUR, MES_ABREV, toMinutes, addHoras, formatFechaLarga, toISO } from '../../data/calendarioData';
+import { addBloques, useBloquesCalendario } from '../../data/calendarioStore';
+import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
+import {
+  START_HOUR,
+  END_HOUR,
+  MES_ABREV,
+  toMinutes,
+  addHoras,
+  formatFechaLarga,
+  toISO,
+  esDomingo,
+  validarConflictoAgendaTrainer,
+} from '../../data/calendarioData';
 
 export interface RangoSeleccionado {
   dia: string; // ISO yyyy-mm-dd
@@ -48,6 +59,8 @@ function formatRangoLabel(r: RangoSeleccionado): string {
 
 export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onCreated }: CrearSesionDialogProps) {
   const formaciones = useFormaciones();
+  const todosBloques = useBloquesCalendario();
+  const solicitudesPermiso = useSolicitudesPermiso();
 
   const [formacionId, setFormacionId] = useState('');
   const [formacionOpen, setFormacionOpen] = useState(false);
@@ -63,6 +76,7 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
   const [trainers, setTrainers] = useState<string[]>([]);
   const [descripcion, setDescripcion] = useState('');
   const [tipoCreacion, setTipoCreacion] = useState<'unica' | 'recurrente'>('unica');
+  const [semanasRecurrencia, setSemanasRecurrencia] = useState(4);
   const [error, setError] = useState('');
 
   // Al abrir, si hay bloques seleccionados, precarga fecha/horario manual con el primero
@@ -105,21 +119,17 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
     setTrainers([]);
     setDescripcion('');
     setTipoCreacion('unica');
+    setSemanasRecurrencia(4);
     setError('');
   };
 
-  const handleGuardar = () => {
+  const handleGuardar = async () => {
     if (!formacionSeleccionada) {
       setError('Selecciona una formación.');
       return;
     }
 
-    if (tipoCreacion === 'recurrente') {
-      toast.info('Próximamente', { description: 'La creación de eventos recurrentes estará disponible pronto.' });
-      return;
-    }
-
-    const rangos: RangoSeleccionado[] =
+    const baseRangos: RangoSeleccionado[] =
       rangosSeleccionados.length > 0
         ? rangosSeleccionados
         : [{ dia: fechaManual, horaInicio, horaFin: horaFinCalculada }];
@@ -129,40 +139,97 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
       return;
     }
 
+    // Expandir rangos si es recurrente
+    let rangos: RangoSeleccionado[] = [];
+    if (tipoCreacion === 'recurrente') {
+      const semanas = Math.max(2, Math.min(16, semanasRecurrencia));
+      for (let k = 0; k < semanas; k++) {
+        for (const r of baseRangos) {
+          const [y, m, d] = r.dia.split('-').map(Number);
+          const f = new Date(y, m - 1, d);
+          f.setDate(f.getDate() + k * 7);
+          rangos.push({
+            dia: toISO(f),
+            horaInicio: r.horaInicio,
+            horaFin: r.horaFin,
+          });
+        }
+      }
+    } else {
+      rangos = baseRangos;
+    }
+
+    // La grilla solo muestra lunes–sábado, así que un domingo nunca se vería en el
+    // Calendario (relevante sobre todo para la fecha manual; los bloques de la grilla ya
+    // vienen acotados a esos días).
+    if (rangos.some((r) => esDomingo(r.dia))) {
+      setError('No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.');
+      return;
+    }
+
+    // No se puede crear una sesión si algún trainer seleccionado ya tiene un bloque o un
+    // permiso aprobado que se solapa con el mismo horario ese día.
+    for (const r of rangos) {
+      for (const t of trainers) {
+        const conflicto = validarConflictoAgendaTrainer(
+          t,
+          r.dia,
+          r.horaInicio,
+          r.horaFin,
+          todosBloques,
+          solicitudesPermiso,
+        );
+        if (conflicto) {
+          setError(conflicto.descripcion);
+          return;
+        }
+      }
+    }
+
     const responsable = trainers.length > 0 ? trainers.join(', ') : 'Sin asignar';
     const trainerPrincipal = trainers[0] ?? null;
     const modalidad = tipoSesion || 'Presencial';
-
-    const sesionesCreadas = rangos.map((r, idx) =>
-      addSesion({
-        formacionId: formacionSeleccionada.id,
-        estado: 'Programada',
-        modalidad,
-        nombre: nombreSesion.trim() || `Sesión ${idx + 1}`,
-        descripcion: descripcion.trim(),
-        fecha: formatFechaLarga(r.dia),
-        horaInicio: r.horaInicio,
-        horaFin: r.horaFin,
-        responsable,
-        participantesActuales: 0,
-        participantesCapacidad: formacionSeleccionada.personasCapacidad || 0,
-        ubicacion: ubicacion.trim() || 'Por definir',
-      }),
+    const nombres = rangos.map((_, idx) =>
+      nombreSesion.trim()
+        ? rangos.length > 1
+          ? `${nombreSesion.trim()} (Sesión ${idx + 1})`
+          : nombreSesion.trim()
+        : `Sesión ${idx + 1}`,
     );
 
-    addBloques(
+    const sesionIds = await Promise.all(
+      rangos.map((r, idx) =>
+        addSesion({
+          formacionId: formacionSeleccionada.id,
+          estado: 'Programada',
+          modalidad,
+          nombre: nombres[idx],
+          descripcion: descripcion.trim(),
+          fecha: formatFechaLarga(r.dia),
+          horaInicio: r.horaInicio,
+          horaFin: r.horaFin,
+          responsable,
+          participantesActuales: 0,
+          participantesCapacidad: formacionSeleccionada.personasCapacidad || 0,
+          ubicacion: ubicacion.trim() || 'Por definir',
+        }),
+      ),
+    );
+
+    await addBloques(
       rangos.map((r, idx) => ({
         trainer: trainerPrincipal,
         dia: r.dia,
         horaInicio: r.horaInicio,
         horaFin: r.horaFin,
         empresa: formacionSeleccionada.nombre,
-        sesion: sesionesCreadas[idx].nombre,
+        sesion: nombres[idx],
+        sesionId: sesionIds[idx],
       })),
     );
 
-    toast.success(sesionesCreadas.length > 1 ? `${sesionesCreadas.length} sesiones creadas` : 'Sesión creada', {
-      description: `${formacionSeleccionada.nombre} · ${sesionesCreadas.length} bloque(s) agendado(s).`,
+    toast.success(rangos.length > 1 ? `${rangos.length} sesiones creadas` : 'Sesión creada', {
+      description: `${formacionSeleccionada.nombre} · ${rangos.length} bloque(s) agendado(s).`,
     });
 
     resetForm();
@@ -241,6 +308,12 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                 onChange={(e) => setFechaManual(e.target.value)}
                 disabled={rangosSeleccionados.length > 0}
               />
+              {fechaManual && esDomingo(fechaManual) && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle className="h-3 w-3" />
+                  No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.
+                </p>
+              )}
             </div>
 
             <div className="rounded-lg border p-3">
@@ -416,6 +489,32 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                   Evento recurrente
                 </button>
               </div>
+
+              {tipoCreacion === 'recurrente' && (
+                <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-foreground">Repetir semanalmente durante:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[2, 4, 6, 8, 12].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setSemanasRecurrencia(s)}
+                        className={cn(
+                          'rounded-md border px-2 py-1 text-xs font-semibold transition-colors',
+                          semanasRecurrencia === s
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-accent',
+                        )}
+                      >
+                        {s} semanas
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Se crearán {semanasRecurrencia * Math.max(1, rangosSeleccionados.length)} sesiones en total.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

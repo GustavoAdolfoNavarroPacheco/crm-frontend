@@ -1,84 +1,75 @@
-import { useSyncExternalStore } from 'react';
-import {
-  ESTUDIANTES_SEED,
-  Estudiante,
-  METRICAS_BASE_ESTUDIANTES,
-} from './estudiantesData';
+// Store respaldado por Firestore (colección 'ia_academy_estudiantes') — mismo patrón que
+// formacionesStore.ts, salvo que el id del documento es la cédula normalizada (en vez de un
+// id autogenerado): así Firestore mismo impide duplicados (dos escrituras con la misma
+// cédula apuntan al mismo doc), incluyendo desde /registro/:id, una página pública sin login
+// que por seguridad no puede leer la colección completa para comparar cédulas del lado del
+// cliente — ver reglas de 'ia_academy_estudiantes' en firestore.rules.
+import { useEffect, useState } from 'react';
+import { subscribeToCollection, setItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { Estudiante } from './estudiantesData';
 
-let estudiantes: Estudiante[] = [...ESTUDIANTES_SEED];
-let nextId = ESTUDIANTES_SEED.length + 1;
-const listeners = new Set<() => void>();
+const COLLECTION = 'ia_academy_estudiantes';
 
-function emitChange() {
-  listeners.forEach((listener) => listener());
+/** Quita espacios (incl. internos, por si alguien los usa como separador de miles) para que
+ * la misma cédula escrita con distinto formato siga mapeando al mismo id de documento. */
+export function normalizeCedula(cedula: string): string {
+  return cedula.replace(/\s+/g, '').trim();
 }
 
-export function addEstudiante(
+export function useEstudiantes(): Estudiante[] {
+  const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
+
+  useEffect(() => {
+    return subscribeToCollection<Estudiante>(COLLECTION, setEstudiantes, 'createdAt');
+  }, []);
+
+  return estudiantes;
+}
+
+/** Lanza si la cédula está vacía o si el documento ya existe y quien escribe no tiene permiso
+ * para sobreescribirlo (p. ej. un registro público duplicado — bloqueado por las reglas). */
+export async function addEstudiante(
   nuevo: Omit<Estudiante, 'id' | 'inscritoDesde' | 'formacionesCount' | 'fechaFinalizacion'> & {
     inscritoDesde?: string;
     fechaFinalizacion?: string | null;
     formacionesCount?: number;
-  }
-): Estudiante {
-  const now = new Date();
-  const dia = now.getDate();
-  const mes = now.getMonth() + 1;
-  const anio = now.getFullYear();
-  const fechaStr = `${dia}/${mes}/${anio}`;
+  },
+) {
+  const docId = normalizeCedula(nuevo.cedula);
+  if (!docId) throw new Error('La cédula es obligatoria.');
 
-  const creado: Estudiante = {
+  const now = new Date();
+  const fechaStr = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`;
+
+  // A diferencia de addItem, setItem NO agrega createdAt automáticamente — hay que
+  // ponerlo a mano. Sin esto, useEstudiantes() (que ordena por createdAt) excluye
+  // silenciosamente al estudiante de toda la app: no aparece en Estudiantes ni en la
+  // lista de "Estudiantes Vinculados" de la sesión, aunque el documento sí se creó bien
+  // (así se manifestó este bug: el cupo bajaba, pero el estudiante no aparecía en ningún lado).
+  await setItem(COLLECTION, docId, {
     ...nuevo,
-    id: `est-${String(nextId++).padStart(2, '0')}`,
+    cedula: docId,
     inscritoDesde: nuevo.inscritoDesde ?? fechaStr,
     fechaFinalizacion: nuevo.fechaFinalizacion ?? null,
     formacionesCount: nuevo.formacionesCount ?? 1,
-  };
-
-  estudiantes = [creado, ...estudiantes];
-  emitChange();
-  return creado;
+    createdAt: now,
+  });
 }
 
-export function updateEstudiante(id: string, updates: Partial<Estudiante>) {
-  estudiantes = estudiantes.map((e) => (e.id === id ? { ...e, ...updates } : e));
-  emitChange();
+export async function updateEstudiante(id: string, updates: Partial<Estudiante>) {
+  await updateItem(COLLECTION, id, updates);
 }
 
-export function deleteEstudiante(id: string) {
-  estudiantes = estudiantes.filter((e) => e.id !== id);
-  emitChange();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
-  return estudiantes;
-}
-
-export function useEstudiantes(): Estudiante[] {
-  return useSyncExternalStore(subscribe, getSnapshot);
+export async function deleteEstudiante(id: string) {
+  await deleteItem(COLLECTION, id);
 }
 
 export function useEstudiantesMetrics() {
   const list = useEstudiantes();
-  const diffCount = list.length - ESTUDIANTES_SEED.length;
-
-  const formadosCount = list.filter((e) => e.estado === 'Formado').length;
-  const enFormacionCount = list.filter((e) => e.estado === 'En formación').length;
-  const sinIniciarCount = list.filter((e) => e.estado === 'Sin iniciar').length;
-
-  // Ajustamos dinámicamente con la base visual del CRM
-  const seedFormados = ESTUDIANTES_SEED.filter((e) => e.estado === 'Formado').length;
-  const seedEnFormacion = ESTUDIANTES_SEED.filter((e) => e.estado === 'En formación').length;
-  const seedSinIniciar = ESTUDIANTES_SEED.filter((e) => e.estado === 'Sin iniciar').length;
-
   return {
-    total: Math.max(list.length, METRICAS_BASE_ESTUDIANTES.total + diffCount),
-    formados: Math.max(formadosCount, METRICAS_BASE_ESTUDIANTES.formados + (formadosCount - seedFormados)),
-    enFormacion: Math.max(enFormacionCount, METRICAS_BASE_ESTUDIANTES.enFormacion + (enFormacionCount - seedEnFormacion)),
-    sinIniciar: Math.max(sinIniciarCount, METRICAS_BASE_ESTUDIANTES.sinIniciar + (sinIniciarCount - seedSinIniciar)),
+    total: list.length,
+    formados: list.filter((e) => e.estado === 'Formado').length,
+    enFormacion: list.filter((e) => e.estado === 'En formación').length,
+    sinIniciar: list.filter((e) => e.estado === 'Sin iniciar').length,
   };
 }

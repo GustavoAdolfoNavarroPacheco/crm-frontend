@@ -36,10 +36,13 @@ import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboa
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
+import EditarFormacionPage from "@/features/ia-academy/pages/EditarFormacionPage";
+import SesionDetallePage from "@/features/ia-academy/pages/SesionDetallePage";
 import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
 import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
 import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
 import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
+import SolicitudesPage from "@/features/ia-academy/pages/SolicitudesPage";
 import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
@@ -135,16 +138,20 @@ const App = () => {
                         <Route path="/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
                         <Route path="/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
                         <Route path="/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />
+                        <Route path="/formaciones/:id/editar" element={<RequireModuleAccess module="formaciones-ia-academy"><EditarFormacionPage /></RequireModuleAccess>} />
+                        <Route path="/formaciones/:formacionId/sesiones/:sesionId" element={<RequireModuleAccess module="formaciones-ia-academy"><SesionDetallePage /></RequireModuleAccess>} />
                         <Route path="/calendario" element={<RequireModuleAccess module="calendario-ia-academy"><CalendarioPage /></RequireModuleAccess>} />
                         <Route path="/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
+                        <Route path="/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
                         <Route path="/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
-                            aquí solo se exige poder entrar a la sección (acceso total o solo-vista de Usuarios). */}
-                        <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-usuarios"><ConfiguracionPage /></RequireModuleAccess>} />
+                            aquí solo se exige poder entrar a la sección (acceso a sus propios
+                            catálogos, incluido FullService, o solo-vista de Usuarios). */}
+                        <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-shell"><ConfiguracionPage /></RequireModuleAccess>} />
                         <Route path="/documentacion" element={<DocumentacionPage />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>

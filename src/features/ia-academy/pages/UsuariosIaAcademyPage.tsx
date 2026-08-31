@@ -280,7 +280,7 @@ export default function UsuariosIaAcademyPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => openEdit(u.id)}>Editar</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => toggleEstadoUsuario(u.id)}>
+                        <DropdownMenuItem onSelect={() => toggleEstadoUsuario(u.id, u.estado)}>
                           {u.estado === 'Activo' ? 'Desactivar' : 'Activar'}
                         </DropdownMenuItem>
                         <DropdownMenuItem

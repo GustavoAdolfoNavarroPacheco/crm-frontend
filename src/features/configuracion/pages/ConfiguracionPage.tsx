@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
-  Eye, TriangleAlert,
+  Eye, TriangleAlert, Building2,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
@@ -132,10 +132,15 @@ function RolePicker({
   };
 
   const fullAccess = roles.filter(r => FULL_ACCESS_ROLES.includes(r));
-  const restrictedView = roles.filter(r => RESTRICTED_VIEW_ROLES.includes(r));
+  // FullService es un área más (como IA Academy): acceso total a sus propios módulos
+  // (Proyectos, Facturación, Cartera, Proyección), no a todo el sistema — por eso no cae en
+  // ninguno de los otros dos grupos y necesita el suyo.
+  const fullServiceRoles = roles.filter(r => r === 'fullservice');
+  const restrictedView = roles.filter(r => RESTRICTED_VIEW_ROLES.includes(r) && r !== 'fullservice');
 
   const renderRow = (role: RoleSlug) => {
     const isFull = FULL_ACCESS_ROLES.includes(role);
+    const isFullService = role === 'fullservice';
     const checked = selected.includes(role);
     return (
       <label
@@ -154,20 +159,23 @@ function RolePicker({
           variant="outline"
           className={cn(
             'text-[9px] uppercase font-bold shrink-0 gap-1',
-            isFull
-              ? 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-              : 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+            isFull && 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+            isFullService && 'border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+            !isFull && !isFullService && 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
           )}
         >
-          {isFull ? <ShieldCheck className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
-          {isFull ? 'Acceso total' : 'Solo lectura'}
+          {isFull && <ShieldCheck className="h-2.5 w-2.5" />}
+          {isFullService && <Building2 className="h-2.5 w-2.5" />}
+          {!isFull && !isFullService && <Eye className="h-2.5 w-2.5" />}
+          {isFull ? 'Acceso total' : isFullService ? 'Área: control total' : 'Solo lectura'}
         </Badge>
       </label>
     );
   };
 
   const effectiveFullAccess = selected.some(r => FULL_ACCESS_ROLES.includes(r));
-  const effectiveRestrictedView = !effectiveFullAccess && selected.some(r => RESTRICTED_VIEW_ROLES.includes(r));
+  const effectiveFullService = !effectiveFullAccess && selected.includes('fullservice');
+  const effectiveRestrictedView = !effectiveFullAccess && !effectiveFullService && selected.some(r => RESTRICTED_VIEW_ROLES.includes(r));
 
   return (
     <div className="space-y-2.5">
@@ -176,6 +184,12 @@ function RolePicker({
           <div className="space-y-1">
             <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Acceso total a todo el sistema</p>
             <div className="space-y-1">{fullAccess.map(renderRow)}</div>
+          </div>
+        )}
+        {fullServiceRoles.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Área con control total de sus propios módulos</p>
+            <div className="space-y-1">{fullServiceRoles.map(renderRow)}</div>
           </div>
         )}
         {restrictedView.length > 0 && (
@@ -191,17 +205,20 @@ function RolePicker({
         className={cn(
           'flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs',
           effectiveFullAccess && 'border-amber-400/30 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+          effectiveFullService && 'border-violet-400/30 bg-violet-500/5 text-violet-700 dark:text-violet-300',
           effectiveRestrictedView && 'border-sky-400/30 bg-sky-500/5 text-sky-700 dark:text-sky-300',
-          !effectiveFullAccess && !effectiveRestrictedView && 'border-destructive/30 bg-destructive/5 text-destructive'
+          !effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && 'border-destructive/30 bg-destructive/5 text-destructive'
         )}
       >
         {effectiveFullAccess && <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+        {effectiveFullService && <Building2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
         {effectiveRestrictedView && <Eye className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-        {!effectiveFullAccess && !effectiveRestrictedView && <TriangleAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+        {!effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && <TriangleAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
         <span>
           {effectiveFullAccess && 'Con estos roles: acceso total a todas las secciones, incluida la gestión de usuarios.'}
+          {effectiveFullService && 'Con estos roles: control total de Proyectos, Facturación, Cartera y Proyección (su propia área), más Empresas y Métricas Empresas.'}
           {effectiveRestrictedView && 'Con estos roles: solo puede ver Empresas, Métricas > Empresas y Usuarios (sin editar nada).'}
-          {!effectiveFullAccess && !effectiveRestrictedView && 'Sin roles seleccionados: no tendrá acceso a ningún módulo del sistema.'}
+          {!effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && 'Sin roles seleccionados: no tendrá acceso a ningún módulo del sistema.'}
         </span>
       </div>
     </div>

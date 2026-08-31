@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts';
 import { DashboardCard } from './DashboardCard';
 import { RevenueDetailDialog } from './RevenueDetailDialog';
-import { INGRESOS_DATA } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 import { CHART_COLORS } from '@/lib/chartColors';
 
 const Y_TICKS = [0, 6_000_000, 12_000_000, 18_000_000, 24_000_000];
@@ -15,6 +15,7 @@ const LEGEND = [
 
 export function RevenueChartCard({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const { ingresosData: INGRESOS_DATA } = useDashboardMetrics();
 
   return (
     <>

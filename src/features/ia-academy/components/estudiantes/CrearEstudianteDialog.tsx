@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormaciones } from '../../data/formacionesStore';
-import { addEstudiante } from '../../data/estudiantesStore';
+import { addEstudiante, normalizeCedula, useEstudiantes } from '../../data/estudiantesStore';
 import { EstadoEstudiante, PlanEstudiante } from '../../data/estudiantesData';
 
 interface CrearEstudianteDialogProps {
@@ -29,6 +29,7 @@ const EMPRESAS_SUGERIDAS = [
 
 export function CrearEstudianteDialog({ open, onOpenChange, onCreated }: CrearEstudianteDialogProps) {
   const formaciones = useFormaciones();
+  const estudiantes = useEstudiantes();
 
   const [nombre, setNombre] = useState('');
   const [cedula, setCedula] = useState('');
@@ -56,7 +57,7 @@ export function CrearEstudianteDialog({ open, onOpenChange, onCreated }: CrearEs
     setFormacionId('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!nombre.trim()) {
@@ -71,13 +72,18 @@ export function CrearEstudianteDialog({ open, onOpenChange, onCreated }: CrearEs
       toast.error('Correo obligatorio', { description: 'Por favor ingresa un correo electrónico válido.' });
       return;
     }
+    const cedulaKey = normalizeCedula(cedula);
+    if (estudiantes.some((e) => normalizeCedula(e.cedula) === cedulaKey)) {
+      toast.error('Documento duplicado', { description: 'Ya existe un estudiante registrado con esta cédula.' });
+      return;
+    }
 
     const empresaFinal = empresa === 'otra' ? empresaPersonalizada.trim() || 'Empresa Independiente' : empresa;
     const formacionSeleccionada = formaciones.find((f) => f.id === formacionId);
 
     setIsSubmitting(true);
     try {
-      addEstudiante({
+      await addEstudiante({
         nombre: nombre.trim(),
         cedula: cedula.trim(),
         telefono: telefono.trim() || 'N/A',

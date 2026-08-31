@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,6 +20,7 @@ import {
   HOURS,
   GRID_HEIGHT,
   ROW_HEIGHT,
+  getMondayOfWeek,
 } from '../data/calendarioData';
 import { useBloquesCalendario } from '../data/calendarioStore';
 import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
@@ -47,9 +48,30 @@ function mergeHours(hours: number[]): { horaInicio: string; horaFin: string }[] 
   }));
 }
 
+/** Minutos desde medianoche de "ahora", actualizado cada 30s — mueve la línea de hora
+ * actual sin recargar la página ni esperar a una interacción del usuario. */
+function useNowMinutes(): number {
+  const [minutes, setMinutes] = useState(() => {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  });
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const now = new Date();
+      setMinutes(now.getHours() * 60 + now.getMinutes());
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  return minutes;
+}
+
+const HORA_COL_WIDTH = 64;
+
 export default function CalendarioPage() {
   const navigate = useNavigate();
-  const [weekStart, setWeekStart] = useState(() => new Date(2026, 7, 24));
+  const [weekStart, setWeekStart] = useState(() => getMondayOfWeek());
   const [trainerFilter, setTrainerFilter] = useState('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -58,6 +80,13 @@ export default function CalendarioPage() {
 
   const dias = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const diasISO = useMemo(() => dias.map(toISO), [dias]);
+
+  // Línea de "ahora": solo tiene sentido si la semana visible incluye el día de hoy (si es
+  // domingo, o si se navegó a otra semana, simplemente no se muestra).
+  const nowMinutes = useNowMinutes();
+  const todayISO = toISO(new Date());
+  const showNowLine = diasISO.includes(todayISO);
+  const nowTop = ((nowMinutes - START_HOUR * 60) / 60) * ROW_HEIGHT;
 
   const rangeLabel = useMemo(() => {
     const start = dias[0];
@@ -179,6 +208,16 @@ export default function CalendarioPage() {
           </button>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setWeekStart(getMondayOfWeek())}
+          aria-label="Ir a la semana actual"
+          title="Ir a la semana actual"
+          className="h-9 px-3 text-xs font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
+        >
+          Hoy
+        </button>
+
         <Select value={trainerFilter} onValueChange={setTrainerFilter}>
           <SelectTrigger className="h-9 w-[180px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
             <SelectValue placeholder="Trainer" />
@@ -235,7 +274,12 @@ export default function CalendarioPage() {
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-sm">
         <div className="min-w-[900px]">
           <div className="sticky top-0 z-20 grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
-            <div className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hora</div>
+            <div
+              className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-muted px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+              style={{ width: HORA_COL_WIDTH }}
+            >
+              Hora
+            </div>
             {dias.map((d, i) => (
               <div key={diasISO[i]} className="border-l border-border px-2 py-2 text-center">
                 <p className="text-xs font-bold text-foreground">
@@ -245,18 +289,30 @@ export default function CalendarioPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-[64px_repeat(6,minmax(0,1fr))]">
-            <div>
+          <div className="relative grid grid-cols-[64px_repeat(6,minmax(0,1fr))]">
+            <div className="sticky left-0 z-10 shrink-0 bg-card" style={{ width: HORA_COL_WIDTH }}>
               {HOURS.map((h) => (
                 <div
                   key={h}
                   style={{ height: ROW_HEIGHT }}
-                  className="flex items-start justify-end border-b border-border/60 px-2 pt-1 text-[11px] text-muted-foreground"
+                  className="flex items-center justify-center border-b border-border/60 text-[11px] text-muted-foreground"
                 >
                   {formatHora(h)}
                 </div>
               ))}
             </div>
+
+            {/* Línea de la hora actual: cruza todas las columnas de días (no la de Hora),
+                y se mueve sola con useNowMinutes() — solo se ve si hoy está en la semana visible. */}
+            {showNowLine && (
+              <div
+                className="pointer-events-none absolute z-10 flex items-center"
+                style={{ top: nowTop, left: HORA_COL_WIDTH, right: 0 }}
+              >
+                <span className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-rose-500" />
+                <span className="h-px flex-1 bg-rose-500" />
+              </div>
+            )}
 
             {dias.map((_, i) => {
               const iso = diasISO[i];

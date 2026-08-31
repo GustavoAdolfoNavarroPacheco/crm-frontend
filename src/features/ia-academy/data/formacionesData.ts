@@ -24,7 +24,12 @@ export interface Formacion {
   estado: EstadoFormacion;
   /** También es lo que el filtro "Categoría" del toolbar usa (Natural/Empresa). */
   tipoOrganizacion: TipoOrganizacion;
+  /** Nombre desnormalizado de la empresa real (colección 'empresas' del CRM general),
+   * para no depender de un join al listar/filtrar. Null cuando tipoOrganizacion es 'Natural'. */
   empresa: string | null;
+  /** Referencia real a la empresa (id del documento en 'empresas') — null para 'Natural'
+   * o para formaciones antiguas creadas antes de esta integración. */
+  empresaId: string | null;
   plan: PlanFormacion;
   /** Opcional: el registro no lo captura para las 30 formaciones semilla, solo las creadas desde el formulario. */
   modalidad?: ModalidadFormacion;
@@ -38,12 +43,14 @@ export interface Formacion {
   sesionesTotales: number;
   personasActuales: number;
   personasCapacidad: number;
+  /** URL del archivo de propuesta comercial en Firebase Storage. */
+  propuestaUrl?: string | null;
+  /** Nombre original del archivo de propuesta adjunto. */
+  propuestaNombre?: string | null;
+  createdAt?: any;
+  updatedAt?: any;
+  createdBy?: string | null;
 }
-
-// Reiniciado a 0 (sin registros) a pedido explícito. Copia de la semilla anterior (30
-// formaciones) en backups/ia-academy-datos-2026-08-27/formacionesData.ts.bak por si hace
-// falta restaurarla — no versionado en git, por eso el respaldo va en el propio repo.
-export const FORMACIONES: Formacion[] = [];
 
 // Orden y valores tal cual el filtro "Estado" real de la página en producción.
 export const ESTADOS_FORMACION: EstadoFormacion[] = [
@@ -74,10 +81,6 @@ export const PLAN_DEFAULTS: Record<PlanFormacion, { horasTotales: number; sesion
 // registro de la demo no los usa.
 export const TRAINERS_FORMACION = ['Jorge Cristancho', 'Juan Florez', 'Santiago Laguado', 'Sergio Rojas'];
 
-export const EMPRESAS_FORMACION = Array.from(
-  new Set(FORMACIONES.map((f) => f.empresa).filter((e): e is string => e !== null)),
-).sort((a, b) => a.localeCompare(b));
-
 const dineroFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
   currency: 'COP',
@@ -107,6 +110,7 @@ export const ESTADO_FORMACION_COLOR: Record<EstadoFormacion, string> = {
 // ---------------------------------------------------------------------------
 
 export type EstadoSesion = 'Programada' | 'Realizada' | 'Cancelada';
+export const ESTADOS_SESION_LIST: EstadoSesion[] = ['Programada', 'Realizada', 'Cancelada'];
 
 export interface Sesion {
   id: string;
@@ -123,11 +127,32 @@ export interface Sesion {
   participantesActuales: number;
   participantesCapacidad: number;
   ubicacion: string;
+  /** Nombre del archivo mostrado o legado. */
+  documentoPlaneacion?: string;
+  /** URL del archivo de planeación en Firebase Storage. */
+  documentoPlaneacionUrl?: string | null;
+  /** Nombre original del archivo de planeación adjunto. */
+  documentoPlaneacionNombre?: string | null;
+  /** ID del evento en Microsoft Graph / Outlook Calendar. */
+  outlookEventId?: string | null;
+  /** Enlace a la reunión de Microsoft Teams generado por Microsoft Graph. */
+  teamsMeetingUrl?: string | null;
+  /** Indicador de sincronización activa con Outlook. */
+  outlookSincronizado?: boolean;
+  /** Fecha/hora del último sync con Outlook. */
+  ultimoSyncOutlook?: string | null;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
-// Reiniciado a 0 (sin registros) a pedido explícito. Copia de la semilla anterior en
-// backups/ia-academy-datos-2026-08-27/formacionesData.ts.bak por si hace falta restaurarla.
-export const SESIONES: Sesion[] = [];
+export interface OutlookIntegrationState {
+  conectado: boolean;
+  emailConectado?: string | null;
+  nombreCuenta?: string | null;
+  autoSync: boolean;
+  modoSimulado?: boolean;
+  ultimoSync?: string | null;
+}
 
 export const ESTADO_SESION_COLOR: Record<EstadoSesion, string> = {
   Programada: 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',

@@ -16,6 +16,7 @@ import {
   CalendarDays,
   Contact,
   UserCog,
+  MessageCircle,
   LucideIcon,
 } from 'lucide-react';
 import {
@@ -30,7 +31,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin } from '@/lib/permissions';
@@ -49,67 +49,74 @@ const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'D
 const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/formaciones', icon: GraduationCap };
 const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/calendario', icon: CalendarDays };
 const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/estudiantes', icon: Contact };
+const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/solicitudes', icon: MessageCircle };
 const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
 const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/usuarios', icon: UserCog };
 
-// Ítems del desplegable "IA Academy ▾" que ven DEV/CEO/Coordinador de Operaciones (quienes
-// supervisan el área sin ser ellos mismos el rol ia-academy) — mismo set que ve el propio
-// rol ia-academy (más Usuarios, que para ellos siempre está incluido: no aplica la
-// restricción por correo que sí aplica a los trainers del propio rol ia-academy).
+// Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
+// área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
+// que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
+// está incluido: no aplica la restricción por correo que sí aplica a los trainers del rol).
 const iaAcademyAdminItems = [
   iaAcademyDashboardItem,
   iaAcademyFormacionesItem,
   iaAcademyCalendarioItem,
   iaAcademyEstudiantesItem,
+  iaAcademySolicitudesItem,
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
 ];
 
-// Ítems exclusivos de cada rol de área, mostrados bajo su propia sección
-// ("IA Academy", etc.) en la barra lateral de los roles de solo-vista. Hoy solo
-// IA Academy tiene módulos propios; los demás roles de área quedan sin esta
-// sección hasta que tengan uno.
+// Ítems exclusivos de cada rol de área, mostrados bajo su propia sección en la barra lateral.
+// FullService no está aquí porque sus ítems dependen de isCotizador (se calculan en el
+// componente, ver fullServiceOwnItems) — solo los roles con un set 100% estático van acá.
 const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
-  'ia-academy': [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyEstudiantesItem],
+  'ia-academy': [
+    iaAcademyDashboardItem,
+    iaAcademyFormacionesItem,
+    iaAcademyCalendarioItem,
+    iaAcademyEstudiantesItem,
+    iaAcademySolicitudesItem,
+  ],
 };
 
-// Módulos exclusivos del rol FullService. Cuando un rol admin (Dev, CEO,
-// Coordinador de Operaciones) los ve, quedan agrupados dentro del desplegable
-// "FullService ▾"; cuando el propio rol fullservice los ve, se muestran planos
-// (ver mainMenuItems más abajo).
+// Módulos propios del rol FullService (sin Clientes: ahora vive en "Apartados Generales",
+// común a todos los roles). Se agrupan bajo "FullService ▾" dentro de "Áreas" para quienes
+// supervisan (DEV/CEO/Coordinador de Operaciones), o aplanados bajo su propia sección
+// "FullService" para el rol fullservice mismo.
 const fullServiceMainItems: NavItem[] = [
   { key: 'proyectos', title: 'Proyectos', url: '/proyectos', icon: FolderKanban },
   { key: 'facturacion', title: 'Facturación', url: '/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/cartera', icon: Wallet },
   { key: 'proyeccion', title: 'Proyección', url: '/proyeccion', icon: BarChart3 },
-  clientesItem,
   { key: 'chatbot', title: 'ChatBot', url: '/chatbot', icon: MessageSquare },
 ];
 
-const mainMenuItems = [empresasItem, ...fullServiceMainItems];
-
 const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };
 
-// Misma métrica de Empresas, pero con ícono propio: en la barra de los roles de
-// área ya no vive anidada bajo el desplegable "Métricas" (que trae su propio
-// ícono), sino como ítem de primer nivel bajo la sección "Métricas Generales".
+// Métrica de Empresas: la única que vive en "Métricas Generales", igual para todos los roles
+// (incluidos DEV/CEO/Coordinador de Operaciones) — el resto de métricas de FullService
+// (Proyectos, Facturación, Comercial) son propias de esa área, no generales.
 const metricasGeneralesItem: NavItem = { ...metricasEmpresasItem, icon: BarChart3 };
 
-// Orden histórico mostrado a quien ve las 4 métricas juntas (rol fullservice plano):
-// Proyectos, Empresas, Facturación, Comercial.
-const metricasItems = [
-  { key: 'metricas-proyectos', title: 'Proyectos', url: '/metricas/proyectos' },
-  metricasEmpresasItem,
-  { key: 'metricas-cartera', title: 'Facturación', url: '/metricas/cartera' },
-  { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial' },
+// Métricas exclusivas de FullService (todo menos Empresas). Para DEV/CEO/Coordinador de
+// Operaciones se anidan, aplanadas con prefijo "Métricas ·", dentro del desplegable
+// "FullService ▾" (dentro de "Áreas") — eso NO cambia. Para el propio rol fullservice van en
+// su propio desplegable anidado "Métricas ▾" (ver fullServiceOwnMetricasItems), donde el
+// prefijo sería redundante.
+const fullServiceMetricasItemsLabeled: NavItem[] = [
+  { key: 'metricas-proyectos', title: 'Métricas · Proyectos', url: '/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Métricas · Facturación', url: '/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Métricas · Comercial', url: '/metricas/comercial', icon: BarChart3 },
 ];
 
-// Métricas exclusivas de FullService: se anidan dentro del desplegable
-// "FullService ▾" para roles admin (con el título prefijado "Métricas ·" para
-// no confundirlas con los módulos principales de arriba, p. ej. "Facturación").
-const fullServiceMetricasItemsLabeled = metricasItems
-  .filter((i) => i.key !== 'metricas-empresas')
-  .map((i) => ({ ...i, title: `Métricas · ${i.title}` }));
+const fullServiceOwnMetricasItems: NavItem[] = [
+  { key: 'metricas-proyectos', title: 'Proyectos', url: '/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Facturación', url: '/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial', icon: BarChart3 },
+];
+
+const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
 
 const configuracionItems = [
   { key: 'config-categorias', title: 'Categorías y Sectores', url: '/configuracion/categorias' },
@@ -238,6 +245,37 @@ function SlidingIndicator({
   );
 }
 
+// Un ítem plano de navegación (usado en "Apartados Generales", secciones de área y "Métricas
+// Generales"). Toma el ref de medición del indicador y el estado activo por key.
+function NavMenuItem({
+  item,
+  isActive,
+  activeBg,
+  itemRef,
+}: {
+  item: NavItem;
+  isActive: boolean;
+  activeBg: string;
+  itemRef: (el: HTMLElement | null) => void;
+}) {
+  return (
+    <SidebarMenuItem key={item.key}>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        tooltip={item.title}
+        className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
+        ref={itemRef}
+      >
+        <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+          <item.icon className="h-5 w-5 shrink-0" />
+          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
   const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles } = useAuth();
@@ -246,13 +284,15 @@ export function AppSidebar() {
 
   const isActivePath = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
 
-  // El rol fullservice sigue viendo su menú plano, igual que hoy. Los demás roles de
-  // acceso total (dev, ceo, coordinador-operaciones) "supervisan" ese departamento
-  // desde el desplegable "FullService ▾" en vez de verlo como ítems planos.
-  const isFullServiceRole = roles.includes('fullservice');
-  const isAdminGrouped = canModify && !isFullServiceRole;
+  // DEV, CEO y Coordinador de Operaciones "supervisan" todas las áreas desde desplegables
+  // agrupados bajo "Áreas" (sin importar qué otros roles tengan además) — el resto de roles
+  // con acceso (fullservice incluido) ve su propia área aplanada bajo su propia sección.
+  const isAdminSupervisor = roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+  const hasAnyAccess = canModify || hasRestrictedView;
+  // Vista propia del rol fullservice (no supervisor): sus 3 métricas van en su propio
+  // desplegable anidado "Métricas ▾" — para DEV/CEO/Coordinador de Operaciones no cambia nada.
+  const isFullServiceOwnView = !isAdminSupervisor && roles.includes('fullservice');
 
-  const isMetricasRouteRaw = location.pathname.startsWith('/metricas');
   const isMetricasEmpresasRoute = location.pathname.startsWith('/metricas/empresas');
   // "/usuarios" (Usuarios de IA Academy) vive fuera de "/configuracion" mismo pero se
   // gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
@@ -260,19 +300,10 @@ export function AppSidebar() {
   // que también matchea "/usuarios") se revisa primero y gana.
   const isConfiguracionRoute = location.pathname.startsWith('/configuracion') || location.pathname.startsWith('/usuarios');
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
-  const isFullServiceMetricsRoute = isMetricasRouteRaw && !isMetricasEmpresasRoute;
+  const isFullServiceMetricsRoute = FULL_SERVICE_METRICAS_URLS.some((u) => location.pathname.startsWith(u));
+  const isFullServiceAreaRoute = isFullServiceMainRoute || isFullServiceMetricsRoute;
   const isIaAcademyAdminRoute =
-    isAdminGrouped && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
-
-  // Para roles admin, "Métricas" solo cubre /metricas/empresas: las otras 3 rutas de
-  // métricas ahora viven dentro del desplegable FullService.
-  const isMetricasRoute = isAdminGrouped ? isMetricasEmpresasRoute : isMetricasRouteRaw;
-  const isFullServiceRoute = isAdminGrouped && (isFullServiceMainRoute || isFullServiceMetricsRoute);
-
-  const [metricasOpen, setMetricasOpen] = useState(isMetricasRoute);
-  useEffect(() => {
-    if (isMetricasRoute) setMetricasOpen(true);
-  }, [isMetricasRoute]);
+    isAdminSupervisor && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
 
   // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
@@ -281,45 +312,29 @@ export function AppSidebar() {
     if (isConfiguracionRoute && !isIaAcademyAdminRoute) setConfigOpen(true);
   }, [isConfiguracionRoute, isIaAcademyAdminRoute]);
 
-  const [fullServiceOpen, setFullServiceOpen] = useState(isFullServiceRoute);
+  const [fullServiceOpen, setFullServiceOpen] = useState(isAdminSupervisor && isFullServiceAreaRoute);
   useEffect(() => {
-    if (isFullServiceRoute) setFullServiceOpen(true);
-  }, [isFullServiceRoute]);
+    if (isAdminSupervisor && isFullServiceAreaRoute) setFullServiceOpen(true);
+  }, [isAdminSupervisor, isFullServiceAreaRoute]);
 
   const [iaAcademyOpen, setIaAcademyOpen] = useState(isIaAcademyAdminRoute);
   useEffect(() => {
     if (isIaAcademyAdminRoute) setIaAcademyOpen(true);
   }, [isIaAcademyAdminRoute]);
 
-  // Con acceso total + rol fullservice: menú principal completo y plano (ajustado por
-  // Cotizador), igual que siempre. Con acceso total y rol admin (sin fullservice): solo
-  // Empresas arriba, Dashboard/Formaciones/Permisos de IA Academy viven en su propio
-  // desplegable ("IA Academy ▾", debajo de "FullService ▾"). Con solo roles de solo-vista:
-  // únicamente "Empresas". Sin ninguno de los tres: nada.
-  const showIaAcademyDashboard = (canModify || roles.includes('ia-academy')) && !isAdminGrouped;
+  const [fullServiceMetricasOpen, setFullServiceMetricasOpen] = useState(isFullServiceOwnView && isFullServiceMetricsRoute);
+  useEffect(() => {
+    if (isFullServiceOwnView && isFullServiceMetricsRoute) setFullServiceMetricasOpen(true);
+  }, [isFullServiceOwnView, isFullServiceMetricsRoute]);
 
-  const filteredMainMenu = [
-    ...(showIaAcademyDashboard ? [iaAcademyDashboardItem, iaAcademyFormacionesItem, iaAcademyCalendarioItem, iaAcademyEstudiantesItem] : []),
-    ...(isFullServiceRole && canModify
-      ? mainMenuItems.filter((i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key))
-      : canModify || hasRestrictedView
-        ? [empresasItem]
-        : []),
-  ];
+  // Ítems del desplegable "IA Academy ▾" dentro de "Áreas": solo para DEV/CEO/Coordinador de
+  // Operaciones — el propio rol ia-academy ya los ve aplanados en su sección de área.
+  const filteredIaAcademyAdminItems = isAdminSupervisor ? iaAcademyAdminItems : [];
 
-  // Ítems del desplegable "IA Academy ▾": solo para roles admin (DEV, CEO, Coordinador de
-  // Operaciones) — el propio rol ia-academy ya los ve aplanados en su sección de área.
-  const filteredIaAcademyAdminItems = isAdminGrouped ? iaAcademyAdminItems : [];
-
-  const filteredMetricasItems = isFullServiceRole && canModify
-    ? metricasItems
-    : canModify || hasRestrictedView
-      ? [metricasEmpresasItem]
-      : [];
-
-  // Ítems del desplegable "FullService ▾": los 6 módulos exclusivos + sus 3 métricas
-  // anidadas (con título prefijado para distinguirlas de los módulos de arriba).
-  const filteredFullServiceItems = isAdminGrouped
+  // Ítems del desplegable "FullService ▾" dentro de "Áreas": los 5 módulos exclusivos + sus 3
+  // métricas anidadas. Sin filtro de Cotizador — ese rol es exclusivo de fullservice, nunca de
+  // un admin.
+  const filteredFullServiceItems = isAdminSupervisor
     ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled]
     : [];
 
@@ -327,7 +342,7 @@ export function AppSidebar() {
   // supervisan esa área (DEV, CEO, Coordinador de Operaciones) — ni el resto de acceso total
   // (FullService) ni los demás roles de solo-vista lo ven. Para los roles admin vive dentro
   // del desplegable "IA Academy ▾" (filteredIaAcademyAdminItems), no aquí — de ahí el
-  // "&& !isAdminGrouped" para no mostrarlo dos veces.
+  // "&& !isAdminSupervisor" para no mostrarlo dos veces.
   const canSeePermisos = roles.includes('ia-academy') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
 
   // Usuarios de IA Academy: mismo patrón que Permisos, pero además restringido por correo —
@@ -340,8 +355,8 @@ export function AppSidebar() {
   const filteredConfiguracionItems = canModify
     ? configuracionItems.filter((i) => {
         if (i.key === 'config-usuarios') return canManageUsers;
-        if (i.key === 'config-permisos') return canSeePermisos && !isAdminGrouped;
-        if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminGrouped;
+        if (i.key === 'config-permisos') return canSeePermisos && !isAdminSupervisor;
+        if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminSupervisor;
         return true;
       })
     : hasRestrictedView
@@ -350,13 +365,33 @@ export function AppSidebar() {
         )
       : [];
 
-  // Barra lateral de los roles de área (solo-vista): 3 secciones fijas —
-  // Apartados Generales (Empresas, Clientes), la sección propia del área
-  // (vacía si el rol aún no tiene módulo propio) y Métricas Generales.
-  const areaRolesWithItems = roles.filter((r) => (areaSpecificItemsByRole[r]?.length ?? 0) > 0);
-  const areaItems = areaRolesWithItems.flatMap((r) => areaSpecificItemsByRole[r] ?? []);
+  // Ítems propios de FullService para su propia sección de área (rol fullservice, sin
+  // supervisión admin): los módulos principales respetan la restricción de Cotizador (un
+  // subconjunto del rol fullservice). Las métricas NO van aquí — se renderizan aparte, en su
+  // propio desplegable anidado "Métricas ▾" (ver isFullServiceOwnView más abajo en el JSX).
+  const fullServiceOwnItems: NavItem[] = fullServiceMainItems.filter(
+    (i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key),
+  );
+
+  const dynamicAreaItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
+    ...areaSpecificItemsByRole,
+    fullservice: fullServiceOwnItems,
+  };
+
+  // Sección de área para roles NO admin (fullservice incluido): "Apartados Generales"
+  // (Empresas, Clientes) + la sección propia del área (vacía si el rol aún no tiene módulo
+  // propio) + "Métricas Generales". Con múltiples roles de área a la vez, se combinan (p. ej.
+  // "FullService · IA Academy") igual que ya pasaba entre roles de solo-vista.
+  const areaRolesWithItems = !isAdminSupervisor ? roles.filter((r) => (dynamicAreaItemsByRole[r]?.length ?? 0) > 0) : [];
+  const areaItems = areaRolesWithItems.flatMap((r) => dynamicAreaItemsByRole[r] ?? []);
   const areaLabel = areaRolesWithItems.map((r) => ROLE_LABELS[r]).join(' · ');
-  const restrictedFlatItems = [empresasItem, clientesItem, ...areaItems, metricasGeneralesItem];
+  const generalMatchItems = [
+    empresasItem,
+    clientesItem,
+    ...areaItems,
+    ...(isFullServiceOwnView ? fullServiceOwnMetricasItems : []),
+    metricasGeneralesItem,
+  ];
 
   const activeKey = useMemo(() => {
     // IA Academy admin (/configuracion/permisos incluida) se revisa antes que Configuración:
@@ -377,29 +412,34 @@ export function AppSidebar() {
       );
       return sub ? sub.key : 'configuracion';
     }
-    if (hasRestrictedView) {
-      const match = restrictedFlatItems.find((i) => isActivePath(i.url));
+    if (isAdminSupervisor) {
+      if (isFullServiceAreaRoute) {
+        if (collapsed || !fullServiceOpen) return 'fullservice';
+        const sub = filteredFullServiceItems.find((i) => isActivePath(i.url));
+        return sub ? sub.key : 'fullservice';
+      }
+      if (isMetricasEmpresasRoute) return metricasGeneralesItem.key;
+      const gen = [empresasItem, clientesItem].find((i) => isActivePath(i.url));
+      return gen ? gen.key : null;
+    }
+    if (hasAnyAccess) {
+      // Vista propia de fullservice: sus métricas viven en su propio desplegable anidado.
+      if (isFullServiceOwnView && isFullServiceMetricsRoute) {
+        if (collapsed || !fullServiceMetricasOpen) return 'fullservice-metricas';
+        const sub = fullServiceOwnMetricasItems.find((i) => isActivePath(i.url));
+        return sub ? sub.key : 'fullservice-metricas';
+      }
+      const match = generalMatchItems.find((i) => isActivePath(i.url));
       return match ? match.key : null;
     }
-    if (isFullServiceRoute) {
-      if (collapsed || !fullServiceOpen) return 'fullservice';
-      const sub = filteredFullServiceItems.find((i) => isActivePath(i.url));
-      return sub ? sub.key : 'fullservice';
-    }
-    if (isMetricasRoute) {
-      if (collapsed || !metricasOpen) return 'metricas';
-      const sub = filteredMetricasItems.find((m) => isActivePath(m.url));
-      return sub ? sub.key : 'metricas';
-    }
-    const main = filteredMainMenu.find((i) => isActivePath(i.url));
-    return main ? main.key : null;
+    return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, isCotizador, canModify, canManageUsers, hasRestrictedView, isFullServiceRole, collapsed, metricasOpen, configOpen, fullServiceOpen, iaAcademyOpen]);
+  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, fullServiceMetricasOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
-  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [metricasOpen, configOpen, fullServiceOpen, iaAcademyOpen, collapsed]);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, fullServiceMetricasOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
@@ -407,6 +447,8 @@ export function AppSidebar() {
   // Expansión al pasar el mouse por encima
   const handleMouseEnter = () => { if (!isMobile) setOpen(true); };
   const handleMouseLeave = () => { if (!isMobile) setOpen(false); };
+
+  const registerRef = (key: string) => (el: HTMLElement | null) => { indicator.itemRefs.current[key] = el; };
 
   return (
     <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
@@ -419,7 +461,7 @@ export function AppSidebar() {
             opacity={indicator.opacity}
           />
           <SidebarContent className="pt-4 flex-1">
-            {hasRestrictedView ? (
+            {!hasAnyAccess ? null : (
               // Contenedor propio (en vez del <SidebarContent> gap-2 de siempre) para poder
               // igualar, solo en modo colapsado, el espacio entre secciones al gap-1 (4px) que
               // ya usa cada SidebarMenu entre íconos — así todos quedan separados lo mismo.
@@ -427,279 +469,231 @@ export function AppSidebar() {
               // nunca el horizontal: si se anula con p-0 los íconos se desplazan respecto a
               // los del footer (que sí conservan su padding-left), rompiendo el eje vertical.
               <div className="flex flex-col gap-2 group-data-[collapsible=icon]:gap-1">
-                {/* Apartados Generales: comunes a todos los roles de área. */}
+                {/* Apartados Generales: comunes a todos los roles. */}
                 <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                   <SidebarGroupLabel>Apartados Generales</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
                       {[empresasItem, clientesItem].map((item) => (
-                        <SidebarMenuItem key={item.key}>
-                          <SidebarMenuButton
-                            asChild
-                            isActive={activeKey === item.key}
-                            tooltip={item.title}
-                            className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
-                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                          >
-                            <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                              <item.icon className="h-5 w-5 shrink-0" />
-                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
+                        <NavMenuItem
+                          key={item.key}
+                          item={item}
+                          isActive={activeKey === item.key}
+                          activeBg={activeBg}
+                          itemRef={registerRef(item.key)}
+                        />
                       ))}
                     </SidebarMenu>
                   </SidebarGroupContent>
                 </SidebarGroup>
 
-                {/* Sección propia del área (oculta si el rol todavía no tiene módulo propio). */}
-                {areaItems.length > 0 && (
-                  <SidebarGroup className="group-data-[collapsible=icon]:py-0">
-                    <SidebarGroupLabel>{areaLabel}</SidebarGroupLabel>
-                    <SidebarGroupContent>
-                      <SidebarMenu>
-                        {areaItems.map((item) => (
-                          <SidebarMenuItem key={item.key}>
-                            <SidebarMenuButton
-                              asChild
+                {isAdminSupervisor ? (
+                  // Áreas: un desplegable por área, solo para quien la supervisa sin ser el
+                  // rol mismo (DEV, CEO, Coordinador de Operaciones).
+                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0) && (
+                    <SidebarGroup className="group-data-[collapsible=icon]:py-0">
+                      <SidebarGroupLabel>Áreas</SidebarGroupLabel>
+                      <SidebarGroupContent>
+                        <SidebarMenu>
+                          {filteredFullServiceItems.length > 0 && (
+                            <>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={activeKey === 'fullservice'}
+                                  tooltip="FullService"
+                                  onClick={() => setFullServiceOpen((v) => !v)}
+                                  className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                                  ref={registerRef('fullservice')}
+                                >
+                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                                    <FolderKanban className="h-5 w-5 shrink-0" />
+                                    <span className="group-data-[collapsible=icon]:hidden">FullService</span>
+                                  </span>
+                                  {!collapsed && (
+                                    <ChevronRight
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', fullServiceOpen && 'rotate-90')}
+                                    />
+                                  )}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              <div
+                                className={cn(
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  collapsed && 'hidden'
+                                )}
+                                style={{ gridTemplateRows: fullServiceOpen ? '1fr' : '0fr' }}
+                                onTransitionEnd={(e) => {
+                                  if (e.target === e.currentTarget) indicator.measure();
+                                }}
+                              >
+                                <div className="overflow-hidden">
+                                  {filteredFullServiceItems.map((item) => (
+                                    <SidebarMenuItem key={item.key}>
+                                      <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={activeKey === item.key}
+                                        className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                                        ref={registerRef(item.key)}
+                                      >
+                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                                        </NavLink>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          {filteredIaAcademyAdminItems.length > 0 && (
+                            <>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={activeKey === 'ia-academy-admin'}
+                                  tooltip="IA Academy"
+                                  onClick={() => setIaAcademyOpen((v) => !v)}
+                                  className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                                  ref={registerRef('ia-academy-admin')}
+                                >
+                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                                    <GraduationCap className="h-5 w-5 shrink-0" />
+                                    <span className="group-data-[collapsible=icon]:hidden">IA Academy</span>
+                                  </span>
+                                  {!collapsed && (
+                                    <ChevronRight
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', iaAcademyOpen && 'rotate-90')}
+                                    />
+                                  )}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              <div
+                                className={cn(
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  collapsed && 'hidden'
+                                )}
+                                style={{ gridTemplateRows: iaAcademyOpen ? '1fr' : '0fr' }}
+                                onTransitionEnd={(e) => {
+                                  if (e.target === e.currentTarget) indicator.measure();
+                                }}
+                              >
+                                <div className="overflow-hidden">
+                                  {filteredIaAcademyAdminItems.map((item) => (
+                                    <SidebarMenuItem key={item.key}>
+                                      <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={activeKey === item.key}
+                                        className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                                        ref={registerRef(item.key)}
+                                      >
+                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                                        </NavLink>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </SidebarMenu>
+                      </SidebarGroupContent>
+                    </SidebarGroup>
+                  )
+                ) : (
+                  // Sección propia del área del rol (oculta si el rol todavía no tiene módulo propio).
+                  (areaItems.length > 0 || isFullServiceOwnView) && (
+                    <SidebarGroup className="group-data-[collapsible=icon]:py-0">
+                      <SidebarGroupLabel>{areaLabel}</SidebarGroupLabel>
+                      <SidebarGroupContent>
+                        <SidebarMenu>
+                          {areaItems.map((item) => (
+                            <NavMenuItem
+                              key={item.key}
+                              item={item}
                               isActive={activeKey === item.key}
-                              tooltip={item.title}
-                              className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
-                              ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                            >
-                              <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                                <item.icon className="h-5 w-5 shrink-0" />
-                                <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                              </NavLink>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        ))}
-                      </SidebarMenu>
-                    </SidebarGroupContent>
-                  </SidebarGroup>
+                              activeBg={activeBg}
+                              itemRef={registerRef(item.key)}
+                            />
+                          ))}
+
+                          {/* Métricas propias de FullService, en su propio desplegable — solo
+                              en la vista del rol fullservice; DEV/CEO/Coordinador de
+                              Operaciones las siguen viendo aplanadas dentro de "FullService ▾". */}
+                          {isFullServiceOwnView && (
+                            <>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={activeKey === 'fullservice-metricas'}
+                                  tooltip="Métricas"
+                                  onClick={() => setFullServiceMetricasOpen((v) => !v)}
+                                  className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                                  ref={registerRef('fullservice-metricas')}
+                                >
+                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                                    <BarChart3 className="h-5 w-5 shrink-0" />
+                                    <span className="group-data-[collapsible=icon]:hidden">Métricas</span>
+                                  </span>
+                                  {!collapsed && (
+                                    <ChevronRight
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', fullServiceMetricasOpen && 'rotate-90')}
+                                    />
+                                  )}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              <div
+                                className={cn(
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  collapsed && 'hidden'
+                                )}
+                                style={{ gridTemplateRows: fullServiceMetricasOpen ? '1fr' : '0fr' }}
+                                onTransitionEnd={(e) => {
+                                  if (e.target === e.currentTarget) indicator.measure();
+                                }}
+                              >
+                                <div className="overflow-hidden">
+                                  {fullServiceOwnMetricasItems.map((item) => (
+                                    <SidebarMenuItem key={item.key}>
+                                      <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={activeKey === item.key}
+                                        className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                                        ref={registerRef(item.key)}
+                                      >
+                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                                        </NavLink>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </SidebarMenu>
+                      </SidebarGroupContent>
+                    </SidebarGroup>
+                  )
                 )}
 
-                {/* Métricas Generales: hoy solo Empresas: el resto de métricas son exclusivas de FullService. */}
+                {/* Métricas Generales: la misma para todos los roles — solo Empresas. */}
                 <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                   <SidebarGroupLabel>Métricas Generales</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
-                      <SidebarMenuItem key={metricasGeneralesItem.key}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={activeKey === metricasGeneralesItem.key}
-                          tooltip={metricasGeneralesItem.title}
-                          className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
-                          ref={(el) => { indicator.itemRefs.current[metricasGeneralesItem.key] = el; }}
-                        >
-                          <NavLink to={metricasGeneralesItem.url} aria-label={metricasGeneralesItem.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                            <metricasGeneralesItem.icon className="h-5 w-5 shrink-0" />
-                            <span className="group-data-[collapsible=icon]:hidden">{metricasGeneralesItem.title}</span>
-                          </NavLink>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
+                      <NavMenuItem
+                        item={metricasGeneralesItem}
+                        isActive={activeKey === metricasGeneralesItem.key}
+                        activeBg={activeBg}
+                        itemRef={registerRef(metricasGeneralesItem.key)}
+                      />
                     </SidebarMenu>
                   </SidebarGroupContent>
                 </SidebarGroup>
               </div>
-            ) : (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {filteredMainMenu.map((item) => (
-                    <SidebarMenuItem key={item.key}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={activeKey === item.key}
-                        tooltip={item.title}
-                        className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
-                        ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                      >
-                        <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                          <item.icon className="h-5 w-5 shrink-0" />
-                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-
-                  {/* Métricas: grupo expandible (oculto si no hay ningún sub-ítem visible) */}
-                  {filteredMetricasItems.length > 0 && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={activeKey === 'metricas'}
-                      tooltip="Métricas"
-                      onClick={() => setMetricasOpen((v) => !v)}
-                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
-                      ref={(el) => { indicator.itemRefs.current['metricas'] = el; }}
-                    >
-                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                        <BarChart3 className="h-5 w-5 shrink-0" />
-                        <span className="group-data-[collapsible=icon]:hidden">Métricas</span>
-                      </span>
-                      {!collapsed && (
-                        <ChevronRight
-                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', metricasOpen && 'rotate-90')}
-                        />
-                      )}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  )}
-
-                  {filteredMetricasItems.length > 0 && (
-                  <div
-                    className={cn(
-                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
-                      collapsed && 'hidden'
-                    )}
-                    style={{ gridTemplateRows: metricasOpen ? '1fr' : '0fr' }}
-                    onTransitionEnd={(e) => {
-                      if (e.target === e.currentTarget) {
-                        indicator.measure();
-                      }
-                    }}
-                  >
-                    <div className="overflow-hidden">
-                      {filteredMetricasItems.map((item) => (
-                        <SidebarMenuItem key={item.key}>
-                          <SidebarMenuButton
-                            asChild
-                            size="sm"
-                            isActive={activeKey === item.key}
-                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
-                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                          >
-                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      ))}
-                    </div>
-                  </div>
-                  )}
-
-                  {/* Separador antes del desplegable "FullService", solo para roles admin
-                      (Dev, CEO, Coordinador de Operaciones) que no son ellos mismos FullService */}
-                  {filteredFullServiceItems.length > 0 && (
-                    <Separator className="my-2 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
-                  )}
-
-                  {/* FullService: grupo expandible con los módulos y métricas exclusivos del rol FullService */}
-                  {filteredFullServiceItems.length > 0 && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={activeKey === 'fullservice'}
-                      tooltip="FullService"
-                      onClick={() => setFullServiceOpen((v) => !v)}
-                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
-                      ref={(el) => { indicator.itemRefs.current['fullservice'] = el; }}
-                    >
-                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                        <FolderKanban className="h-5 w-5 shrink-0" />
-                        <span className="group-data-[collapsible=icon]:hidden">FullService</span>
-                      </span>
-                      {!collapsed && (
-                        <ChevronRight
-                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', fullServiceOpen && 'rotate-90')}
-                        />
-                      )}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  )}
-
-                  {filteredFullServiceItems.length > 0 && (
-                  <div
-                    className={cn(
-                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
-                      collapsed && 'hidden'
-                    )}
-                    style={{ gridTemplateRows: fullServiceOpen ? '1fr' : '0fr' }}
-                    onTransitionEnd={(e) => {
-                      if (e.target === e.currentTarget) {
-                        indicator.measure();
-                      }
-                    }}
-                  >
-                    <div className="overflow-hidden">
-                      {filteredFullServiceItems.map((item) => (
-                        <SidebarMenuItem key={item.key}>
-                          <SidebarMenuButton
-                            asChild
-                            size="sm"
-                            isActive={activeKey === item.key}
-                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
-                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                          >
-                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      ))}
-                    </div>
-                  </div>
-                  )}
-
-                  {/* IA Academy: grupo expandible con Dashboard, Formaciones y Permisos, debajo de
-                      "FullService ▾" — solo para DEV/CEO/Coordinador de Operaciones. */}
-                  {filteredIaAcademyAdminItems.length > 0 && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={activeKey === 'ia-academy-admin'}
-                      tooltip="IA Academy"
-                      onClick={() => setIaAcademyOpen((v) => !v)}
-                      className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
-                      ref={(el) => { indicator.itemRefs.current['ia-academy-admin'] = el; }}
-                    >
-                      <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                        <GraduationCap className="h-5 w-5 shrink-0" />
-                        <span className="group-data-[collapsible=icon]:hidden">IA Academy</span>
-                      </span>
-                      {!collapsed && (
-                        <ChevronRight
-                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', iaAcademyOpen && 'rotate-90')}
-                        />
-                      )}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  )}
-
-                  {filteredIaAcademyAdminItems.length > 0 && (
-                  <div
-                    className={cn(
-                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
-                      collapsed && 'hidden'
-                    )}
-                    style={{ gridTemplateRows: iaAcademyOpen ? '1fr' : '0fr' }}
-                    onTransitionEnd={(e) => {
-                      if (e.target === e.currentTarget) {
-                        indicator.measure();
-                      }
-                    }}
-                  >
-                    <div className="overflow-hidden">
-                      {filteredIaAcademyAdminItems.map((item) => (
-                        <SidebarMenuItem key={item.key}>
-                          <SidebarMenuButton
-                            asChild
-                            size="sm"
-                            isActive={activeKey === item.key}
-                            className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
-                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
-                          >
-                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-                              <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      ))}
-                    </div>
-                  </div>
-                  )}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
             )}
           </SidebarContent>
 
@@ -743,7 +737,7 @@ export function AppSidebar() {
                             size="sm"
                             isActive={activeKey === item.key}
                             className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
-                            ref={(el) => { indicator.itemRefs.current[item.key] = el; }}
+                            ref={registerRef(item.key)}
                           >
                             <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                               <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
@@ -760,7 +754,7 @@ export function AppSidebar() {
                       tooltip="Configuración"
                       onClick={() => setConfigOpen((v) => !v)}
                       className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
-                      ref={(el) => { indicator.itemRefs.current['configuracion'] = el; }}
+                      ref={registerRef('configuracion')}
                     >
                       <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
                         <Settings className="h-5 w-5 shrink-0" />

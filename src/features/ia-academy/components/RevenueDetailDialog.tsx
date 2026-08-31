@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { INGRESOS_DETALLE } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 interface RevenueDetailDialogProps {
   open: boolean;
@@ -39,6 +39,7 @@ function StatCard({ eyebrow, label, children }: { eyebrow?: string; label?: stri
  * cada categoría (individual/empresa), y el costo por participante de cada una.
  */
 export function RevenueDetailDialog({ open, onOpenChange }: RevenueDetailDialogProps) {
+  const { ingresosDetalle: INGRESOS_DETALLE } = useDashboardMetrics();
   const { individual, empresa } = INGRESOS_DETALLE;
 
   return (

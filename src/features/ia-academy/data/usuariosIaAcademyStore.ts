@@ -1,57 +1,41 @@
-// Store en memoria (dura solo la sesión del navegador) para el panel "Usuarios" propio de
-// IA Academy — mismo patrón que formacionesStore.ts/permisosStore.ts. Gestiona el rol/estado
-// de la persona DENTRO del área; no crea ni modifica su acceso real a la web (allowed_users
-// en Firestore), que se maneja aparte.
-import { useSyncExternalStore } from 'react';
-import { USUARIOS_IA_ACADEMY as SEED, UsuarioIaAcademy, RolUsuarioIaAcademy, formatFechaLarga } from './usuariosIaAcademyData';
+// Store respaldado por Firestore (colección 'ia_academy_usuarios') — mismo patrón que
+// formacionesStore.ts. Gestiona el rol/estado de la persona DENTRO del área; no crea ni
+// modifica su acceso real a la web (allowed_users en Firestore), que se maneja aparte.
+import { useEffect, useState } from 'react';
+import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { UsuarioIaAcademy, RolUsuarioIaAcademy, EstadoUsuarioIaAcademy, formatFechaLarga } from './usuariosIaAcademyData';
 
-let usuarios: UsuarioIaAcademy[] = SEED;
-let nextId = SEED.length + 1;
-const listeners = new Set<() => void>();
+const COLLECTION = 'ia_academy_usuarios';
 
-function emitChange() {
-  listeners.forEach((listener) => listener());
+export function useUsuariosIaAcademy(): UsuarioIaAcademy[] {
+  const [usuarios, setUsuarios] = useState<UsuarioIaAcademy[]>([]);
+
+  useEffect(() => {
+    return subscribeToCollection<UsuarioIaAcademy>(COLLECTION, setUsuarios, 'createdAt');
+  }, []);
+
+  return usuarios;
 }
 
-export function addUsuario(input: { nombre: string; correo: string; rol: RolUsuarioIaAcademy }): UsuarioIaAcademy {
-  const nuevo: UsuarioIaAcademy = {
-    id: `u-${String(nextId++).padStart(2, '0')}`,
+export async function addUsuario(input: { nombre: string; correo: string; rol: RolUsuarioIaAcademy }) {
+  await addItem(COLLECTION, {
     nombre: input.nombre,
     correo: input.correo,
     rol: input.rol,
     estado: 'Activo',
     ultimoIngreso: '—',
     creado: formatFechaLarga(new Date()),
-  };
-  usuarios = [nuevo, ...usuarios];
-  emitChange();
-  return nuevo;
+  });
 }
 
-export function updateUsuario(id: string, input: { nombre: string; correo: string; rol: RolUsuarioIaAcademy }) {
-  usuarios = usuarios.map((u) => (u.id === id ? { ...u, ...input } : u));
-  emitChange();
+export async function updateUsuario(id: string, input: { nombre: string; correo: string; rol: RolUsuarioIaAcademy }) {
+  await updateItem(COLLECTION, id, input);
 }
 
-export function toggleEstadoUsuario(id: string) {
-  usuarios = usuarios.map((u) => (u.id === id ? { ...u, estado: u.estado === 'Activo' ? 'Inactivo' : 'Activo' } : u));
-  emitChange();
+export async function toggleEstadoUsuario(id: string, estadoActual: EstadoUsuarioIaAcademy) {
+  await updateItem(COLLECTION, id, { estado: estadoActual === 'Activo' ? 'Inactivo' : 'Activo' });
 }
 
-export function removeUsuario(id: string) {
-  usuarios = usuarios.filter((u) => u.id !== id);
-  emitChange();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
-  return usuarios;
-}
-
-export function useUsuariosIaAcademy(): UsuarioIaAcademy[] {
-  return useSyncExternalStore(subscribe, getSnapshot);
+export async function removeUsuario(id: string) {
+  await deleteItem(COLLECTION, id);
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DashboardCard } from './DashboardCard';
 import { ClientesEstadosDialog } from './ClientesEstadosDialog';
-import { RESUMEN_SUMMARY } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 function ConversionRing({ percentage, size = 68, strokeWidth = 7 }: { percentage: number; size?: number; strokeWidth?: number }) {
   const radius = (size - strokeWidth) / 2;
@@ -34,6 +34,7 @@ function ConversionRing({ percentage, size = 68, strokeWidth = 7 }: { percentage
 
 export function ConversionSummaryCard({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const { resumenSummary: RESUMEN_SUMMARY } = useDashboardMetrics();
   const { conversion, conversionLabel, modalidad, modalidadLabel, sesiones } = RESUMEN_SUMMARY;
 
   return (

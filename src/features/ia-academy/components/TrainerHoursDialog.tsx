@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { TRAINERS_HORAS } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 interface TrainerHoursDialogProps {
   open: boolean;
@@ -12,6 +12,7 @@ interface TrainerHoursDialogProps {
  * (solo el donut + leyenda) no alcanza a mostrar.
  */
 export function TrainerHoursDialog({ open, onOpenChange }: TrainerHoursDialogProps) {
+  const { trainersHoras: TRAINERS_HORAS } = useDashboardMetrics();
   const porEstudiantes = [...TRAINERS_HORAS].sort((a, b) => b.estudiantes - a.estudiantes);
 
   return (

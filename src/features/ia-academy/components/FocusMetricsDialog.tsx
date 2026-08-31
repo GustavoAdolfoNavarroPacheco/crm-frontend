@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { PLANES_DISTRIBUCION } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 interface FocusMetricsDialogProps {
   open: boolean;
@@ -8,6 +8,7 @@ interface FocusMetricsDialogProps {
 
 /** Detalle de "Tipo de plan": cuántas formaciones tiene cada plan. */
 export function FocusMetricsDialog({ open, onOpenChange }: FocusMetricsDialogProps) {
+  const { planesDistribucion: PLANES_DISTRIBUCION } = useDashboardMetrics();
   const total = PLANES_DISTRIBUCION.reduce((acc, p) => acc + p.formaciones, 0);
 
   return (

@@ -1,32 +1,29 @@
-// Store en memoria (dura solo la sesión del navegador) para que "Crear sesión desde
-// calendario" agregue bloques reales a la grilla — mismo patrón que formacionesStore.ts.
-import { useSyncExternalStore } from 'react';
-import { BLOQUES_CALENDARIO as SEED, BloqueCalendario } from './calendarioData';
+// Store respaldado por Firestore (colección 'ia_academy_calendario_bloques') — mismo
+// patrón que formacionesStore.ts.
+import { useEffect, useState } from 'react';
+import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { BloqueCalendario } from './calendarioData';
 
-let bloques: BloqueCalendario[] = SEED;
-let nextId = SEED.length + 1;
-const listeners = new Set<() => void>();
+const COLLECTION = 'ia_academy_calendario_bloques';
 
-function emitChange() {
-  listeners.forEach((listener) => listener());
-}
+export function useBloquesCalendario(): BloqueCalendario[] {
+  const [bloques, setBloques] = useState<BloqueCalendario[]>([]);
 
-export function addBloques(nuevos: Omit<BloqueCalendario, 'id'>[]): BloqueCalendario[] {
-  const creados = nuevos.map((b) => ({ ...b, id: `b-${String(nextId++).padStart(2, '0')}` }));
-  bloques = [...bloques, ...creados];
-  emitChange();
-  return creados;
-}
+  useEffect(() => {
+    return subscribeToCollection<BloqueCalendario>(COLLECTION, setBloques, 'createdAt');
+  }, []);
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
   return bloques;
 }
 
-export function useBloquesCalendario(): BloqueCalendario[] {
-  return useSyncExternalStore(subscribe, getSnapshot);
+export async function addBloques(nuevos: Omit<BloqueCalendario, 'id'>[]) {
+  await Promise.all(nuevos.map((b) => addItem(COLLECTION, b)));
+}
+
+export async function updateBloque(id: string, updates: Partial<BloqueCalendario>) {
+  await updateItem(COLLECTION, id, updates);
+}
+
+export async function deleteBloque(id: string) {
+  await deleteItem(COLLECTION, id);
 }

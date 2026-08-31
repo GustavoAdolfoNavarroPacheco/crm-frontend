@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { DashboardCard } from './DashboardCard';
 import { FocusMetricsDialog } from './FocusMetricsDialog';
-import { FOCUS_METRICS } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 export function FocusMetricsCard({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const { focusMetrics: FOCUS_METRICS } = useDashboardMetrics();
 
   return (
     <>

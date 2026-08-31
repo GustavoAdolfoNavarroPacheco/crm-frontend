@@ -11,6 +11,8 @@ export interface BloqueCalendario {
   horaFin: string;
   empresa: string;
   sesion: string;
+  /** Sesion.id que originó este bloque — permite editar/eliminar el bloque al editar/eliminar la sesión. */
+  sesionId: string;
 }
 
 /** Color por trainer: punto de la leyenda + estilo del bloque en la grilla. Mismo trainer,
@@ -49,19 +51,14 @@ export const LEYENDA_CALENDARIO: { label: string; trainer: string | null }[] = [
   { label: 'Sin trainer', trainer: null },
 ];
 
-// Reiniciado a 0 (sin registros) a pedido explícito. Copia de la semilla anterior (semana
-// del 24-29 de agosto de 2026, 27 bloques) en
-// backups/ia-academy-datos-2026-08-27/calendarioData.ts.bak por si hace falta restaurarla.
-export const BLOQUES_CALENDARIO: BloqueCalendario[] = [];
-
 // ---------------------------------------------------------------------------
 // Helpers de fecha/hora compartidos entre la grilla (CalendarioPage) y el
 // modal de creación de sesiones (CrearSesionDialog) — una sola fuente de
 // verdad para el rango de horas de la grilla y el formato de fecha corta.
 // ---------------------------------------------------------------------------
 
-export const START_HOUR = 6;
-export const END_HOUR = 21;
+export const START_HOUR = 0;
+export const END_HOUR = 23;
 export const ROW_HEIGHT = 48;
 export const HOURS = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
 export const GRID_HEIGHT = HOURS.length * ROW_HEIGHT;
@@ -84,6 +81,13 @@ export function toISO(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/** La grilla del Calendario solo muestra lunes–sábado (ver DIA_NOMBRES) — un domingo nunca
+ * se vería, así que no se pueden crear sesiones ese día. */
+export function esDomingo(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay() === 0;
 }
 
 export function formatHora(h: number): string {
@@ -164,3 +168,76 @@ export function layoutBloquesDelDia<T extends ConHorario>(bloques: T[]): (T & { 
   });
   return result;
 }
+
+/** Calcula el lunes de la semana de la fecha dada (por defecto la fecha actual).
+ * Garantiza que el calendario siempre abra en la semana en curso. */
+export function getMondayOfWeek(d: Date = new Date()): Date {
+  const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = date.getDay(); // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
+  const diff = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diff);
+  return date;
+}
+
+export interface ConflictoAgenda {
+  tipo: 'sesion' | 'permiso';
+  descripcion: string;
+}
+
+/** Valida si un trainer tiene conflicto de horario con otra sesión o un permiso aprobado. */
+export function validarConflictoAgendaTrainer(
+  trainer: string | null | undefined,
+  diaISO: string,
+  horaInicio: string,
+  horaFin: string,
+  todosBloques: BloqueCalendario[],
+  solicitudesPermiso: Array<{
+    id: string;
+    trainer: string;
+    fecha: string;
+    horaInicio: string;
+    horaFin: string;
+    motivo?: string;
+    estado: string;
+  }>,
+  ignoreSesionId?: string,
+): ConflictoAgenda | null {
+  if (!trainer || trainer === 'Sin asignar' || !diaISO || !horaInicio || !horaFin) return null;
+  const startMin = toMinutes(horaInicio);
+  const endMin = toMinutes(horaFin);
+
+  // 1. Conflicto con otra sesión del trainer
+  const bloqueConflicto = todosBloques.find(
+    (b) =>
+      b.trainer === trainer &&
+      b.dia === diaISO &&
+      b.sesionId !== ignoreSesionId &&
+      toMinutes(b.horaInicio) < endMin &&
+      toMinutes(b.horaFin) > startMin,
+  );
+  if (bloqueConflicto) {
+    return {
+      tipo: 'sesion',
+      descripcion: `${trainer} ya tiene la sesión "${bloqueConflicto.sesion}" (${bloqueConflicto.empresa}) de ${bloqueConflicto.horaInicio} a ${bloqueConflicto.horaFin} el ${formatFechaLarga(diaISO)}.`,
+    };
+  }
+
+  // 2. Conflicto con permiso aprobado
+  const permisoConflicto = solicitudesPermiso.find(
+    (p) =>
+      p.estado === 'Aprobado' &&
+      p.trainer === trainer &&
+      parseFechaCortaToISO(p.fecha) === diaISO &&
+      toMinutes(p.horaInicio) < endMin &&
+      toMinutes(p.horaFin) > startMin,
+  );
+  if (permisoConflicto) {
+    return {
+      tipo: 'permiso',
+      descripcion: `${trainer} tiene un permiso aprobado (${permisoConflicto.motivo || 'Ausencia'}) de ${permisoConflicto.horaInicio} a ${permisoConflicto.horaFin} el ${formatFechaLarga(diaISO)}.`,
+    };
+  }
+
+  return null;
+}
+

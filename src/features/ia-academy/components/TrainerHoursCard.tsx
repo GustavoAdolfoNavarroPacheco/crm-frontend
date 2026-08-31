@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { DashboardCard } from './DashboardCard';
 import { TrainerHoursDialog } from './TrainerHoursDialog';
-import { TRAINERS_HORAS } from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 export function TrainerHoursCard({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const { trainersHoras: TRAINERS_HORAS } = useDashboardMetrics();
 
   return (
     <>

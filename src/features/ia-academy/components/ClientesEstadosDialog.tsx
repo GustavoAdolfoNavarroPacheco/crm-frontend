@@ -1,46 +1,38 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import {
-  CLIENTES_ESTADOS,
-  getClientesTotal,
-  getEstadoPorcentaje,
-  getConversion,
-  getFinalizacion,
-  getPerdida,
-} from '../data/mockData';
+import { useDashboardMetrics } from '../data/dashboardMetrics';
 
 interface ClientesEstadosDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const formadosCantidad = CLIENTES_ESTADOS.find((e) => e.key === 'formados')?.cantidad ?? 0;
-
-const KPIS = [
-  { key: 'conversion', label: 'Conversión', valor: getConversion(), detalle: `${formadosCantidad} formados de ${getClientesTotal()} clientes` },
-  { key: 'finalizacion', label: 'Finalización', valor: getFinalizacion(), detalle: 'Sobre clientes que ya avanzaron más allá de interesado' },
-  { key: 'perdida', label: 'Pérdida', valor: getPerdida(), detalle: 'Retirados + desertó sobre clientes accionables' },
-];
-
 /**
- * Detalle de "Resumen": snapshot actual de clientes por estado (no un embudo
+ * Detalle de "Resumen": snapshot actual de estudiantes por estado (no un embudo
  * histórico), más los 3 indicadores derivados de esa misma distribución.
  */
 export function ClientesEstadosDialog({ open, onOpenChange }: ClientesEstadosDialogProps) {
-  const total = getClientesTotal();
+  const { clientesEstados: CLIENTES_ESTADOS, totalEstudiantes: total, conversion, finalizacion, perdida } = useDashboardMetrics();
+  const formadosCantidad = CLIENTES_ESTADOS.find((e) => e.key === 'formado')?.cantidad ?? 0;
+
+  const KPIS = [
+    { key: 'conversion', label: 'Conversión', valor: conversion, detalle: `${formadosCantidad} formados de ${total} estudiantes` },
+    { key: 'finalizacion', label: 'Finalización', valor: finalizacion, detalle: 'Sobre estudiantes que ya avanzaron más allá de "Sin iniciar"' },
+    { key: 'perdida', label: 'Pérdida', valor: perdida, detalle: 'Retirados sobre estudiantes accionables' },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Estados de clientes</DialogTitle>
-          <DialogDescription>Snapshot actual de clientes creados en el período seleccionado.</DialogDescription>
+          <DialogTitle>Estados de estudiantes</DialogTitle>
+          <DialogDescription>Snapshot actual de estudiantes registrados.</DialogDescription>
         </DialogHeader>
 
         <div className="rounded-lg border bg-muted/30 p-3">
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cómo leer esta métrica</p>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-            Muestra el estado actual de los clientes registrados en el período seleccionado. No representa un paso
-            histórico entre etapas, sino una distribución actual por estado.
+            Muestra el estado actual de los estudiantes registrados. No representa un paso histórico entre etapas,
+            sino una distribución actual por estado.
           </p>
         </div>
 
@@ -56,11 +48,11 @@ export function ClientesEstadosDialog({ open, onOpenChange }: ClientesEstadosDia
 
         <div>
           <p className="text-sm font-semibold text-foreground">Distribución por estado</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Base analizada: {total} clientes</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Base analizada: {total} estudiantes</p>
 
           <div className="mt-3 grid grid-cols-2 gap-3">
             {CLIENTES_ESTADOS.map((estado) => {
-              const porcentaje = getEstadoPorcentaje(estado);
+              const porcentaje = total > 0 ? (estado.cantidad / total) * 100 : 0;
               return (
                 <div key={estado.key} className="rounded-lg border p-3">
                   <div className="flex items-baseline justify-between gap-2">

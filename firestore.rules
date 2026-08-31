@@ -10,21 +10,23 @@ rules_version = '2';
 // (multi-rol: un usuario puede tener varios roles a la vez; sus permisos son la
 // unión de todos ellos — ver frontend/src/lib/permissions.ts, misma lógica espejada aquí)
 //
-// - 'dev', 'fullservice', 'ceo', 'coordinador-operaciones'
-//     -> acceso total a datos de negocio (lectura + escritura).
 // - 'dev', 'ceo', 'coordinador-operaciones'
-//     -> además pueden gestionar allowed_users (crear/editar/borrar usuarios), EXCEPTO
-//        que un usuario cuyo único rol de gestión es 'coordinador-operaciones' (sin 'ceo'
-//        ni 'dev') no puede crear/editar/borrar a ningún usuario que tenga el rol 'ceo'.
+//     -> acceso total real: TODOS los datos de negocio (lectura + escritura) y gestión de
+//        allowed_users (crear/editar/borrar usuarios), EXCEPTO que un usuario cuyo único rol
+//        de gestión es 'coordinador-operaciones' (sin 'ceo' ni 'dev') no puede crear/editar/
+//        borrar a ningún usuario que tenga el rol 'ceo'.
+// - 'fullservice'
+//     -> NO es acceso total: es un área más (como IA Academy), con lectura + escritura de
+//        SUS propios módulos (proyectos, facturas, recaudos, metas y catálogos asociados) —
+//        ver hasFullServiceAccess(). No gestiona allowed_users ni ve otras áreas.
 // - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
 //   'teach-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
-//     -> solo lectura de datos de negocio de acceso total (proyectos, facturas, etc.),
-//        y pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo
-//        lectura), pero no pueden escribir ninguna de las dos.
+//     -> pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo lectura),
+//        pero no pueden escribir ninguna de las dos.
 // - Empresas y sus catálogos asociados ('empresas', 'clientes', 'sectores', 'ciudades')
 //     -> lectura Y escritura para CUALQUIER usuario con documento en allowed_users
-//        (cualquier rol, incluidos los departamentales de solo-vista arriba), ya que
-//        Empresas es un apartado general, no exclusivo de FullService.
+//        (cualquier rol, incluido FullService y los departamentales de solo-vista), ya que
+//        Empresas es un apartado general, no exclusivo de ningún área.
 //
 // NO DESPLEGAR sin antes correr `firebase firestore:rules:get` para comparar contra
 // las reglas que estén activas hoy en el proyecto (podrían no existir aún, o ser
@@ -60,7 +62,14 @@ service cloud.firestore {
 
     function hasFullAccess() {
       return request.auth != null
-        && requesterRoles().hasAny(['dev', 'fullservice', 'ceo', 'coordinador-operaciones']);
+        && requesterRoles().hasAny(['dev', 'ceo', 'coordinador-operaciones']);
+    }
+
+    // FullService es un área con acceso total a SUS PROPIOS módulos (proyectos, facturas,
+    // recaudos, metas y catálogos asociados) — no acceso total a la app. Mismo patrón que
+    // hasIaAcademyAccess() más abajo.
+    function hasFullServiceAccess() {
+      return hasFullAccess() || (request.auth != null && requesterRoles().hasAny(['fullservice']));
     }
 
     function hasRestrictedView() {
@@ -135,7 +144,7 @@ service cloud.firestore {
     }
 
     // El resto de datos de negocio (Proyectos, Facturación, Cartera, Proyección y sus
-    // catálogos exclusivos) sigue exigiendo un rol de acceso total.
+    // catálogos exclusivos) son propios del área FullService — ver hasFullServiceAccess().
     function isFullAccessOnlyCollection(collection) {
       return collection in [
         'proyectos', 'facturas', 'recaudos', 'metas',
@@ -152,11 +161,80 @@ service cloud.firestore {
       return isFullAccessCollection(collection) || collection == 'notificaciones';
     }
 
+    // --- IA Academy ---
+    // Colecciones propias del área (Dashboard, Formaciones, Calendario, Permisos,
+    // Estudiantes, Solicitudes de Contacto, Masterclass, Asistencia): lectura y escritura
+    // para el rol 'ia-academy' o acceso total real (dev/ceo/coordinador-operaciones) — mismo
+    // criterio que canAccessModule() en frontend/src/lib/permissions.ts para esos módulos.
+    // FullService NO tiene acceso (es un área distinta), igual que los demás roles de
+    // solo-vista (teach-leap, formación, área-ti, ...).
+    function hasIaAcademyAccess() {
+      return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['ia-academy']));
+    }
+
+    function isIaAcademyCollection(collection) {
+      return collection in [
+        'ia_academy_formaciones', 'ia_academy_sesiones', 'ia_academy_calendario_bloques',
+        'ia_academy_permisos_solicitudes', 'ia_academy_estudiantes',
+        'ia_academy_solicitudes_contacto', 'ia_academy_masterclass', 'ia_academy_asistencia'
+      ];
+    }
+
+    // Usuarios de IA Academy (ia_academy_usuarios) tiene una regla aparte porque, dentro
+    // del propio rol 'ia-academy', solo sus 3 admins (por correo, no por rol — los
+    // trainers también tienen 'ia-academy') pueden verlo — igual que
+    // isIaAcademyUsuariosAdmin() en frontend/src/lib/permissions.ts.
+    function isIaAcademyUsuariosAdmin() {
+      return request.auth != null
+        && requesterEmail() in [
+          'alexandra.villamizar@campuslands.com',
+          'ana.castro@campuslands.com',
+          'maria.gongora@campuslands.com',
+          'gabriela.pedraza@campuslands.com'
+        ];
+    }
+
+    match /ia_academy_usuarios/{docId} {
+      allow read, write: if hasFullAccess() || (requesterRoles().hasAny(['ia-academy']) && isIaAcademyUsuariosAdmin());
+    }
+
+    // La página pública de registro (/registro/:id, sin login — ver
+    // frontend/src/features/ia-academy/pages/RegistroAsistentePage.tsx) necesita leer UNA
+    // formación puntual cuyo id ya conoce por el enlace. Solo se abre "get" (lectura de un
+    // doc puntual); "list" (enumerar toda la colección) y la escritura siguen exigiendo
+    // hasIaAcademyAccess() vía la regla genérica de abajo, así nadie externo puede listar
+    // el catálogo completo de formaciones.
+    match /ia_academy_formaciones/{docId} {
+      allow get: if true;
+      // Ocupar un cupo al registrarse (mismo flujo público): solo puede tocar
+      // personasActuales, incrementándolo de a uno, y nunca por encima de
+      // personasCapacidad — así un visitante anónimo no puede alterar ningún otro dato de
+      // la formación ni sobrecuposar el aforo.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['personasActuales'])
+        && request.resource.data.personasActuales is number
+        && request.resource.data.personasActuales == resource.data.personasActuales + 1
+        && request.resource.data.personasActuales <= resource.data.personasCapacidad;
+    }
+
+    // Registro público de asistentes (mismo /registro/:id): puede CREAR un estudiante
+    // nuevo, pero nunca leer la colección — evita exponer cédulas/teléfonos/correos de
+    // otras personas a cualquier visitante anónimo. La cédula normalizada es el id del
+    // documento (ver normalizeCedula() en estudiantesStore.ts), así que un intento de
+    // registrar una cédula que ya existe se evalúa como "update" (no "create") y esta
+    // regla lo rechaza — es la única protección real contra duplicados para un cliente no
+    // autenticado, que no puede consultar la colección primero para comparar.
+    match /ia_academy_estudiantes/{cedula} {
+      allow create: if request.resource.data.cedula == cedula
+        && request.resource.data.cedula is string && request.resource.data.cedula.size() > 0
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0;
+    }
+
     match /{collection}/{docId} {
       allow read: if isBusinessCollection(collection) && isAuthorizedUser();
       allow write: if collection == 'notificaciones' && isAuthorizedUser();
       allow write: if isEmpresasWriteCollection(collection) && isAuthorizedUser();
-      allow write: if isFullAccessOnlyCollection(collection) && isAuthorizedUser() && hasFullAccess();
+      allow write: if isFullAccessOnlyCollection(collection) && isAuthorizedUser() && hasFullServiceAccess();
+      allow read, write: if isIaAcademyCollection(collection) && hasIaAcademyAccess();
     }
 
     // Todo lo demás: denegado por defecto.

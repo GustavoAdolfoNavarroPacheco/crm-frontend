@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
-import { RoleSlug, normalizeRoles, hasFullAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
+import { RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
 interface Permissions {
     roles: RoleSlug[];
@@ -195,7 +195,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const canModify = hasFullAccess(permissions.roles);
+    // FullService es un área (como IA Academy), no un rol de acceso total — pero todo lo que
+    // consume "canModify" hoy (Proyectos, Facturación, Cartera, Proyección, sus catálogos de
+    // Configuración) es precisamente SU propio módulo, así que sigue usando hasFullServiceAccess
+    // (= hasFullAccess de verdad, o el rol fullservice). Ver src/lib/permissions.ts.
+    const canModify = hasFullServiceAccess(permissions.roles);
     const canModifyEmpresas = canModifyEmpresasFn(permissions.roles);
     const canManageUsers = canManageUsersFn(permissions.roles);
     const restrictedView = hasRestrictedView(permissions.roles);

@@ -47,8 +47,11 @@ export const ALL_ROLES: RoleSlug[] = [
   'area-gerencia',
 ];
 
-/** Roles con acceso total a todas las secciones de negocio (equivalente al `dev` original). */
-export const FULL_ACCESS_ROLES: RoleSlug[] = ['dev', 'fullservice', 'ceo', 'coordinador-operaciones'];
+/** Roles con acceso total real: ven y gestionan TODO, incluida la supervisión de todas las
+ * áreas y la gestión de usuarios. 'fullservice' NO va aquí — es un área más (como IA
+ * Academy), con acceso total a SUS PROPIOS módulos pero no al resto — ver
+ * hasFullServiceAccess(). */
+export const FULL_ACCESS_ROLES: RoleSlug[] = ['dev', 'ceo', 'coordinador-operaciones'];
 
 /** Roles departamentales de solo lectura: Empresas / Clientes / Métricas Empresas / Usuarios (lectura). */
 export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
@@ -95,22 +98,52 @@ export type ModuleKey =
   | 'formaciones-ia-academy'
   | 'calendario-ia-academy'
   | 'estudiantes-ia-academy'
+  | 'solicitudes-ia-academy'
   | 'config-categorias'
   | 'config-comerciales'
   | 'config-lineas'
   | 'config-metas'
   | 'config-usuarios'
   | 'config-permisos'
-  | 'usuarios-ia-academy';
+  | 'usuarios-ia-academy'
+  | 'config-shell';
 
-/** Módulos visibles para un usuario cuyo único acceso viene de roles restringidos.
- * 'config-usuarios' salió de esta lista: ahora es exclusivo de DEV/CEO/Coordinador de
- * Operaciones (ver canAccessModule) — IA Academy y los demás roles de área ya no lo ven
- * en modo lectura; IA Academy tiene su propio apartado "Usuarios" (usuarios-ia-academy). */
+/** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
+ * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
+ * cualquier otra área) — ver "Apartados Generales" / "Métricas Generales" en la barra
+ * lateral. 'config-usuarios' no va aquí: es exclusivo de DEV/CEO/Coordinador de Operaciones
+ * (ver canAccessModule). */
 const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'clientes', 'metricas-empresas'];
+
+/** Módulos propios del área FullService (no acceso total): Proyectos, Facturación, Cartera,
+ * Proyección, ChatBot, sus métricas y sus catálogos de Configuración. */
+const FULLSERVICE_MODULES: ModuleKey[] = [
+  'proyectos',
+  'facturacion',
+  'cartera',
+  'proyeccion',
+  'chatbot',
+  'metricas-proyectos',
+  'metricas-cartera',
+  'metricas-comercial',
+  'config-categorias',
+  'config-comerciales',
+  'config-lineas',
+  'config-metas',
+];
 
 export function hasFullAccess(roles: RoleSlug[]): boolean {
   return roles.some((r) => FULL_ACCESS_ROLES.includes(r));
+}
+
+/** FullService es un área con acceso total a SUS PROPIOS módulos (Proyectos, Facturación,
+ * Cartera, Proyección y sus catálogos) — igual patrón que hasIaAcademyAccess() en
+ * firestore.rules, no acceso total a la app. Todo lo que hoy en el código se llama
+ * "canModify" (DataContext, ProyectosPage, FacturacionPage, CarteraEmpresaDetallePage,
+ * ConfiguracionPage, FaseCotizacion) en realidad siempre gateaba módulos propios de
+ * FullService, así que usa esta función — no hasFullAccess. */
+export function hasFullServiceAccess(roles: RoleSlug[]): boolean {
+  return hasFullAccess(roles) || roles.includes('fullservice');
 }
 
 /** Tiene algún rol restringido y ninguno de acceso total (la unión de roles no lo eleva). */
@@ -123,6 +156,17 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
 }
 
 export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: string | null): boolean {
+  // "Cascarón" de /configuracion/:tab: la ruta es una sola para las 8 pestañas (categorías,
+  // sectores, ciudades, estados, comerciales, líneas, metas, usuarios), y ConfiguracionPage ya
+  // hace su propio control fino por pestaña (canAccessTab) y redirige si la pestaña puntual no
+  // corresponde. Esta regla solo decide si puede entrar al cascarón: cualquiera que vaya a ver
+  // AL MENOS una pestaña (sus propios catálogos vía hasFullServiceAccess, o "Usuarios" en modo
+  // lectura vía hasRestrictedView) — antes exigía por error 'config-usuarios' para las 8, lo
+  // que bloqueaba a FullService de sus propios catálogos (Categorías, Comerciales, Líneas,
+  // Metas), aunque la barra lateral sí se los mostrara.
+  if (module === 'config-shell') {
+    return hasFullServiceAccess(roles) || hasRestrictedView(roles);
+  }
   // Usuarios de IA Academy: exclusivo de los admins del área (por correo, no por rol — los
   // trainers también tienen el rol ia-academy) más DEV/CEO/Coordinador de Operaciones. Se
   // revisa antes que hasFullAccess porque FullService (también acceso total) NO debe verlo.
@@ -135,19 +179,29 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   if (module === 'config-usuarios') {
     return roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
-  // Permisos y Calendario (herramientas administrativas de IA Academy) son exclusivos de ese
-  // rol: se abren a él y a quienes supervisan el área (DEV, CEO, Coordinador de Operaciones),
-  // pero NO al resto de acceso total (p. ej. FullService) ni a otros roles de solo-vista — se
-  // revisa antes que hasFullAccess porque FullService también tiene acceso total.
-  if (module === 'config-permisos' || module === 'calendario-ia-academy') {
+  // Herramientas de IA Academy (Dashboard, Formaciones, Calendario, Estudiantes, Solicitudes,
+  // Permisos) son exclusivas de ese rol: se abren a él y a quienes supervisan el área (DEV,
+  // CEO, Coordinador de Operaciones), pero NO al resto de acceso total (p. ej. FullService) ni
+  // a otros roles de solo-vista — por eso se revisan TODAS antes que hasFullAccess: FullService
+  // también tiene acceso total y si se revisara después, colaría por esa vía (bug real: así
+  // aparecían y eran accesibles para FullService, no solo un problema de la barra lateral).
+  if (
+    module === 'config-permisos' ||
+    module === 'calendario-ia-academy' ||
+    module === 'dashboard-ia-academy' ||
+    module === 'formaciones-ia-academy' ||
+    module === 'estudiantes-ia-academy' ||
+    module === 'solicitudes-ia-academy'
+  ) {
     return roles.includes('ia-academy') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
+  // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las
+  // áreas (DEV/CEO/Coordinador de Operaciones) — mismo criterio que hasFullServiceAccess().
+  if (FULLSERVICE_MODULES.includes(module)) return hasFullServiceAccess(roles);
   if (hasFullAccess(roles)) return true;
-  // El Dashboard, Formaciones y Estudiantes de IA Academy son exclusivos de ese rol: no se
-  // abren a los demás roles de solo-vista (teach-leap, formación, área-ti, ...)
-  // vía RESTRICTED_VIEW_MODULES.
-  if (module === 'dashboard-ia-academy' || module === 'formaciones-ia-academy' || module === 'estudiantes-ia-academy') return roles.includes('ia-academy');
-  if (hasRestrictedView(roles)) return RESTRICTED_VIEW_MODULES.includes(module);
+  // Empresas/Clientes/Métricas Empresas: cualquier rol válido, sea de acceso total, de área
+  // (incluido FullService) o de solo-vista — es el apartado común a todos.
+  if (RESTRICTED_VIEW_MODULES.includes(module)) return roles.length > 0;
   return false;
 }
 

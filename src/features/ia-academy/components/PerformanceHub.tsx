@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DollarSign, Users, Star } from 'lucide-react';
 import { DashboardCard } from './DashboardCard';
 import { PerformanceHubDialog } from './PerformanceHubDialog';
-import { FORMACIONES_ACTIVAS, PERFORMANCE_SUMMARY, getFormacionAvance } from '../data/mockData';
+import { useDashboardMetrics, getFormacionAvance } from '../data/dashboardMetrics';
 
 const currencyFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -12,6 +12,7 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
 
 export function PerformanceHub({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const { performanceSummary: PERFORMANCE_SUMMARY, formacionesActivas: FORMACIONES_ACTIVAS } = useDashboardMetrics();
   const { avancePromedio, activos, sesionesRealizadas, sesionesTotales, ingresos, clientes, promedio } = PERFORMANCE_SUMMARY;
 
   return (

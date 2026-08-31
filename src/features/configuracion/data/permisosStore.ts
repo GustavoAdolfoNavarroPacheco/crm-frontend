@@ -1,35 +1,25 @@
-// Store en memoria (dura solo la sesión del navegador) para que aprobar/rechazar una
-// solicitud actualice de inmediato las tarjetas y los contadores, sin necesidad de un
-// backend real — mismo patrón que formacionesStore.ts en el módulo de IA Academy.
-import { useSyncExternalStore } from 'react';
-import { SOLICITUDES_PERMISO as SEED, SolicitudPermiso } from './permisosData';
+// Store respaldado por Firestore (colección 'ia_academy_permisos_solicitudes') — mismo
+// patrón que src/features/ia-academy/data/formacionesStore.ts.
+import { useEffect, useState } from 'react';
+import { subscribeToCollection, updateItem } from '@/services/firebaseService';
+import { SolicitudPermiso } from './permisosData';
 
-let solicitudes: SolicitudPermiso[] = SEED;
-const listeners = new Set<() => void>();
+const COLLECTION = 'ia_academy_permisos_solicitudes';
 
-function emitChange() {
-  listeners.forEach((listener) => listener());
-}
+export function useSolicitudesPermiso(): SolicitudPermiso[] {
+  const [solicitudes, setSolicitudes] = useState<SolicitudPermiso[]>([]);
 
-export function aprobarSolicitud(id: string) {
-  solicitudes = solicitudes.map((s) => (s.id === id ? { ...s, estado: 'Aprobado', motivoRechazo: undefined } : s));
-  emitChange();
-}
+  useEffect(() => {
+    return subscribeToCollection<SolicitudPermiso>(COLLECTION, setSolicitudes, 'createdAt');
+  }, []);
 
-export function rechazarSolicitud(id: string, motivoRechazo: string) {
-  solicitudes = solicitudes.map((s) => (s.id === id ? { ...s, estado: 'Rechazado', motivoRechazo } : s));
-  emitChange();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
   return solicitudes;
 }
 
-export function useSolicitudesPermiso(): SolicitudPermiso[] {
-  return useSyncExternalStore(subscribe, getSnapshot);
+export async function aprobarSolicitud(id: string) {
+  await updateItem(COLLECTION, id, { estado: 'Aprobado', motivoRechazo: null });
+}
+
+export async function rechazarSolicitud(id: string, motivoRechazo: string) {
+  await updateItem(COLLECTION, id, { estado: 'Rechazado', motivoRechazo });
 }
