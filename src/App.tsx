@@ -41,6 +41,7 @@ import SesionDetallePage from "@/features/ia-academy/pages/SesionDetallePage";
 import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
 import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
 import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
+import NuevoEstudiantePage from "@/features/ia-academy/pages/NuevoEstudiantePage";
 import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
 import SolicitudesPage from "@/features/ia-academy/pages/SolicitudesPage";
 import OportunidadesCrmPage from "@/features/ia-academy/pages/OportunidadesCrmPage";
@@ -149,6 +150,7 @@ const App = () => {
                         <Route path="/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
+                        <Route path="/estudiantes/nuevo" element={<RequireModuleAccess module="estudiantes-ia-academy"><NuevoEstudiantePage /></RequireModuleAccess>} />
                         <Route path="/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
                         <Route path="/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
                         <Route path="/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />

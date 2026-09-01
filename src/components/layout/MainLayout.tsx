@@ -16,11 +16,10 @@ export function MainLayout({ children }: MainLayoutProps) {
   // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
   // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
   // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
-  // Los formularios de Nueva/Editar Formación usan el mismo patrón: la tarjeta ocupa
-  // la altura disponible y el contenido central hace scroll interno, en vez de que la
-  // página entera se desborde con un formulario chico flotando en el espacio sobrante.
-  const isFormacionForm = pathname === '/formaciones/nueva' || pathname.endsWith('/editar');
-  const needsBoundedHeight = isMetricas || isFormacionForm || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/estudiantes') || pathname.startsWith('/chatbot');
+  // Los formularios de Nueva/Editar Formación y de Nuevo Estudiante ya no manejan
+  // scroll interno: el contenido fluye naturalmente y es la página completa la que
+  // hace scroll, así que ya no requieren el contenedor de altura acotada.
+  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/chatbot');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';

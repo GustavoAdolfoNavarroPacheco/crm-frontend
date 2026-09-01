@@ -1,5 +1,11 @@
 export type EstadoEstudiante = 'En formación' | 'Inscrito' | 'Formado' | 'Retirado' | 'Sin iniciar';
 export type PlanEstudiante = 'Odyssey' | 'Booster';
+export type EstadoPagoEstudiante = 'Pendiente' | 'Pagado' | 'Parcial' | 'Vencido';
+export type MetodoPagoEstudiante = 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'PSE' | 'Otro';
+
+export const ESTADOS_PAGO_ESTUDIANTE: EstadoPagoEstudiante[] = ['Pendiente', 'Pagado', 'Parcial', 'Vencido'];
+export const METODOS_PAGO_ESTUDIANTE: MetodoPagoEstudiante[] = ['Transferencia', 'Efectivo', 'Tarjeta', 'PSE', 'Otro'];
+export const ROLES_ESTUDIANTE = ['Desarrollador', 'Diseñador', 'Gerente / Líder', 'Recursos Humanos', 'Estudiante', 'Otro'];
 
 export interface Estudiante {
   id: string;
@@ -16,6 +22,15 @@ export interface Estudiante {
   formacionesCount: number;
   formacionNombre?: string;
   formacionId?: string | null;
+  /** Referencia/consecutivo del pago asociado a la inscripción (opcional, texto libre). */
+  referenciaPago?: string;
+  /** Valor total del pago — se precarga con el precio de la formación seleccionada. */
+  valorPago?: number;
+  estadoPago?: EstadoPagoEstudiante;
+  metodoPago?: MetodoPagoEstudiante;
+  /** Profesión o cargo del estudiante. */
+  cargo?: string;
+  rol?: string;
 }
 
 export const ESTADO_ESTUDIANTE_STYLES: Record<

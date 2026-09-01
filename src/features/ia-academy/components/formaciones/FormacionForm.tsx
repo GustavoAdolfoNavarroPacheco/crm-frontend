@@ -222,8 +222,8 @@ export function FormacionForm({
   const hasExistingProposal = Boolean(initialData?.propuestaUrl && !removeExistingFile);
 
   return (
-    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border flex flex-col lg:h-full">
-      <form onSubmit={handleSubmit} className="flex flex-col min-h-0 lg:h-full">
+    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border flex flex-col">
+      <form onSubmit={handleSubmit} className="flex flex-col">
         <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
           <button
             type="button"
@@ -250,7 +250,7 @@ export function FormacionForm({
           </div>
         </div>
 
-        <div className="custom-scrollbar flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto p-5 md:p-8">
+        <div className="flex flex-col gap-5 p-5 md:p-8">
           <div className="space-y-2">
             <Label htmlFor="titulo">
               Título <span className="text-destructive">*</span>

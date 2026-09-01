@@ -20,13 +20,13 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <img
           src={tool.logo}
           alt=""
           aria-hidden="true"
-          className="h-10 w-10 shrink-0 rounded-xl border border-border/60 object-cover"
+          className="h-9 w-9 shrink-0 rounded-xl border border-border/60 object-cover"
         />
 
         <div className="min-w-0 flex-1">

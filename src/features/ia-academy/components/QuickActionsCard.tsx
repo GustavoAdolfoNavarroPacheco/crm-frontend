@@ -29,10 +29,14 @@ export function QuickActionsCard({ className }: { className?: string }) {
         navigate('/calendario');
         return;
       case 'nuevo-estudiante':
-        navigate('/estudiantes');
+        navigate('/estudiantes/nuevo');
+        return;
+      case 'nueva-empresa':
+        // No existe una página de creación de empresa independiente: la creación se
+        // hace desde el apartado general de Empresas.
+        navigate('/empresas');
         return;
       default:
-        // "Nueva Empresa": no existe todavía un CRUD de empresas independiente en la app.
         toast.info('Próximamente', { description: `${nombre} estará disponible pronto.` });
     }
   };

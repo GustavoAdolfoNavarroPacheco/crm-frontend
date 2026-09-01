@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Contact,
   Download,
@@ -7,7 +8,6 @@ import {
   SlidersHorizontal,
   User,
   MoreVertical,
-  ChevronLeft,
   X,
   Award,
   Phone,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -29,18 +30,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
-import { useEstudiantes, useEstudiantesMetrics } from '../data/estudiantesStore';
+import { useEstudiantes } from '../data/estudiantesStore';
 import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
-import { CrearEstudianteDialog } from '../components/estudiantes/CrearEstudianteDialog';
 import { DetalleEstudianteDialog } from '../components/estudiantes/DetalleEstudianteDialog';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
 
 const ITEMS_PER_PAGE = 15;
 
 export default function EstudiantesPage() {
+  const navigate = useNavigate();
   const estudiantes = useEstudiantes();
-  const metrics = useEstudiantesMetrics();
   const formaciones = useFormaciones();
   const scope = useTrainerScope();
 
@@ -54,7 +54,6 @@ export default function EstudiantesPage() {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modales
-  const [crearOpen, setCrearOpen] = useState(false);
   const [detalleOpen, setDetalleOpen] = useState(false);
   const [certPreviewOpen, setCertPreviewOpen] = useState(false);
   const [estudianteSeleccionado, setEstudianteSeleccionado] = useState<Estudiante | null>(null);
@@ -166,7 +165,7 @@ export default function EstudiantesPage() {
   };
 
   return (
-    <div className="flex h-full flex-col gap-3.5 overflow-hidden">
+    <div className="flex flex-col gap-3.5">
       {/* Encabezado Superior con Métricas y Acciones */}
       <PageHeader
         icon={Contact}
@@ -174,40 +173,18 @@ export default function EstudiantesPage() {
         className="items-center"
         actions={
           <>
-            {/* Tarjetas de Métricas Estadísticas */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Total */}
-              <div className="flex flex-col items-center justify-center rounded-lg border border-border/80 bg-card/80 px-3.5 py-1 min-w-[70px] shadow-sm">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Total</span>
-                <span className="text-sm font-bold text-foreground">{metrics.total}</span>
-              </div>
-
-              {/* Formados */}
-              <div className="flex flex-col items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 min-w-[75px] shadow-sm">
-                <span className="text-[10px] font-semibold text-emerald-400/90 uppercase tracking-wider">Formados</span>
-                <span className="text-sm font-bold text-emerald-400">{metrics.formados}</span>
-              </div>
-
-              {/* En formación */}
-              <div className="flex flex-col items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 min-w-[85px] shadow-sm">
-                <span className="text-[10px] font-semibold text-sky-400/90 uppercase tracking-wider">En formación</span>
-                <span className="text-sm font-bold text-sky-400">{metrics.enFormacion}</span>
-              </div>
-
-              {/* Sin iniciar */}
-              <div className="flex flex-col items-center justify-center rounded-lg border border-slate-700/80 bg-slate-800/40 px-3.5 py-1 min-w-[75px] shadow-sm">
-                <span className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Sin iniciar</span>
-                <span className="text-sm font-bold text-slate-200">{metrics.sinIniciar}</span>
-              </div>
-            </div>
-
-            {/* Botones de Acción (Exportar y Crear) - Sin notificaciones como fue requerido */}
-            <Button type="button" variant="outline" size="sm" onClick={handleExportCSV} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              className="h-9 gap-1.5 text-xs shadow-sm border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+            >
               <Download className="h-4 w-4" />
               Exportar CSV
             </Button>
 
-            <Button type="button" size="sm" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button type="button" size="sm" onClick={() => navigate('/estudiantes/nuevo')} className="h-9 gap-1.5 text-xs shadow-sm">
               <Plus className="h-4 w-4" />
               Nuevo Estudiante
             </Button>
@@ -315,7 +292,7 @@ export default function EstudiantesPage() {
 
       {/* Vista de tarjetas en móvil — la tabla de 12 columnas es usable con scroll horizontal,
           pero incómoda a 375px; esta es la alternativa sin scroll lateral. */}
-      <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-border bg-card shadow-sm md:hidden">
+      <div className="rounded-lg border border-border bg-card shadow-sm md:hidden">
         {paginatedEstudiantes.length === 0 ? (
           <div className="py-12 text-center text-xs text-muted-foreground">
             No se encontraron estudiantes que coincidan con los filtros aplicados.
@@ -412,7 +389,7 @@ export default function EstudiantesPage() {
       </div>
 
       {/* Tabla de Estudiantes con scroll acotado — solo desde tablet en adelante */}
-      <div className="hidden md:block flex-1 min-h-0 overflow-auto rounded-lg border border-border bg-card shadow-sm">
+      <div className="hidden md:block overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
             <TableRow className="border-b border-border/80">
@@ -591,49 +568,21 @@ export default function EstudiantesPage() {
         </Table>
       </div>
 
-      {/* Paginación Inferior Estilizada */}
-      {totalPages > 1 && (
-        <div className="flex shrink-0 items-center justify-center gap-1.5 py-1">
-          <button
-            type="button"
-            disabled={currentPage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30 disabled:pointer-events-none"
-            aria-label="Página anterior"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-            <button
-              key={page}
-              type="button"
-              onClick={() => setCurrentPage(page)}
-              className={cn(
-                'flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold transition-colors',
-                currentPage === page
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
-              )}
-            >
-              {page}
-            </button>
-          ))}
-
-          <button
-            type="button"
-            disabled={currentPage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-xs text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30 disabled:pointer-events-none"
-            aria-label="Página siguiente"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      {/* Paginación Inferior — mismo componente compartido que Solicitudes, con conteo de
+          registros y "..." cuando hay muchas páginas, en vez de listar todos los números. */}
+      <PaginationBar
+        page={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredEstudiantes.length}
+        startIndex={filteredEstudiantes.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE}
+        endIndex={Math.min(currentPage * ITEMS_PER_PAGE, filteredEstudiantes.length)}
+        onPageChange={setCurrentPage}
+        itemLabel="estudiantes"
+        compact
+        className="rounded-lg border border-border shadow-sm"
+      />
 
       {/* Diálogos */}
-      <CrearEstudianteDialog open={crearOpen} onOpenChange={setCrearOpen} />
       <DetalleEstudianteDialog
         estudiante={estudianteSeleccionado}
         open={detalleOpen}
