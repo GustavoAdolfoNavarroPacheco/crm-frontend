@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { LayoutGrid, List, Search, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { ESTADOS_FORMACION, TIPOS_ORGANIZACION_FORMACION, TRAINERS_FORMACION } from '../../data/formacionesData';
 import { TrainerScope } from '../../data/trainerScope';
 
@@ -21,26 +23,35 @@ interface FormacionesToolbarProps {
   scope?: TrainerScope;
 }
 
-/** Switch de dos opciones: la seleccionada queda con fondo azul de marca, la otra en el fondo de tarjeta. */
+/** Switch de dos opciones: un indicador se desliza suavemente hacia la opción seleccionada. */
 function VistaSwitch({ vista, onVistaChange }: Pick<FormacionesToolbarProps, 'vista' | 'onVistaChange'>) {
   const options: { key: FormacionesVista; label: string; icon: typeof LayoutGrid }[] = [
     { key: 'cards', label: 'Cards', icon: LayoutGrid },
     { key: 'lista', label: 'Lista', icon: List },
   ];
+  const switchRef = useRef<HTMLDivElement>(null);
+  const indicator = useHorizontalSlidingIndicator(switchRef, vista);
 
   return (
-    <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+    <div
+      ref={switchRef}
+      className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+        style={{ left: indicator.style.left, width: indicator.style.width, opacity: indicator.style.opacity }}
+      />
       {options.map((opt) => (
         <button
           key={opt.key}
           type="button"
+          ref={(el) => indicator.registerItem(opt.key, el)}
           onClick={() => onVistaChange(opt.key)}
           aria-pressed={vista === opt.key}
           className={cn(
-            'flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
-            vista === opt.key
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+            'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+            vista === opt.key ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           <opt.icon className="h-3.5 w-3.5" />
