@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   Building2,
   Check,
   ChevronsUpDown,
@@ -221,9 +222,19 @@ export function FormacionForm({
   const hasExistingProposal = Boolean(initialData?.propuestaUrl && !removeExistingFile);
 
   return (
-    <Card className="w-full max-w-2xl shadow-sm overflow-hidden border border-border">
+    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border">
       <form onSubmit={handleSubmit}>
-        <div className="flex items-center gap-2.5 border-b p-5 md:p-6 bg-card">
+        <div className="flex items-center gap-2.5 border-b p-3.5 md:p-4 bg-card">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            aria-label="Volver"
+            title="Volver"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent disabled:opacity-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <ClipboardList className="h-4.5 w-4.5" />
           </span>
@@ -239,8 +250,8 @@ export function FormacionForm({
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 p-5 md:p-6">
-          <div className="space-y-1.5">
+        <div className="flex flex-col gap-2.5 p-3.5 md:p-4">
+          <div className="space-y-1">
             <Label htmlFor="titulo">
               Título <span className="text-destructive">*</span>
             </Label>
@@ -255,20 +266,20 @@ export function FormacionForm({
             <FieldError message={errors.titulo} />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <Label htmlFor="descripcion">Descripción</Label>
             <Textarea
               id="descripcion"
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Describe brevemente la formación y sus objetivos"
-              rows={3}
+              rows={2}
               disabled={isSubmitting}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="space-y-1">
               <Label htmlFor="plan">Plan</Label>
               <Select
                 value={plan}
@@ -285,7 +296,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="modalidad">Modalidad</Label>
               <Select
                 value={modalidad}
@@ -304,10 +315,8 @@ export function FormacionForm({
                 </SelectContent>
               </Select>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="tipoFormacion">Tipo de formación</Label>
               <Select
                 value={tipoFormacion}
@@ -330,7 +339,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="estadoFormacion">Estado</Label>
               {mode === 'create' ? (
                 <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
@@ -358,7 +367,7 @@ export function FormacionForm({
           </div>
 
           {tipoFormacion !== 'Natural' && (
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="empresaSelect">
                 Empresa <span className="text-destructive">*</span>
               </Label>
@@ -429,8 +438,8 @@ export function FormacionForm({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="space-y-1">
               <Label htmlFor="trainer">Trainer responsable</Label>
               <Select value={trainer} onValueChange={setTrainer} disabled={isSubmitting}>
                 <SelectTrigger id="trainer">
@@ -447,7 +456,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="capacidad">
                 Capacidad <span className="text-destructive">*</span>
               </Label>
@@ -467,10 +476,8 @@ export function FormacionForm({
               </div>
               <FieldError message={errors.capacidad} />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="precio">
                 $ Precio (COP) <span className="text-destructive">*</span>
               </Label>
@@ -487,39 +494,39 @@ export function FormacionForm({
               />
               <FieldError message={errors.precio} />
             </div>
-
-            {mode === 'edit' && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="horasTotales">Horas meta</Label>
-                  <Input
-                    id="horasTotales"
-                    type="number"
-                    min="1"
-                    value={horasTotales}
-                    onChange={(e) => setHorasTotales(Number(e.target.value) || 0)}
-                    disabled={isSubmitting}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sesionesTotales">Sesiones meta</Label>
-                  <Input
-                    id="sesionesTotales"
-                    type="number"
-                    min="1"
-                    value={sesionesTotales}
-                    onChange={(e) => setSesionesTotales(Number(e.target.value) || 0)}
-                    disabled={isSubmitting}
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
+          {mode === 'edit' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="horasTotales">Horas meta</Label>
+                <Input
+                  id="horasTotales"
+                  type="number"
+                  min="1"
+                  value={horasTotales}
+                  onChange={(e) => setHorasTotales(Number(e.target.value) || 0)}
+                  disabled={isSubmitting}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sesionesTotales">Sesiones meta</Label>
+                <Input
+                  id="sesionesTotales"
+                  type="number"
+                  min="1"
+                  value={sesionesTotales}
+                  onChange={(e) => setSesionesTotales(Number(e.target.value) || 0)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Adjunto de propuesta */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <Label>Propuesta comercial</Label>
-            <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3.5 bg-muted/20">
+            <div className="flex flex-col gap-2 rounded-lg border border-dashed p-2.5 bg-muted/20">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Formatos permitidos: PDF o DOCX (Máx. 15 MB).</p>
@@ -613,7 +620,7 @@ export function FormacionForm({
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t p-4 md:p-5 bg-card">
+        <div className="flex items-center justify-end gap-2 border-t p-3.5 md:p-4 bg-card">
           <button
             type="button"
             onClick={onCancel}

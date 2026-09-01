@@ -72,19 +72,7 @@ export default function EditarFormacionPage() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 py-2">
-      <div className="w-full max-w-2xl">
-        <button
-          type="button"
-          onClick={handleCancel}
-          aria-label="Volver al detalle de la formación"
-          title="Volver al detalle de la formación"
-          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-      </div>
-
+    <div className="flex flex-col items-center py-1">
       <FormacionForm
         mode="edit"
         initialData={formacion}

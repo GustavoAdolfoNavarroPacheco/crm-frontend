@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { addFormacion } from '../data/formacionesStore';
 import { FormacionForm } from '../components/formaciones/FormacionForm';
@@ -44,19 +43,7 @@ export default function NuevaFormacionPage() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-3 py-2">
-      <div className="w-full max-w-2xl">
-        <button
-          type="button"
-          onClick={handleCancel}
-          aria-label="Volver a Formaciones"
-          title="Volver a Formaciones"
-          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-      </div>
-
+    <div className="flex flex-col items-center py-1">
       <FormacionForm
         mode="create"
         isSubmitting={isSubmitting}
