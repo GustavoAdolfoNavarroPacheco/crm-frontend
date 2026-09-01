@@ -16,7 +16,11 @@ export function MainLayout({ children }: MainLayoutProps) {
   // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
   // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
   // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
-  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/estudiantes');
+  // Los formularios de Nueva/Editar Formación usan el mismo patrón: la tarjeta ocupa
+  // la altura disponible y el contenido central hace scroll interno, en vez de que la
+  // página entera se desborde con un formulario chico flotando en el espacio sobrante.
+  const isFormacionForm = pathname === '/formaciones/nueva' || pathname.endsWith('/editar');
+  const needsBoundedHeight = isMetricas || isFormacionForm || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/estudiantes');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';

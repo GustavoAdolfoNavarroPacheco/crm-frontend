@@ -43,7 +43,7 @@ export default function NuevaFormacionPage() {
   };
 
   return (
-    <div className="flex flex-col items-center py-1">
+    <div className="flex flex-col items-center lg:h-full">
       <FormacionForm
         mode="create"
         isSubmitting={isSubmitting}

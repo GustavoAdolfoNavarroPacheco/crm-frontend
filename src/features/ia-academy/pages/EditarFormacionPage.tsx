@@ -72,7 +72,7 @@ export default function EditarFormacionPage() {
   }
 
   return (
-    <div className="flex flex-col items-center py-1">
+    <div className="flex flex-col items-center lg:h-full">
       <FormacionForm
         mode="edit"
         initialData={formacion}

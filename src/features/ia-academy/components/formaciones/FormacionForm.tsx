@@ -222,9 +222,9 @@ export function FormacionForm({
   const hasExistingProposal = Boolean(initialData?.propuestaUrl && !removeExistingFile);
 
   return (
-    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border">
-      <form onSubmit={handleSubmit}>
-        <div className="flex items-center gap-2.5 border-b p-3.5 md:p-4 bg-card">
+    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border flex flex-col lg:h-full">
+      <form onSubmit={handleSubmit} className="flex flex-col min-h-0 lg:h-full">
+        <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
           <button
             type="button"
             onClick={onCancel}
@@ -250,8 +250,8 @@ export function FormacionForm({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5 p-3.5 md:p-4">
-          <div className="space-y-1">
+        <div className="custom-scrollbar flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto p-5 md:p-8">
+          <div className="space-y-2">
             <Label htmlFor="titulo">
               Título <span className="text-destructive">*</span>
             </Label>
@@ -266,20 +266,20 @@ export function FormacionForm({
             <FieldError message={errors.titulo} />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="descripcion">Descripción</Label>
             <Textarea
               id="descripcion"
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Describe brevemente la formación y sus objetivos"
-              rows={2}
+              rows={3}
               disabled={isSubmitting}
             />
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-2">
               <Label htmlFor="plan">Plan</Label>
               <Select
                 value={plan}
@@ -296,7 +296,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="modalidad">Modalidad</Label>
               <Select
                 value={modalidad}
@@ -316,7 +316,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="tipoFormacion">Tipo de formación</Label>
               <Select
                 value={tipoFormacion}
@@ -339,7 +339,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="estadoFormacion">Estado</Label>
               {mode === 'create' ? (
                 <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
@@ -367,7 +367,7 @@ export function FormacionForm({
           </div>
 
           {tipoFormacion !== 'Natural' && (
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="empresaSelect">
                 Empresa <span className="text-destructive">*</span>
               </Label>
@@ -438,8 +438,8 @@ export function FormacionForm({
             </div>
           )}
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
               <Label htmlFor="trainer">Trainer responsable</Label>
               <Select value={trainer} onValueChange={setTrainer} disabled={isSubmitting}>
                 <SelectTrigger id="trainer">
@@ -456,7 +456,7 @@ export function FormacionForm({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="capacidad">
                 Capacidad <span className="text-destructive">*</span>
               </Label>
@@ -477,7 +477,7 @@ export function FormacionForm({
               <FieldError message={errors.capacidad} />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="precio">
                 $ Precio (COP) <span className="text-destructive">*</span>
               </Label>
@@ -497,8 +497,8 @@ export function FormacionForm({
           </div>
 
           {mode === 'edit' && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="horasTotales">Horas meta</Label>
                 <Input
                   id="horasTotales"
@@ -509,7 +509,7 @@ export function FormacionForm({
                   disabled={isSubmitting}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Label htmlFor="sesionesTotales">Sesiones meta</Label>
                 <Input
                   id="sesionesTotales"
@@ -524,9 +524,9 @@ export function FormacionForm({
           )}
 
           {/* Adjunto de propuesta */}
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label>Propuesta comercial</Label>
-            <div className="flex flex-col gap-2 rounded-lg border border-dashed p-2.5 bg-muted/20">
+            <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 bg-muted/20">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Formatos permitidos: PDF o DOCX (Máx. 15 MB).</p>
@@ -620,26 +620,15 @@ export function FormacionForm({
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t p-3.5 md:p-4 bg-card">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            aria-label="Cancelar"
-            title="Cancelar"
-            className="flex h-10 w-10 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-          >
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t p-5 md:p-6 bg-card">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting} className="gap-1.5">
             <X className="h-4 w-4" />
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            aria-label={mode === 'create' ? 'Guardar formación' : 'Actualizar formación'}
-            title={mode === 'create' ? 'Guardar formación' : 'Actualizar formación'}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
-          >
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={isSubmitting} className="gap-1.5">
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-          </button>
+            {mode === 'create' ? 'Guardar formación' : 'Actualizar formación'}
+          </Button>
         </div>
       </form>
     </Card>
