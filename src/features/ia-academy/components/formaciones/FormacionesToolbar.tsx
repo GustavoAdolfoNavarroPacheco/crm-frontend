@@ -94,7 +94,7 @@ export function FormacionesToolbar({
       </Select>
 
       <Select value={categoria} onValueChange={onCategoriaChange}>
-        <SelectTrigger className="h-9 w-[170px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border [&>span]:text-left">
+        <SelectTrigger className="h-9 w-[200px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border [&>span]:text-left">
           <SelectValue placeholder="Categoría" />
         </SelectTrigger>
         <SelectContent>
