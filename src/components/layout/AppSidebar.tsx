@@ -18,6 +18,8 @@ import {
   UserCog,
   MessageCircle,
   LucideIcon,
+  Handshake,
+  Wrench,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -47,6 +49,8 @@ const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clien
 
 const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
 const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/formaciones', icon: GraduationCap };
+const iaAcademyOportunidadesItem: NavItem = { key: 'oportunidades-ia-academy', title: 'Oportunidades', url: '/oportunidades', icon: Handshake };
+const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Herramientas IA', url: '/herramientas-ia', icon: Wrench };
 const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/calendario', icon: CalendarDays };
 const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/estudiantes', icon: Contact };
 const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/solicitudes', icon: MessageCircle };
@@ -63,6 +67,8 @@ const iaAcademyAdminItems = [
   iaAcademyCalendarioItem,
   iaAcademyEstudiantesItem,
   iaAcademySolicitudesItem,
+  iaAcademyOportunidadesItem,
+  iaAcademyHerramientasItem,
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
 ];
@@ -77,6 +83,8 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
     iaAcademyCalendarioItem,
     iaAcademyEstudiantesItem,
     iaAcademySolicitudesItem,
+    iaAcademyOportunidadesItem,
+    iaAcademyHerramientasItem,
   ],
 };
 

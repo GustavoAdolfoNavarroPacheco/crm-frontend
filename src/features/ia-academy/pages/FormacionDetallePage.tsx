@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Award,
   GraduationCap,
+  MessageSquare,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -22,10 +23,13 @@ import { CrearSesionFormacionDialog } from '../components/formaciones/CrearSesio
 import { BulkSesionesActionsBar } from '../components/formaciones/BulkSesionesActionsBar';
 import { MatrizAsistenciaFormacion } from '../components/formaciones/MatrizAsistenciaFormacion';
 import { GeneradorCertificadosDialog } from '../components/certificados/GeneradorCertificadosDialog';
+import { EncuestasAnalyticsView } from '../components/encuestas/EncuestasAnalyticsView';
 import { useFormaciones } from '../data/formacionesStore';
 import { useSesiones } from '../data/sesionesStore';
 import { useEstudiantes } from '../data/estudiantesStore';
 import { useAsistencia, calcularMetricasFormacion } from '../data/asistenciaStore';
+import { useEncuestas } from '../data/encuestasStore';
+import { calcularMetricasSatisfaccion } from '../data/encuestasData';
 import { Sesion, ESTADO_FORMACION_COLOR, formatDinero } from '../data/formacionesData';
 import { cn } from '@/lib/utils';
 
@@ -42,7 +46,12 @@ export default function FormacionDetallePage() {
 
   const todosLosEstudiantes = useEstudiantes();
   const estudiantesFormacion = useMemo(
-    () => (formacion ? todosLosEstudiantes.filter((e) => e.formacionNombre === formacion.nombre) : []),
+    () =>
+      formacion
+        ? todosLosEstudiantes.filter((e) =>
+            e.formacionId ? e.formacionId === formacion.id : e.formacionNombre === formacion.nombre,
+          )
+        : [],
     [todosLosEstudiantes, formacion],
   );
 
@@ -52,7 +61,13 @@ export default function FormacionDetallePage() {
     [estudiantesFormacion, sesiones, asistencia],
   );
 
-  const [activeTab, setActiveTab] = useState<'sesiones' | 'asistencia'>('sesiones');
+  const todasLasEncuestas = useEncuestas();
+  const metricasSatisfaccion = useMemo(() => {
+    const encuestasF = todasLasEncuestas.filter((e) => e.formacionId === id);
+    return calcularMetricasSatisfaccion(encuestasF);
+  }, [todasLasEncuestas, id]);
+
+  const [activeTab, setActiveTab] = useState<'sesiones' | 'asistencia' | 'satisfaccion'>('sesiones');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const [crearSesionOpen, setCrearSesionOpen] = useState(false);
@@ -147,8 +162,15 @@ export default function FormacionDetallePage() {
                 {formacion.estado}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                <Star className="h-3 w-3" />
-                Sin calificación
+                <Star
+                  className={cn(
+                    'h-3 w-3',
+                    metricasSatisfaccion.totalRespuestas > 0 ? 'fill-amber-400 text-amber-400' : '',
+                  )}
+                />
+                {metricasSatisfaccion.totalRespuestas > 0
+                  ? `${metricasSatisfaccion.promedioGeneral.toFixed(1)} (${metricasSatisfaccion.totalRespuestas})`
+                  : 'Sin calificación'}
               </span>
             </div>
             <p className="text-muted-foreground text-sm mt-0.5">{formacion.descripcion || 'Sin descripción.'}</p>
@@ -247,7 +269,7 @@ export default function FormacionDetallePage() {
         </div>
       </header>
 
-      {/* Pestañas de Vista: Sesiones / Matriz de Asistencia */}
+      {/* Pestañas de Vista: Sesiones / Matriz de Asistencia / Satisfacción */}
       <div className="flex items-center gap-1 border-b border-border pb-1">
         <button
           type="button"
@@ -274,6 +296,19 @@ export default function FormacionDetallePage() {
         >
           <Award className="h-4 w-4" />
           Matriz de Asistencia ({estudiantesFormacion.length} estudiantes)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('satisfaccion')}
+          className={cn(
+            'flex items-center gap-2 border-b-2 px-3.5 py-2 text-xs font-semibold transition-colors',
+            activeTab === 'satisfaccion'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <MessageSquare className="h-4 w-4" />
+          Satisfacción ({metricasSatisfaccion.totalRespuestas})
         </button>
       </div>
 
@@ -325,15 +360,19 @@ export default function FormacionDetallePage() {
             selectedIds={selected}
             sesiones={sesiones}
             formacionId={formacion.id}
-            formacionNombre={formacion.nombre}
             onClearSelection={() => setSelected(new Set())}
           />
         </>
-      ) : (
+      ) : activeTab === 'asistencia' ? (
         <MatrizAsistenciaFormacion
           formacion={formacion}
           sesiones={sesiones}
           estudiantes={estudiantesFormacion}
+        />
+      ) : (
+        <EncuestasAnalyticsView
+          formacion={formacion}
+          sesiones={sesiones}
         />
       )}
 

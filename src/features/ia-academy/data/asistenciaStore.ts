@@ -2,7 +2,7 @@
 // formacionesStore.ts. Doc ID compuesto `${sesionId}_${estudianteId}` para que marcar
 // asistencia sea un upsert directo (setItem con merge), sin necesidad de buscar primero.
 import { useEffect, useState } from 'react';
-import { doc, writeBatch } from 'firebase/firestore';
+import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { subscribeToCollection, setItem } from '@/services/firebaseService';
 import { RegistroAsistencia, MetricasAsistenciaEstudiante, MetricasAsistenciaFormacion } from './asistenciaData';
@@ -68,6 +68,30 @@ export async function marcarTodosEstudiante(
     presente,
   }));
   await marcarAsistenciaLote(items);
+}
+
+/** Elimina los registros de asistencia de una o más sesiones (llamar al borrar una sesión o
+ * una formación completa — si no, quedan huérfanos en Firestore indefinidamente). */
+export async function eliminarAsistenciaPorSesiones(sesionIds: string[]): Promise<void> {
+  const idsValidos = sesionIds.filter(Boolean);
+  if (idsValidos.length === 0) return;
+
+  const asistenciaRef = collection(db, COLLECTION);
+  const batch = writeBatch(db);
+  let hayOperaciones = false;
+
+  for (const sesionId of idsValidos) {
+    const q = query(asistenciaRef, where('sesionId', '==', sesionId));
+    const snap = await getDocs(q);
+    snap.docs.forEach((d) => {
+      batch.delete(d.ref);
+      hayOperaciones = true;
+    });
+  }
+
+  if (hayOperaciones) {
+    await batch.commit();
+  }
 }
 
 /** Calcula las métricas individuales de asistencia para un estudiante */

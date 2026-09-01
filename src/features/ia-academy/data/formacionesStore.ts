@@ -6,6 +6,7 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage
 import { db, storage } from '@/firebase';
 import { subscribeToCollection, addItem, updateItem, deleteItem, incrementField } from '@/services/firebaseService';
 import { Formacion } from './formacionesData';
+import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
 
 const COLLECTION = 'ia_academy_formaciones';
 
@@ -131,8 +132,11 @@ export async function deleteFormacion(
           await Promise.all(bloqueSnap.docs.map((b) => deleteDoc(b.ref)));
         }
       }
+
+      // Eliminar registros de asistencia de esas sesiones (si no, quedan huérfanos)
+      await eliminarAsistenciaPorSesiones(sesionIds);
     } catch (err) {
-      console.warn('Error al limpiar sesiones o bloques asociados:', err);
+      console.warn('Error al limpiar sesiones, bloques o asistencia asociados:', err);
     }
   }
 

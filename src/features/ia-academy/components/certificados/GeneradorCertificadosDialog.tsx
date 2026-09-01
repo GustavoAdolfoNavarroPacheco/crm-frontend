@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  GraduationCap,
-  Download,
-  CheckCheck,
-  CheckCircle2,
-  SlidersHorizontal,
-  Loader2,
-  Award,
-  Users,
-} from 'lucide-react';
+import { GraduationCap, Download, SlidersHorizontal, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -108,11 +99,32 @@ export function GeneradorCertificadosDialog({
       return;
     }
 
+    // Sin esta validación, un estudiante con datos incompletos genera silenciosamente un
+    // certificado oficial con "NOMBRE DEL ESTUDIANTE" o el documento en blanco impreso tal
+    // cual (prepararDatosCertificado cae a esos textos de relleno en vez de fallar).
+    const incompletos = seleccionados.filter(
+      (item) => !item.estudiante.nombre?.trim() || !(item.estudiante.documento || item.estudiante.cedula)?.trim(),
+    );
+    const validos = seleccionados.filter((item) => !incompletos.includes(item));
+
+    if (validos.length === 0) {
+      toast.error('Ningún estudiante seleccionado tiene nombre y documento completos.', {
+        description: 'Corrige sus datos en Estudiantes antes de generar el certificado.',
+      });
+      return;
+    }
+
+    if (incompletos.length > 0) {
+      toast.warning(`${incompletos.length} estudiante(s) omitido(s) por datos incompletos`, {
+        description: incompletos.map((i) => i.estudiante.nombre || i.estudiante.correo || i.estudiante.id).join(', '),
+      });
+    }
+
     try {
       setIsGenerating(true);
-      setProgreso({ actual: 0, total: seleccionados.length });
+      setProgreso({ actual: 0, total: validos.length });
 
-      const certificados: CertificateData[] = seleccionados.map((item) => {
+      const certificados: CertificateData[] = validos.map((item) => {
         return prepararDatosCertificado(item.estudiante, formacion, {
           cursoNombre,
           horas,
@@ -137,8 +149,9 @@ export function GeneradorCertificadosDialog({
       });
 
       onOpenChange(false);
-    } catch {
-      toast.error('Error durante la generación masiva de certificados.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error durante la generación masiva de certificados.', { description: message });
     } finally {
       setIsGenerating(false);
     }

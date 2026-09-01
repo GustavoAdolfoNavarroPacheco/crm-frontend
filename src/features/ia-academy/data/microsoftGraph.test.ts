@@ -2,17 +2,16 @@ import { describe, it, expect } from 'vitest';
 import {
   buildGraphEventPayload,
   crearEventoOutlook,
-  actualizarEventoOutlook,
   crearEventoPrueba,
   DEFAULT_OUTLOOK_STATE,
 } from './microsoftGraphService';
 import { Sesion } from './formacionesData';
 
 describe('Microsoft Graph & Outlook Integration', () => {
-  it('tiene la configuración y estado por defecto de Outlook', () => {
-    expect(DEFAULT_OUTLOOK_STATE.conectado).toBe(true);
-    expect(DEFAULT_OUTLOOK_STATE.emailConectado).toBe('ia.academy@campuslands.com');
-    expect(DEFAULT_OUTLOOK_STATE.autoSync).toBe(true);
+  it('tiene la configuración y estado por defecto de Outlook (desconectado hasta que alguien lo conecte explícitamente)', () => {
+    expect(DEFAULT_OUTLOOK_STATE.conectado).toBe(false);
+    expect(DEFAULT_OUTLOOK_STATE.emailConectado).toBe(null);
+    expect(DEFAULT_OUTLOOK_STATE.autoSync).toBe(false);
     expect(DEFAULT_OUTLOOK_STATE.modoSimulado).toBe(true);
   });
 

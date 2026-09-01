@@ -99,6 +99,8 @@ export type ModuleKey =
   | 'calendario-ia-academy'
   | 'estudiantes-ia-academy'
   | 'solicitudes-ia-academy'
+  | 'oportunidades-ia-academy'
+  | 'herramientas-ia'
   | 'config-categorias'
   | 'config-comerciales'
   | 'config-lineas'
@@ -191,7 +193,9 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
     module === 'dashboard-ia-academy' ||
     module === 'formaciones-ia-academy' ||
     module === 'estudiantes-ia-academy' ||
-    module === 'solicitudes-ia-academy'
+    module === 'solicitudes-ia-academy' ||
+    module === 'oportunidades-ia-academy' ||
+    module === 'herramientas-ia'
   ) {
     return roles.includes('ia-academy') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }

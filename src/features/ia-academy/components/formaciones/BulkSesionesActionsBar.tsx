@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, UserCheck, Trash2, X, AlertTriangle, Loader2 } from 'lucide-react';
+import { Check, CheckCircle2, UserCheck, Trash2, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,7 +14,6 @@ interface BulkSesionesActionsBarProps {
   selectedIds: Set<string>;
   sesiones: Sesion[];
   formacionId: string;
-  formacionNombre?: string;
   onClearSelection: () => void;
 }
 
@@ -22,7 +21,6 @@ export function BulkSesionesActionsBar({
   selectedIds,
   sesiones,
   formacionId,
-  formacionNombre,
   onClearSelection,
 }: BulkSesionesActionsBarProps) {
   const [isUpdating, setIsUpdating] = useState(false);

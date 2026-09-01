@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GraduationCap, Search, Plus, MoreVertical, ArrowUp, ArrowDown, ArrowUpDown, AlertCircle } from 'lucide-react';
+import { GraduationCap, Search, Plus, MoreVertical, ArrowUp, ArrowDown, ArrowUpDown, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
   ROL_USUARIO_COLOR,
   ESTADO_USUARIO_COLOR,
   RolUsuarioIaAcademy,
+  EstadoUsuarioIaAcademy,
 } from '../data/usuariosIaAcademyData';
 import { useUsuariosIaAcademy, addUsuario, updateUsuario, toggleEstadoUsuario, removeUsuario } from '../data/usuariosIaAcademyStore';
 
@@ -85,10 +86,12 @@ export default function UsuariosIaAcademyPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
-  const [password, setPassword] = useState('');
   const [rol, setRol] = useState<RolUsuarioIaAcademy>('Trainer');
   const [errors, setErrors] = useState<FormErrors>({});
   const [removeTarget, setRemoveTarget] = useState<{ id: string; nombre: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -131,7 +134,6 @@ export default function UsuariosIaAcademyPage() {
     setEditingId(null);
     setNombre('');
     setCorreo('');
-    setPassword('');
     setRol('Trainer');
     setErrors({});
     setDialogOpen(true);
@@ -143,13 +145,12 @@ export default function UsuariosIaAcademyPage() {
     setEditingId(id);
     setNombre(u.nombre);
     setCorreo(u.correo);
-    setPassword('');
     setRol(u.rol);
     setErrors({});
     setDialogOpen(true);
   };
 
-  const handleGuardar = () => {
+  const handleGuardar = async () => {
     const nextErrors: FormErrors = {};
     if (!nombre.trim()) nextErrors.nombre = 'El nombre es obligatorio.';
     if (!correo.trim()) nextErrors.correo = 'El correo es obligatorio.';
@@ -157,14 +158,49 @@ export default function UsuariosIaAcademyPage() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    if (editingId) {
-      updateUsuario(editingId, { nombre: nombre.trim(), correo: correo.trim().toLowerCase(), rol });
-      toast.success('Usuario actualizado', { description: nombre.trim() });
-    } else {
-      addUsuario({ nombre: nombre.trim(), correo: correo.trim().toLowerCase(), rol });
-      toast.success('Usuario creado', { description: nombre.trim() });
+    setGuardando(true);
+    try {
+      if (editingId) {
+        await updateUsuario(editingId, { nombre: nombre.trim(), correo: correo.trim().toLowerCase(), rol });
+        toast.success('Usuario actualizado', { description: nombre.trim() });
+      } else {
+        await addUsuario({ nombre: nombre.trim(), correo: correo.trim().toLowerCase(), rol });
+        toast.success('Usuario creado', { description: nombre.trim() });
+      }
+      setDialogOpen(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error(editingId ? 'No se pudo actualizar el usuario' : 'No se pudo crear el usuario', { description: message });
+    } finally {
+      setGuardando(false);
     }
-    setDialogOpen(false);
+  };
+
+  const handleToggleEstado = async (id: string, estadoActual: EstadoUsuarioIaAcademy) => {
+    setTogglingId(id);
+    try {
+      await toggleEstadoUsuario(id, estadoActual);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo actualizar el estado del usuario', { description: message });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleEliminarUsuario = async () => {
+    if (!removeTarget) return;
+    setEliminando(true);
+    try {
+      await removeUsuario(removeTarget.id);
+      toast.success('Usuario eliminado', { description: removeTarget.nombre });
+      setRemoveTarget(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo eliminar el usuario', { description: message });
+    } finally {
+      setEliminando(false);
+    }
   };
 
   return (
@@ -280,7 +316,11 @@ export default function UsuariosIaAcademyPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => openEdit(u.id)}>Editar</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => toggleEstadoUsuario(u.id, u.estado)}>
+                        <DropdownMenuItem
+                          disabled={togglingId === u.id}
+                          onSelect={() => handleToggleEstado(u.id, u.estado)}
+                        >
+                          {togglingId === u.id && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                           {u.estado === 'Activo' ? 'Desactivar' : 'Activar'}
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -354,17 +394,6 @@ export default function UsuariosIaAcademyPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="usuario-password" className="text-xs">Contraseña</Label>
-              <Input
-                id="usuario-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-
-            <div className="space-y-1.5">
               <Label htmlFor="usuario-rol" className="text-xs">Rol</Label>
               <Select value={rol} onValueChange={(v) => setRol(v as RolUsuarioIaAcademy)}>
                 <SelectTrigger id="usuario-rol">
@@ -382,15 +411,18 @@ export default function UsuariosIaAcademyPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={guardando}>
               Cancelar
             </Button>
-            <Button onClick={handleGuardar}>Guardar usuario</Button>
+            <Button onClick={handleGuardar} disabled={guardando}>
+              {guardando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Guardar usuario
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!removeTarget} onOpenChange={(open) => !open && setRemoveTarget(null)}>
+      <Dialog open={!!removeTarget} onOpenChange={(open) => !open && !eliminando && setRemoveTarget(null)}>
         <DialogContent className="sm:max-w-[400px] min-w-0">
           <DialogHeader>
             <DialogTitle>Eliminar usuario</DialogTitle>
@@ -399,19 +431,11 @@ export default function UsuariosIaAcademyPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRemoveTarget(null)}>
+            <Button variant="outline" onClick={() => setRemoveTarget(null)} disabled={eliminando}>
               Cancelar
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (removeTarget) {
-                  removeUsuario(removeTarget.id);
-                  toast.success('Usuario eliminado', { description: removeTarget.nombre });
-                }
-                setRemoveTarget(null);
-              }}
-            >
+            <Button variant="destructive" onClick={handleEliminarUsuario} disabled={eliminando}>
+              {eliminando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Eliminar
             </Button>
           </DialogFooter>

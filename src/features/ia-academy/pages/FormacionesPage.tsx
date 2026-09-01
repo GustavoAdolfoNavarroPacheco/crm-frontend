@@ -6,6 +6,7 @@ import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable, FormacionSortKey, SortDirection } from '../components/formaciones/FormacionesTable';
 import { useFormaciones } from '../data/formacionesStore';
+import { useTrainerScope, filterFormacionesByScope } from '../data/trainerScope';
 
 const PAGE_SIZE = 6;
 
@@ -18,6 +19,8 @@ function parseFecha(fecha: string | null): number | null {
 export default function FormacionesPage() {
   const navigate = useNavigate();
   const formaciones = useFormaciones();
+  const scope = useTrainerScope();
+
   const [vista, setVista] = useState<FormacionesVista>('cards');
   const [estado, setEstado] = useState('all');
   const [categoria, setCategoria] = useState('all');
@@ -27,12 +30,19 @@ export default function FormacionesPage() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [page, setPage] = useState(1);
 
+  // Formaciones según el alcance del trainer logueado
+  const formacionesVisibles = useMemo(() => {
+    return filterFormacionesByScope(formaciones, scope);
+  }, [formaciones, scope]);
+
   const filtered = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return formaciones.filter((f) => {
+    const effectiveTrainer = scope.isRestrictedTrainer && scope.trainerName ? scope.trainerName : trainer;
+
+    return formacionesVisibles.filter((f) => {
       const matchEstado = estado === 'all' || f.estado === estado;
       const matchCategoria = categoria === 'all' || f.tipoOrganizacion === categoria;
-      const matchTrainer = trainer === 'all' || f.trainer === trainer;
+      const matchTrainer = effectiveTrainer === 'all' || f.trainer === effectiveTrainer;
       const matchBusqueda =
         q === '' ||
         f.nombre.toLowerCase().includes(q) ||
@@ -40,7 +50,7 @@ export default function FormacionesPage() {
         (f.trainer?.toLowerCase().includes(q) ?? false);
       return matchEstado && matchCategoria && matchTrainer && matchBusqueda;
     });
-  }, [formaciones, estado, categoria, trainer, busqueda]);
+  }, [formacionesVisibles, estado, categoria, trainer, busqueda, scope]);
 
   const sorted = useMemo(() => {
     if (!sortKey) return filtered;
@@ -109,6 +119,7 @@ export default function FormacionesPage() {
         onTrainerChange={setTrainer}
         busqueda={busqueda}
         onBusquedaChange={setBusqueda}
+        scope={scope}
       />
 
       {vista === 'cards' ? (

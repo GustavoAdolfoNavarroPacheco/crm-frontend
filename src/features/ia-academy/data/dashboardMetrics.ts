@@ -13,6 +13,7 @@ import { useFormaciones } from './formacionesStore';
 import { useSesiones } from './sesionesStore';
 import { useEstudiantes } from './estudiantesStore';
 import { Estudiante } from './estudiantesData';
+import { useDashboardPeriod } from './dashboardPeriod';
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -24,6 +25,35 @@ function parseFechaCortaAMs(fecha: string): number {
   const mes = MES_ABREV.indexOf(mesRaw.toLowerCase().slice(0, 3));
   if (mes === -1) return Infinity;
   return new Date(Number(yyyy), mes, Number(dd)).getTime();
+}
+
+// "1 sept 2026" -> { month, year } para comparar contra el período del filtro del dashboard.
+function mesAnioFechaCorta(fecha: string): { month: number; year: number } | null {
+  const match = fecha.match(/^(\d{1,2})\s+([a-zéí]+)\.?\s+(\d{4})$/i);
+  if (!match) return null;
+  const [, , mesRaw, yyyy] = match;
+  const mes = MES_ABREV.indexOf(mesRaw.toLowerCase().slice(0, 3));
+  if (mes === -1) return null;
+  return { month: mes, year: Number(yyyy) };
+}
+
+// "5/8/2026" (inscritoDesde) -> { month, year }.
+function mesAnioFechaDMY(fecha: string): { month: number; year: number } | null {
+  const match = fecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const [, , mm, yyyy] = match;
+  return { month: Number(mm) - 1, year: Number(yyyy) };
+}
+
+function enPeriodo(
+  fecha: string | null | undefined,
+  parser: (f: string) => { month: number; year: number } | null,
+  month: number,
+  year: number,
+): boolean {
+  if (!fecha) return false;
+  const parsed = parser(fecha);
+  return parsed !== null && parsed.month === month && parsed.year === year;
 }
 
 function toMinutes(hora: string): number {
@@ -47,12 +77,26 @@ export function useDashboardMetrics() {
   const formaciones = useFormaciones();
   const sesiones = useSesiones();
   const estudiantes = useEstudiantes();
+  const { month, year } = useDashboardPeriod();
 
   return useMemo(() => {
-    // --- Horas por Trainer: horas reales por sesión (repartidas si hay varios
-    // responsables) + estudiantes vinculados a las formaciones que dirige. ---
+    // --- Filtro de período: el mes/año elegido en el DashboardHeader acota las métricas de
+    // ACTIVIDAD del período (sesiones dictadas, ingresos y matrículas de ese mes). El Performance
+    // Hub (formacionesActivas) es deliberadamente la EXCEPCIÓN: muestra el estado actual real de
+    // las formaciones activas, no un corte histórico — no existe snapshot histórico de estado
+    // por formación, así que filtrarlo por período daría una foto falsa de "cómo iba" en el
+    // pasado en vez de cómo va ahora.
+    const sesionesPeriodo = sesiones.filter((s) => enPeriodo(s.fecha, mesAnioFechaCorta, month, year));
+    const formacionesPeriodo = formaciones.filter((f) => enPeriodo(f.fechaInicio, mesAnioFechaCorta, month, year));
+    const estudiantesPeriodo = estudiantes.filter((e) =>
+      enPeriodo(e.inscritoDesde, mesAnioFechaDMY, month, year),
+    );
+
+    // --- Horas por Trainer: horas dictadas en el período (repartidas si hay varios
+    // responsables) + estudiantes vinculados a las formaciones que dirige (roster total, no
+    // acotado al período: es un conteo de "a quién forma", no de actividad del mes). ---
     const porTrainer = new Map<string, { horas: number; estudiantes: Set<string> }>();
-    sesiones.forEach((s) => {
+    sesionesPeriodo.forEach((s) => {
       if (!s.responsable || s.responsable === 'Sin asignar') return;
       const nombres = s.responsable.split(',').map((n) => n.trim()).filter(Boolean);
       if (nombres.length === 0) return;
@@ -113,9 +157,10 @@ export function useDashboardMetrics() {
       promedio: 0,
     };
 
-    // --- Ingresos: Natural (individual) vs Empresa ---
-    const formsNatural = formaciones.filter((f) => f.tipoOrganizacion === 'Natural');
-    const formsEmpresa = formaciones.filter((f) => f.tipoOrganizacion === 'Empresa');
+    // --- Ingresos: Natural (individual) vs Empresa — acotado a las formaciones que
+    // iniciaron en el período seleccionado. ---
+    const formsNatural = formacionesPeriodo.filter((f) => f.tipoOrganizacion === 'Natural');
+    const formsEmpresa = formacionesPeriodo.filter((f) => f.tipoOrganizacion === 'Empresa');
     const ingresosNatural = formsNatural.reduce((acc, f) => acc + (f.dinero || 0), 0);
     const ingresosEmpresa = formsEmpresa.reduce((acc, f) => acc + (f.dinero || 0), 0);
     const ingresosData = [{ periodo: 'Total', individual: ingresosNatural, empresa: ingresosEmpresa }];
@@ -138,17 +183,18 @@ export function useDashboardMetrics() {
       },
     };
 
-    // --- En Foco: modalidad top (por sesiones), plan top, gratuitas ---
-    const totalFormaciones = formaciones.length;
+    // --- En Foco: modalidad top (por sesiones del período), plan top y gratuitas (por
+    // formaciones iniciadas en el período) ---
+    const totalFormaciones = formacionesPeriodo.length;
     const porModalidad = new Map<string, number>();
-    sesiones.forEach((s) => porModalidad.set(s.modalidad, (porModalidad.get(s.modalidad) ?? 0) + 1));
+    sesionesPeriodo.forEach((s) => porModalidad.set(s.modalidad, (porModalidad.get(s.modalidad) ?? 0) + 1));
     const modalidadTop = Array.from(porModalidad.entries()).sort((a, b) => b[1] - a[1])[0] ?? null;
-    const totalSesiones = sesiones.length;
+    const totalSesiones = sesionesPeriodo.length;
 
-    const odyssey = formaciones.filter((f) => f.plan === 'Odyssey').length;
-    const booster = formaciones.filter((f) => f.plan === 'Booster').length;
+    const odyssey = formacionesPeriodo.filter((f) => f.plan === 'Odyssey').length;
+    const booster = formacionesPeriodo.filter((f) => f.plan === 'Booster').length;
     const planTop = odyssey >= booster ? { nombre: 'Odyssey', cantidad: odyssey } : { nombre: 'Booster', cantidad: booster };
-    const gratuitas = formaciones.filter((f) => f.estado === 'Gratuito' || f.dinero === 0).length;
+    const gratuitas = formacionesPeriodo.filter((f) => f.estado === 'Gratuito' || f.dinero === 0).length;
 
     const focusMetrics = [
       {
@@ -183,8 +229,11 @@ export function useDashboardMetrics() {
       { nombre: 'Booster', formaciones: booster },
     ];
 
-    // --- Resumen: estados reales de Estudiante ---
-    const contarEstado = (estado: Estudiante['estado']) => estudiantes.filter((e) => e.estado === estado).length;
+    // --- Resumen: estados reales de Estudiante, acotado a quienes se inscribieron en el
+    // período seleccionado (el estado mostrado es el ACTUAL de ese estudiante, no un snapshot
+    // histórico de cómo estaba en ese mes — no existe ese historial). ---
+    const contarEstado = (estado: Estudiante['estado']) =>
+      estudiantesPeriodo.filter((e) => e.estado === estado).length;
     const clientesEstados = [
       { key: 'sin-iniciar', nombre: 'Sin iniciar', cantidad: contarEstado('Sin iniciar'), color: CHART_COLORS[7] },
       { key: 'inscrito', nombre: 'Inscrito', cantidad: contarEstado('Inscrito'), color: CHART_COLORS[0] },
@@ -193,7 +242,7 @@ export function useDashboardMetrics() {
       { key: 'retirado', nombre: 'Retirado', cantidad: contarEstado('Retirado'), color: CHART_COLORS[6] },
     ];
 
-    const totalEstudiantes = estudiantes.length;
+    const totalEstudiantes = estudiantesPeriodo.length;
     const conversion = totalEstudiantes > 0 ? (contarEstado('Formado') / totalEstudiantes) * 100 : 0;
     // "Accionables": ya avanzaron más allá de "Sin iniciar" (equivalente real al viejo
     // "interesados" del mock, que no existe como estado real de Estudiante).
@@ -206,7 +255,7 @@ export function useDashboardMetrics() {
       conversionLabel: 'Estudiantes formados vs total',
       modalidad: modalidadTop ? modalidadTop[0] : 'Sin datos',
       modalidadLabel: 'Modalidad principal',
-      sesiones: `${sesiones.length} sesiones`,
+      sesiones: `${sesionesPeriodo.length} sesiones`,
     };
 
     return {
@@ -223,6 +272,7 @@ export function useDashboardMetrics() {
       conversion,
       finalizacion,
       perdida,
+      period: { month, year },
     };
-  }, [formaciones, sesiones, estudiantes]);
+  }, [formaciones, sesiones, estudiantes, month, year]);
 }

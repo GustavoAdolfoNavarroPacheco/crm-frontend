@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { User, IdCard, Phone, Mail, Building2, Calendar, BookOpen, Trash2, Edit3, CheckCircle2 } from 'lucide-react';
+import { User, Trash2, Edit3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { Estudiante, EstadoEstudiante, PlanEstudiante, ESTADO_ESTUDIANTE_STYLES } from '../../data/estudiantesData';
 import { updateEstudiante, deleteEstudiante } from '../../data/estudiantesStore';
@@ -24,6 +25,8 @@ export function DetalleEstudianteDialog({
   onUpdated,
 }: DetalleEstudianteDialogProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const [nombre, setNombre] = useState('');
   const [cedula, setCedula] = useState('');
@@ -52,44 +55,58 @@ export function DetalleEstudianteDialog({
 
   if (!estudiante) return null;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!nombre.trim() || !cedula.trim() || !correo.trim()) {
       toast.error('Campos requeridos', { description: 'Nombre, cédula y correo son obligatorios.' });
       return;
     }
 
-    updateEstudiante(estudiante.id, {
-      nombre: nombre.trim(),
-      cedula: cedula.trim(),
-      telefono: telefono.trim(),
-      correo: correo.trim(),
-      empresa: empresa.trim(),
-      subCompania: subCompania.trim(),
-      estado,
-      plan,
-      fechaFinalizacion: fechaFinalizacion.trim() || null,
-    });
+    setIsSaving(true);
+    try {
+      // La cédula no se envía: es el id del documento (ver normalizeCedula() en
+      // estudiantesStore.ts) y el campo de abajo es de solo lectura precisamente para que no
+      // se pueda desincronizar el id del documento de su propio campo "cedula".
+      await updateEstudiante(estudiante.id, {
+        nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        correo: correo.trim(),
+        empresa: empresa.trim(),
+        subCompania: subCompania.trim(),
+        estado,
+        plan,
+        fechaFinalizacion: fechaFinalizacion.trim() || null,
+      });
 
-    toast.success('Estudiante actualizado', {
-      description: 'Los cambios han sido guardados correctamente.',
-    });
+      toast.success('Estudiante actualizado', {
+        description: 'Los cambios han sido guardados correctamente.',
+      });
 
-    setIsEditing(false);
-    onUpdated?.();
+      setIsEditing(false);
+      onUpdated?.();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo guardar', { description: message });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDelete = () => {
-    if (window.confirm(`¿Estás seguro de eliminar a ${estudiante.nombre}?`)) {
-      deleteEstudiante(estudiante.id);
+  const handleDelete = async () => {
+    try {
+      await deleteEstudiante(estudiante.id);
       toast.success('Estudiante eliminado', { description: `${estudiante.nombre} fue removido del listado.` });
       onOpenChange(false);
       onUpdated?.();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo eliminar', { description: message });
     }
   };
 
   const badgeStyle = ESTADO_ESTUDIANTE_STYLES[estudiante.estado]?.badge;
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -130,11 +147,7 @@ export function DetalleEstudianteDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Cédula</Label>
-                <Input
-                  value={cedula}
-                  onChange={(e) => setCedula(e.target.value)}
-                  className="text-xs"
-                />
+                <Input value={cedula} disabled className="text-xs" title="La cédula no se puede editar una vez registrada." />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Teléfono</Label>
@@ -268,11 +281,12 @@ export function DetalleEstudianteDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsEditing(false)}
+                disabled={isSaving}
               >
                 Cancelar
               </Button>
-              <Button type="button" size="sm" onClick={handleSave}>
-                Guardar Cambios
+              <Button type="button" size="sm" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Guardando...' : 'Guardar Cambios'}
               </Button>
             </>
           ) : (
@@ -282,7 +296,7 @@ export function DetalleEstudianteDialog({
                 variant="destructive"
                 size="sm"
                 className="gap-1.5"
-                onClick={handleDelete}
+                onClick={() => setConfirmDeleteOpen(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Eliminar
@@ -311,5 +325,15 @@ export function DetalleEstudianteDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <ConfirmDialog
+      open={confirmDeleteOpen}
+      onOpenChange={setConfirmDeleteOpen}
+      title="Eliminar estudiante"
+      description={`¿Estás seguro de eliminar a "${estudiante.nombre}"? Esta acción no se puede deshacer.`}
+      confirmLabel="Eliminar"
+      onConfirm={handleDelete}
+    />
+    </>
   );
 }

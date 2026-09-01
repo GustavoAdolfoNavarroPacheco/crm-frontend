@@ -172,11 +172,20 @@ service cloud.firestore {
       return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['ia-academy']));
     }
 
+    // NOTA (encontrado en auditoría): 'ia_academy_contactos', 'ia_academy_encuestas',
+    // 'ia_academy_integraciones' y 'ia_academy_oportunidades' faltaban aquí por completo —
+    // esas 4 colecciones no tenían NINGUNA regla (ni siquiera esta genérica), así que caían
+    // en el "denegado por defecto" del final del archivo. Eso dejaba sin funcionar en
+    // producción, para CUALQUIER usuario (autenticado o no): Encuestas, CRM de
+    // Oportunidades/Contactos, y la persistencia del estado de conexión de Integraciones
+    // (Outlook/Teams).
     function isIaAcademyCollection(collection) {
       return collection in [
         'ia_academy_formaciones', 'ia_academy_sesiones', 'ia_academy_calendario_bloques',
         'ia_academy_permisos_solicitudes', 'ia_academy_estudiantes',
-        'ia_academy_solicitudes_contacto', 'ia_academy_masterclass', 'ia_academy_asistencia'
+        'ia_academy_solicitudes_contacto', 'ia_academy_masterclass', 'ia_academy_asistencia',
+        'ia_academy_contactos', 'ia_academy_encuestas', 'ia_academy_integraciones',
+        'ia_academy_oportunidades'
       ];
     }
 
@@ -214,6 +223,31 @@ service cloud.firestore {
         && request.resource.data.personasActuales is number
         && request.resource.data.personasActuales == resource.data.personasActuales + 1
         && request.resource.data.personasActuales <= resource.data.personasCapacidad;
+    }
+
+    // Página pública de encuesta (/encuesta/:formacionId(/:sesionId), sin login — ver
+    // frontend/src/features/ia-academy/pages/EncuestaPublicaPage.tsx) necesita leer UNA
+    // sesión puntual para mostrar su nombre, igual que ia_academy_formaciones arriba. Solo
+    // "get"; "list" y la escritura siguen exigiendo hasIaAcademyAccess() vía la regla
+    // genérica de abajo.
+    match /ia_academy_sesiones/{docId} {
+      allow get: if true;
+    }
+
+    // Envío de encuesta pública (misma página): puede CREAR una respuesta, pero nunca leer
+    // la colección — evita exponer comentarios/calificaciones de otros asistentes a
+    // cualquier visitante anónimo. Se valida la forma mínima esperada para que no se pueda
+    // escribir un documento arbitrario. "list"/"get" y la escritura de otros campos siguen
+    // exigiendo hasIaAcademyAccess() (para EncuestasAnalyticsView) vía la regla genérica.
+    match /ia_academy_encuestas/{docId} {
+      allow create: if request.resource.data.formacionId is string && request.resource.data.formacionId.size() > 0
+        && request.resource.data.formacionNombre is string && request.resource.data.formacionNombre.size() > 0
+        && request.resource.data.q1SatisfaccionGeneral is number
+        && request.resource.data.q2RelevanciaContenido is number
+        && request.resource.data.q3EnfoquePedagogico is number
+        && request.resource.data.q4AplicabilidadPractica is number
+        && request.resource.data.q5RecomendacionNps is number
+        && request.resource.data.puntuacionPromedio is number;
     }
 
     // Registro público de asistentes (mismo /registro/:id): puede CREAR un estudiante

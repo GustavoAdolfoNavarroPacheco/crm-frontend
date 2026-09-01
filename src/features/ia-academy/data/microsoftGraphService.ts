@@ -7,13 +7,16 @@ import { parseFechaCortaToISO } from './calendarioData';
 const INTEGRACIONES_COLLECTION = 'ia_academy_integraciones';
 const OUTLOOK_DOC_ID = 'outlook';
 
+// Sin desconectado por defecto: antes arrancaba como "Conectado" a una cuenta fija ANTES de
+// que nadie hiciera clic en "Conectar" (ni siquiera en modo simulado) — parecía una conexión
+// real desde el primer momento. Ahora hay que "conectar" explícitamente para verla activa.
 export const DEFAULT_OUTLOOK_STATE: OutlookIntegrationState = {
-  conectado: true,
-  emailConectado: 'ia.academy@campuslands.com',
-  nombreCuenta: 'IA Academy - Campuslands',
-  autoSync: true,
+  conectado: false,
+  emailConectado: null,
+  nombreCuenta: null,
+  autoSync: false,
   modoSimulado: true,
-  ultimoSync: new Date().toISOString(),
+  ultimoSync: null,
 };
 
 /** Hook reactivo para el estado de la integración de Outlook */
@@ -35,7 +38,10 @@ export function useOutlookIntegration(): OutlookIntegrationState {
         }
       },
       (err) => {
+        // Antes se quedaba mostrando "Conectado" (el último estado local) aunque la
+        // suscripción fallara — ahora se refleja como desconocido/desconectado.
         console.warn('Error suscribiendo a integración Outlook:', err);
+        setState((prev) => ({ ...prev, conectado: false }));
       },
     );
 
@@ -190,7 +196,7 @@ export async function crearEventoOutlook(
 
   // Actualizar último sync
   const docRef = doc(db, INTEGRACIONES_COLLECTION, OUTLOOK_DOC_ID);
-  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch(() => {});
+  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch((err) => console.warn('Error actualizando último sync de Outlook:', err));
 
   return {
     outlookEventId: fakeEventId,
@@ -215,7 +221,7 @@ export async function actualizarEventoOutlook(
   const webLink = `https://outlook.office.com/calendar/item/${eventId}`;
 
   const docRef = doc(db, INTEGRACIONES_COLLECTION, OUTLOOK_DOC_ID);
-  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch(() => {});
+  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch((err) => console.warn('Error actualizando último sync de Outlook:', err));
 
   return {
     outlookEventId: eventId,
@@ -229,7 +235,7 @@ export async function actualizarEventoOutlook(
 export async function eliminarEventoOutlook(eventId: string): Promise<void> {
   if (!eventId) return;
   const docRef = doc(db, INTEGRACIONES_COLLECTION, OUTLOOK_DOC_ID);
-  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch(() => {});
+  setDoc(docRef, { ultimoSync: new Date().toISOString() }, { merge: true }).catch((err) => console.warn('Error actualizando último sync de Outlook:', err));
 }
 
 /** Crea un evento de prueba inmediato para validar la conexión */

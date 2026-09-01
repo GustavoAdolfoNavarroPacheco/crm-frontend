@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Award, ShieldCheck, CheckCircle2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Download, Award, ShieldCheck, CheckCircle2, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -48,8 +48,9 @@ export function CertificatePreviewDialog({
       toast.success('Certificado descargado en PDF', {
         description: `Certificado de ${certData.estudianteNombre}`,
       });
-    } catch {
-      toast.error('Error al generar el PDF del certificado');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al generar el PDF del certificado', { description: message });
     }
   };
 
@@ -62,8 +63,9 @@ export function CertificatePreviewDialog({
         description: `Código registrado: ${certData.id}`,
       });
       onOpenChange(false);
-    } catch {
-      toast.error('Error al registrar la emisión');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al registrar la emisión', { description: message });
     } finally {
       setIsEmitting(false);
     }
@@ -153,7 +155,10 @@ export function CertificatePreviewDialog({
           </div>
         )}
 
-        {/* Lienzo de Previsualización Real */}
+        {/* Lienzo de Previsualización Real — réplica manual en HTML/Tailwind del PDF real
+            generado por pdfCertificateGenerator.ts (generarCertificadoPDF). Si cambias el
+            texto, el orden o los campos de uno, replica el mismo cambio en el otro: no hay
+            una única fuente de verdad, así que pueden desincronizarse silenciosamente. */}
         <div className="relative mx-auto w-full max-w-[760px] aspect-[1.414/1] rounded-xl border-4 border-slate-800 bg-white p-6 shadow-2xl text-slate-900 flex flex-col justify-between select-none">
           {/* Borde interior decorativo */}
           <div className="absolute inset-2 border border-[#166b64] pointer-events-none rounded-sm" />

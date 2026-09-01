@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, DollarSign, Users, Star } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useDashboardMetrics, getFormacionAvance } from '../data/dashboardMetrics';
 
@@ -7,15 +7,24 @@ interface PerformanceHubDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const currencyFormatter = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+});
+
 /**
  * Detalle de "Performance Hub": resumen general (formaciones activas, avance
- * promedio, sesiones completadas) y el avance individual de cada formación,
+ * promedio, sesiones completadas, ingresos, clientes y promedio — las mismas 6
+ * cifras que ya se ven en la tarjeta, para que el diálogo no omita nada de lo
+ * que el usuario vio al hacer clic) y el avance individual de cada formación,
  * con su próxima sesión — la lista se desplaza cuando hay más formaciones de
  * las que caben en el panel visible.
  */
 export function PerformanceHubDialog({ open, onOpenChange }: PerformanceHubDialogProps) {
   const { performanceSummary: PERFORMANCE_SUMMARY, formacionesActivas: FORMACIONES_ACTIVAS } = useDashboardMetrics();
-  const { activos, avancePromedio, sesionesRealizadas, sesionesTotales } = PERFORMANCE_SUMMARY;
+  const { activos, avancePromedio, sesionesRealizadas, sesionesTotales, ingresos, clientes, promedio } =
+    PERFORMANCE_SUMMARY;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,6 +50,21 @@ export function PerformanceHubDialog({ open, onOpenChange }: PerformanceHubDialo
               {sesionesRealizadas}/{sesionesTotales}
             </p>
             <p className="text-[10px] text-muted-foreground mt-0.5 leading-tight">Sesiones completadas</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 p-3">
+          <div className="flex items-center gap-1.5">
+            <DollarSign className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="text-xs font-semibold text-foreground">{currencyFormatter.format(ingresos)}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            <span className="text-xs">{clientes} clientes</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Star className="h-3.5 w-3.5 shrink-0" />
+            <span className="text-xs">{promedio} promedio</span>
           </div>
         </div>
 

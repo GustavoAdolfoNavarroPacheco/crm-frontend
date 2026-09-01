@@ -16,11 +16,25 @@ export function QuickActionsCard({ className }: { className?: string }) {
   const navigate = useNavigate();
 
   const handleAction = (key: string, nombre: string) => {
-    if (key === 'nueva-formacion') {
-      navigate('/formaciones/nueva');
-      return;
+    switch (key) {
+      case 'nueva-formacion':
+        navigate('/formaciones/nueva');
+        return;
+      case 'nueva-sesion':
+        // No existe una página de creación de sesión independiente: las sesiones se crean
+        // desde el detalle de una formación — se lleva al usuario a elegir cuál.
+        navigate('/formaciones');
+        return;
+      case 'calendario':
+        navigate('/calendario');
+        return;
+      case 'nuevo-estudiante':
+        navigate('/estudiantes');
+        return;
+      default:
+        // "Nueva Empresa": no existe todavía un CRUD de empresas independiente en la app.
+        toast.info('Próximamente', { description: `${nombre} estará disponible pronto.` });
     }
-    toast.info('Próximamente', { description: `${nombre} estará disponible pronto.` });
   };
 
   return (

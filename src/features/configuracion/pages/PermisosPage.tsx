@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ClipboardList, Clock, UserRound, Check, X } from 'lucide-react';
+import { CalendarDays, ClipboardList, Clock, UserRound, Check, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,10 +41,12 @@ function PermisoCard({
   solicitud,
   onAprobar,
   onRechazar,
+  procesando,
 }: {
   solicitud: SolicitudPermiso;
   onAprobar: (id: string) => void;
   onRechazar: (solicitud: SolicitudPermiso) => void;
+  procesando: boolean;
 }) {
   return (
     <Card className="flex flex-col p-4 shadow-sm transition-colors hover:border-primary/30">
@@ -94,6 +96,7 @@ function PermisoCard({
             variant="outline"
             className="flex-1 gap-1.5 border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
             onClick={() => onRechazar(solicitud)}
+            disabled={procesando}
           >
             <X className="h-3.5 w-3.5" />
             Rechazar
@@ -103,8 +106,9 @@ function PermisoCard({
             size="sm"
             className="flex-1 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
             onClick={() => onAprobar(solicitud.id)}
+            disabled={procesando}
           >
-            <Check className="h-3.5 w-3.5" />
+            {procesando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             Aprobar
           </Button>
         </div>
@@ -122,6 +126,8 @@ export default function PermisosPage() {
   const [page, setPage] = useState(1);
   const [rechazoTarget, setRechazoTarget] = useState<SolicitudPermiso | null>(null);
   const [motivoRechazo, setMotivoRechazo] = useState('');
+  const [procesandoId, setProcesandoId] = useState<string | null>(null);
+  const [rechazando, setRechazando] = useState(false);
 
   const stats = useMemo(
     () => ({
@@ -152,21 +158,38 @@ export default function PermisosPage() {
   const endIndex = Math.min(startIndex + PAGE_SIZE, filtered.length);
   const pageItems = filtered.slice(startIndex, endIndex);
 
-  const handleAprobar = (id: string) => {
-    aprobarSolicitud(id);
-    toast.success('Solicitud aprobada');
+  const handleAprobar = async (id: string) => {
+    setProcesandoId(id);
+    try {
+      await aprobarSolicitud(id);
+      toast.success('Solicitud aprobada');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo aprobar la solicitud', { description: message });
+    } finally {
+      setProcesandoId(null);
+    }
   };
 
   const handleCloseRechazoDialog = () => {
+    if (rechazando) return;
     setRechazoTarget(null);
     setMotivoRechazo('');
   };
 
-  const handleConfirmRechazo = () => {
+  const handleConfirmRechazo = async () => {
     if (!rechazoTarget || !motivoRechazo.trim()) return;
-    rechazarSolicitud(rechazoTarget.id, motivoRechazo.trim());
-    toast.success('Solicitud rechazada', { description: `${rechazoTarget.trainer} · ${rechazoTarget.fecha}` });
-    handleCloseRechazoDialog();
+    setRechazando(true);
+    try {
+      await rechazarSolicitud(rechazoTarget.id, motivoRechazo.trim());
+      toast.success('Solicitud rechazada', { description: `${rechazoTarget.trainer} · ${rechazoTarget.fecha}` });
+      handleCloseRechazoDialog();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo rechazar la solicitud', { description: message });
+    } finally {
+      setRechazando(false);
+    }
   };
 
   return (
@@ -259,7 +282,13 @@ export default function PermisosPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {pageItems.map((s) => (
-            <PermisoCard key={s.id} solicitud={s} onAprobar={handleAprobar} onRechazar={setRechazoTarget} />
+            <PermisoCard
+              key={s.id}
+              solicitud={s}
+              onAprobar={handleAprobar}
+              onRechazar={setRechazoTarget}
+              procesando={procesandoId === s.id}
+            />
           ))}
         </div>
       )}
@@ -275,7 +304,7 @@ export default function PermisosPage() {
         className="rounded-lg border border-border shadow-sm"
       />
 
-      <Dialog open={!!rechazoTarget} onOpenChange={(open) => !open && handleCloseRechazoDialog()}>
+      <Dialog open={!!rechazoTarget} onOpenChange={(open) => !open && !rechazando && handleCloseRechazoDialog()}>
         <DialogContent className="sm:max-w-[420px] min-w-0">
           <DialogHeader>
             <DialogTitle>Rechazar solicitud</DialogTitle>
@@ -294,10 +323,11 @@ export default function PermisosPage() {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={handleCloseRechazoDialog}>
+            <Button variant="outline" onClick={handleCloseRechazoDialog} disabled={rechazando}>
               Cancelar
             </Button>
-            <Button variant="destructive" disabled={!motivoRechazo.trim()} onClick={handleConfirmRechazo}>
+            <Button variant="destructive" disabled={!motivoRechazo.trim() || rechazando} onClick={handleConfirmRechazo}>
+              {rechazando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Rechazar solicitud
             </Button>
           </DialogFooter>

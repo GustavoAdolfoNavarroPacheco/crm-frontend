@@ -7,7 +7,6 @@ import {
   TRAINERS_FORMACION,
   formatDinero,
   ESTADO_FORMACION_COLOR,
-  Formacion,
 } from './formacionesData';
 
 describe('Formaciones Data & Defaults', () => {

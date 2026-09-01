@@ -19,7 +19,7 @@ export function PerformanceHub({ className }: { className?: string }) {
     <>
       <DashboardCard
         label="Performance Hub"
-        title="Avance de formaciones, ingresos y satisfaccion."
+        title="Avance de formaciones e ingresos"
         className={className}
         contentClassName="flex flex-col justify-between gap-4"
         onClick={() => setOpen(true)}

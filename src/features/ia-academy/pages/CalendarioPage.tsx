@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '../data/formacionesData';
@@ -25,6 +25,7 @@ import {
 import { useBloquesCalendario } from '../data/calendarioStore';
 import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
 import { CrearSesionDialog, RangoSeleccionado } from '../components/calendario/CrearSesionDialog';
+import { useTrainerScope } from '../data/trainerScope';
 
 interface PermisoBlock {
   id: string;
@@ -71,12 +72,15 @@ const HORA_COL_WIDTH = 64;
 
 export default function CalendarioPage() {
   const navigate = useNavigate();
+  const scope = useTrainerScope();
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek());
   const [trainerFilter, setTrainerFilter] = useState('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialogOpen, setDialogOpen] = useState(false);
   const solicitudes = useSolicitudesPermiso();
   const todosBloques = useBloquesCalendario();
+
+  const effectiveTrainerFilter = scope.isRestrictedTrainer && scope.trainerName ? scope.trainerName : trainerFilter;
 
   const dias = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const diasISO = useMemo(() => dias.map(toISO), [dias]);
@@ -87,6 +91,20 @@ export default function CalendarioPage() {
   const todayISO = toISO(new Date());
   const showNowLine = diasISO.includes(todayISO);
   const nowTop = ((nowMinutes - START_HOUR * 60) / 60) * ROW_HEIGHT;
+
+  // Auto-scroll: la grilla cubre 24h (arranca en medianoche) y antes se aterrizaba siempre
+  // ahí. Al entrar o cambiar de semana, centra la hora actual (si la semana visible incluye
+  // hoy) o arranca en horario laboral (8:00) — nunca en medianoche. No depende de nowMinutes
+  // (que cambia cada 30s) para no arrebatarle el scroll al usuario mientras navega.
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const targetMinutes = showNowLine ? nowMinutes : 8 * 60;
+    const targetTop = ((targetMinutes - START_HOUR * 60) / 60) * ROW_HEIGHT;
+    container.scrollTop = Math.max(0, targetTop - container.clientHeight / 2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStart, showNowLine]);
 
   const rangeLabel = useMemo(() => {
     const start = dias[0];
@@ -133,24 +151,29 @@ export default function CalendarioPage() {
 
   // Filtradas por trainer: lo que realmente se pinta en la grilla.
   const bloquesByDia = useMemo(() => {
-    if (trainerFilter === 'all') return allBloquesByDia;
+    if (effectiveTrainerFilter === 'all') return allBloquesByDia;
     const map = new Map<string, BloqueCalendario[]>();
     allBloquesByDia.forEach((list, iso) => {
-      const filtered = list.filter((b) => (trainerFilter === 'sin-trainer' ? b.trainer === null : b.trainer === trainerFilter));
+      const filtered = list.filter((b) =>
+        effectiveTrainerFilter === 'sin-trainer' ? b.trainer === null : b.trainer === effectiveTrainerFilter,
+      );
       if (filtered.length) map.set(iso, filtered);
     });
     return map;
-  }, [allBloquesByDia, trainerFilter]);
+  }, [allBloquesByDia, effectiveTrainerFilter]);
 
   const permisoBlocksByDia = useMemo(() => {
-    if (trainerFilter === 'all') return allPermisosByDia;
+    if (effectiveTrainerFilter === 'all') return allPermisosByDia;
     const map = new Map<string, PermisoBlock[]>();
     allPermisosByDia.forEach((list, iso) => {
-      const filtered = trainerFilter === 'sin-trainer' ? [] : list.filter((p) => p.trainer === trainerFilter);
+      const filtered =
+        effectiveTrainerFilter === 'sin-trainer'
+          ? []
+          : list.filter((p) => p.trainer === effectiveTrainerFilter);
       if (filtered.length) map.set(iso, filtered);
     });
     return map;
-  }, [allPermisosByDia, trainerFilter]);
+  }, [allPermisosByDia, effectiveTrainerFilter]);
 
   const isHourOccupied = (iso: string, hour: number): boolean => {
     const hStart = hour * 60;
@@ -218,20 +241,27 @@ export default function CalendarioPage() {
           Hoy
         </button>
 
-        <Select value={trainerFilter} onValueChange={setTrainerFilter}>
-          <SelectTrigger className="h-9 w-[180px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
-            <SelectValue placeholder="Trainer" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los trainers</SelectItem>
-            {TRAINERS_FORMACION.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-            <SelectItem value="sin-trainer">Sin trainer</SelectItem>
-          </SelectContent>
-        </Select>
+        {scope.isRestrictedTrainer && scope.trainerName ? (
+          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
+            <UserCheck className="h-3.5 w-3.5" />
+            <span>Agenda de: {scope.trainerName}</span>
+          </div>
+        ) : (
+          <Select value={trainerFilter} onValueChange={setTrainerFilter}>
+            <SelectTrigger className="h-9 w-[180px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+              <SelectValue placeholder="Trainer" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los trainers</SelectItem>
+              {TRAINERS_FORMACION.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+              <SelectItem value="sin-trainer">Sin trainer</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -271,9 +301,16 @@ export default function CalendarioPage() {
 
       <h2 className="shrink-0 text-base font-bold text-foreground">Selección de bloques</h2>
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-sm">
+      <div
+        ref={scrollContainerRef}
+        className="custom-scrollbar min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-sm"
+      >
         <div className="min-w-[900px]">
-          <div className="sticky top-0 z-20 grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
+          {/* z-[15] (no z-20): el overlay de atenuación de la barra lateral usa z-20 — con
+              z-20 aquí empataban y, al ir esta fila después en el DOM, ganaba el empate y
+              quedaba sin oscurecer al abrir el sidebar. z-15 la deja por debajo del overlay
+              pero por encima del contenido con scroll (z-10: línea de "ahora", columna de horas). */}
+          <div className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
             <div
               className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-muted px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
               style={{ width: HORA_COL_WIDTH }}
@@ -318,8 +355,19 @@ export default function CalendarioPage() {
               const iso = diasISO[i];
               const bloques = layoutBloquesDelDia(bloquesByDia.get(iso) ?? []);
               const permisos = layoutBloquesDelDia(permisoBlocksByDia.get(iso) ?? []);
+              const esHoy = iso === todayISO;
               return (
-                <div key={iso} className="relative border-l border-border" style={{ height: GRID_HEIGHT }}>
+                <div
+                  key={iso}
+                  className={cn(
+                    'relative border-l border-border',
+                    // En oscuro, un azul oscuro a baja opacidad casi no se distingue del fondo
+                    // ya oscuro de la tarjeta — se usa un azul claro a baja opacidad en su lugar,
+                    // que sí resalta como tinte visible sobre un fondo oscuro.
+                    esHoy && 'bg-sky-50 dark:bg-sky-400/10',
+                  )}
+                  style={{ height: GRID_HEIGHT }}
+                >
                   {HOURS.map((h, idx) => (
                     <div
                       key={h}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save, AlertCircle } from 'lucide-react';
+import { Save, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,7 @@ export function MasterclassDialog({ open, onOpenChange }: MasterclassDialogProps
   const [url, setUrl] = useState('');
   const [trainer, setTrainer] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +37,7 @@ export function MasterclassDialog({ open, onOpenChange }: MasterclassDialogProps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const handleGuardar = () => {
+  const handleGuardar = async () => {
     const nextErrors: FormErrors = {};
     if (!nombre.trim()) nextErrors.nombre = 'El nombre es obligatorio.';
     if (!trainer) nextErrors.trainer = 'Selecciona un trainer.';
@@ -44,13 +45,21 @@ export function MasterclassDialog({ open, onOpenChange }: MasterclassDialogProps
     if (Object.keys(nextErrors).length > 0) return;
 
     const data: Masterclass = { nombre: nombre.trim(), url: url.trim(), trainer };
-    updateMasterclass(data);
-    toast.success('Masterclass guardada', { description: data.nombre });
-    onOpenChange(false);
+    setGuardando(true);
+    try {
+      await updateMasterclass(data);
+      toast.success('Masterclass guardada', { description: data.nombre });
+      onOpenChange(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo guardar la masterclass', { description: message });
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !guardando && onOpenChange(next)}>
       <DialogContent className="sm:max-w-[420px] min-w-0">
         <DialogHeader>
           <DialogTitle>Modificar Masterclass</DialogTitle>
@@ -110,8 +119,8 @@ export function MasterclassDialog({ open, onOpenChange }: MasterclassDialogProps
         </div>
 
         <div className="flex justify-end pt-1">
-          <Button size="sm" className="gap-1.5" onClick={handleGuardar}>
-            <Save className="h-3.5 w-3.5" />
+          <Button size="sm" className="gap-1.5" onClick={handleGuardar} disabled={guardando}>
+            {guardando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Guardar
           </Button>
         </div>

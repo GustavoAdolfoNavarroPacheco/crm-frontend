@@ -1,7 +1,7 @@
 // Store respaldado por Firestore (colección 'ia_academy_sesiones') — mismo patrón que
 // formacionesStore.ts.
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, deleteDoc, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
@@ -13,6 +13,7 @@ import {
   eliminarEventoOutlook,
   SyncEventResult,
 } from './microsoftGraphService';
+import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
 
 const COLLECTION = 'ia_academy_sesiones';
 
@@ -169,7 +170,9 @@ export async function updateSesion(
 
   // Sincronizar actualización de evento en Outlook si existe
   if (finalUpdates.outlookEventId) {
-    actualizarEventoOutlook(finalUpdates.outlookEventId, finalUpdates).catch(() => {});
+    actualizarEventoOutlook(finalUpdates.outlookEventId, finalUpdates).catch((err) =>
+      console.warn('Error sincronizando evento de Outlook al actualizar sesión:', err),
+    );
     finalUpdates.ultimoSyncOutlook = new Date().toISOString();
   }
 
@@ -183,7 +186,9 @@ export async function updateSesion(
 export async function deleteSesion(id: string, formacionId?: string, outlookEventId?: string | null) {
   // 1. Eliminar evento de Outlook
   if (outlookEventId) {
-    eliminarEventoOutlook(outlookEventId).catch(() => {});
+    eliminarEventoOutlook(outlookEventId).catch((err) =>
+      console.warn('Error eliminando evento de Outlook al borrar sesión:', err),
+    );
   }
 
   // 2. Eliminar bloque de calendario asociado
@@ -196,10 +201,17 @@ export async function deleteSesion(id: string, formacionId?: string, outlookEven
     console.warn('Error al eliminar bloque de calendario de la sesión:', err);
   }
 
-  // 3. Eliminar sesión
+  // 3. Eliminar registros de asistencia asociados (si no, quedan huérfanos en Firestore)
+  try {
+    await eliminarAsistenciaPorSesiones([id]);
+  } catch (err) {
+    console.warn('Error al eliminar registros de asistencia de la sesión:', err);
+  }
+
+  // 4. Eliminar sesión
   await deleteItem(COLLECTION, id);
 
-  // 4. Sincronizar métricas de formación padre
+  // 5. Sincronizar métricas de formación padre
   if (formacionId) {
     await sincronizarMetricasFormacion(formacionId);
   }
@@ -276,10 +288,17 @@ export async function bulkDeleteSesiones(
     console.warn('Error al eliminar bloques en lote:', err);
   }
 
-  // 2. Eliminar sesiones
+  // 2. Eliminar registros de asistencia asociados
+  try {
+    await eliminarAsistenciaPorSesiones(sesionIds);
+  } catch (err) {
+    console.warn('Error al eliminar registros de asistencia en lote:', err);
+  }
+
+  // 3. Eliminar sesiones
   await Promise.all(sesionIds.map((id) => deleteItem(COLLECTION, id)));
 
-  // 3. Sincronizar formación
+  // 4. Sincronizar formación
   if (formacionId) {
     await sincronizarMetricasFormacion(formacionId);
   }

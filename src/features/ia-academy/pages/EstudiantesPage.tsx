@@ -7,18 +7,18 @@ import {
   Search,
   SlidersHorizontal,
   User,
-  Users,
-  AlertCircle,
   MoreVertical,
   ChevronLeft,
   X,
   Award,
+  Phone,
+  Mail,
+  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   DropdownMenu,
@@ -26,14 +26,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Estudiante,
-  EstadoEstudiante,
-  PlanEstudiante,
-  ESTADO_ESTUDIANTE_STYLES,
-} from '../data/estudiantesData';
+import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
 import { useEstudiantes, useEstudiantesMetrics } from '../data/estudiantesStore';
 import { useFormaciones } from '../data/formacionesStore';
+import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
 import { CrearEstudianteDialog } from '../components/estudiantes/CrearEstudianteDialog';
 import { DetalleEstudianteDialog } from '../components/estudiantes/DetalleEstudianteDialog';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
@@ -44,6 +40,7 @@ export default function EstudiantesPage() {
   const estudiantes = useEstudiantes();
   const metrics = useEstudiantesMetrics();
   const formaciones = useFormaciones();
+  const scope = useTrainerScope();
 
   // Estados de filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -61,9 +58,23 @@ export default function EstudiantesPage() {
   const [estudianteSeleccionado, setEstudianteSeleccionado] = useState<Estudiante | null>(null);
   const [certEstudiante, setCertEstudiante] = useState<Estudiante | null>(null);
 
+  const certFormacion = useMemo(() => {
+    if (!certEstudiante) return null;
+    return (
+      formaciones.find((f) =>
+        certEstudiante.formacionId ? f.id === certEstudiante.formacionId : f.nombre === certEstudiante.formacionNombre,
+      ) || null
+    );
+  }, [formaciones, certEstudiante]);
+
+  // Lista visible según el alcance de trainer
+  const estudiantesVisibles = useMemo(() => {
+    return filterEstudiantesByScope(estudiantes, formaciones, scope);
+  }, [estudiantes, formaciones, scope]);
+
   // Lista filtrada
   const filteredEstudiantes = useMemo(() => {
-    return estudiantes.filter((est) => {
+    return estudiantesVisibles.filter((est) => {
       const matchesSearch =
         searchTerm.trim() === '' ||
         est.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -80,7 +91,7 @@ export default function EstudiantesPage() {
 
       return matchesSearch && matchesEstado && matchesPlan && matchesFormacion;
     });
-  }, [estudiantes, searchTerm, estadoFilter, planFilter, formacionFilter]);
+  }, [estudiantesVisibles, searchTerm, estadoFilter, planFilter, formacionFilter]);
 
   // Paginación calculada
   const totalPages = Math.max(1, Math.ceil(filteredEstudiantes.length / ITEMS_PER_PAGE));
@@ -316,8 +327,106 @@ export default function EstudiantesPage() {
         </button>
       </div>
 
-      {/* Tabla de Estudiantes con scroll acotado */}
-      <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-border bg-card shadow-sm">
+      {/* Vista de tarjetas en móvil — la tabla de 12 columnas es usable con scroll horizontal,
+          pero incómoda a 375px; esta es la alternativa sin scroll lateral. */}
+      <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-border bg-card shadow-sm md:hidden">
+        {paginatedEstudiantes.length === 0 ? (
+          <div className="py-12 text-center text-xs text-muted-foreground">
+            No se encontraron estudiantes que coincidan con los filtros aplicados.
+          </div>
+        ) : (
+          <div className="divide-y divide-border/60">
+            {paginatedEstudiantes.map((est) => {
+              const style = ESTADO_ESTUDIANTE_STYLES[est.estado] ?? {
+                badge: 'border-border bg-muted text-muted-foreground',
+              };
+
+              return (
+                <div key={est.id} className="flex flex-col gap-2 p-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-medium text-foreground min-w-0">
+                      <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <span className="truncate">{est.nombre}</span>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          aria-label={`Acciones para ${est.nombre}`}
+                        >
+                          <MoreVertical className="h-3.5 w-3.5" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="text-xs">
+                        <DropdownMenuItem onClick={() => handleOpenDetalle(est)}>
+                          Ver detalle / Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setCertEstudiante(est);
+                            setCertPreviewOpen(true);
+                          }}
+                        >
+                          <Award className="h-3.5 w-3.5 text-primary mr-1.5" />
+                          Emitir Certificado (PDF)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            navigator.clipboard.writeText(est.correo);
+                            toast.success('Correo copiado', { description: est.correo });
+                          }}
+                        >
+                          Copiar correo
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+                        style.badge,
+                      )}
+                    >
+                      {est.estado}
+                    </span>
+                    <span className="text-[11px] font-medium text-foreground">{est.plan}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{est.cedula}</span>
+                  </div>
+
+                  <div className="flex flex-col gap-1 text-muted-foreground">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Mail className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{est.correo}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Phone className="h-3 w-3 shrink-0" />
+                      <span className="font-mono">{est.telefono}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Building2 className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{est.empresa}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                    <span>Inscrito: {est.inscritoDesde}</span>
+                    <span className="inline-flex items-center gap-1">
+                      <GraduationCap className="h-3 w-3" />
+                      {est.formacionesCount} formación(es)
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Tabla de Estudiantes con scroll acotado — solo desde tablet en adelante */}
+      <div className="hidden md:block flex-1 min-h-0 overflow-auto rounded-lg border border-border bg-card shadow-sm">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
             <TableRow className="border-b border-border/80">
@@ -548,6 +657,7 @@ export default function EstudiantesPage() {
         open={certPreviewOpen}
         onOpenChange={setCertPreviewOpen}
         estudiante={certEstudiante}
+        formacion={certFormacion}
       />
     </div>
   );

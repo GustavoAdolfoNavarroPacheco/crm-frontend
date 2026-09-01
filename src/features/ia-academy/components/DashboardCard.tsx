@@ -22,7 +22,7 @@ export function DashboardCard({ label, title, children, className, contentClassN
     <Card
       className={cn(
         'flex flex-col shadow-sm transition-colors hover:border-primary/30 p-4 md:p-5',
-        onClick && 'cursor-pointer hover:bg-accent/40',
+        onClick && 'cursor-pointer hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
       {...(onClick && {

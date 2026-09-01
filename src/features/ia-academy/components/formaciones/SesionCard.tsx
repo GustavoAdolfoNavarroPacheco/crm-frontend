@@ -68,11 +68,11 @@ export function SesionCard({ sesion, selected, onToggle, onEdit }: SesionCardPro
               </span>
               {sesion.teamsMeetingUrl && (
                 <span
-                  title="Reunión de Microsoft Teams activa"
+                  title="Simulado — la integración con Microsoft Teams aún no está conectada a una cuenta real."
                   className="inline-flex items-center gap-1 rounded-full border border-[#464EB8]/30 bg-[#464EB8]/10 px-2 py-0.5 text-[10px] font-semibold text-[#464EB8] dark:text-[#7B83EB]"
                 >
                   <Video className="h-3 w-3" />
-                  Teams
+                  Teams (simulado)
                 </span>
               )}
             </div>

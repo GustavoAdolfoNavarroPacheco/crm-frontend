@@ -43,7 +43,10 @@ import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
 import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
 import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
 import SolicitudesPage from "@/features/ia-academy/pages/SolicitudesPage";
+import OportunidadesCrmPage from "@/features/ia-academy/pages/OportunidadesCrmPage";
+import HerramientasIaPage from "@/features/ia-academy/pages/HerramientasIaPage";
 import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
+import EncuestaPublicaPage from "@/features/ia-academy/pages/EncuestaPublicaPage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
 import NotFound from "@/features/core/pages/NotFound";
@@ -111,6 +114,8 @@ const App = () => {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registro/:id" element={<RegistroAsistentePage />} />
+              <Route path="/encuesta/:formacionId" element={<EncuestaPublicaPage />} />
+              <Route path="/encuesta/:formacionId/:sesionId" element={<EncuestaPublicaPage />} />
 
               <Route
                 path="/*"
@@ -145,6 +150,8 @@ const App = () => {
                         <Route path="/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
                         <Route path="/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
+                        <Route path="/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
+                        <Route path="/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />
                         <Route path="/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />

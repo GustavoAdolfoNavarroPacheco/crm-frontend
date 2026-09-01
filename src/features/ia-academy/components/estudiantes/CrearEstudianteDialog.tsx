@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UserPlus, User, IdCard, Phone, Mail, Building2, Layers } from 'lucide-react';
+import { UserPlus, User, IdCard, Phone, Mail, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -72,6 +72,10 @@ export function CrearEstudianteDialog({ open, onOpenChange, onCreated }: CrearEs
       toast.error('Correo obligatorio', { description: 'Por favor ingresa un correo electrónico válido.' });
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+      toast.error('Correo inválido', { description: 'Ingresa un correo electrónico con un formato válido.' });
+      return;
+    }
     const cedulaKey = normalizeCedula(cedula);
     if (estudiantes.some((e) => normalizeCedula(e.cedula) === cedulaKey)) {
       toast.error('Documento duplicado', { description: 'Ya existe un estudiante registrado con esta cédula.' });
@@ -93,6 +97,7 @@ export function CrearEstudianteDialog({ open, onOpenChange, onCreated }: CrearEs
         estado,
         plan,
         formacionNombre: formacionSeleccionada?.nombre || 'Formación General',
+        formacionId: formacionSeleccionada?.id || null,
       });
 
       toast.success('Estudiante registrado', {

@@ -23,6 +23,8 @@ import {
   Video,
   RefreshCw,
   Plug,
+  QrCode,
+  FlaskConical,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -33,8 +35,11 @@ import { useFormaciones } from '../data/formacionesStore';
 import { useSesiones, updateSesion, sincronizarSesionConOutlook } from '../data/sesionesStore';
 import { useEstudiantes } from '../data/estudiantesStore';
 import { useAsistencia } from '../data/asistenciaStore';
+import { useEncuestas } from '../data/encuestasStore';
+import { calcularMetricasSatisfaccion } from '../data/encuestasData';
 import { EstadoSesion, ESTADOS_SESION_LIST } from '../data/formacionesData';
 import { TomarAsistenciaDialog } from '../components/formaciones/TomarAsistenciaDialog';
+import { EncuestaQrDialog } from '../components/encuestas/EncuestaQrDialog';
 
 function formatDuracion(horaInicio: string, horaFin: string): string {
   const toMin = (h: string) => {
@@ -62,7 +67,12 @@ export default function SesionDetallePage() {
 
   const todosLosEstudiantes = useEstudiantes();
   const estudiantesVinculados = useMemo(
-    () => (formacion ? todosLosEstudiantes.filter((e) => e.formacionNombre === formacion.nombre) : []),
+    () =>
+      formacion
+        ? todosLosEstudiantes.filter((e) =>
+            e.formacionId ? e.formacionId === formacion.id : e.formacionNombre === formacion.nombre,
+          )
+        : [],
     [todosLosEstudiantes, formacion],
   );
 
@@ -74,11 +84,18 @@ export default function SesionDetallePage() {
 
   const [busqueda, setBusqueda] = useState('');
   const [asistenciaOpen, setAsistenciaOpen] = useState(false);
+  const [qrEncuestaOpen, setQrEncuestaOpen] = useState(false);
   const [archivoSeleccionado, setArchivoSeleccionado] = useState<File | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [isDeletingDoc, setIsDeletingDoc] = useState(false);
   const [isSyncingOutlook, setIsSyncingOutlook] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const todasLasEncuestas = useEncuestas();
+  const metricasEncuesta = useMemo(() => {
+    const encuestasSesion = todasLasEncuestas.filter((e) => e.sesionId === sesion?.id);
+    return calcularMetricasSatisfaccion(encuestasSesion);
+  }, [todasLasEncuestas, sesion?.id]);
 
   const estudiantesFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -129,11 +146,10 @@ export default function SesionDetallePage() {
         description: `"${archivoSeleccionado.name}" se guardó correctamente.`,
       });
       setArchivoSeleccionado(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al subir planeación:', err);
-      toast.error('Error al subir documento', {
-        description: err?.message || 'No se pudo subir el archivo.',
-      });
+      const message = err instanceof Error ? err.message : 'No se pudo subir el archivo.';
+      toast.error('Error al subir documento', { description: message });
     } finally {
       setIsUploadingDoc(false);
     }
@@ -152,9 +168,10 @@ export default function SesionDetallePage() {
         },
       );
       toast.success('Documento de planeación eliminado');
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al eliminar planeación:', err);
-      toast.error('Error al eliminar documento');
+      const message = err instanceof Error ? err.message : 'No se pudo eliminar el documento.';
+      toast.error('Error al eliminar documento', { description: message });
     } finally {
       setIsDeletingDoc(false);
     }
@@ -166,9 +183,10 @@ export default function SesionDetallePage() {
       toast.success(`Estado actualizado a "${nuevoEstado}"`, {
         description: 'Las métricas de la formación se sincronizaron automáticamente.',
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al actualizar estado:', err);
-      toast.error('Error al actualizar estado');
+      const message = err instanceof Error ? err.message : 'No se pudo actualizar el estado.';
+      toast.error('Error al actualizar estado', { description: message });
     }
   };
 
@@ -177,12 +195,13 @@ export default function SesionDetallePage() {
       setIsSyncingOutlook(true);
       const studentEmails = estudiantesVinculados.map((e) => e.correo).filter(Boolean);
       await sincronizarSesionConOutlook(sesion, formacion.nombre, studentEmails);
-      toast.success('Sincronizado con Outlook Calendar', {
-        description: 'Se actualizó el evento en Microsoft 365 y se generó el enlace de Teams.',
+      toast.success('Sincronización simulada', {
+        description: 'Modo de demostración: no se actualizó ningún evento real en Microsoft 365 ni Teams.',
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al sincronizar con Outlook:', err);
-      toast.error('Error al sincronizar con Outlook');
+      const message = err instanceof Error ? err.message : 'No se pudo sincronizar.';
+      toast.error('Error al sincronizar con Outlook', { description: message });
     } finally {
       setIsSyncingOutlook(false);
     }
@@ -218,8 +237,15 @@ export default function SesionDetallePage() {
         </button>
         <h1 className="text-2xl font-bold tracking-tight leading-tight text-foreground">{sesion.nombre}</h1>
         <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-          <Star className="h-3 w-3" />
-          Sin calificación
+          <Star
+            className={cn(
+              'h-3 w-3',
+              metricasEncuesta.totalRespuestas > 0 ? 'fill-amber-400 text-amber-400' : '',
+            )}
+          />
+          {metricasEncuesta.totalRespuestas > 0
+            ? `${metricasEncuesta.promedioGeneral.toFixed(1)} (${metricasEncuesta.totalRespuestas})`
+            : 'Sin calificación'}
         </span>
       </header>
 
@@ -302,26 +328,31 @@ export default function SesionDetallePage() {
                 <span className="text-foreground">{sesion.ubicacion}</span>
               </div>
 
-              {/* Botón de Teams para sesiones virtuales o con link */}
+              {/* Botón de Teams para sesiones virtuales o con link — el enlace es simulado
+                  (ver microsoftGraphService.ts), así que no navega a ninguna reunión real. */}
               {sesion.teamsMeetingUrl && (
-                <a
-                  href={sesion.teamsMeetingUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  title="Enlace simulado — la integración con Microsoft Teams aún no está conectada a una cuenta real."
+                  onClick={() =>
+                    toast.info('Enlace de Teams simulado', {
+                      description: 'Esta integración funciona en modo de demostración: aún no hay una reunión real de Microsoft Teams.',
+                    })
+                  }
                   className="mt-2 flex items-center justify-center gap-2 rounded-md bg-[#464EB8] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#3b429f] transition-colors"
                 >
                   <Video className="h-4 w-4" />
                   Unirse a Microsoft Teams
-                  <ExternalLink className="h-3 w-3 opacity-70" />
-                </a>
+                  <FlaskConical className="h-3 w-3 opacity-70" />
+                </button>
               )}
 
-              {/* Estado de sincronización con Outlook */}
+              {/* Estado de sincronización con Outlook (simulada) */}
               <div className="mt-2 pt-2 border-t border-border flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px]">
                   <Plug className="h-3.5 w-3.5 text-cyan-500 shrink-0" />
                   <span className={sesion.outlookSincronizado ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground'}>
-                    {sesion.outlookSincronizado ? 'Sincronizado con Outlook' : 'Sin sincronizar'}
+                    {sesion.outlookSincronizado ? 'Sincronizado con Outlook (simulado)' : 'Sin sincronizar'}
                   </span>
                 </div>
                 <Button
@@ -479,6 +510,35 @@ export default function SesionDetallePage() {
           </div>
 
           <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                <QrCode className="h-4 w-4 text-primary" />
+                Encuesta de Satisfacción
+              </p>
+              {metricasEncuesta.totalRespuestas > 0 && (
+                <span className="text-[10px] font-bold text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+                  {metricasEncuesta.promedioGeneral.toFixed(1)} ★
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              {metricasEncuesta.totalRespuestas} evaluaciones recibidas
+            </p>
+            <div className="mt-2.5 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setQrEncuestaOpen(true)}
+                className="w-full gap-1.5 text-xs h-8"
+              >
+                <QrCode className="h-3.5 w-3.5 text-primary" />
+                Proyectar Código QR
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
             <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
               <Flag className="h-4 w-4 text-primary" />
               Estado de la Sesión
@@ -507,6 +567,15 @@ export default function SesionDetallePage() {
         sesionId={sesion.id}
         sesionNombre={sesion.nombre}
         estudiantesVinculados={estudiantesVinculados}
+      />
+
+      <EncuestaQrDialog
+        open={qrEncuestaOpen}
+        onOpenChange={setQrEncuestaOpen}
+        formacionId={formacion.id}
+        formacionNombre={formacion.nombre}
+        sesionId={sesion.id}
+        sesionNombre={sesion.nombre}
       />
     </div>
   );

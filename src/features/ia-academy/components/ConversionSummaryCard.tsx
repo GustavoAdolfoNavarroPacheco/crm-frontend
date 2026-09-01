@@ -41,7 +41,7 @@ export function ConversionSummaryCard({ className }: { className?: string }) {
     <>
       <DashboardCard
         label="Resumen"
-        title="Conversión y satisfacción"
+        title="Conversión y modalidad"
         className={className}
         contentClassName="flex items-center justify-between gap-4"
         onClick={() => setOpen(true)}

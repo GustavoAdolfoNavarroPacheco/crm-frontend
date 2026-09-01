@@ -8,11 +8,11 @@ import {
   Check,
   Copy,
   Loader2,
-  ExternalLink,
   RefreshCw,
   PowerOff,
   ShieldCheck,
   Video,
+  FlaskConical,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -45,11 +45,12 @@ export default function IntegracionesPage() {
         email: 'ia.academy@campuslands.com',
         nombre: 'IA Academy - Campuslands',
       });
-      toast.success('Outlook conectado', {
-        description: 'La sincronización con Microsoft Outlook y Teams está activa.',
+      toast.success('Conexión simulada activada', {
+        description: 'Modo de demostración: no se autenticó ninguna cuenta real de Microsoft 365.',
       });
     } catch (err) {
-      toast.error('Error al conectar con Outlook');
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al conectar con Outlook', { description: message });
     } finally {
       setIsConnecting(false);
     }
@@ -63,7 +64,8 @@ export default function IntegracionesPage() {
       });
       setTestResult(null);
     } catch (err) {
-      toast.error('Error al desconectar');
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al desconectar', { description: message });
     }
   };
 
@@ -72,7 +74,8 @@ export default function IntegracionesPage() {
       await toggleAutoSync(checked);
       toast.success(checked ? 'Sincronización automática activada' : 'Sincronización automática pausada');
     } catch (err) {
-      toast.error('Error al cambiar configuración');
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al cambiar configuración', { description: message });
     }
   };
 
@@ -82,13 +85,12 @@ export default function IntegracionesPage() {
       setTestResult(null);
       const res = await crearEventoPrueba();
       setTestResult(res);
-      toast.success('Evento de prueba creado', {
-        description: 'Se agendó la sesión de prueba y se generó el enlace de Teams.',
+      toast.success('Evento de prueba simulado', {
+        description: 'Modo de demostración: no se creó ningún evento real en Outlook ni Teams.',
       });
-    } catch (err: any) {
-      toast.error('Error al crear evento de prueba', {
-        description: err?.message || 'No se pudo crear el evento.',
-      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo crear el evento.';
+      toast.error('Error al crear evento de prueba', { description: message });
     } finally {
       setIsTesting(false);
     }
@@ -160,7 +162,7 @@ export default function IntegracionesPage() {
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Sincronización bidireccional de sesiones, agenda de trainers y salas de Microsoft Teams.
+                  Sincronización de sesiones, agenda de trainers y salas de Microsoft Teams.
                 </p>
               </div>
             </div>
@@ -174,13 +176,24 @@ export default function IntegracionesPage() {
             )}
           </div>
 
+          {outlook.modoSimulado && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-amber-800 dark:text-amber-300">
+                <strong>Modo de demostración.</strong> Esta integración todavía no está conectada a una cuenta real de
+                Microsoft 365 — "conectar" y los eventos de prueba son simulados: no se crea ninguna sesión, evento ni
+                enlace de Teams reales.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs text-muted-foreground">
             <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
               <CalendarCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-foreground">Agenda y Bloqueos</p>
                 <p className="text-[11px] leading-relaxed">
-                  Las sesiones creadas o editadas en el CRM se agendan automáticamente en el Outlook del trainer asignado.
+                  Las sesiones creadas o editadas en el CRM se agendarían automáticamente en el Outlook del trainer asignado.
                 </p>
               </div>
             </div>
@@ -190,7 +203,7 @@ export default function IntegracionesPage() {
               <div>
                 <p className="font-semibold text-foreground">Reuniones de Microsoft Teams</p>
                 <p className="text-[11px] leading-relaxed">
-                  Las sesiones virtuales generan automáticamente un enlace seguro de Teams para alumnos y trainers.
+                  Las sesiones virtuales generarían automáticamente un enlace seguro de Teams para alumnos y trainers.
                 </p>
               </div>
             </div>
@@ -251,25 +264,17 @@ export default function IntegracionesPage() {
             </div>
           </div>
 
-          {/* Resultado de evento de prueba */}
+          {/* Resultado de evento de prueba (simulado — nunca es un enlace real de Microsoft) */}
           {testResult && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1.5 animate-in fade-in">
               <p className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5" />
                 {testResult.message}
               </p>
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground">ID del evento: <code className="font-mono text-[11px]">{testResult.eventId}</code></span>
-                <a
-                  href={testResult.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline ml-auto"
-                >
-                  Abrir en Outlook Web
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
+              <p className="text-muted-foreground">
+                ID simulado: <code className="font-mono text-[11px]">{testResult.eventId}</code> — no corresponde a un
+                evento real en Outlook ni Teams, así que no genera un enlace al que se pueda entrar.
+              </p>
             </div>
           )}
         </div>
@@ -286,6 +291,14 @@ export default function IntegracionesPage() {
                 Permite a asistentes de Inteligencia Artificial (como Claude Desktop o Codex) consultar métricas y agenda mediante lenguaje natural.
               </p>
             </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <p className="text-amber-800 dark:text-amber-300">
+              <strong>Modo de demostración.</strong> El token generado abajo no está conectado a ningún servidor MCP
+              real todavía — sirve para previsualizar cómo se vería, no para autenticar un asistente de IA.
+            </p>
           </div>
 
           <div className="space-y-3 pt-1">

@@ -131,50 +131,59 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
       sesion: nombre.trim(),
     };
 
-    if (sesion) {
-      await updateSesion(sesion.id, {
-        modalidad: modalidad || 'Presencial',
-        nombre: nombre.trim(),
-        descripcion: descripcion.trim(),
-        fecha: formatFechaLarga(fecha),
-        horaInicio,
-        horaFin: horaFinCalculada,
-        responsable: responsable || 'Sin asignar',
-        participantesCapacidad: Number(capacidad) || 0,
-        ubicacion: ubicacion.trim() || 'Por definir',
-      });
+    try {
+      if (sesion) {
+        // Bloque de calendario propio de esta sesión (si existe) — para actualizarlo en vez
+        // de crear uno nuevo al editar.
+        const bloquePropio = todosBloques.find((b) => b.sesionId === sesion.id);
 
-      if (bloquePropio) {
-        await updateBloque(bloquePropio.id, bloqueData);
+        await updateSesion(sesion.id, {
+          modalidad: modalidad || 'Presencial',
+          nombre: nombre.trim(),
+          descripcion: descripcion.trim(),
+          fecha: formatFechaLarga(fecha),
+          horaInicio,
+          horaFin: horaFinCalculada,
+          responsable: responsable || 'Sin asignar',
+          participantesCapacidad: Number(capacidad) || 0,
+          ubicacion: ubicacion.trim() || 'Por definir',
+        });
+
+        if (bloquePropio) {
+          await updateBloque(bloquePropio.id, bloqueData);
+        } else {
+          // La sesión no tenía bloque (p. ej. creada antes de que esto existiera) — se crea ahora.
+          await addBloques([{ ...bloqueData, sesionId: sesion.id }]);
+        }
+
+        toast.success('Sesión actualizada', { description: `${nombre.trim()} · ${formatFechaLarga(fecha)}` });
       } else {
-        // La sesión no tenía bloque (p. ej. creada antes de que esto existiera) — se crea ahora.
-        await addBloques([{ ...bloqueData, sesionId: sesion.id }]);
+        const sesionId = await addSesion({
+          formacionId: formacion.id,
+          estado: 'Programada',
+          modalidad: modalidad || 'Presencial',
+          nombre: nombre.trim(),
+          descripcion: descripcion.trim(),
+          fecha: formatFechaLarga(fecha),
+          horaInicio,
+          horaFin: horaFinCalculada,
+          responsable: responsable || 'Sin asignar',
+          participantesActuales: 0,
+          participantesCapacidad: Number(capacidad) || 0,
+          ubicacion: ubicacion.trim() || 'Por definir',
+        });
+
+        // Sin esto la sesión no aparece en el Calendario — ver ia_academy_calendario_bloques.
+        await addBloques([{ ...bloqueData, sesionId }]);
+
+        toast.success('Sesión creada', { description: `${nombre.trim()} · ${formatFechaLarga(fecha)}` });
       }
 
-      toast.success('Sesión actualizada', { description: `${nombre.trim()} · ${formatFechaLarga(fecha)}` });
-    } else {
-      const sesionId = await addSesion({
-        formacionId: formacion.id,
-        estado: 'Programada',
-        modalidad: modalidad || 'Presencial',
-        nombre: nombre.trim(),
-        descripcion: descripcion.trim(),
-        fecha: formatFechaLarga(fecha),
-        horaInicio,
-        horaFin: horaFinCalculada,
-        responsable: responsable || 'Sin asignar',
-        participantesActuales: 0,
-        participantesCapacidad: Number(capacidad) || 0,
-        ubicacion: ubicacion.trim() || 'Por definir',
-      });
-
-      // Sin esto la sesión no aparece en el Calendario — ver ia_academy_calendario_bloques.
-      await addBloques([{ ...bloqueData, sesionId }]);
-
-      toast.success('Sesión creada', { description: `${nombre.trim()} · ${formatFechaLarga(fecha)}` });
+      onOpenChange(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error(sesion ? 'No se pudo actualizar la sesión' : 'No se pudo crear la sesión', { description: message });
     }
-
-    onOpenChange(false);
   };
 
   return (

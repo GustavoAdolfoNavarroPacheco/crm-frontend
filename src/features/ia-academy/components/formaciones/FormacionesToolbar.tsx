@@ -1,8 +1,9 @@
-import { LayoutGrid, List, Search } from 'lucide-react';
+import { LayoutGrid, List, Search, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ESTADOS_FORMACION, TIPOS_ORGANIZACION_FORMACION, TRAINERS_FORMACION } from '../../data/formacionesData';
+import { TrainerScope } from '../../data/trainerScope';
 
 export type FormacionesVista = 'cards' | 'lista';
 
@@ -17,6 +18,7 @@ interface FormacionesToolbarProps {
   onTrainerChange: (value: string) => void;
   busqueda: string;
   onBusquedaChange: (value: string) => void;
+  scope?: TrainerScope;
 }
 
 /** Switch de dos opciones: la seleccionada queda con fondo azul de marca, la otra en el fondo de tarjeta. */
@@ -60,6 +62,7 @@ export function FormacionesToolbar({
   onTrainerChange,
   busqueda,
   onBusquedaChange,
+  scope,
 }: FormacionesToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -93,19 +96,26 @@ export function FormacionesToolbar({
         </SelectContent>
       </Select>
 
-      <Select value={trainer} onValueChange={onTrainerChange}>
-        <SelectTrigger className="h-9 w-[180px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border">
-          <SelectValue placeholder="Trainer" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todos los trainers</SelectItem>
-          {TRAINERS_FORMACION.map((t) => (
-            <SelectItem key={t} value={t}>
-              {t}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {scope?.isRestrictedTrainer && scope.trainerName ? (
+        <div className="flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          <UserCheck className="h-3.5 w-3.5" />
+          <span>Trainer: {scope.trainerName}</span>
+        </div>
+      ) : (
+        <Select value={trainer} onValueChange={onTrainerChange}>
+          <SelectTrigger className="h-9 w-[180px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border">
+            <SelectValue placeholder="Trainer" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los trainers</SelectItem>
+            {TRAINERS_FORMACION.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
 
       <div className="relative min-w-[200px] flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

@@ -4,6 +4,13 @@ import { CertificateData } from './certificadosData';
 /**
  * Genera el documento PDF vectorial de alta resolución para un certificado
  * en formato horizontal A4 (297 x 210 mm).
+ *
+ * ⚠️ Riesgo de desincronización: la previsualización en pantalla
+ * (CertificatePreviewDialog.tsx) es una réplica en HTML/Tailwind de este PDF,
+ * mantenida a mano por separado — no se renderiza el PDF real como preview.
+ * Si cambias el texto, el orden o los campos mostrados aquí, replica el mismo
+ * cambio en el bloque "Lienzo de Previsualización Real" de ese diálogo (y
+ * viceversa), o la vista previa dejará de coincidir con el PDF descargado.
  */
 export function generarCertificadoPDF(data: CertificateData): jsPDF {
   const doc = new jsPDF({
