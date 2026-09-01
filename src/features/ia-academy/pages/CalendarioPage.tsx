@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '../data/formacionesData';
 import {
@@ -201,12 +203,7 @@ export default function CalendarioPage() {
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight leading-tight text-foreground">
-          <CalendarDays className="h-5 w-5 text-primary" />
-          Calendario administrativo
-        </h1>
-      </header>
+      <PageHeader icon={CalendarDays} title="Calendario administrativo" />
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1 shadow-sm">
@@ -287,15 +284,15 @@ export default function CalendarioPage() {
           >
             <Plug className="h-3.5 w-3.5" />
           </button>
-          <button
+          <Button
             type="button"
+            size="sm"
             onClick={() => setDialogOpen(true)}
-            title="Crear sesión desde calendario"
-            aria-label="Crear sesión desde calendario"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+            className="h-9 gap-1.5 text-xs shadow-sm"
           >
-            <CalendarPlus className="h-3.5 w-3.5" />
-          </button>
+            <CalendarPlus className="h-4 w-4" />
+            Nueva Sesión
+          </Button>
         </div>
       </div>
 

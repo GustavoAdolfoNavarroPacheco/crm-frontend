@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, Plus, MessageCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { ESTADOS_SOLICITUD, FORMACIONES_INTERES, HORARIOS_SOLICITUD, EstadoSolicitud } from '../data/solicitudesData';
 import { useSolicitudesContacto, aprobarSolicitudContacto, rechazarSolicitudContacto } from '../data/solicitudesStore';
 import { SolicitudCard } from '../components/solicitudes/SolicitudCard';
@@ -12,10 +14,16 @@ import { MasterclassDialog } from '../components/solicitudes/MasterclassDialog';
 
 const PAGE_SIZE = 6;
 
-const ESTADO_TAB_ACTIVE_CLASS: Record<EstadoSolicitud, string> = {
-  Pendiente: 'border-amber-400/50 bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  Aprobado: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  Rechazado: 'border-rose-400/50 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+const ESTADO_TAB_TEXT_CLASS: Record<EstadoSolicitud, string> = {
+  Pendiente: 'text-amber-700 dark:text-amber-300',
+  Aprobado: 'text-emerald-700 dark:text-emerald-300',
+  Rechazado: 'text-rose-700 dark:text-rose-300',
+};
+
+const ESTADO_INDICATOR_CLASS: Record<EstadoSolicitud, string> = {
+  Pendiente: 'border-amber-400/50 bg-amber-500/15',
+  Aprobado: 'border-emerald-400/50 bg-emerald-500/15',
+  Rechazado: 'border-rose-400/50 bg-rose-500/15',
 };
 
 export default function SolicitudesPage() {
@@ -26,6 +34,8 @@ export default function SolicitudesPage() {
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoSolicitud>('Pendiente');
   const [page, setPage] = useState(1);
   const [masterclassOpen, setMasterclassOpen] = useState(false);
+  const estadoSwitchRef = useRef<HTMLDivElement>(null);
+  const estadoIndicator = useHorizontalSlidingIndicator(estadoSwitchRef, estadoFiltro);
 
   const filtered = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -48,13 +58,16 @@ export default function SolicitudesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight leading-tight text-foreground">Solicitudes de Contacto</h1>
-        <Button size="sm" className="gap-1.5" onClick={() => setMasterclassOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Masterclass
-        </Button>
-      </header>
+      <PageHeader
+        icon={MessageCircle}
+        title="Solicitudes de Contacto"
+        actions={
+          <Button size="sm" className="gap-1.5" onClick={() => setMasterclassOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Masterclass
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
@@ -95,18 +108,28 @@ export default function SolicitudesPage() {
           </SelectContent>
         </Select>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+        <div
+          ref={estadoSwitchRef}
+          className="relative flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute top-1 bottom-1 rounded-md border transition-[left,width,background-color,border-color] duration-300 ease-out',
+              ESTADO_INDICATOR_CLASS[estadoFiltro],
+            )}
+            style={{ left: estadoIndicator.style.left, width: estadoIndicator.style.width, opacity: estadoIndicator.style.opacity }}
+          />
           {ESTADOS_SOLICITUD.map((estado) => (
             <button
               key={estado}
               type="button"
+              ref={(el) => estadoIndicator.registerItem(estado, el)}
               onClick={() => setEstadoFiltro(estado)}
               aria-pressed={estadoFiltro === estado}
               className={cn(
-                'rounded-md border border-transparent px-3 py-1 text-xs font-semibold transition-colors',
-                estadoFiltro === estado
-                  ? ESTADO_TAB_ACTIVE_CLASS[estado]
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                'relative z-10 rounded-md border border-transparent px-3 py-1 text-xs font-semibold transition-colors',
+                estadoFiltro === estado ? ESTADO_TAB_TEXT_CLASS[estado] : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {estado}

@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { EmpresaDialog } from '@/features/empresas/components/EmpresaDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -457,57 +458,56 @@ export default function EmpresasPage() {
 
   return (
     <div className="flex flex-col h-full gap-4">
-      <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Empresas</h1>
-          <p className="text-muted-foreground text-sm">
-            Gestione las empresas y haga clic en una fila para ver su Info Empresa
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {canModify && (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                className="hidden"
-                onChange={handleFileSelected}
-              />
+      <PageHeader
+        icon={Building2}
+        title="Empresas"
+        description="Gestione las empresas y haga clic en una fila para ver su Info Empresa"
+        actions={
+          <>
+            {canModify && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={handleFileSelected}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={parsingFile}
+                >
+                  {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                  {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                </Button>
+              </>
+            )}
+            {duplicateIds.size > 0 && (
               <Button
-                variant="outline"
+                variant={showOnlyDuplicates ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={parsingFile}
+                onClick={() => setShowOnlyDuplicates(v => !v)}
+                className="gap-2"
               >
-                {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                <CopyX className="h-4 w-4" />
+                {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
               </Button>
-            </>
-          )}
-          {duplicateIds.size > 0 && (
-            <Button
-              variant={showOnlyDuplicates ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setShowOnlyDuplicates(v => !v)}
-              className="gap-2"
-            >
-              <CopyX className="h-4 w-4" />
-              {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
+            )}
+            <Button variant="outline" size="sm" onClick={handleExportExcel}>
+              <Download className="h-4 w-4 mr-2" />
+              Exportar Excel
             </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={handleExportExcel}>
-            <Download className="h-4 w-4 mr-2" />
-            Exportar Excel
-          </Button>
-          {canModify && (
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Empresa
-            </Button>
-          )}
-        </div>
-      </div>
+            {canModify && (
+              <Button size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Empresa
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="flex items-center gap-2 shrink-0">
         <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>

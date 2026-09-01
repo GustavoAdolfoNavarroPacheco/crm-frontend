@@ -186,8 +186,7 @@ export default function MetricasComercialPage() {
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       {/* ──────────────────── HEADER ──────────────────── */}
       <MetricsHeader
-        icon={<TrendingUp className="h-5 w-5 text-cyan-600" />}
-        iconClassName="bg-cyan-500/10"
+        icon={<TrendingUp className="h-5 w-5 text-primary" />}
         title="Dashboard Comercial"
         description="Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas."
         filters={

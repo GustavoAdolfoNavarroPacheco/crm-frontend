@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '@/features/ia-academy/data/formacionesData';
 import { ESTADOS_PERMISO, ESTADO_PERMISO_COLOR, SolicitudPermiso } from '../data/permisosData';
@@ -194,18 +195,19 @@ export default function PermisosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight leading-tight text-foreground">Revisión de permisos</h1>
-          <p className="text-muted-foreground text-sm">Aprueba o rechaza solicitudes de trainers.</p>
-        </div>
-        <div className="flex divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-          <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
-          <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
-          <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
-          <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
-        </div>
-      </header>
+      <PageHeader
+        icon={ClipboardList}
+        title="Revisión de permisos"
+        description="Aprueba o rechaza solicitudes de trainers."
+        actions={
+          <div className="flex divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+            <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
+            <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
+            <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
+            <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Select

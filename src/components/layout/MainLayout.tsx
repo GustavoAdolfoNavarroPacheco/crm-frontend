@@ -20,7 +20,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   // la altura disponible y el contenido central hace scroll interno, en vez de que la
   // página entera se desborde con un formulario chico flotando en el espacio sobrante.
   const isFormacionForm = pathname === '/formaciones/nueva' || pathname.endsWith('/editar');
-  const needsBoundedHeight = isMetricas || isFormacionForm || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/estudiantes');
+  const needsBoundedHeight = isMetricas || isFormacionForm || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/estudiantes') || pathname.startsWith('/chatbot');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/proyectos')) return 'theme-royal';

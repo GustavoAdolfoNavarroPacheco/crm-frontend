@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search } from 'lucide-react';
+import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search, FolderKanban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { ProyectoDialog } from '@/features/proyectos/components/ProyectoDialog';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, ColumnConfig, EstadoProyecto } from '@/types';
@@ -317,35 +318,34 @@ export default function ProyectosPage() {
 
   return (
     <div className="flex flex-col h-full gap-4">
-      <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Proyectos</h1>
-          <p className="text-muted-foreground text-sm">
-            Haz clic en un proyecto para ver su seguimiento ({filteredProyectos.length} en total)
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button 
-            variant={showArchived ? "secondary" : "outline"}
-            size="sm" 
-            onClick={() => setShowArchived(!showArchived)}
-            className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "")}
-          >
-            {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
-            {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExportExcel}>
-            <Download className="h-4 w-4 mr-2" />
-            Exportar Excel
-          </Button>
-          {canModify && (
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nuevo Proyecto
+      <PageHeader
+        icon={FolderKanban}
+        title="Proyectos"
+        description={`Haz clic en un proyecto para ver su seguimiento (${filteredProyectos.length} en total)`}
+        actions={
+          <>
+            <Button
+              variant={showArchived ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => setShowArchived(!showArchived)}
+              className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "")}
+            >
+              {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
+              {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
             </Button>
-          )}
-        </div>
-      </div>
+            <Button variant="outline" size="sm" onClick={handleExportExcel}>
+              <Download className="h-4 w-4 mr-2" />
+              Exportar Excel
+            </Button>
+            {canModify && (
+              <Button size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nuevo Proyecto
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="relative shrink-0 max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

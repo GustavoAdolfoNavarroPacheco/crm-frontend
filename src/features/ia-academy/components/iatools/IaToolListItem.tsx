@@ -43,8 +43,25 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
         />
       </button>
 
-      {open && (
-        <div id={panelId} className="flex flex-col gap-3 border-t border-border/60 bg-muted/20 px-3 py-3">
+      {/* Animación de expansión suave: el contenedor exterior transiciona su única fila de
+          grid entre 0fr y 1fr (en vez de max-height, que necesitaría un valor fijo adivinado)
+          — la fila crece hasta la altura real del contenido sin importar cuánto mida cada
+          herramienta. El contenido sigue siempre montado (oculto por overflow-hidden a 0fr)
+          para que la transición tenga algo que medir desde el primer clic. */}
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows] duration-300 ease-in-out',
+          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        )}
+      >
+        <div
+          id={panelId}
+          aria-hidden={!open}
+          className={cn(
+            'flex flex-col gap-3 overflow-hidden bg-muted/20 px-3 py-3',
+            open && 'border-t border-border/60',
+          )}
+        >
           {tool.levels.map((level) => (
             <div key={level.name} className="rounded-lg border border-border bg-card p-3">
               <div className="flex items-center justify-between gap-2">
@@ -112,7 +129,7 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
             </a>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

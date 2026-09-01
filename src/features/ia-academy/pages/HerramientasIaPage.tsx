@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Sparkles, Search, Wand2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Wrench, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { IA_TOOLS_CATALOG, CATEGORIAS_IA_TOOLS, CATEGORIA_DESCRIPCION } from '../data/iaToolsData';
 import { IaToolListItem } from '../components/iatools/IaToolListItem';
-import { PromptStudioDialog } from '../components/iatools/PromptStudioDialog';
 
 export default function HerramientasIaPage() {
   const [busqueda, setBusqueda] = useState('');
-  const [promptStudioOpen, setPromptStudioOpen] = useState(false);
 
   const q = busqueda.trim().toLowerCase();
 
@@ -31,37 +29,22 @@ export default function HerramientasIaPage() {
   return (
     <div className="flex flex-col gap-5">
       {/* Header Principal */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight leading-tight text-foreground">
-            <Sparkles className="h-6 w-6 text-primary" />
-            Herramientas
-          </h1>
-          <p className="text-sm text-muted-foreground">Consulta las herramientas de IA disponibles para formación.</p>
-        </div>
-
-        <div className="flex items-center gap-2">
+      <PageHeader
+        icon={Wrench}
+        title="Herramientas"
+        description="Consulta las herramientas de IA disponibles para formación."
+        actions={
           <div className="relative min-w-[220px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar herramienta, proveedor o habilidad..."
+              placeholder="Buscar herramienta"
               className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
             />
           </div>
-
-          <Button
-            type="button"
-            onClick={() => setPromptStudioOpen(true)}
-            className="gap-1.5 text-xs shadow-sm shrink-0"
-            size="sm"
-          >
-            <Wand2 className="h-4 w-4" />
-            Prompt Studio (plantillas)
-          </Button>
-        </div>
-      </header>
+        }
+      />
 
       {/* Categorías con lista desplegable */}
       {categoriasConHerramientas.length === 0 ? (
@@ -84,8 +67,6 @@ export default function HerramientasIaPage() {
           </section>
         ))
       )}
-
-      <PromptStudioDialog open={promptStudioOpen} onOpenChange={setPromptStudioOpen} />
     </div>
   );
 }

@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
-  Eye, TriangleAlert, Building2,
+  Eye, TriangleAlert, Building2, Settings,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -519,10 +520,7 @@ export default function ConfiguracionPage() {
 
   return (
     <div className="flex flex-col h-full gap-4 overflow-hidden">
-      <div className="shrink-0">
-        <h2 className="text-xl md:text-2xl font-bold text-foreground">Configuración</h2>
-        <p className="text-xs md:text-sm text-muted-foreground">Gestione los catálogos del sistema</p>
-      </div>
+      <PageHeader icon={Settings} title="Configuración" description="Gestione los catálogos del sistema" />
 
       <Tabs
         value={activeTab}

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -16,11 +17,11 @@ import {
     ChevronDown,
     Settings2,
     LayoutGrid,
-    TrendingUp,
     Calendar,
     SlidersHorizontal,
     Sparkles,
-    RotateCcw
+    RotateCcw,
+    BarChart3
 } from 'lucide-react';
 import {
     Dialog,
@@ -391,63 +392,55 @@ export default function ProyeccionPage() {
     return (
         <div className="flex flex-col h-full gap-3.5 overflow-hidden">
             {/* 1. Nivel Superior: Identificación, Título, Modo de Vista y Exportar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <div className="p-1.5 rounded-lg bg-primary/10 text-primary border border-primary/20 shadow-xs">
-                            <TrendingUp className="h-5 w-5" />
-                        </div>
-                        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
-                            Proyección Anual
-                        </h1>
-                        <Badge variant="outline" className="text-[11px] font-medium bg-muted/50 border-border/80 px-2.5 py-0.5">
-                            {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
-                        </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                        Resumen y planificación mensual de ingresos proyectados por cliente y producto para el año {selectedYear}.
-                    </p>
-                </div>
+            <PageHeader
+                icon={BarChart3}
+                title="Proyección Anual"
+                titleExtra={
+                    <Badge variant="outline" className="text-[11px] font-medium bg-muted/50 border-border/80 px-2.5 py-0.5">
+                        {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
+                    </Badge>
+                }
+                description={`Resumen y planificación mensual de ingresos proyectados por cliente y producto para el año ${selectedYear}.`}
+                actions={
+                    <>
+                        {viewMode === 'product' && (
+                            <Button size="sm" onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
+                                <Plus className="h-4 w-4 mr-2" />
+                                Agregar Producto
+                            </Button>
+                        )}
 
-                {/* Controles Principales de Vista y Acción */}
-                <div className="flex items-center gap-2 flex-wrap shrink-0">
-                    {viewMode === 'product' && (
-                        <Button size="sm" onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
-                            <Plus className="h-4 w-4 mr-2" />
-                            Agregar Producto
+                        <ToggleGroup
+                            type="single"
+                            value={viewMode}
+                            onValueChange={(v) => v && setViewMode(v as any)}
+                            className="h-9 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
+                        >
+                            <ToggleGroupItem
+                                value="project"
+                                aria-label="Por Proyecto"
+                                className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            >
+                                <Layers className="h-4 w-4 mr-2" />
+                                Proyectos
+                            </ToggleGroupItem>
+                            <ToggleGroupItem
+                                value="product"
+                                aria-label="Por Producto"
+                                className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                            >
+                                <Package className="h-4 w-4 mr-2" />
+                                Productos
+                            </ToggleGroupItem>
+                        </ToggleGroup>
+
+                        <Button variant="outline" size="sm" onClick={handleExportExcel} className="shrink-0 shadow-xs">
+                            <Download className="h-4 w-4 mr-2" />
+                            Exportar Excel
                         </Button>
-                    )}
-
-                    <ToggleGroup
-                        type="single"
-                        value={viewMode}
-                        onValueChange={(v) => v && setViewMode(v as any)}
-                        className="h-9 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
-                    >
-                        <ToggleGroupItem
-                            value="project"
-                            aria-label="Por Proyecto"
-                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
-                        >
-                            <Layers className="h-4 w-4 mr-2" />
-                            Proyectos
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                            value="product"
-                            aria-label="Por Producto"
-                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
-                        >
-                            <Package className="h-4 w-4 mr-2" />
-                            Productos
-                        </ToggleGroupItem>
-                    </ToggleGroup>
-
-                    <Button variant="outline" size="sm" onClick={handleExportExcel} className="shrink-0 shadow-xs">
-                        <Download className="h-4 w-4 mr-2" />
-                        Exportar Excel
-                    </Button>
-                </div>
-            </div>
+                    </>
+                }
+            />
 
             {/* 2. Nivel Secundario: Barra de Filtros + Leyenda de Probabilidades */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 p-2 px-3 rounded-xl border border-border/70 bg-card/60 backdrop-blur-xs shadow-xs shrink-0">

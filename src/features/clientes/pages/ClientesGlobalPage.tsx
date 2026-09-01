@@ -4,6 +4,7 @@ import { Download, Users, Upload, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -262,43 +263,39 @@ export default function ClientesGlobalPage() {
 
     return (
         <div className="flex flex-col h-full gap-4 overflow-hidden">
-            <div className="flex items-center justify-between shrink-0">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <Users className="h-5 w-5 text-primary" />
-                        <h1 className="text-2xl font-bold text-foreground">Todos los Clientes</h1>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                        Listado general de clientes registrados en todas las empresas
-                    </p>
-                </div>
-                <div className="flex gap-2">
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".xlsx,.xls"
-                        className="hidden"
-                        onChange={handleFileSelected}
-                    />
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={parsingFile}
-                    >
-                        {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                        {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={handleExportExcel}>
-                        <Download className="h-4 w-4 mr-2" />
-                        Exportar Excel
-                    </Button>
-                    <Button size="sm" onClick={handleAddNew}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        Nuevo Cliente
-                    </Button>
-                </div>
-            </div>
+            <PageHeader
+                icon={Users}
+                title="Todos los Clientes"
+                description="Listado general de clientes registrados en todas las empresas"
+                actions={
+                    <>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".xlsx,.xls"
+                            className="hidden"
+                            onChange={handleFileSelected}
+                        />
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={parsingFile}
+                        >
+                            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={handleExportExcel}>
+                            <Download className="h-4 w-4 mr-2" />
+                            Exportar Excel
+                        </Button>
+                        <Button size="sm" onClick={handleAddNew}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Nuevo Cliente
+                        </Button>
+                    </>
+                }
+            />
 
             <div className="relative shrink-0 max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

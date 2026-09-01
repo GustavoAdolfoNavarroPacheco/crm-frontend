@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, GraduationCap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/FormacionesToolbar';
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable, FormacionSortKey, SortDirection } from '../components/formaciones/FormacionesTable';
@@ -90,23 +92,22 @@ export default function FormacionesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight leading-tight text-foreground">Formaciones</h1>
-          <p className="text-muted-foreground text-sm">
-            Catálogo y seguimiento de formaciones ejecutadas y activas
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Nueva formación"
-          title="Nueva formación"
-          onClick={() => navigate('/formaciones/nueva')}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
-      </header>
+      <PageHeader
+        icon={GraduationCap}
+        title="Formaciones"
+        description="Catálogo y seguimiento de formaciones ejecutadas y activas"
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => navigate('/formaciones/nueva')}
+            className="h-9 gap-1.5 text-xs shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva Formación
+          </Button>
+        }
+      />
 
       <FormacionesToolbar
         vista={vista}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Kanban,
   Table as TableIcon,
@@ -6,13 +6,15 @@ import {
   Plus,
   Download,
   Search,
-  Target,
+  Handshake,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import {
   OportunidadCrm,
   ContactoCrm,
@@ -44,6 +46,8 @@ export default function OportunidadesCrmPage() {
   const contactos = useContactosCrm();
 
   const [vista, setVista] = useState<VistaCrm>('kanban');
+  const vistaSwitchRef = useRef<HTMLDivElement>(null);
+  const vistaIndicator = useHorizontalSlidingIndicator(vistaSwitchRef, vista);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEtapa, setFiltroEtapa] = useState('all');
   const [filtroProbabilidad, setFiltroProbabilidad] = useState('all');
@@ -139,54 +143,49 @@ export default function OportunidadesCrmPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Header Principal */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight leading-tight text-foreground">
-            <Target className="h-6 w-6 text-primary" />
-            CRM de Oportunidades
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Pipeline comercial de programas corporativos, prospectos y tomadores de decisión
-          </p>
-        </div>
+      <PageHeader
+        icon={Handshake}
+        title="CRM de Oportunidades"
+        description="Pipeline comercial de programas corporativos, prospectos y tomadores de decisión"
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
+              className="h-9 gap-1.5 text-xs shadow-sm"
+            >
+              <Download className="h-4 w-4" />
+              Exportar CSV
+            </Button>
 
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
-            className="h-9 gap-1.5 text-xs shadow-sm"
-          >
-            <Download className="h-4 w-4" />
-            Exportar CSV
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setContactoParaEditar(null);
+                setCrearContactoOpen(true);
+              }}
+              className="h-9 gap-1.5 text-xs shadow-sm"
+            >
+              <Users className="h-4 w-4" />
+              Nuevo Contacto
+            </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setContactoParaEditar(null);
-              setCrearContactoOpen(true);
-            }}
-            className="h-9 gap-1.5 text-xs shadow-sm"
-          >
-            <Users className="h-4 w-4" />
-            Nuevo Contacto
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setCrearOportunidadOpen(true)}
-            className="h-9 gap-1.5 text-xs shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva Oportunidad
-          </Button>
-        </div>
-      </header>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCrearOportunidadOpen(true)}
+              className="h-9 gap-1.5 text-xs shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva Oportunidad
+            </Button>
+          </>
+        }
+      />
 
       {/* Tarjetas KPI de Resumen */}
       <CrmSummaryKpis metricas={metricas} />
@@ -194,15 +193,22 @@ export default function OportunidadesCrmPage() {
       {/* Barra de Herramientas */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Switcher de Vistas */}
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+        <div
+          ref={vistaSwitchRef}
+          className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+            style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
+          />
           <button
             type="button"
+            ref={(el) => vistaIndicator.registerItem('kanban', el)}
             onClick={() => setVista('kanban')}
             className={cn(
-              'flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
-              vista === 'kanban'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <Kanban className="h-3.5 w-3.5" />
@@ -210,12 +216,11 @@ export default function OportunidadesCrmPage() {
           </button>
           <button
             type="button"
+            ref={(el) => vistaIndicator.registerItem('tabla', el)}
             onClick={() => setVista('tabla')}
             className={cn(
-              'flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
-              vista === 'tabla'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <TableIcon className="h-3.5 w-3.5" />
@@ -223,12 +228,11 @@ export default function OportunidadesCrmPage() {
           </button>
           <button
             type="button"
+            ref={(el) => vistaIndicator.registerItem('contactos', el)}
             onClick={() => setVista('contactos')}
             className={cn(
-              'flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
-              vista === 'contactos'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              vista === 'contactos' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <Users className="h-3.5 w-3.5" />

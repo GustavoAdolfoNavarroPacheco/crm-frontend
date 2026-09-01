@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import {
-  GraduationCap,
-  ChevronRight,
+  Contact,
   Download,
   Plus,
   Search,
@@ -14,11 +13,14 @@ import {
   Phone,
   Mail,
   Building2,
+  GraduationCap,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   DropdownMenu,
@@ -166,68 +168,52 @@ export default function EstudiantesPage() {
   return (
     <div className="flex h-full flex-col gap-3.5 overflow-hidden">
       {/* Encabezado Superior con Métricas y Acciones */}
-      <header className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Breadcrumb / Título */}
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <GraduationCap className="h-5 w-5" />
+      <PageHeader
+        icon={Contact}
+        title="Estudiantes"
+        className="items-center"
+        actions={
+          <>
+            {/* Tarjetas de Métricas Estadísticas */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Total */}
+              <div className="flex flex-col items-center justify-center rounded-lg border border-border/80 bg-card/80 px-3.5 py-1 min-w-[70px] shadow-sm">
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Total</span>
+                <span className="text-sm font-bold text-foreground">{metrics.total}</span>
+              </div>
+
+              {/* Formados */}
+              <div className="flex flex-col items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 min-w-[75px] shadow-sm">
+                <span className="text-[10px] font-semibold text-emerald-400/90 uppercase tracking-wider">Formados</span>
+                <span className="text-sm font-bold text-emerald-400">{metrics.formados}</span>
+              </div>
+
+              {/* En formación */}
+              <div className="flex flex-col items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 min-w-[85px] shadow-sm">
+                <span className="text-[10px] font-semibold text-sky-400/90 uppercase tracking-wider">En formación</span>
+                <span className="text-sm font-bold text-sky-400">{metrics.enFormacion}</span>
+              </div>
+
+              {/* Sin iniciar */}
+              <div className="flex flex-col items-center justify-center rounded-lg border border-slate-700/80 bg-slate-800/40 px-3.5 py-1 min-w-[75px] shadow-sm">
+                <span className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Sin iniciar</span>
+                <span className="text-sm font-bold text-slate-200">{metrics.sinIniciar}</span>
+              </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Estudiantes</h1>
-          </div>
 
-          {/* Tarjetas de Métricas Estadísticas */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Total */}
-            <div className="flex flex-col items-center justify-center rounded-lg border border-border/80 bg-card/80 px-3.5 py-1 min-w-[70px] shadow-sm">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Total</span>
-              <span className="text-sm font-bold text-foreground">{metrics.total}</span>
-            </div>
+            {/* Botones de Acción (Exportar y Crear) - Sin notificaciones como fue requerido */}
+            <Button type="button" variant="outline" size="sm" onClick={handleExportCSV} className="h-9 gap-1.5 text-xs shadow-sm">
+              <Download className="h-4 w-4" />
+              Exportar CSV
+            </Button>
 
-            {/* Formados */}
-            <div className="flex flex-col items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 min-w-[75px] shadow-sm">
-              <span className="text-[10px] font-semibold text-emerald-400/90 uppercase tracking-wider">Formados</span>
-              <span className="text-sm font-bold text-emerald-400">{metrics.formados}</span>
-            </div>
-
-            {/* En formación */}
-            <div className="flex flex-col items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 min-w-[85px] shadow-sm">
-              <span className="text-[10px] font-semibold text-sky-400/90 uppercase tracking-wider">En formación</span>
-              <span className="text-sm font-bold text-sky-400">{metrics.enFormacion}</span>
-            </div>
-
-            {/* Sin iniciar */}
-            <div className="flex flex-col items-center justify-center rounded-lg border border-slate-700/80 bg-slate-800/40 px-3.5 py-1 min-w-[75px] shadow-sm">
-              <span className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">Sin iniciar</span>
-              <span className="text-sm font-bold text-slate-200">{metrics.sinIniciar}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Botones de Acción (Exportar y Crear) - Sin notificaciones como fue requerido */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            title="Exportar a CSV"
-            aria-label="Exportar a CSV"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
-          >
-            <Download className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCrearOpen(true)}
-            title="Nuevo Estudiante"
-            aria-label="Nuevo Estudiante"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
+            <Button type="button" size="sm" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+              <Plus className="h-4 w-4" />
+              Nuevo Estudiante
+            </Button>
+          </>
+        }
+      />
 
       {/* Barra de Filtros y Búsqueda */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0 rounded-lg border border-border bg-card/60 p-2 shadow-sm">

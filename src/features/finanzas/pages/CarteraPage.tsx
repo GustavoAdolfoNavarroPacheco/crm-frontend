@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig, CarteraEmpresaResumen, EstadoFinalCartera } from '@/types';
-import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2 } from 'lucide-react';
+import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2, Wallet } from 'lucide-react';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
 import { formatCurrency } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 interface CarteraRow extends CarteraEmpresaResumen {
   id: string;
@@ -103,15 +104,11 @@ export default function CarteraPage() {
 
   return (
     <div className="flex flex-col h-full gap-4 overflow-hidden">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 shrink-0">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">Cartera</h1>
-          <p className="text-sm text-muted-foreground">
-            Vista por empresa. Haga clic en una fila para ver el detalle de sus facturas.
-            {' '}Solo incluye facturas de {new Date().getFullYear()}.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        icon={Wallet}
+        title="Cartera"
+        description={`Vista por empresa. Haga clic en una fila para ver el detalle de sus facturas. Solo incluye facturas de ${new Date().getFullYear()}.`}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
         <Card className="border shadow-sm border-border bg-card">

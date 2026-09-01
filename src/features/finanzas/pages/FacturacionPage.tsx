@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
+import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X, Receipt } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
 import { Factura, ColumnConfig } from '@/types';
@@ -193,28 +194,26 @@ export default function FacturacionPage() {
 
   return (
     <div className="flex flex-col h-full gap-3 md:gap-4 overflow-hidden">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 shrink-0">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">Facturación</h1>
-          <p className="text-xs md:text-sm text-muted-foreground">
-            Gestione las facturas generales del sistema
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportExcel}>
-            <Download className="h-4 w-4 mr-2" />
-            Exportar
-          </Button>
-
-          {canModify && (
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Factura
+      <PageHeader
+        icon={Receipt}
+        title="Facturación"
+        description="Gestione las facturas generales del sistema"
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={handleExportExcel}>
+              <Download className="h-4 w-4 mr-2" />
+              Exportar
             </Button>
-          )}
-        </div>
-      </div>
+
+            {canModify && (
+              <Button size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Factura
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Total: misma tarjeta que usa Cartera para el mismo tipo de dato (total monetario de página) */}
       <div className="shrink-0">

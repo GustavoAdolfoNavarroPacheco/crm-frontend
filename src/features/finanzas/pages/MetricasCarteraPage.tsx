@@ -110,8 +110,7 @@ export default function MetricasCarteraPage() {
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <MetricsHeader
-        icon={<Target className="h-5 w-5 text-blue-600" />}
-        iconClassName="bg-blue-500/10"
+        icon={<Target className="h-5 w-5 text-primary" />}
         title="Métricas de Facturación"
         description="Cumplimiento de objetivos financieros y tendencias de venta."
         filters={
