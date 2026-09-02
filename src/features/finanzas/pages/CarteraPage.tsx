@@ -147,7 +147,7 @@ export default function CarteraPage() {
         <ExcelTable
           data={rows}
           columns={columns}
-          onRowClick={(row) => navigate(`/cartera/${row.empresaId}`)}
+          onRowClick={(row) => navigate(`/fullservice/cartera/${row.empresaId}`)}
         />
       </div>
     </div>

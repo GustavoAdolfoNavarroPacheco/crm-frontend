@@ -1,0 +1,73 @@
+// Postulación: entidad intermedia que resuelve la relación muchos-a-muchos entre Candidato y
+// Vacante — un mismo Candidato puede postularse a varias Vacantes, cada una con su propio
+// estado de proceso. Ver especificación funcional del módulo Tech Leap, sección 5.5.
+// Un candidato "Seleccionado" en una Postulación es el que da origen al Proceso de Vinculación
+// (sección 5.6 de la especificación) — esa entidad es un incremento aparte, todavía no
+// construido; por ahora "Vinculado" es un estado terminal de la propia Postulación.
+
+export type EstadoPostulacion =
+  | 'Identificado'
+  | 'Preseleccionado'
+  | 'Validado'
+  | 'Presentado a empresa'
+  | 'En entrevista'
+  | 'En prueba técnica'
+  | 'Seleccionado'
+  | 'Vinculado'
+  | 'No seleccionado'
+  | 'Retirado';
+
+export const ESTADOS_POSTULACION: EstadoPostulacion[] = [
+  'Identificado',
+  'Preseleccionado',
+  'Validado',
+  'Presentado a empresa',
+  'En entrevista',
+  'En prueba técnica',
+  'Seleccionado',
+  'Vinculado',
+  'No seleccionado',
+  'Retirado',
+];
+
+export const ESTADO_POSTULACION_STYLES: Record<EstadoPostulacion, { badge: string }> = {
+  Identificado: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300' },
+  Preseleccionado: { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400' },
+  Validado: { badge: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400' },
+  'Presentado a empresa': { badge: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400' },
+  'En entrevista': { badge: 'border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-400' },
+  'En prueba técnica': { badge: 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-400' },
+  Seleccionado: { badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' },
+  Vinculado: { badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' },
+  'No seleccionado': { badge: 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400' },
+  Retirado: { badge: 'border-zinc-500/40 bg-zinc-500/10 text-zinc-700 dark:text-zinc-400' },
+};
+
+/** Todo cambio de estado exige fecha, responsable y observación — nunca es un cambio
+ * "silencioso" (regla transversal de la especificación, sección 8). Se registra aquí, en la
+ * propia Postulación, en vez de esperar al historial/auditoría transversal de la sección 5.11
+ * (todavía no construido). */
+export interface EventoEstadoPostulacion {
+  id: string;
+  estado: EstadoPostulacion;
+  fecha: string;
+  motivo?: string;
+}
+
+export interface Postulacion {
+  id: string;
+  candidatoId: string;
+  /** Desnormalizado desde Candidato, para no depender de un join al listar/filtrar. */
+  candidatoNombre: string;
+  candidatoDocumento: string;
+  vacanteId: string;
+  /** Desnormalizado desde Vacante/Empresa, para no depender de un join al listar/filtrar. */
+  vacanteTitulo: string;
+  empresaNombre: string;
+  estado: EstadoPostulacion;
+  fechaPostulacion: string;
+  observaciones?: string;
+  historialEstados: EventoEstadoPostulacion[];
+  createdAt: string;
+  updatedAt?: string;
+}

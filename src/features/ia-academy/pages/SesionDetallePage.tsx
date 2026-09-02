@@ -109,7 +109,7 @@ export default function SesionDetallePage() {
         <p className="text-sm text-muted-foreground">No se encontró la sesión solicitada.</p>
         <button
           type="button"
-          onClick={() => navigate(formacionId ? `/formaciones/${formacionId}` : '/formaciones')}
+          onClick={() => navigate(formacionId ? `/ia-academy/formaciones/${formacionId}` : '/ia-academy/formaciones')}
           className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
           aria-label="Volver"
         >
@@ -228,7 +228,7 @@ export default function SesionDetallePage() {
       <header className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => navigate(`/formaciones/${formacion.id}`)}
+          onClick={() => navigate(`/ia-academy/formaciones/${formacion.id}`)}
           aria-label="Volver a la formación"
           title="Volver a la formación"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"

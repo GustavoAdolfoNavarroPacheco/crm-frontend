@@ -125,7 +125,7 @@ export function DetalleOportunidadDialog({
         description: 'Se creó el programa oficial a partir de esta oportunidad ganada.',
       });
       onOpenChange(false);
-      navigate(`/formaciones/${formacionId}`);
+      navigate(`/ia-academy/formaciones/${formacionId}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       console.error('Error al convertir en formación:', err);
@@ -178,7 +178,7 @@ export function DetalleOportunidadDialog({
                 className="h-7 text-xs bg-card"
                 onClick={() => {
                   onOpenChange(false);
-                  navigate(`/formaciones/${oportunidad.formacionIdCreada}`);
+                  navigate(`/ia-academy/formaciones/${oportunidad.formacionIdCreada}`);
                 }}
               >
                 Ver Formación

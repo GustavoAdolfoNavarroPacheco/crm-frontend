@@ -8,7 +8,7 @@ export default function NuevaFormacionPage() {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleCancel = () => navigate('/formaciones');
+  const handleCancel = () => navigate('/ia-academy/formaciones');
 
   const handleSubmit = async (
     formData: any,
@@ -31,7 +31,7 @@ export default function NuevaFormacionPage() {
       toast.success('Formación registrada', {
         description: `"${formData.nombre}" quedó registrada exitosamente.`,
       });
-      navigate('/formaciones');
+      navigate('/ia-academy/formaciones');
     } catch (err: any) {
       console.error('Error al registrar formación:', err);
       toast.error('Error al registrar la formación', {

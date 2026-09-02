@@ -111,7 +111,8 @@ export type ModuleKey =
   | 'config-shell'
   | 'dashboard-tech-leap'
   | 'oportunidades-tech-leap'
-  | 'vacantes-tech-leap';
+  | 'vacantes-tech-leap'
+  | 'candidatos-tech-leap';
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -206,7 +207,12 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   // arriba — exclusivas del rol 'tech-leap' o de quien supervisa todas las áreas, revisado antes
   // de FULLSERVICE_MODULES/hasFullAccess para que ningún otro rol de "acceso a sus propios
   // módulos" (p. ej. FullService) cuele por esa vía.
-  if (module === 'dashboard-tech-leap' || module === 'oportunidades-tech-leap' || module === 'vacantes-tech-leap') {
+  if (
+    module === 'dashboard-tech-leap' ||
+    module === 'oportunidades-tech-leap' ||
+    module === 'vacantes-tech-leap' ||
+    module === 'candidatos-tech-leap'
+  ) {
     return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las

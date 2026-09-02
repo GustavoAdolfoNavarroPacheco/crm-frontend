@@ -22,6 +22,7 @@ import {
   Wrench,
   Briefcase,
   UserSearch,
+  IdCard,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -50,14 +51,14 @@ const empresasItem: NavItem = { key: 'empresas', title: 'Empresas', url: '/empre
 const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clientes', icon: Users };
 
 const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
-const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/formaciones', icon: GraduationCap };
-const iaAcademyOportunidadesItem: NavItem = { key: 'oportunidades-ia-academy', title: 'Oportunidades', url: '/oportunidades', icon: Handshake };
-const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Herramientas IA', url: '/herramientas-ia', icon: Wrench };
-const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/calendario', icon: CalendarDays };
-const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/estudiantes', icon: Contact };
-const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/solicitudes', icon: MessageCircle };
+const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/ia-academy/formaciones', icon: GraduationCap };
+const iaAcademyOportunidadesItem: NavItem = { key: 'oportunidades-ia-academy', title: 'Oportunidades', url: '/ia-academy/oportunidades', icon: Handshake };
+const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Herramientas IA', url: '/ia-academy/herramientas-ia', icon: Wrench };
+const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/ia-academy/calendario', icon: CalendarDays };
+const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/ia-academy/estudiantes', icon: Contact };
+const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/ia-academy/solicitudes', icon: MessageCircle };
 const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
-const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/usuarios', icon: UserCog };
+const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/ia-academy/usuarios', icon: UserCog };
 
 // Tech Leap (Empleabilidad): ya tiene 2 páginas (Dashboard, Oportunidades), así que — igual
 // que FullService e IA Academy — se muestra como desplegable "Tech Leap ▾" dentro de "Áreas"
@@ -70,7 +71,8 @@ const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usu
 const techLeapDashboardItem: NavItem = { key: 'dashboard-tech-leap', title: 'Dashboard', url: '/tech-leap', icon: LayoutDashboard };
 const techLeapOportunidadesItem: NavItem = { key: 'oportunidades-tech-leap', title: 'Oportunidades', url: '/tech-leap/oportunidades', icon: Handshake };
 const techLeapVacantesItem: NavItem = { key: 'vacantes-tech-leap', title: 'Vacantes', url: '/tech-leap/vacantes', icon: UserSearch };
-const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem];
+const techLeapCandidatosItem: NavItem = { key: 'candidatos-tech-leap', title: 'Candidatos', url: '/tech-leap/candidatos', icon: IdCard };
+const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem];
 
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
@@ -109,11 +111,11 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
 // supervisan (DEV/CEO/Coordinador de Operaciones), o aplanados bajo su propia sección
 // "FullService" para el rol fullservice mismo.
 const fullServiceMainItems: NavItem[] = [
-  { key: 'proyectos', title: 'Proyectos', url: '/proyectos', icon: FolderKanban },
-  { key: 'facturacion', title: 'Facturación', url: '/facturacion', icon: Receipt },
-  { key: 'cartera', title: 'Cartera', url: '/cartera', icon: Wallet },
-  { key: 'proyeccion', title: 'Proyección', url: '/proyeccion', icon: BarChart3 },
-  { key: 'chatbot', title: 'ChatBot', url: '/chatbot', icon: MessageSquare },
+  { key: 'proyectos', title: 'Proyectos', url: '/fullservice/proyectos', icon: FolderKanban },
+  { key: 'facturacion', title: 'Facturación', url: '/fullservice/facturacion', icon: Receipt },
+  { key: 'cartera', title: 'Cartera', url: '/fullservice/cartera', icon: Wallet },
+  { key: 'proyeccion', title: 'Proyección', url: '/fullservice/proyeccion', icon: BarChart3 },
+  { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
 ];
 
 const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };
@@ -129,15 +131,15 @@ const metricasGeneralesItem: NavItem = { ...metricasEmpresasItem, icon: BarChart
 // su propio desplegable anidado "Métricas ▾" (ver fullServiceOwnMetricasItems), donde el
 // prefijo sería redundante.
 const fullServiceMetricasItemsLabeled: NavItem[] = [
-  { key: 'metricas-proyectos', title: 'Métricas · Proyectos', url: '/metricas/proyectos', icon: BarChart3 },
-  { key: 'metricas-cartera', title: 'Métricas · Facturación', url: '/metricas/cartera', icon: BarChart3 },
-  { key: 'metricas-comercial', title: 'Métricas · Comercial', url: '/metricas/comercial', icon: BarChart3 },
+  { key: 'metricas-proyectos', title: 'Métricas · Proyectos', url: '/fullservice/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Métricas · Facturación', url: '/fullservice/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Métricas · Comercial', url: '/fullservice/metricas/comercial', icon: BarChart3 },
 ];
 
 const fullServiceOwnMetricasItems: NavItem[] = [
-  { key: 'metricas-proyectos', title: 'Proyectos', url: '/metricas/proyectos', icon: BarChart3 },
-  { key: 'metricas-cartera', title: 'Facturación', url: '/metricas/cartera', icon: BarChart3 },
-  { key: 'metricas-comercial', title: 'Comercial', url: '/metricas/comercial', icon: BarChart3 },
+  { key: 'metricas-proyectos', title: 'Proyectos', url: '/fullservice/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Facturación', url: '/fullservice/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Comercial', url: '/fullservice/metricas/comercial', icon: BarChart3 },
 ];
 
 const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
@@ -328,11 +330,11 @@ export function AppSidebar() {
   const isFullServiceOwnView = !isAdminSupervisor && roles.includes('fullservice');
 
   const isMetricasEmpresasRoute = location.pathname.startsWith('/metricas/empresas');
-  // "/usuarios" (Usuarios de IA Academy) vive fuera de "/configuracion" mismo pero se
-  // gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
+  // "/ia-academy/usuarios" (Usuarios de IA Academy) vive fuera de "/configuracion" mismo pero
+  // se gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
   // ruta de Configuración aquí; para los roles admin, isIaAcademyAdminRoute (más abajo,
-  // que también matchea "/usuarios") se revisa primero y gana.
-  const isConfiguracionRoute = location.pathname.startsWith('/configuracion') || location.pathname.startsWith('/usuarios');
+  // que también matchea "/ia-academy/usuarios") se revisa primero y gana.
+  const isConfiguracionRoute = location.pathname.startsWith('/configuracion') || location.pathname.startsWith('/ia-academy/usuarios');
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = FULL_SERVICE_METRICAS_URLS.some((u) => location.pathname.startsWith(u));
   const isFullServiceAreaRoute = isFullServiceMainRoute || isFullServiceMetricsRoute;

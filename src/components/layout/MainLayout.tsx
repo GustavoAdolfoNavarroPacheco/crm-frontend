@@ -12,30 +12,40 @@ interface MainLayoutProps {
 export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
-  const isMetricas = pathname.startsWith('/metricas');
+  // Nota de prefijos: FullService e IA Academy viven bajo /fullservice/... e /ia-academy/...
+  // (ver CLAUDE.md §7.1) — /metricas/empresas es la única ruta de "métricas" que NO lleva
+  // prefijo de área (es general), por eso isMetricas revisa ambas formas.
+  const isMetricas = pathname.startsWith('/metricas') || pathname.startsWith('/fullservice/metricas');
   // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
   // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
   // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
   // Los formularios de Nueva/Editar Formación y de Nuevo Estudiante ya no manejan
   // scroll interno: el contenido fluye naturalmente y es la página completa la que
-  // hace scroll, así que ya no requieren el contenedor de altura acotada.
-  const needsBoundedHeight = isMetricas || pathname.startsWith('/proyeccion') || pathname.startsWith('/ia-academy') || pathname.startsWith('/calendario') || pathname.startsWith('/chatbot');
+  // hace scroll, así que ya no requieren el contenedor de altura acotada — por eso el
+  // chequeo de IA Academy es específico a Dashboard ('/ia-academy' exacto) y Calendario,
+  // no un `startsWith('/ia-academy')` genérico que capturaría también Formaciones/Estudiantes.
+  const needsBoundedHeight =
+    isMetricas ||
+    pathname.startsWith('/fullservice/proyeccion') ||
+    pathname === '/ia-academy' ||
+    pathname.startsWith('/ia-academy/calendario') ||
+    pathname.startsWith('/fullservice/chatbot');
 
   const getThemeClass = (path: string) => {
-    if (path.startsWith('/proyectos')) return 'theme-royal';
-    if (path.startsWith('/facturacion')) return 'theme-midnight';
-    if (path.startsWith('/chatbot')) return 'theme-emerald';
-    if (path.startsWith('/cartera')) return 'theme-obsidian';
-    if (path.startsWith('/metricas')) return 'theme-ocean';
+    if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';
+    if (path.startsWith('/fullservice/facturacion')) return 'theme-midnight';
+    if (path.startsWith('/fullservice/chatbot')) return 'theme-emerald';
+    if (path.startsWith('/fullservice/cartera')) return 'theme-obsidian';
+    if (isMetricas) return 'theme-ocean';
     if (path.startsWith('/configuracion')) return 'theme-slate';
     if (path.startsWith('/empresas')) return 'theme-forest';
     if (path.startsWith('/clientes')) return 'theme-indigo';
-    if (path.startsWith('/proyeccion')) return 'theme-wine';
+    if (path.startsWith('/fullservice/proyeccion')) return 'theme-wine';
     if (path.startsWith('/documentacion')) return 'theme-ocean';
+    // Un solo chequeo cubre TODAS las páginas propias de IA Academy (Dashboard, Formaciones,
+    // Calendario, Estudiantes, Solicitudes, Oportunidades, Herramientas IA, Usuarios) gracias
+    // al prefijo /ia-academy/... — antes había un chequeo repetido por cada subruta.
     if (path.startsWith('/ia-academy')) return 'theme-forest';
-    if (path.startsWith('/formaciones')) return 'theme-forest';
-    if (path.startsWith('/calendario')) return 'theme-forest';
-    if (path.startsWith('/estudiantes')) return 'theme-forest';
     if (path.startsWith('/tech-leap')) return 'theme-amber';
     return '';
   };

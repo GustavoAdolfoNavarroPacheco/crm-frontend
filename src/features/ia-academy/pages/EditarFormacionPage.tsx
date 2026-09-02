@@ -14,9 +14,9 @@ export default function EditarFormacionPage() {
 
   const handleCancel = () => {
     if (id) {
-      navigate(`/formaciones/${id}`);
+      navigate(`/ia-academy/formaciones/${id}`);
     } else {
-      navigate('/formaciones');
+      navigate('/ia-academy/formaciones');
     }
   };
 
@@ -44,7 +44,7 @@ export default function EditarFormacionPage() {
       toast.success('Formación actualizada', {
         description: `"${formData.nombre}" fue actualizada exitosamente.`,
       });
-      navigate(`/formaciones/${formacion.id}`);
+      navigate(`/ia-academy/formaciones/${formacion.id}`);
     } catch (err: any) {
       console.error('Error al actualizar formación:', err);
       toast.error('Error al actualizar formación', {
@@ -61,7 +61,7 @@ export default function EditarFormacionPage() {
         <p className="text-sm text-muted-foreground">No se encontró la formación solicitada o está cargando...</p>
         <button
           type="button"
-          onClick={() => navigate('/formaciones')}
+          onClick={() => navigate('/ia-academy/formaciones')}
           className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
           aria-label="Volver a Formaciones"
         >

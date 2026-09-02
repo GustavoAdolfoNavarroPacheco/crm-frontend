@@ -18,18 +18,18 @@ export function QuickActionsCard({ className }: { className?: string }) {
   const handleAction = (key: string, nombre: string) => {
     switch (key) {
       case 'nueva-formacion':
-        navigate('/formaciones/nueva');
+        navigate('/ia-academy/formaciones/nueva');
         return;
       case 'nueva-sesion':
         // No existe una página de creación de sesión independiente: las sesiones se crean
         // desde el detalle de una formación — se lleva al usuario a elegir cuál.
-        navigate('/formaciones');
+        navigate('/ia-academy/formaciones');
         return;
       case 'calendario':
-        navigate('/calendario');
+        navigate('/ia-academy/calendario');
         return;
       case 'nuevo-estudiante':
-        navigate('/estudiantes/nuevo');
+        navigate('/ia-academy/estudiantes/nuevo');
         return;
       case 'nueva-empresa':
         // No existe una página de creación de empresa independiente: la creación se

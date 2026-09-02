@@ -10,6 +10,7 @@ import { NotificationToaster } from "@/components/layout/NotificationToaster";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
+import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { db } from "@/firebase";
@@ -40,6 +41,7 @@ import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboa
 import TechLeapDashboardPage from "@/features/tech-leap/pages/TechLeapDashboardPage";
 import OportunidadesTechLeapPage from "@/features/tech-leap/pages/OportunidadesTechLeapPage";
 import VacantesTechLeapPage from "@/features/tech-leap/pages/VacantesTechLeapPage";
+import CandidatosTechLeapPage from "@/features/tech-leap/pages/CandidatosTechLeapPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
@@ -133,39 +135,45 @@ const App = () => {
                     <MainLayout>
                       <Routes>
                         <Route path="/" element={<Navigate to="/empresas" replace />} />
-                        <Route path="/proyeccion" element={<RequireModuleAccess module="proyeccion"><ProyeccionPage /></RequireModuleAccess>} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
                         <Route path="/empresas" element={<RequireModuleAccess module="empresas"><EmpresasPage /></RequireModuleAccess>} />
                         <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><InfoEmpresaPage /></RequireModuleAccess>} />
                         <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ClientesGlobalPage /></RequireModuleAccess>} />
-                        <Route path="/proyectos" element={<RequireModuleAccess module="proyectos"><ProyectosPage /></RequireModuleAccess>} />
-                        <Route path="/proyectos/:proyectoId/seguimiento" element={<RequireModuleAccess module="proyectos"><SeguimientoPage /></RequireModuleAccess>} />
-                        <Route path="/facturacion" element={<RequireModuleAccess module="facturacion"><FacturacionPage /></RequireModuleAccess>} />
-                        <Route path="/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
-                        <Route path="/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
-                        <Route path="/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
-                        <Route path="/metricas/proyectos" element={<RequireModuleAccess module="metricas-proyectos"><MetricasProyectosPage /></RequireModuleAccess>} />
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
-                        <Route path="/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
-                        <Route path="/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
+
+                        {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que
+                            /tech-leap/... — no incluye Empresas/Clientes/Métricas Empresas (generales, arriba). */}
+                        <Route path="/fullservice/proyeccion" element={<RequireModuleAccess module="proyeccion"><ProyeccionPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/proyectos" element={<RequireModuleAccess module="proyectos"><ProyectosPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/proyectos/:proyectoId/seguimiento" element={<RequireModuleAccess module="proyectos"><SeguimientoPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/facturacion" element={<RequireModuleAccess module="facturacion"><FacturacionPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/metricas/proyectos" element={<RequireModuleAccess module="metricas-proyectos"><MetricasProyectosPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
+
                         <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/formaciones/:id/editar" element={<RequireModuleAccess module="formaciones-ia-academy"><EditarFormacionPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/formaciones/:formacionId/sesiones/:sesionId" element={<RequireModuleAccess module="formaciones-ia-academy"><SesionDetallePage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/calendario" element={<RequireModuleAccess module="calendario-ia-academy"><CalendarioPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/estudiantes/nuevo" element={<RequireModuleAccess module="estudiantes-ia-academy"><NuevoEstudiantePage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
+
                         <Route path="/tech-leap" element={<RequireModuleAccess module="dashboard-tech-leap"><TechLeapDashboardPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/oportunidades" element={<RequireModuleAccess module="oportunidades-tech-leap"><OportunidadesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/vacantes" element={<RequireModuleAccess module="vacantes-tech-leap"><VacantesTechLeapPage /></RequireModuleAccess>} />
-                        <Route path="/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
-                        <Route path="/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
-                        <Route path="/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />
-                        <Route path="/formaciones/:id/editar" element={<RequireModuleAccess module="formaciones-ia-academy"><EditarFormacionPage /></RequireModuleAccess>} />
-                        <Route path="/formaciones/:formacionId/sesiones/:sesionId" element={<RequireModuleAccess module="formaciones-ia-academy"><SesionDetallePage /></RequireModuleAccess>} />
-                        <Route path="/calendario" element={<RequireModuleAccess module="calendario-ia-academy"><CalendarioPage /></RequireModuleAccess>} />
-                        <Route path="/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
-                        <Route path="/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
-                        <Route path="/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
-                        <Route path="/estudiantes/nuevo" element={<RequireModuleAccess module="estudiantes-ia-academy"><NuevoEstudiantePage /></RequireModuleAccess>} />
-                        <Route path="/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
-                        <Route path="/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
-                        <Route path="/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />
-                        <Route path="/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap/candidatos" element={<RequireModuleAccess module="candidatos-tech-leap"><CandidatosTechLeapPage /></RequireModuleAccess>} />
+
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
@@ -173,6 +181,36 @@ const App = () => {
                             catálogos, incluido FullService, o solo-vista de Usuarios). */}
                         <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-shell"><ConfiguracionPage /></RequireModuleAccess>} />
                         <Route path="/documentacion" element={<DocumentacionPage />} />
+
+                        {/* Redirecciones de compatibilidad: rutas de FullService/IA Academy previas al
+                            prefijo por área (ver CLAUDE.md §7.1) — evitan romper marcadores de navegador
+                            y notificaciones ya guardadas en Firestore con la ruta vieja (accion.ruta en
+                            DataContext.tsx). Tech Leap no necesita esto: nació ya con su propio prefijo. */}
+                        <Route path="/proyeccion" element={<LegacyRedirect to="/fullservice/proyeccion" />} />
+                        <Route path="/proyectos" element={<LegacyRedirect to="/fullservice/proyectos" />} />
+                        <Route path="/proyectos/:proyectoId/seguimiento" element={<LegacyRedirect to="/fullservice/proyectos/:proyectoId/seguimiento" />} />
+                        <Route path="/facturacion" element={<LegacyRedirect to="/fullservice/facturacion" />} />
+                        <Route path="/cartera" element={<LegacyRedirect to="/fullservice/cartera" />} />
+                        <Route path="/cartera/:empresaId" element={<LegacyRedirect to="/fullservice/cartera/:empresaId" />} />
+                        <Route path="/chatbot" element={<LegacyRedirect to="/fullservice/chatbot" />} />
+                        <Route path="/metricas/proyectos" element={<LegacyRedirect to="/fullservice/metricas/proyectos" />} />
+                        <Route path="/metricas/cartera" element={<LegacyRedirect to="/fullservice/metricas/cartera" />} />
+                        <Route path="/metricas/comercial" element={<LegacyRedirect to="/fullservice/metricas/comercial" />} />
+                        <Route path="/formaciones" element={<LegacyRedirect to="/ia-academy/formaciones" />} />
+                        <Route path="/formaciones/nueva" element={<LegacyRedirect to="/ia-academy/formaciones/nueva" />} />
+                        <Route path="/formaciones/:id" element={<LegacyRedirect to="/ia-academy/formaciones/:id" />} />
+                        <Route path="/formaciones/:id/editar" element={<LegacyRedirect to="/ia-academy/formaciones/:id/editar" />} />
+                        <Route path="/formaciones/:formacionId/sesiones/:sesionId" element={<LegacyRedirect to="/ia-academy/formaciones/:formacionId/sesiones/:sesionId" />} />
+                        <Route path="/calendario" element={<LegacyRedirect to="/ia-academy/calendario" />} />
+                        <Route path="/calendario/integraciones" element={<LegacyRedirect to="/ia-academy/calendario/integraciones" />} />
+                        <Route path="/integraciones" element={<LegacyRedirect to="/ia-academy/calendario/integraciones" />} />
+                        <Route path="/estudiantes" element={<LegacyRedirect to="/ia-academy/estudiantes" />} />
+                        <Route path="/estudiantes/nuevo" element={<LegacyRedirect to="/ia-academy/estudiantes/nuevo" />} />
+                        <Route path="/solicitudes" element={<LegacyRedirect to="/ia-academy/solicitudes" />} />
+                        <Route path="/oportunidades" element={<LegacyRedirect to="/ia-academy/oportunidades" />} />
+                        <Route path="/herramientas-ia" element={<LegacyRedirect to="/ia-academy/herramientas-ia" />} />
+                        <Route path="/usuarios" element={<LegacyRedirect to="/ia-academy/usuarios" />} />
+
                         <Route path="*" element={<NotFound />} />
                       </Routes>
                     </MainLayout>

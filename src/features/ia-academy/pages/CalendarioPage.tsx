@@ -277,7 +277,7 @@ export default function CalendarioPage() {
           </span>
           <button
             type="button"
-            onClick={() => navigate('/calendario/integraciones')}
+            onClick={() => navigate('/ia-academy/calendario/integraciones')}
             title="Integraciones"
             aria-label="Integraciones"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

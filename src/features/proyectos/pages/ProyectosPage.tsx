@@ -275,7 +275,7 @@ export default function ProyectosPage() {
   }
 
   const handleRowClick = (proyecto: Proyecto) => {
-    navigate(`/proyectos/${proyecto.id}/seguimiento`);
+    navigate(`/fullservice/proyectos/${proyecto.id}/seguimiento`);
   };
 
   const handleEdit = (proyecto: Proyecto) => {

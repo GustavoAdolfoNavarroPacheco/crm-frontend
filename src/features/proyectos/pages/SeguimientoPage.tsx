@@ -165,7 +165,7 @@ export default function SeguimientoPage() {
     return (
       <div className="text-center py-8">
         <p className="text-muted-foreground">Proyecto no encontrado</p>
-        <Button variant="link" onClick={() => navigate('/proyectos')}>
+        <Button variant="link" onClick={() => navigate('/fullservice/proyectos')}>
           Volver a proyectos
         </Button>
       </div>
@@ -343,13 +343,13 @@ export default function SeguimientoPage() {
       <div className="shrink-0 space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/proyectos')} className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Volver a proyectos" aria-label="Volver a proyectos">
+            <Button variant="ghost" size="icon" onClick={() => navigate('/fullservice/proyectos')} className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Volver a proyectos" aria-label="Volver a proyectos">
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <Breadcrumb>
               <BreadcrumbList className="text-[11px] sm:text-xs">
                 <BreadcrumbItem>
-                  <BreadcrumbLink href="/proyectos" onClick={(e) => { e.preventDefault(); navigate('/proyectos'); }}>
+                  <BreadcrumbLink href="/fullservice/proyectos" onClick={(e) => { e.preventDefault(); navigate('/fullservice/proyectos'); }}>
                     Proyectos
                   </BreadcrumbLink>
                 </BreadcrumbItem>

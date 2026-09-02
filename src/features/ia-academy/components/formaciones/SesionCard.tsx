@@ -22,7 +22,7 @@ export function SesionCard({ sesion, selected, onToggle, onEdit }: SesionCardPro
   const navigate = useNavigate();
   const todosBloques = useBloquesCalendario();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const goToDetalle = () => navigate(`/formaciones/${sesion.formacionId}/sesiones/${sesion.id}`);
+  const goToDetalle = () => navigate(`/ia-academy/formaciones/${sesion.formacionId}/sesiones/${sesion.id}`);
 
   const handleEliminar = async () => {
     const bloque = todosBloques.find((b) => b.sesionId === sesion.id);

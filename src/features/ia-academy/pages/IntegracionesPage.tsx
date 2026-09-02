@@ -122,7 +122,7 @@ export default function IntegracionesPage() {
       <div>
         <button
           type="button"
-          onClick={() => navigate('/calendario')}
+          onClick={() => navigate('/ia-academy/calendario')}
           aria-label="Volver al calendario"
           title="Volver al calendario"
           className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"

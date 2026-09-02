@@ -286,7 +286,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       mensaje: `Se registró el Proyecto "${proyecto.nombre}" para la Empresa "${empresaNombre}"`,
       visibilidad: 'todos',
       creadoPor: currentUser?.email?.toLowerCase(),
-      accion: { label: 'Ver Proyecto', tipo: 'ver', ruta: `/proyectos/${ref.id}/seguimiento` },
+      accion: { label: 'Ver Proyecto', tipo: 'ver', ruta: `/fullservice/proyectos/${ref.id}/seguimiento` },
       entidad: { coleccion: 'proyectos', id: ref.id },
     }).catch((err) => console.error('Error creando notificación de registro de proyecto:', err));
   };
@@ -322,7 +322,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       mensaje: `Se registró una Nueva Factura con Número "${factura.numeroFactura}" para la Empresa "${factura.empresaNombre}"`,
       visibilidad: 'todos',
       creadoPor: currentUser?.email?.toLowerCase(),
-      accion: { label: 'Ver Factura', tipo: 'ver', ruta: '/facturacion' },
+      accion: { label: 'Ver Factura', tipo: 'ver', ruta: '/fullservice/facturacion' },
     }).catch((err) => console.error('Error creando notificación de registro de factura:', err));
   };
 

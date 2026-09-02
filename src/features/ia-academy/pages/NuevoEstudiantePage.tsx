@@ -127,7 +127,7 @@ export default function NuevoEstudiantePage() {
       toast.success('Estudiante registrado', {
         description: `${nombre.trim()} ha sido añadido exitosamente.`,
       });
-      navigate('/estudiantes');
+      navigate('/ia-academy/estudiantes');
     } catch {
       toast.error('Error al registrar', { description: 'No se pudo guardar el estudiante.' });
     } finally {
@@ -142,7 +142,7 @@ export default function NuevoEstudiantePage() {
           <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
             <button
               type="button"
-              onClick={() => navigate('/estudiantes')}
+              onClick={() => navigate('/ia-academy/estudiantes')}
               disabled={isSubmitting}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent disabled:opacity-50"
             >
@@ -420,7 +420,7 @@ export default function NuevoEstudiantePage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate('/estudiantes')}
+              onClick={() => navigate('/ia-academy/estudiantes')}
               disabled={isSubmitting}
               className="gap-1.5"
             >

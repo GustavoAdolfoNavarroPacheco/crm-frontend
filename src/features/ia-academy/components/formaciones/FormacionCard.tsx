@@ -14,8 +14,8 @@ export function FormacionCard({ formacion }: { formacion: Formacion }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const goToDetalle = () => navigate(`/formaciones/${formacion.id}`);
-  const goToEditar = () => navigate(`/formaciones/${formacion.id}/editar`);
+  const goToDetalle = () => navigate(`/ia-academy/formaciones/${formacion.id}`);
+  const goToEditar = () => navigate(`/ia-academy/formaciones/${formacion.id}/editar`);
 
   const handleEliminar = async () => {
     try {

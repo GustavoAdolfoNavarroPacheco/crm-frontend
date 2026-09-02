@@ -59,7 +59,7 @@ export default function CarteraEmpresaDetallePage() {
         <p className="text-lg font-semibold text-muted-foreground">
           No hay facturas de esta empresa en Cartera
         </p>
-        <Button variant="outline" onClick={() => navigate('/cartera')}>
+        <Button variant="outline" onClick={() => navigate('/fullservice/cartera')}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Volver a Cartera
         </Button>
@@ -183,7 +183,7 @@ export default function CarteraEmpresaDetallePage() {
   return (
     <div className="flex flex-col h-full gap-4 overflow-y-auto">
       <div className="flex flex-col gap-2 shrink-0">
-        <Button variant="ghost" size="sm" className="w-fit -ml-2 h-8 text-xs" onClick={() => navigate('/cartera')}>
+        <Button variant="ghost" size="sm" className="w-fit -ml-2 h-8 text-xs" onClick={() => navigate('/fullservice/cartera')}>
           <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
           Volver a Cartera
         </Button>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Briefcase, Plus, Search, Eye, Trash2, Building2 } from 'lucide-react';
+import { Briefcase, Plus, Search, Eye, Trash2, Building2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Input } from '@/components/ui/input';
@@ -10,13 +10,16 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { useVacantesTechLeap, eliminarVacanteTechLeap } from '../data/vacantesStore';
+import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { VacanteDialog } from '../components/VacanteDialog';
+import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDialog';
 
 const ITEMS_PER_PAGE = 15;
 
 export default function VacantesTechLeapPage() {
   const vacantes = useVacantesTechLeap();
+  const postulaciones = usePostulacionesTechLeap();
 
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('all');
@@ -24,8 +27,15 @@ export default function VacantesTechLeapPage() {
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [vacanteEditar, setVacanteEditar] = useState<Vacante | null>(null);
+  const [vacantePostulaciones, setVacantePostulaciones] = useState<Vacante | null>(null);
   const [eliminarTarget, setEliminarTarget] = useState<{ id: string; titulo: string } | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
+
+  const postulacionesPorVacante = useMemo(() => {
+    const map = new Map<string, number>();
+    postulaciones.forEach((p) => map.set(p.vacanteId, (map.get(p.vacanteId) || 0) + 1));
+    return map;
+  }, [postulaciones]);
 
   const vacantesFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -143,6 +153,14 @@ export default function VacantesTechLeapPage() {
                       <td className="px-4 py-3 text-muted-foreground">{v.fechaEsperadaInicio || '—'}</td>
                       <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
+                          <button type="button" onClick={() => setVacantePostulaciones(v)} className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Ver candidatos postulados">
+                            <Users className="h-3.5 w-3.5" />
+                            {!!postulacionesPorVacante.get(v.id) && (
+                              <span className="absolute -top-1 -right-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground">
+                                {postulacionesPorVacante.get(v.id)}
+                              </span>
+                            )}
+                          </button>
                           <button type="button" onClick={() => setVacanteEditar(v)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Ver / editar">
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -174,6 +192,7 @@ export default function VacantesTechLeapPage() {
 
       <VacanteDialog open={crearOpen} onOpenChange={setCrearOpen} />
       <VacanteDialog open={!!vacanteEditar} onOpenChange={(open) => { if (!open) setVacanteEditar(null); }} vacante={vacanteEditar} />
+      <PostulacionesVacanteDialog open={!!vacantePostulaciones} onOpenChange={(open) => { if (!open) setVacantePostulaciones(null); }} vacante={vacantePostulaciones} />
 
       <ConfirmDialog
         open={eliminarOpen}

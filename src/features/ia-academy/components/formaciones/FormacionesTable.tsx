@@ -128,11 +128,11 @@ export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }
               <TableRow
                 key={f.id}
                 tabIndex={0}
-                onClick={() => navigate(`/formaciones/${f.id}`)}
+                onClick={() => navigate(`/ia-academy/formaciones/${f.id}`)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    navigate(`/formaciones/${f.id}`);
+                    navigate(`/ia-academy/formaciones/${f.id}`);
                   }
                 }}
                 className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
@@ -179,8 +179,8 @@ export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenuItem onSelect={() => navigate(`/formaciones/${f.id}`)}>Ver detalle</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => navigate(`/formaciones/${f.id}/editar`)}>Editar</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => navigate(`/ia-academy/formaciones/${f.id}`)}>Ver detalle</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => navigate(`/ia-academy/formaciones/${f.id}/editar`)}>Editar</DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() => setDeletingFormacion(f)}
                         className="text-destructive focus:text-destructive"

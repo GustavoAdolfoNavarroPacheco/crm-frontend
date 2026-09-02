@@ -184,7 +184,7 @@ export default function EstudiantesPage() {
               Exportar CSV
             </Button>
 
-            <Button type="button" size="sm" onClick={() => navigate('/estudiantes/nuevo')} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button type="button" size="sm" onClick={() => navigate('/ia-academy/estudiantes/nuevo')} className="h-9 gap-1.5 text-xs shadow-sm">
               <Plus className="h-4 w-4" />
               Nuevo Estudiante
             </Button>

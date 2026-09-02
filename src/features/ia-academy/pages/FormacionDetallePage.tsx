@@ -124,7 +124,7 @@ export default function FormacionDetallePage() {
         <p className="text-sm text-muted-foreground">No se encontró la formación solicitada.</p>
         <button
           type="button"
-          onClick={() => navigate('/formaciones')}
+          onClick={() => navigate('/ia-academy/formaciones')}
           className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
           aria-label="Volver a Formaciones"
         >
@@ -141,7 +141,7 @@ export default function FormacionDetallePage() {
         <div className="flex items-start gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => navigate('/formaciones')}
+            onClick={() => navigate('/ia-academy/formaciones')}
             aria-label="Volver a Formaciones"
             title="Volver a Formaciones"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
@@ -238,7 +238,7 @@ export default function FormacionDetallePage() {
           </button>
           <button
             type="button"
-            onClick={() => navigate(`/formaciones/${formacion.id}/editar`)}
+            onClick={() => navigate(`/ia-academy/formaciones/${formacion.id}/editar`)}
             aria-label="Editar formación"
             title="Editar formación"
             className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
