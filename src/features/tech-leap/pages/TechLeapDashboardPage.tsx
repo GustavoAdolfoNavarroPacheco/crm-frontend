@@ -1,21 +1,32 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Building2, ArrowRight } from 'lucide-react';
+import { Briefcase, Building2, ArrowRight, UserCheck } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { cn } from '@/lib/utils';
 import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES } from '@/types/techLeap';
+import { ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
+import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 
 /**
- * Primer apartado real de Tech Leap: por ahora solo agrupa las Empresas por su
- * `estadoTechLeap` (ver InfoEmpresaPage.tsx) — el resto de la especificación (Oportunidades,
- * Vacantes, Candidatos, Vinculaciones) se construye en los siguientes pasos, uno a la vez.
+ * Apartado de Tech Leap construido de forma incremental, uno a la vez: Empresas por
+ * `estadoTechLeap` (ver InfoEmpresaPage.tsx), Vinculaciones por estado. El resto de la
+ * especificación (Oportunidades/Vacantes/Candidatos ya tienen sus propias páginas; falta
+ * Reportes/KPIs) se sigue sumando en los siguientes pasos.
  */
 export default function TechLeapDashboardPage() {
   const { empresas } = useData();
+  const vinculaciones = useVinculacionesTechLeap();
   const navigate = useNavigate();
+
+  const conteoPorEstadoVinculacion = useMemo(() => {
+    const map = new Map<string, number>();
+    ESTADOS_VINCULACION.forEach((e) => map.set(e, 0));
+    vinculaciones.forEach((v) => map.set(v.estado, (map.get(v.estado) ?? 0) + 1));
+    return map;
+  }, [vinculaciones]);
 
   const conteoPorEstado = useMemo(() => {
     const map = new Map<string, number>();
@@ -75,10 +86,47 @@ export default function TechLeapDashboardPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-primary" />
+            Vinculaciones por estado
+          </CardTitle>
+          <CardDescription>Formalización final: empresa, vacante y candidato ganador.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {vinculaciones.length === 0 ? (
+            <EmptyState
+              icon={<UserCheck />}
+              title="Todavía no hay procesos de vinculación"
+              description='Se inician desde una Postulación en estado "Seleccionado".'
+              action={{ label: 'Ir a Vinculaciones', href: '/tech-leap/vinculaciones', icon: <ArrowRight className="h-3.5 w-3.5" /> }}
+            />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {ESTADOS_VINCULACION.map((estado) => (
+                <button
+                  key={estado}
+                  type="button"
+                  onClick={() => navigate('/tech-leap/vinculaciones')}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent',
+                    ESTADO_VINCULACION_STYLES[estado].badge,
+                  )}
+                >
+                  <span className="text-2xl font-bold">{conteoPorEstadoVinculacion.get(estado) ?? 0}</span>
+                  <span className="text-xs font-semibold uppercase tracking-wide">{estado}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <EmptyState
         icon={<Briefcase />}
-        title="Oportunidades, Vacantes, Candidatos y Vinculaciones — próximamente"
-        description="Se están construyendo de forma incremental sobre este mismo apartado."
+        title="Reportes e Indicadores (KPIs) — próximamente"
+        description="Se está construyendo de forma incremental sobre este mismo apartado."
       />
     </div>
   );

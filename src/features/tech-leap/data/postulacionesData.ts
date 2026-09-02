@@ -45,12 +45,15 @@ export const ESTADO_POSTULACION_STYLES: Record<EstadoPostulacion, { badge: strin
 
 /** Todo cambio de estado exige fecha, responsable y observación — nunca es un cambio
  * "silencioso" (regla transversal de la especificación, sección 8). Se registra aquí, en la
- * propia Postulación, en vez de esperar al historial/auditoría transversal de la sección 5.11
- * (todavía no construido). */
+ * propia Postulación, en vez de en la colección genérica `tech_leap_historial` (sección 5.11)
+ * — este mecanismo ya existía antes de esa colección; no se migra en este cambio para no
+ * arriesgar los datos ya guardados de producción, pero `responsable` sí se corrige a
+ * obligatorio (auditoría del módulo: antes faltaba por completo). */
 export interface EventoEstadoPostulacion {
   id: string;
   estado: EstadoPostulacion;
   fecha: string;
+  responsable: string;
   motivo?: string;
 }
 

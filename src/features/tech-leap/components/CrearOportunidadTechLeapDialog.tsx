@@ -10,6 +10,7 @@ import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useData } from '@/contexts/DataContext';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
   MODALIDADES_VINCULACION,
@@ -25,6 +26,7 @@ interface CrearOportunidadTechLeapDialogProps {
 
 export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOportunidadTechLeapDialogProps) {
   const { empresas } = useData();
+  const { currentUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [nombre, setNombre] = useState('');
   const [empresaId, setEmpresaId] = useState('');
@@ -77,7 +79,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
         etapa,
         fechaEstimadaCierre: fechaEstimadaCierre.trim() || '',
         observaciones: observaciones.trim() || undefined,
-      });
+      }, currentUser?.email || 'Sistema');
 
       toast.success('Oportunidad creada exitosamente', {
         description: `"${nombre}" fue añadida al pipeline de Tech Leap.`,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
-import { Vacante, EstadoVacante } from './vacantesData';
+import { registrarEventoHistorial } from './historialStore';
+import { Vacante } from './vacantesData';
 
 const COLLECTION = 'tech_leap_vacantes';
 
@@ -14,21 +15,31 @@ export function useVacantesTechLeap(): Vacante[] {
   return vacantes;
 }
 
-export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt'>): Promise<string> {
+export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt'>, responsable: string): Promise<string> {
   const nueva: Omit<Vacante, 'id'> = { ...data, createdAt: new Date().toISOString() };
   // addItem() devuelve el DocumentReference completo (addDoc de Firestore), no el id como
   // string — hay que extraerlo explícitamente (ver el mismo bug ya corregido en
   // crmOportunidadesStore.ts de IA Academy).
   const ref = await addItem(COLLECTION, nueva);
+  await registrarEventoHistorial({ entidadTipo: 'Vacante', entidadId: ref.id, accion: 'Creación', responsable, valorNuevo: data.titulo });
   return ref.id;
 }
 
-export async function actualizarVacanteTechLeap(id: string, updates: Partial<Vacante>): Promise<void> {
-  await updateItem(COLLECTION, id, { ...updates, updatedAt: new Date().toISOString() });
-}
-
-export async function cambiarEstadoVacanteTechLeap(id: string, nuevoEstado: EstadoVacante): Promise<void> {
-  await updateItem(COLLECTION, id, { estado: nuevoEstado, updatedAt: new Date().toISOString() });
+/** Recibe la Vacante previa (no solo su id) para poder registrar en el historial el valor
+ * anterior cuando `updates.estado` cambia — una sola escritura a Firestore en cualquier caso. */
+export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Partial<Vacante>, responsable: string): Promise<void> {
+  await updateItem(COLLECTION, vacante.id, { ...updates, updatedAt: new Date().toISOString() });
+  if (updates.estado && updates.estado !== vacante.estado) {
+    await registrarEventoHistorial({
+      entidadTipo: 'Vacante',
+      entidadId: vacante.id,
+      accion: 'Cambio de estado',
+      campo: 'estado',
+      valorAnterior: vacante.estado,
+      valorNuevo: updates.estado,
+      responsable,
+    });
+  }
 }
 
 export async function eliminarVacanteTechLeap(id: string): Promise<void> {

@@ -200,7 +200,8 @@ service cloud.firestore {
 
     function isTechLeapCollection(collection) {
       return collection in [
-        'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos', 'tech_leap_postulaciones'
+        'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos', 'tech_leap_postulaciones',
+        'tech_leap_vinculaciones', 'tech_leap_historial'
       ];
     }
 

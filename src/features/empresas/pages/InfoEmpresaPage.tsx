@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Building2, Hash, MessageSquareText, CalendarCheck, DollarSign,
   Plus, Pencil, Trash2, Check, NotebookText, Lock, CalendarPlus, Save, Info,
-  Paperclip, Upload, Eye, Download, FileText, Loader2,
+  Paperclip, Upload, Eye, Download, FileText, Loader2, History,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,8 @@ import {
   ContactoSeguimiento, NotaEtapaEntry, DocumentoAdjunto,
 } from '@/types/etapa';
 import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
+import { registrarEventoHistorial } from '@/features/tech-leap/data/historialStore';
+import { HistorialTimeline } from '@/features/tech-leap/components/HistorialTimeline';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
 import { toast } from 'sonner';
@@ -55,7 +57,7 @@ export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
-  const { canModifyEmpresas: canModify, roles } = useAuth();
+  const { canModifyEmpresas: canModify, roles, currentUser } = useAuth();
   // El estado Tech Leap es propio de esa área — solo lo ve el rol 'tech-leap' o quien tiene
   // acceso total (dev/ceo/coordinador-operaciones), igual criterio que canAccessModule() para
   // los módulos exclusivos de un área en permissions.ts. FullService y los demás roles
@@ -147,6 +149,24 @@ export default function InfoEmpresaPage() {
     setSavedPulse(true);
     if (pulseTimeoutRef.current) clearTimeout(pulseTimeoutRef.current);
     pulseTimeoutRef.current = setTimeout(() => setSavedPulse(false), 1500);
+  };
+
+  // Cambio de estado Tech Leap: se registra en el historial de auditoría (§5.11 de la
+  // especificación) además de guardarse el campo — a diferencia de handleField() (genérico,
+  // usado por muchos campos de Empresa de otras áreas), este SÍ es propio de Tech Leap.
+  const handleEstadoTechLeapChange = (v: string) => {
+    const nuevoEstado = v === 'none' ? undefined : (v as EstadoTechLeap);
+    const anterior = empresa.estadoTechLeap;
+    handleField({ estadoTechLeap: nuevoEstado });
+    registrarEventoHistorial({
+      entidadTipo: 'Empresa',
+      entidadId: empresa.id,
+      accion: 'Cambio de estado Tech Leap',
+      campo: 'estadoTechLeap',
+      valorAnterior: anterior ?? 'Sin estado',
+      valorNuevo: nuevoEstado ?? 'Sin estado',
+      responsable: currentUser?.email || 'Sistema',
+    }).catch((err) => console.error('Error registrando historial de estado Tech Leap:', err));
   };
 
   const handleStageSelect = (clickedIndex: number) => {
@@ -341,7 +361,7 @@ export default function InfoEmpresaPage() {
                 {canModify ? (
                   <Select
                     value={empresa.estadoTechLeap ?? 'none'}
-                    onValueChange={(v) => handleField({ estadoTechLeap: v === 'none' ? undefined : (v as EstadoTechLeap) })}
+                    onValueChange={handleEstadoTechLeapChange}
                   >
                     <SelectTrigger
                       className={cn(
@@ -369,6 +389,17 @@ export default function InfoEmpresaPage() {
                     {empresa.estadoTechLeap ?? 'Sin estado'}
                   </Badge>
                 )}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Historial de Tech Leap">
+                      <History className="h-3.5 w-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 p-2">
+                    <p className="mb-1.5 px-1 text-[11px] font-bold uppercase text-muted-foreground">Historial Tech Leap</p>
+                    <HistorialTimeline entidadId={empresa.id} emptyMessage="Todavía no hay cambios de estado Tech Leap registrados." />
+                  </PopoverContent>
+                </Popover>
               </div>
             )}
           </div>

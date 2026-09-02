@@ -42,6 +42,7 @@ import TechLeapDashboardPage from "@/features/tech-leap/pages/TechLeapDashboardP
 import OportunidadesTechLeapPage from "@/features/tech-leap/pages/OportunidadesTechLeapPage";
 import VacantesTechLeapPage from "@/features/tech-leap/pages/VacantesTechLeapPage";
 import CandidatosTechLeapPage from "@/features/tech-leap/pages/CandidatosTechLeapPage";
+import VinculacionesTechLeapPage from "@/features/tech-leap/pages/VinculacionesTechLeapPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
@@ -173,6 +174,7 @@ const App = () => {
                         <Route path="/tech-leap/oportunidades" element={<RequireModuleAccess module="oportunidades-tech-leap"><OportunidadesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/vacantes" element={<RequireModuleAccess module="vacantes-tech-leap"><VacantesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/candidatos" element={<RequireModuleAccess module="candidatos-tech-leap"><CandidatosTechLeapPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap/vinculaciones" element={<RequireModuleAccess module="vinculaciones-tech-leap"><VinculacionesTechLeapPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />

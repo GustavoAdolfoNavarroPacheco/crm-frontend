@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { registrarEventoHistorial } from './historialStore';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -29,6 +30,7 @@ export function useOportunidadesTechLeap(): OportunidadTechLeap[] {
 
 export async function crearOportunidadTechLeap(
   data: Omit<OportunidadTechLeap, 'id' | 'checklist' | 'bitacora' | 'createdAt'>,
+  responsable: string,
 ): Promise<string> {
   const fechaCierreReal = data.etapa === 'Ganada' || data.etapa === 'Perdida' ? new Date().toISOString() : data.fechaCierreReal;
 
@@ -51,6 +53,9 @@ export async function crearOportunidadTechLeap(
   // string — hay que extraerlo. (El mismo patrón en crmOportunidadesStore.ts de IA Academy
   // tiene este mismo bug de tipos; no se toca aquí por estar fuera de alcance de este cambio.)
   const ref = await addItem(COLLECTION, nueva);
+  await registrarEventoHistorial({
+    entidadTipo: 'Oportunidad', entidadId: ref.id, accion: 'Creación', responsable, valorNuevo: data.nombre,
+  });
   return ref.id;
 }
 
@@ -59,8 +64,9 @@ export async function actualizarOportunidadTechLeap(id: string, updates: Partial
 }
 
 export async function cambiarEtapaOportunidadTechLeap(
-  id: string,
+  oportunidad: OportunidadTechLeap,
   nuevaEtapa: EtapaOportunidadTechLeap,
+  responsable: string,
   motivoPerdida?: string,
 ): Promise<void> {
   const updates: Partial<OportunidadTechLeap> = { etapa: nuevaEtapa, updatedAt: new Date().toISOString() };
@@ -72,7 +78,17 @@ export async function cambiarEtapaOportunidadTechLeap(
     if (motivoPerdida) updates.motivoPerdida = motivoPerdida;
   }
 
-  await updateItem(COLLECTION, id, updates);
+  await updateItem(COLLECTION, oportunidad.id, updates);
+  await registrarEventoHistorial({
+    entidadTipo: 'Oportunidad',
+    entidadId: oportunidad.id,
+    accion: 'Cambio de etapa',
+    campo: 'etapa',
+    valorAnterior: oportunidad.etapa,
+    valorNuevo: nuevaEtapa,
+    responsable,
+    motivo: motivoPerdida,
+  });
 }
 
 export async function toggleChecklistItemTechLeap(oportunidad: OportunidadTechLeap, itemId: string): Promise<void> {

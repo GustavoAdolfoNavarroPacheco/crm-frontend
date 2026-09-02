@@ -22,7 +22,7 @@ export default function CandidatosTechLeapPage() {
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [candidatoEditar, setCandidatoEditar] = useState<Candidato | null>(null);
-  const [eliminarTarget, setEliminarTarget] = useState<{ id: string; nombre: string } | null>(null);
+  const [eliminarTarget, setEliminarTarget] = useState<{ id: string; nombre: string; hojaVidaUrl?: string } | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
 
   const postulacionesActivasPorCandidato = useMemo(() => {
@@ -49,14 +49,14 @@ export default function CandidatosTechLeapPage() {
   const candidatosPaginados = candidatosFiltrados.slice(startIndex, endIndex);
 
   const handleEliminar = (c: Candidato) => {
-    setEliminarTarget({ id: c.id, nombre: c.nombreCompleto });
+    setEliminarTarget({ id: c.id, nombre: c.nombreCompleto, hojaVidaUrl: c.hojaVidaUrl });
     setEliminarOpen(true);
   };
 
   const confirmEliminar = async () => {
     if (!eliminarTarget) return;
     try {
-      await eliminarCandidatoTechLeap(eliminarTarget.id);
+      await eliminarCandidatoTechLeap(eliminarTarget.id, eliminarTarget.hojaVidaUrl);
       toast.success('Candidato eliminado');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -175,7 +175,7 @@ export default function CandidatosTechLeapPage() {
         open={eliminarOpen}
         onOpenChange={(open) => { if (!open) setEliminarOpen(false); }}
         title="Eliminar candidato"
-        description={`¿Estás seguro de eliminar a "${eliminarTarget?.nombre}" del banco de talento? Esta acción no se puede deshacer.`}
+        description={`¿Estás seguro de eliminar a "${eliminarTarget?.nombre}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         onConfirm={confirmEliminar}
       />

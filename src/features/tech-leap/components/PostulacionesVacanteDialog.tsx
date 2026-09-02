@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, Pencil, UserRound } from 'lucide-react';
+import { Plus, Trash2, Pencil, UserRound, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
 import { Vacante } from '../data/vacantesData';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES } from '../data/postulacionesData';
 import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap } from '../data/postulacionesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
+import { useVinculacionesTechLeap, crearVinculacionTechLeap } from '../data/vinculacionesStore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 interface PostulacionesVacanteDialogProps {
@@ -20,11 +23,15 @@ interface PostulacionesVacanteDialogProps {
 }
 
 export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: PostulacionesVacanteDialogProps) {
+  const navigate = useNavigate();
+  const { currentUser } = useAuth();
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
+  const vinculaciones = useVinculacionesTechLeap();
 
   const [candidatoIdNuevo, setCandidatoIdNuevo] = useState('');
   const [agregando, setAgregando] = useState(false);
+  const [iniciandoVinculacionId, setIniciandoVinculacionId] = useState<string | null>(null);
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nuevoEstado, setNuevoEstado] = useState<EstadoPostulacion>('Identificado');
@@ -62,7 +69,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
         vacanteId: vacante.id,
         vacanteTitulo: vacante.titulo,
         empresaNombre: vacante.empresaNombre,
-      });
+      }, currentUser?.email || 'Sistema');
       toast.success('Candidato postulado a la vacante');
       setCandidatoIdNuevo('');
     } catch (err) {
@@ -82,7 +89,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const handleGuardarEstado = async (postulacion: Postulacion) => {
     setGuardandoEstado(true);
     try {
-      await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, motivo);
+      await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo);
       toast.success('Estado de la postulación actualizado');
       setEditandoId(null);
       setMotivo('');
@@ -91,6 +98,34 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
       toast.error('Error al cambiar el estado', { description: message });
     } finally {
       setGuardandoEstado(false);
+    }
+  };
+
+  const handleIniciarVinculacion = async (postulacion: Postulacion) => {
+    setIniciandoVinculacionId(postulacion.id);
+    try {
+      await crearVinculacionTechLeap(
+        {
+          empresaId: vacante.empresaId,
+          empresaNombre: vacante.empresaNombre,
+          oportunidadId: vacante.oportunidadId,
+          vacanteId: vacante.id,
+          vacanteTitulo: vacante.titulo,
+          postulacionId: postulacion.id,
+          candidatoId: postulacion.candidatoId,
+          candidatoNombre: postulacion.candidatoNombre,
+          candidatoDocumento: postulacion.candidatoDocumento,
+          modalidad: vacante.tipoVinculacion,
+        },
+        currentUser?.email || 'Sistema',
+      );
+      toast.success('Proceso de vinculación iniciado');
+      navigate('/tech-leap/vinculaciones');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al iniciar la vinculación', { description: message });
+    } finally {
+      setIniciandoVinculacionId(null);
     }
   };
 
@@ -195,9 +230,38 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                       </div>
                     )}
 
-                    {!editando && p.historialEstados?.[0]?.motivo && (
-                      <p className="mt-2 text-[11px] text-muted-foreground italic truncate">"{p.historialEstados[0].motivo}"</p>
+                    {!editando && p.historialEstados?.[0] && (
+                      <p className="mt-2 text-[11px] text-muted-foreground truncate">
+                        {p.historialEstados[0].motivo && <span className="italic">"{p.historialEstados[0].motivo}" — </span>}
+                        Por {p.historialEstados[0].responsable}
+                      </p>
                     )}
+
+                    {!editando && p.estado === 'Seleccionado' && (() => {
+                      const vinculacionExistente = vinculaciones.find((v) => v.postulacionId === p.id);
+                      return vinculacionExistente ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/tech-leap/vinculaciones')}
+                          className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                          <UserCheck className="h-3 w-3 shrink-0" />
+                          Vinculación en proceso — ver en Vinculaciones
+                        </button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="mt-2.5 h-7 gap-1.5 border-primary/30 text-primary hover:bg-primary/10 text-xs"
+                          disabled={iniciandoVinculacionId === p.id}
+                          onClick={() => handleIniciarVinculacion(p)}
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          {iniciandoVinculacionId === p.id ? 'Iniciando...' : 'Iniciar proceso de vinculación'}
+                        </Button>
+                      );
+                    })()}
                   </div>
                 );
               })}

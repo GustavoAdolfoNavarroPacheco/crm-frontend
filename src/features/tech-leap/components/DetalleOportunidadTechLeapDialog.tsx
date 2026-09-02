@@ -6,6 +6,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
+import { HistorialTimeline } from './HistorialTimeline';
 import {
   OportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
@@ -34,7 +36,9 @@ interface DetalleOportunidadTechLeapDialogProps {
 }
 
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
-  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'vacantes'>('info');
+  const { currentUser } = useAuth();
+  const responsable = currentUser?.email || 'Sistema';
+  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'vacantes' | 'historial'>('info');
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -73,7 +77,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
         observaciones: observaciones.trim(),
       });
       if (etapa !== oportunidad.etapa) {
-        await cambiarEtapaOportunidadTechLeap(oportunidad.id, etapa);
+        await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable);
       }
       toast.success('Oportunidad actualizada');
     } catch (err) {
@@ -144,6 +148,9 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vacantesDeEstaOportunidad.length}</span>
             </button>
           )}
+          <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            Historial
+          </button>
         </div>
 
         {tab === 'info' && (
@@ -274,6 +281,12 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'historial' && (
+          <div className="mt-3">
+            <HistorialTimeline entidadId={oportunidad.id} emptyMessage="Todavía no hay eventos de auditoría para esta oportunidad." />
           </div>
         )}
 

@@ -112,7 +112,8 @@ export type ModuleKey =
   | 'dashboard-tech-leap'
   | 'oportunidades-tech-leap'
   | 'vacantes-tech-leap'
-  | 'candidatos-tech-leap';
+  | 'candidatos-tech-leap'
+  | 'vinculaciones-tech-leap';
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -211,7 +212,8 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
     module === 'dashboard-tech-leap' ||
     module === 'oportunidades-tech-leap' ||
     module === 'vacantes-tech-leap' ||
-    module === 'candidatos-tech-leap'
+    module === 'candidatos-tech-leap' ||
+    module === 'vinculaciones-tech-leap'
   ) {
     return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }

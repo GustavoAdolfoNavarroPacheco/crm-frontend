@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Building2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Vacante,
   EstadoVacante,
@@ -17,6 +18,7 @@ import {
 import { crearVacanteTechLeap, actualizarVacanteTechLeap } from '../data/vacantesStore';
 import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
+import { HistorialTimeline } from './HistorialTimeline';
 
 interface VacanteDialogProps {
   open: boolean;
@@ -44,6 +46,8 @@ const EMPTY_FORM = {
 
 export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: VacanteDialogProps) {
   const oportunidadesGanadas = useOportunidadesTechLeap().filter((o) => o.etapa === 'Ganada');
+  const { currentUser } = useAuth();
+  const responsable = currentUser?.email || 'Sistema';
   const isEdit = !!vacante;
 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');
@@ -84,7 +88,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     setLoading(true);
     try {
       if (isEdit && vacante) {
-        await actualizarVacanteTechLeap(vacante.id, {
+        await actualizarVacanteTechLeap(vacante, {
           titulo: form.titulo.trim(),
           perfilRequerido: form.perfilRequerido.trim(),
           modalidadTrabajo: form.modalidadTrabajo,
@@ -95,7 +99,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           cantidadVacantes: Number(form.cantidadVacantes) || 1,
           estado: form.estado,
           observaciones: form.observaciones.trim() || undefined,
-        });
+        }, responsable);
         toast.success('Vacante actualizada');
       } else {
         await crearVacanteTechLeap({
@@ -112,7 +116,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           cantidadVacantes: Number(form.cantidadVacantes) || 1,
           estado: form.estado,
           observaciones: form.observaciones.trim() || undefined,
-        });
+        }, responsable);
         toast.success('Vacante creada exitosamente');
       }
       onOpenChange(false);
@@ -266,6 +270,13 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
               className="text-xs min-h-[60px]"
             />
           </div>
+
+          {isEdit && vacante && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Historial</Label>
+              <HistorialTimeline entidadId={vacante.id} emptyMessage="Todavía no hay eventos de auditoría para esta vacante." className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-1 text-xs" />
+            </div>
+          )}
 
           <DialogFooter className="mt-2 gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>

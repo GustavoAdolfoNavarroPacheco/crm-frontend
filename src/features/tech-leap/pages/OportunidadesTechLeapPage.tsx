@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -30,6 +31,8 @@ type VistaOportunidades = 'kanban' | 'tabla';
 
 export default function OportunidadesTechLeapPage() {
   const oportunidades = useOportunidadesTechLeap();
+  const { currentUser } = useAuth();
+  const responsable = currentUser?.email || 'Sistema';
 
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
   const vistaSwitchRef = useRef<HTMLDivElement>(null);
@@ -90,8 +93,10 @@ export default function OportunidadesTechLeapPage() {
   };
 
   const handleCambiarEtapaKanban = async (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => {
+    const oportunidad = oportunidades.find((o) => o.id === id);
+    if (!oportunidad) return;
     try {
-      await cambiarEtapaOportunidadTechLeap(id, nuevaEtapa);
+      await cambiarEtapaOportunidadTechLeap(oportunidad, nuevaEtapa, responsable);
       toast.success(`Movida a "${nuevaEtapa}"`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
