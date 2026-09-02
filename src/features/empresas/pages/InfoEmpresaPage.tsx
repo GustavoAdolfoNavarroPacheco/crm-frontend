@@ -31,6 +31,7 @@ import { HistorialTimeline } from '@/features/tech-leap/components/HistorialTime
 import { ActividadesTareasPanel } from '@/features/tech-leap/components/ActividadesTareasPanel';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
+import { EmpresaEmpleabilidadSection } from '@/features/empresas/components/EmpresaEmpleabilidadSection';
 import { toast } from 'sonner';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
@@ -745,6 +746,8 @@ export default function InfoEmpresaPage() {
             )}
           </CardContent>
         </Card>
+
+        {canSeeTechLeap && <EmpresaEmpleabilidadSection empresaId={empresa.id} />}
       </div>
 
       <ConfirmDialog

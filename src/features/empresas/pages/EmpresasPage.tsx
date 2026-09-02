@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -16,8 +16,10 @@ import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { hasFullAccess } from '@/lib/permissions';
 import { findDuplicateIds } from '@/lib/utils';
 import { addItem } from '@/services/firebaseService';
+import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidadesStore';
 
 type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'pais' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
 
@@ -58,10 +60,20 @@ type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 export default function EmpresasPage() {
   const navigate = useNavigate();
   const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
-  const { canModifyEmpresas: canModify } = useAuth();
+  const { canModifyEmpresas: canModify, roles } = useAuth();
+  // Filtro "Con oportunidad Tech Leap activa" (§5.2 de la especificación funcional del módulo
+  // Tech Leap) — NO es una vista ni una colección aparte, solo un filtro sobre el mismo
+  // listado de Empresas. Gateado igual que el resto de Tech Leap: solo ese rol o acceso total.
+  const canSeeTechLeap = roles.includes('tech-leap') || hasFullAccess(roles);
+  const oportunidadesTechLeap = useOportunidadesTechLeap(canSeeTechLeap);
+  const empresasConOportunidadActivaIds = useMemo(
+    () => new Set(oportunidadesTechLeap.filter((o) => o.etapa !== 'Ganada' && o.etapa !== 'Perdida').map((o) => o.empresaId)),
+    [oportunidadesTechLeap],
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
+  const [soloConOportunidadTechLeap, setSoloConOportunidadTechLeap] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchField, setSearchField] = useState<'razonSocial' | 'nit'>('razonSocial');
   const [parsingFile, setParsingFile] = useState(false);
@@ -107,6 +119,7 @@ export default function EmpresasPage() {
   );
   const displayedEmpresas = useMemo(() => {
     let result = showOnlyDuplicates ? empresas.filter(e => duplicateIds.has(e.id)) : empresas;
+    if (soloConOportunidadTechLeap) result = result.filter(e => empresasConOportunidadActivaIds.has(e.id));
     const term = searchTerm.trim().toLowerCase();
     if (term) {
       result = result.filter(e => {
@@ -115,7 +128,7 @@ export default function EmpresasPage() {
       });
     }
     return result;
-  }, [empresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField]);
+  }, [empresas, showOnlyDuplicates, duplicateIds, soloConOportunidadTechLeap, empresasConOportunidadActivaIds, searchTerm, searchField]);
 
   const columns: ColumnConfig<Empresa>[] = [
     {
@@ -493,6 +506,17 @@ export default function EmpresasPage() {
               >
                 <CopyX className="h-4 w-4" />
                 {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
+              </Button>
+            )}
+            {canSeeTechLeap && (
+              <Button
+                variant={soloConOportunidadTechLeap ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setSoloConOportunidadTechLeap(v => !v)}
+                className="gap-2"
+              >
+                <Briefcase className="h-4 w-4" />
+                {soloConOportunidadTechLeap ? 'Ver Todas' : `Con oportunidad Tech Leap activa (${empresasConOportunidadActivaIds.size})`}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={handleExportExcel}>
