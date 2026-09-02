@@ -172,9 +172,17 @@
     @apply border-border;
   }
 
+  /* Todas las reglas de esta sección usan la familia unificada 'Poppins' (ver fonts.css), NO
+     las variantes por peso (Poppins-Bold, Poppins-SemiBold, ...): así, sin importar qué
+     font-weight termine aplicando un componente (el que ya fija esta hoja, o el que
+     sobreescriba encima cualquier clase genérica de Tailwind como font-medium/font-semibold/
+     font-bold), el navegador siempre encuentra el archivo .ttf correcto dentro de esa misma
+     familia. Usar una variante por peso aquí (como se hacía antes) rompe la combinación en
+     cuanto algo cambia el font-weight sin también cambiar el font-family — bug real que hacía
+     caer el texto al tipo de letra del sistema en vez de Poppins. */
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Poppins-Regular', sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-weight: 400;
   }
 
@@ -187,7 +195,7 @@
   /* Jerarquía tipográfica */
   h1,
   h2 {
-    font-family: 'Poppins-Bold', sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-weight: 700;
     @apply tracking-tight text-foreground;
   }
@@ -196,13 +204,13 @@
   h4,
   h5,
   h6 {
-    font-family: 'Poppins-SemiBold', sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-weight: 600;
     @apply tracking-tight text-foreground;
   }
 
   p {
-    font-family: 'Poppins-Regular', sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-weight: 400;
   }
 
@@ -210,7 +218,7 @@
   small,
   caption,
   .text-muted-foreground {
-    font-family: 'Poppins-Regular', sans-serif;
+    font-family: 'Poppins', sans-serif;
     font-weight: 400;
   }
 

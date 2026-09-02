@@ -14,7 +14,10 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Poppins-Regular", "sans-serif"],
+        // "sans" es la familia por defecto de Tailwind (preflight la pone en <html> y la usa
+        // cualquier font-sans explícito) — debe apuntar a la familia unificada 'Poppins' de
+        // fonts.css, no a una variante por peso, por la misma razón documentada en index.css.
+        sans: ["Poppins", "sans-serif"],
         heading: ["Poppins-Bold", "sans-serif"],
         "poppins-extrabold": ["Poppins-ExtraBold", "sans-serif"],
         "poppins-bold": ["Poppins-Bold", "sans-serif"],

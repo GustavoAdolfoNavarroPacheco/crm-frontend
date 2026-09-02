@@ -1,6 +1,61 @@
 /* Tipografía Poppins — fuentes autoalojadas en /public/fonts/static/.
    Origen: fonts.scss provisto, un @font-face + peso por archivo (sin variable font). */
 
+/* Familia unificada "Poppins" (los mismos 6 archivos, registrados también bajo un solo
+   nombre de familia con su font-weight real cada uno) — necesaria porque las familias de
+   abajo (Poppins-Regular, Poppins-Bold, ...) son, para el navegador, familias TOTALMENTE
+   independientes ancladas cada una a un único peso. Si un elemento tiene
+   font-family: 'Poppins-Regular' (peso 400 registrado) y algo le cambia el font-weight a 600
+   sin tocar el font-family (p. ej. cualquier <Label> + la clase `font-semibold` de Tailwind,
+   que solo pone font-weight, no font-family), el navegador no encuentra esa combinación
+   dentro de "Poppins-Regular" y cae al tipo de letra del sistema — bug real detectado en
+   producción (el texto "Oportunidad de origen" se veía en una fuente que no era Poppins).
+   Con esta familia unificada, CUALQUIER font-weight (los que ya fija index.css o los que
+   sobreescriba una clase genérica de Tailwind como font-medium/font-semibold/font-bold)
+   resuelve siempre al archivo .ttf correcto. Las familias por peso de abajo se conservan
+   intactas — las siguen usando las clases explícitas font-poppins-* de tailwind.config.ts. */
+@font-face {
+	font-family: "Poppins";
+	font-weight: 300;
+	src: url("/fonts/static/Poppins-Light.ttf") format("truetype");
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Poppins";
+	font-weight: 400;
+	src: url("/fonts/static/Poppins-Regular.ttf") format("truetype");
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Poppins";
+	font-weight: 500;
+	src: url("/fonts/static/Poppins-Medium.ttf") format("truetype");
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Poppins";
+	font-weight: 600;
+	src: url("/fonts/static/Poppins-SemiBold.ttf") format("truetype");
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Poppins";
+	font-weight: 700;
+	src: url("/fonts/static/Poppins-Bold.ttf") format("truetype");
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Poppins";
+	font-weight: 800;
+	src: url("/fonts/static/Poppins-ExtraBold.ttf") format("truetype");
+	font-display: swap;
+}
+
 @font-face {
 	font-family: "Poppins-ExtraBold";
 	font-weight: 800;
