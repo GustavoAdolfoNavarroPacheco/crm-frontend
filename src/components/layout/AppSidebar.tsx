@@ -20,6 +20,8 @@ import {
   LucideIcon,
   Handshake,
   Wrench,
+  Briefcase,
+  UserSearch,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -57,6 +59,19 @@ const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title
 const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
 const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/usuarios', icon: UserCog };
 
+// Tech Leap (Empleabilidad): ya tiene 2 páginas (Dashboard, Oportunidades), así que — igual
+// que FullService e IA Academy — se muestra como desplegable "Tech Leap ▾" dentro de "Áreas"
+// para quien supervisa (DEV/CEO/Coordinador de Operaciones). Esta es la 3ª vez que se duplica
+// este mismo bloque de acordeón (ver el de FullService y el de IA Academy más abajo en el
+// JSX) — con un patrón repetido 3 veces, lo correcto sería extraer un componente
+// `AreaAccordionGroup` compartido; se deja duplicado por ahora para no tocar los dos bloques
+// ya en producción en el mismo cambio que agrega Oportunidades, pero queda marcado como deuda
+// técnica a resolver en un paso aparte, de bajo riesgo.
+const techLeapDashboardItem: NavItem = { key: 'dashboard-tech-leap', title: 'Dashboard', url: '/tech-leap', icon: LayoutDashboard };
+const techLeapOportunidadesItem: NavItem = { key: 'oportunidades-tech-leap', title: 'Oportunidades', url: '/tech-leap/oportunidades', icon: Handshake };
+const techLeapVacantesItem: NavItem = { key: 'vacantes-tech-leap', title: 'Vacantes', url: '/tech-leap/vacantes', icon: UserSearch };
+const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem];
+
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
 // que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
@@ -86,6 +101,7 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
     iaAcademyOportunidadesItem,
     iaAcademyHerramientasItem,
   ],
+  'tech-leap': techLeapAdminItems,
 };
 
 // Módulos propios del rol FullService (sin Clientes: ahora vive en "Apartados Generales",
@@ -292,6 +308,16 @@ export function AppSidebar() {
 
   const isActivePath = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
 
+  // Cuando la URL de un ítem es prefijo de la de otro en la MISMA lista (p. ej. el Dashboard
+  // de Tech Leap en '/tech-leap' es prefijo de '/tech-leap/oportunidades'), un simple
+  // `.find()` con isActivePath siempre encuentra primero el ítem que aparece antes en el
+  // array — con '/tech-leap/oportunidades' activo, marcaba erróneamente "Dashboard" como
+  // seleccionado en vez de "Oportunidades" (bug real, reportado por el usuario). Se ordena
+  // por longitud de URL descendente antes de buscar, para que gane el match más específico,
+  // sin importar el orden en que se declararon los ítems.
+  const mostSpecificMatch = (items: NavItem[]) =>
+    [...items].sort((a, b) => b.url.length - a.url.length).find((i) => isActivePath(i.url));
+
   // DEV, CEO y Coordinador de Operaciones "supervisan" todas las áreas desde desplegables
   // agrupados bajo "Áreas" (sin importar qué otros roles tengan además) — el resto de roles
   // con acceso (fullservice incluido) ve su propia área aplanada bajo su propia sección.
@@ -312,6 +338,8 @@ export function AppSidebar() {
   const isFullServiceAreaRoute = isFullServiceMainRoute || isFullServiceMetricsRoute;
   const isIaAcademyAdminRoute =
     isAdminSupervisor && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
+  const isTechLeapAdminRoute =
+    isAdminSupervisor && techLeapAdminItems.some((i) => location.pathname.startsWith(i.url));
 
   // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
@@ -329,6 +357,11 @@ export function AppSidebar() {
   useEffect(() => {
     if (isIaAcademyAdminRoute) setIaAcademyOpen(true);
   }, [isIaAcademyAdminRoute]);
+
+  const [techLeapOpen, setTechLeapOpen] = useState(isTechLeapAdminRoute);
+  useEffect(() => {
+    if (isTechLeapAdminRoute) setTechLeapOpen(true);
+  }, [isTechLeapAdminRoute]);
 
   const [fullServiceMetricasOpen, setFullServiceMetricasOpen] = useState(isFullServiceOwnView && isFullServiceMetricsRoute);
   useEffect(() => {
@@ -410,6 +443,11 @@ export function AppSidebar() {
       const sub = filteredIaAcademyAdminItems.find((i) => isActivePath(i.url));
       return sub ? sub.key : 'ia-academy-admin';
     }
+    if (isTechLeapAdminRoute) {
+      if (collapsed || !techLeapOpen) return 'tech-leap-admin';
+      const sub = mostSpecificMatch(techLeapAdminItems);
+      return sub ? sub.key : 'tech-leap-admin';
+    }
     // Configuración vive en el footer y es la misma para todos los roles — se
     // revisa primero, antes de la rama de roles de área, para que el indicador
     // también baje ahí (p. ej. a "Usuarios") igual que ya hace con DEV/CEO/etc.
@@ -437,17 +475,17 @@ export function AppSidebar() {
         const sub = fullServiceOwnMetricasItems.find((i) => isActivePath(i.url));
         return sub ? sub.key : 'fullservice-metricas';
       }
-      const match = generalMatchItems.find((i) => isActivePath(i.url));
+      const match = mostSpecificMatch(generalMatchItems);
       return match ? match.key : null;
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, fullServiceMetricasOpen]);
+  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, fullServiceMetricasOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
-  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, fullServiceMetricasOpen, collapsed]);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, fullServiceMetricasOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
@@ -498,7 +536,7 @@ export function AppSidebar() {
                 {isAdminSupervisor ? (
                   // Áreas: un desplegable por área, solo para quien la supervisa sin ser el
                   // rol mismo (DEV, CEO, Coordinador de Operaciones).
-                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0) && (
+                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapAdminItems.length > 0) && (
                     <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                       <SidebarGroupLabel>Áreas</SidebarGroupLabel>
                       <SidebarGroupContent>
@@ -588,6 +626,58 @@ export function AppSidebar() {
                               >
                                 <div className="overflow-hidden">
                                   {filteredIaAcademyAdminItems.map((item) => (
+                                    <SidebarMenuItem key={item.key}>
+                                      <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={activeKey === item.key}
+                                        className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                                        ref={registerRef(item.key)}
+                                      >
+                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                                        </NavLink>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          {techLeapAdminItems.length > 0 && (
+                            <>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={activeKey === 'tech-leap-admin'}
+                                  tooltip="Tech Leap"
+                                  onClick={() => setTechLeapOpen((v) => !v)}
+                                  className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                                  ref={registerRef('tech-leap-admin')}
+                                >
+                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                                    <Briefcase className="h-5 w-5 shrink-0" />
+                                    <span className="group-data-[collapsible=icon]:hidden">Tech Leap</span>
+                                  </span>
+                                  {!collapsed && (
+                                    <ChevronRight
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', techLeapOpen && 'rotate-90')}
+                                    />
+                                  )}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              <div
+                                className={cn(
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  collapsed && 'hidden'
+                                )}
+                                style={{ gridTemplateRows: techLeapOpen ? '1fr' : '0fr' }}
+                                onTransitionEnd={(e) => {
+                                  if (e.target === e.currentTarget) indicator.measure();
+                                }}
+                              >
+                                <div className="overflow-hidden">
+                                  {techLeapAdminItems.map((item) => (
                                     <SidebarMenuItem key={item.key}>
                                       <SidebarMenuButton
                                         asChild

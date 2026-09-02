@@ -16,6 +16,10 @@ import { db } from "@/firebase";
 import { disableNetwork, enableNetwork } from "firebase/firestore";
 
 import LoginPage from "@/features/auth/pages/LoginPage";
+// Ruta condicionada a import.meta.env.DEV más abajo (ver DevLoginPage.tsx) — Vite reemplaza
+// ese flag por `false` en `npm run build` y elimina la rama muerta junto con este import,
+// así que nunca llega a producción.
+import DevLoginPage from "@/features/auth/pages/DevLoginPage";
 import EmpresasPage from "@/features/empresas/pages/EmpresasPage";
 import ClientesGlobalPage from "@/features/clientes/pages/ClientesGlobalPage";
 import ProyectosPage from "@/features/proyectos/pages/ProyectosPage";
@@ -33,6 +37,9 @@ import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
 import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
 import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
 import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboardPage";
+import TechLeapDashboardPage from "@/features/tech-leap/pages/TechLeapDashboardPage";
+import OportunidadesTechLeapPage from "@/features/tech-leap/pages/OportunidadesTechLeapPage";
+import VacantesTechLeapPage from "@/features/tech-leap/pages/VacantesTechLeapPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
@@ -114,6 +121,7 @@ const App = () => {
             <NotificationToaster />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
               <Route path="/registro/:id" element={<RegistroAsistentePage />} />
               <Route path="/encuesta/:formacionId" element={<EncuestaPublicaPage />} />
               <Route path="/encuesta/:formacionId/:sesionId" element={<EncuestaPublicaPage />} />
@@ -141,6 +149,9 @@ const App = () => {
                         <Route path="/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
                         <Route path="/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap" element={<RequireModuleAccess module="dashboard-tech-leap"><TechLeapDashboardPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap/oportunidades" element={<RequireModuleAccess module="oportunidades-tech-leap"><OportunidadesTechLeapPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap/vacantes" element={<RequireModuleAccess module="vacantes-tech-leap"><VacantesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
                         <Route path="/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
                         <Route path="/formaciones/:id" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionDetallePage /></RequireModuleAccess>} />

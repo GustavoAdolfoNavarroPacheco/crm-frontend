@@ -12,7 +12,7 @@ export type RoleSlug =
   | 'coordinador-operaciones'
   | 'fullservice-desarrollo'
   | 'ia-academy'
-  | 'teach-leap'
+  | 'tech-leap'
   | 'formacion'
   | 'area-ti'
   | 'area-cartera'
@@ -25,7 +25,7 @@ export const ROLE_LABELS: Record<RoleSlug, string> = {
   'coordinador-operaciones': 'Coordinador de Operaciones',
   'fullservice-desarrollo': 'FullService Desarrollo',
   'ia-academy': 'IA Academy',
-  'teach-leap': 'Teach Leap',
+  'tech-leap': 'Tech Leap',
   formacion: 'Formación',
   'area-ti': 'Área TI',
   'area-cartera': 'Área Cartera',
@@ -40,7 +40,7 @@ export const ALL_ROLES: RoleSlug[] = [
   'fullservice',
   'fullservice-desarrollo',
   'ia-academy',
-  'teach-leap',
+  'tech-leap',
   'formacion',
   'area-ti',
   'area-cartera',
@@ -57,7 +57,7 @@ export const FULL_ACCESS_ROLES: RoleSlug[] = ['dev', 'ceo', 'coordinador-operaci
 export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
   'fullservice-desarrollo',
   'ia-academy',
-  'teach-leap',
+  'tech-leap',
   'formacion',
   'area-ti',
   'area-cartera',
@@ -108,7 +108,10 @@ export type ModuleKey =
   | 'config-usuarios'
   | 'config-permisos'
   | 'usuarios-ia-academy'
-  | 'config-shell';
+  | 'config-shell'
+  | 'dashboard-tech-leap'
+  | 'oportunidades-tech-leap'
+  | 'vacantes-tech-leap';
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -198,6 +201,13 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
     module === 'herramientas-ia'
   ) {
     return roles.includes('ia-academy') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
+  }
+  // Herramientas de Tech Leap (Empleabilidad): mismo criterio que el bloque de IA Academy justo
+  // arriba — exclusivas del rol 'tech-leap' o de quien supervisa todas las áreas, revisado antes
+  // de FULLSERVICE_MODULES/hasFullAccess para que ningún otro rol de "acceso a sus propios
+  // módulos" (p. ej. FullService) cuele por esa vía.
+  if (module === 'dashboard-tech-leap' || module === 'oportunidades-tech-leap' || module === 'vacantes-tech-leap') {
+    return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las
   // áreas (DEV/CEO/Coordinador de Operaciones) — mismo criterio que hasFullServiceAccess().

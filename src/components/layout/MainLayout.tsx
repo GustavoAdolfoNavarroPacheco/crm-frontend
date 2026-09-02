@@ -36,6 +36,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     if (path.startsWith('/formaciones')) return 'theme-forest';
     if (path.startsWith('/calendario')) return 'theme-forest';
     if (path.startsWith('/estudiantes')) return 'theme-forest';
+    if (path.startsWith('/tech-leap')) return 'theme-amber';
     return '';
   };
 

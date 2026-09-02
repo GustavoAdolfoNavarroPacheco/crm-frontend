@@ -20,7 +20,7 @@ rules_version = '2';
 //        SUS propios módulos (proyectos, facturas, recaudos, metas y catálogos asociados) —
 //        ver hasFullServiceAccess(). No gestiona allowed_users ni ve otras áreas.
 // - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
-//   'teach-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
+//   'tech-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
 //     -> pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo lectura),
 //        pero no pueden escribir ninguna de las dos.
 // - Empresas y sus catálogos asociados ('empresas', 'clientes', 'sectores', 'ciudades')
@@ -76,7 +76,7 @@ service cloud.firestore {
       return request.auth != null
         && !hasFullAccess()
         && requesterRoles().hasAny([
-          'fullservice-desarrollo', 'ia-academy', 'teach-leap', 'formacion',
+          'fullservice-desarrollo', 'ia-academy', 'tech-leap', 'formacion',
           'area-ti', 'area-cartera', 'area-gerencia'
         ]);
     }
@@ -167,9 +167,18 @@ service cloud.firestore {
     // para el rol 'ia-academy' o acceso total real (dev/ceo/coordinador-operaciones) — mismo
     // criterio que canAccessModule() en frontend/src/lib/permissions.ts para esos módulos.
     // FullService NO tiene acceso (es un área distinta), igual que los demás roles de
-    // solo-vista (teach-leap, formación, área-ti, ...).
+    // solo-vista (tech-leap, formación, área-ti, ...).
     function hasIaAcademyAccess() {
       return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['ia-academy']));
+    }
+
+    // Mismo criterio que hasIaAcademyAccess(), para las colecciones propias de Tech Leap
+    // (Empleabilidad) — ver canAccessModule() en permissions.ts para 'dashboard-tech-leap' /
+    // 'oportunidades-tech-leap'. Aprendida la lección de la nota de abajo (colecciones nuevas
+    // que faltaban aquí quedaban denegadas en silencio): esta función y la lista de
+    // colecciones se agregan en el MISMO cambio que crea la colección, no después.
+    function hasTechLeapAccess() {
+      return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['tech-leap']));
     }
 
     // NOTA (encontrado en auditoría): 'ia_academy_contactos', 'ia_academy_encuestas',
@@ -186,6 +195,12 @@ service cloud.firestore {
         'ia_academy_solicitudes_contacto', 'ia_academy_masterclass', 'ia_academy_asistencia',
         'ia_academy_contactos', 'ia_academy_encuestas', 'ia_academy_integraciones',
         'ia_academy_oportunidades'
+      ];
+    }
+
+    function isTechLeapCollection(collection) {
+      return collection in [
+        'tech_leap_oportunidades', 'tech_leap_vacantes'
       ];
     }
 
@@ -269,6 +284,7 @@ service cloud.firestore {
       allow write: if isEmpresasWriteCollection(collection) && isAuthorizedUser();
       allow write: if isFullAccessOnlyCollection(collection) && isAuthorizedUser() && hasFullServiceAccess();
       allow read, write: if isIaAcademyCollection(collection) && hasIaAcademyAccess();
+      allow read, write: if isTechLeapCollection(collection) && hasTechLeapAccess();
     }
 
     // Todo lo demás: denegado por defecto.

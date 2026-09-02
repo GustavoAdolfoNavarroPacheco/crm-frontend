@@ -1,0 +1,229 @@
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { useData } from '@/contexts/DataContext';
+import {
+  ETAPAS_OPORTUNIDAD_TECH_LEAP,
+  MODALIDADES_VINCULACION,
+  EtapaOportunidadTechLeap,
+  ModalidadVinculacion,
+} from '../data/oportunidadesData';
+import { crearOportunidadTechLeap } from '../data/oportunidadesStore';
+
+interface CrearOportunidadTechLeapDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOportunidadTechLeapDialogProps) {
+  const { empresas } = useData();
+  const [loading, setLoading] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [empresaId, setEmpresaId] = useState('');
+  const [empresaPickerOpen, setEmpresaPickerOpen] = useState(false);
+  const [contactoNombre, setContactoNombre] = useState('');
+  const [contactoEmail, setContactoEmail] = useState('');
+  const [contactoTelefono, setContactoTelefono] = useState('');
+  const [modalidad, setModalidad] = useState<ModalidadVinculacion>('Staffing');
+  const [valorEstimado, setValorEstimado] = useState<number>(0);
+  const [cantidadPerfilesEstimada, setCantidadPerfilesEstimada] = useState<number>(1);
+  const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>('Identificada');
+  const [fechaEstimadaCierre, setFechaEstimadaCierre] = useState('');
+  const [observaciones, setObservaciones] = useState('');
+
+  const empresaSeleccionada = empresas.find((e) => e.id === empresaId);
+
+  const resetForm = () => {
+    setNombre('');
+    setEmpresaId('');
+    setContactoNombre('');
+    setContactoEmail('');
+    setContactoTelefono('');
+    setModalidad('Staffing');
+    setValorEstimado(0);
+    setCantidadPerfilesEstimada(1);
+    setEtapa('Identificada');
+    setFechaEstimadaCierre('');
+    setObservaciones('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nombre.trim() || !empresaId || !contactoNombre.trim() || !contactoEmail.trim()) {
+      toast.error('Por favor completa los campos obligatorios (incluida la empresa).');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await crearOportunidadTechLeap({
+        nombre: nombre.trim(),
+        empresaId,
+        empresaNombre: empresaSeleccionada?.nombre || '',
+        contactoNombre: contactoNombre.trim(),
+        contactoEmail: contactoEmail.trim(),
+        contactoTelefono: contactoTelefono.trim() || undefined,
+        modalidad,
+        valorEstimado: Number(valorEstimado) || 0,
+        cantidadPerfilesEstimada: cantidadPerfilesEstimada ? Number(cantidadPerfilesEstimada) : undefined,
+        etapa,
+        fechaEstimadaCierre: fechaEstimadaCierre.trim() || '',
+        observaciones: observaciones.trim() || undefined,
+      });
+
+      toast.success('Oportunidad creada exitosamente', {
+        description: `"${nombre}" fue añadida al pipeline de Tech Leap.`,
+      });
+
+      resetForm();
+      onOpenChange(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Ocurrió un error inesperado.';
+      console.error('Error al crear oportunidad Tech Leap:', err);
+      toast.error('Error al registrar la oportunidad', { description: message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold text-foreground">Nueva Oportunidad de Vinculación</DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
+          <div>
+            <label className="text-xs font-semibold text-foreground">Nombre de la Oportunidad *</label>
+            <Input
+              required
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Ej: 3 Desarrolladores Backend Java"
+              className="mt-1 h-9 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-foreground">Empresa *</label>
+            <Popover open={empresaPickerOpen} onOpenChange={setEmpresaPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={empresaPickerOpen}
+                  className="mt-1 w-full min-w-0 justify-between font-normal h-9 text-xs"
+                >
+                  <span className="truncate">{empresaSeleccionada ? empresaSeleccionada.nombre : 'Seleccionar empresa...'}</span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Buscar por nombre o NIT..." />
+                  <CommandList>
+                    <CommandEmpty>No se encontraron empresas.</CommandEmpty>
+                    <CommandGroup heading="Empresas">
+                      {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((emp) => (
+                        <CommandItem
+                          key={emp.id}
+                          value={`${emp.nombre} ${emp.nit}`}
+                          onSelect={() => {
+                            setEmpresaId(emp.id);
+                            setEmpresaPickerOpen(false);
+                          }}
+                        >
+                          <div className="flex items-center w-full min-w-0">
+                            <Check className={cn('mr-2 h-4 w-4 shrink-0', empresaId === emp.id ? 'opacity-100' : 'opacity-0')} />
+                            <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                              <Building2 className="h-4 w-4" />
+                            </span>
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-medium truncate">{emp.nombre}</span>
+                              <span className="text-xs text-muted-foreground truncate">NIT: {emp.nit}</span>
+                            </div>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-foreground">Nombre Contacto *</label>
+              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" className="mt-1 h-9 text-xs" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-foreground">Correo *</label>
+              <Input required type="email" value={contactoEmail} onChange={(e) => setContactoEmail(e.target.value)} placeholder="carlos@empresa.com" className="mt-1 h-9 text-xs" />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Teléfono</label>
+              <Input value={contactoTelefono} onChange={(e) => setContactoTelefono(e.target.value)} placeholder="+57 300..." className="mt-1 h-9 text-xs" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-foreground">Modalidad</label>
+              <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)}>
+                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-foreground">Etapa Inicial</label>
+              <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
+                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-foreground">Perfiles estimados</label>
+              <Input type="number" min={1} value={cantidadPerfilesEstimada} onChange={(e) => setCantidadPerfilesEstimada(Number(e.target.value))} className="mt-1 h-9 text-xs" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-foreground">Valor Estimado (COP)</label>
+              <Input type="number" min={0} step={100000} value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-9 text-xs font-semibold" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-foreground">Cierre Estimado</label>
+              <Input value={fechaEstimadaCierre} onChange={(e) => setFechaEstimadaCierre(e.target.value)} placeholder="DD/MM/YYYY" className="mt-1 h-9 text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Observaciones / Alcance</label>
+            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Detalles del requerimiento, condiciones o plazos..." className="mt-1 text-xs min-h-[70px]" />
+          </div>
+
+          <DialogFooter className="mt-4 gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
+            <Button type="submit" disabled={loading} size="sm">{loading ? 'Creando...' : 'Crear Oportunidad'}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

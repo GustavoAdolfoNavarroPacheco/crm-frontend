@@ -14,14 +14,18 @@ import { Badge } from '@/components/ui/badge';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { hasFullAccess } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
 import { Empresa } from '@/types';
 import {
   getEtapaSeguimiento, getEtapaIndex, SEGUIMIENTO_STAGES,
   ContactoSeguimiento, NotaEtapaEntry, DocumentoAdjunto,
 } from '@/types/etapa';
+import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
 import { toast } from 'sonner';
@@ -51,7 +55,12 @@ export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
-  const { canModifyEmpresas: canModify } = useAuth();
+  const { canModifyEmpresas: canModify, roles } = useAuth();
+  // El estado Tech Leap es propio de esa área — solo lo ve el rol 'tech-leap' o quien tiene
+  // acceso total (dev/ceo/coordinador-operaciones), igual criterio que canAccessModule() para
+  // los módulos exclusivos de un área en permissions.ts. FullService y los demás roles
+  // departamentales no deben verlo ni editarlo.
+  const canSeeTechLeap = roles.includes('tech-leap') || hasFullAccess(roles);
 
   const empresa = empresas.find(e => e.id === empresaId);
   const currency: 'COP' | 'USD' = 'COP';
@@ -325,6 +334,42 @@ export default function InfoEmpresaPage() {
                 <DollarSign className="h-3 w-3" />
                 Valor potencial: {formatCurrency(empresa.montoCotizado)}
               </Badge>
+            )}
+            {canSeeTechLeap && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground">Tech Leap:</span>
+                {canModify ? (
+                  <Select
+                    value={empresa.estadoTechLeap ?? 'none'}
+                    onValueChange={(v) => handleField({ estadoTechLeap: v === 'none' ? undefined : (v as EstadoTechLeap) })}
+                  >
+                    <SelectTrigger
+                      className={cn(
+                        'h-6 w-auto min-w-[130px] gap-1 rounded-full border px-2.5 text-[10px] font-bold uppercase',
+                        empresa.estadoTechLeap ? ESTADO_TECH_LEAP_STYLES[empresa.estadoTechLeap].badge : 'border-border bg-muted text-muted-foreground',
+                      )}
+                    >
+                      <SelectValue placeholder="Sin estado" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none" className="text-xs">Sin estado</SelectItem>
+                      {ESTADOS_TECH_LEAP.map((e) => (
+                        <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-[10px] font-bold uppercase',
+                      empresa.estadoTechLeap ? ESTADO_TECH_LEAP_STYLES[empresa.estadoTechLeap].badge : 'border-border text-muted-foreground',
+                    )}
+                  >
+                    {empresa.estadoTechLeap ?? 'Sin estado'}
+                  </Badge>
+                )}
+              </div>
             )}
           </div>
           <p className="text-sm text-muted-foreground flex items-center gap-3 flex-wrap mt-1">

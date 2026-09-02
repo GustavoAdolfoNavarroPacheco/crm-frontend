@@ -66,8 +66,10 @@ export async function crearOportunidad(
     createdAt: new Date().toISOString(),
   };
 
-  const id = await addItem(COLLECTION_OPORTUNIDADES, nueva);
-  return id;
+  // addItem() devuelve el DocumentReference completo (addDoc de Firestore), no el id como
+  // string — hay que extraerlo explícitamente.
+  const ref = await addItem(COLLECTION_OPORTUNIDADES, nueva);
+  return ref.id;
 }
 
 export async function actualizarOportunidad(id: string, updates: Partial<OportunidadCrm>): Promise<void> {
@@ -187,7 +189,9 @@ export async function crearContacto(data: Omit<ContactoCrm, 'id' | 'createdAt'>)
     ...data,
     createdAt: new Date().toISOString(),
   };
-  return await addItem(COLLECTION_CONTACTOS, nuevo);
+  // Mismo problema que crearOportunidad(): addItem() devuelve el DocumentReference, no el id.
+  const ref = await addItem(COLLECTION_CONTACTOS, nuevo);
+  return ref.id;
 }
 
 export async function actualizarContacto(id: string, updates: Partial<ContactoCrm>): Promise<void> {
