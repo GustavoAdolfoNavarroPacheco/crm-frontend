@@ -8,7 +8,15 @@ export type TipoNotificacion =
   | 'cliente_registro'
   | 'cliente_eliminacion'
   | 'reunion_cercana'
-  | 'factura_cercana';
+  | 'factura_cercana'
+  // Tech Leap (Empleabilidad) — ver especificación funcional del módulo, secciones 5.9 y 10.
+  | 'tech_leap_postulacion_estado'
+  | 'tech_leap_oportunidad_etapa'
+  | 'tech_leap_vinculacion_estado'
+  | 'tech_leap_tarea_proxima'
+  | 'tech_leap_tarea_vencida'
+  | 'tech_leap_vinculacion_inicio_proximo'
+  | 'tech_leap_proceso_sin_movimiento';
 
 export interface AccionNotificacion {
   label: string;

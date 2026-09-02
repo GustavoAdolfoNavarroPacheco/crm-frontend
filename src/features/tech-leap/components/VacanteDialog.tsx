@@ -19,6 +19,7 @@ import { crearVacanteTechLeap, actualizarVacanteTechLeap } from '../data/vacante
 import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { HistorialTimeline } from './HistorialTimeline';
+import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 
 interface VacanteDialogProps {
   open: boolean;
@@ -270,6 +271,13 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
               className="text-xs min-h-[60px]"
             />
           </div>
+
+          {isEdit && vacante && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Actividades y Tareas</Label>
+              <ActividadesTareasPanel entidadTipo="Vacante" entidadId={vacante.id} entidadNombre={vacante.titulo} />
+            </div>
+          )}
 
           {isEdit && vacante && (
             <div className="space-y-1.5">

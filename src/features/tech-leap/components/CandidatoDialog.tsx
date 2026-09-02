@@ -16,6 +16,7 @@ import {
   normalizeDocumento,
 } from '../data/candidatosStore';
 import { HistorialTimeline } from './HistorialTimeline';
+import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 
 interface CandidatoDialogProps {
   open: boolean;
@@ -303,6 +304,13 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
               className="text-xs min-h-[60px]"
             />
           </div>
+
+          {isEdit && candidato && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Actividades y Tareas</Label>
+              <ActividadesTareasPanel entidadTipo="Candidato" entidadId={candidato.id} entidadNombre={candidato.nombreCompleto} />
+            </div>
+          )}
 
           {isEdit && candidato && (
             <div className="space-y-1.5">

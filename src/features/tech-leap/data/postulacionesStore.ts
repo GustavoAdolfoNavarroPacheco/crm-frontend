@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { crearNotificacion } from '@/services/notificationService';
 import { Postulacion, EstadoPostulacion } from './postulacionesData';
 
 const COLLECTION = 'tech_leap_postulaciones';
@@ -45,6 +46,27 @@ export async function cambiarEstadoPostulacionTechLeap(
     historialEstados: [evento, ...(postulacion.historialEstados || [])],
     updatedAt: now,
   });
+
+  // Cambio de estado relevante (§10 de la especificación) — solo para los 3 desenlaces que
+  // el área marcó como dignos de notificar, no para cada paso intermedio del proceso.
+  if (nuevoEstado === 'Seleccionado' || nuevoEstado === 'No seleccionado' || nuevoEstado === 'Vinculado') {
+    const mensaje =
+      nuevoEstado === 'Seleccionado'
+        ? `${postulacion.candidatoNombre} fue seleccionado para "${postulacion.vacanteTitulo}" (${postulacion.empresaNombre})`
+        : nuevoEstado === 'No seleccionado'
+          ? `${postulacion.candidatoNombre} no fue seleccionado para "${postulacion.vacanteTitulo}" (${postulacion.empresaNombre})`
+          : `${postulacion.candidatoNombre} quedó vinculado a "${postulacion.vacanteTitulo}" (${postulacion.empresaNombre})`;
+    // visibilidad 'todos': ni Postulación ni Vacante tienen hoy un responsable/dueño asignado
+    // distinto de quien registra el cambio — mismo criterio que ya usan reunion_cercana/
+    // factura_cercana para el resto de la app.
+    await crearNotificacion({
+      tipo: 'tech_leap_postulacion_estado',
+      mensaje,
+      visibilidad: 'todos',
+      creadoPor: responsable,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
+    }).catch((err) => console.error('Error creando notificación de cambio de estado de postulación:', err));
+  }
 }
 
 export async function eliminarPostulacionTechLeap(id: string): Promise<void> {

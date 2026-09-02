@@ -5,12 +5,14 @@ import { Vacante } from './vacantesData';
 
 const COLLECTION = 'tech_leap_vacantes';
 
-export function useVacantesTechLeap(): Vacante[] {
+/** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
+export function useVacantesTechLeap(enabled = true): Vacante[] {
   const [vacantes, setVacantes] = useState<Vacante[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     return subscribeToCollection<Vacante>(COLLECTION, setVacantes, 'createdAt');
-  }, []);
+  }, [enabled]);
 
   return vacantes;
 }

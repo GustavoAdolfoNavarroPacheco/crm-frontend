@@ -1,6 +1,7 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
+import { hasFullAccess } from '@/lib/permissions';
 import { Notificacion } from '@/types/notificacion';
 import {
   subscribeToNotificaciones,
@@ -9,11 +10,18 @@ import {
   marcarVariasLeidas,
   restaurarEntidad,
 } from '@/services/notificationService';
+import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidadesStore';
+import { useVacantesTechLeap } from '@/features/tech-leap/data/vacantesStore';
+import { useVinculacionesTechLeap } from '@/features/tech-leap/data/vinculacionesStore';
+import { useTareasTechLeap } from '@/features/tech-leap/data/actividadesStore';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
 const DIAS_ALERTA_FACTURA = 5;
 const PLAZO_PAGO_DIAS = 30;
+const DIAS_ALERTA_TAREA_TECH_LEAP = 2;
+const DIAS_ALERTA_INICIO_VINCULACION = 5;
+const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
 const DURACION_TOAST_MS = 6000;
 const DURACION_SALIDA_TOAST_MS = 250;
 const MAX_TOASTS_VISIBLES = 3;
@@ -64,7 +72,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { currentUser, isAuthorized } = useAuth();
+  const { currentUser, isAuthorized, roles } = useAuth();
   const { empresas, facturas, recaudos } = useData();
   const [raw, setRaw] = useState<Notificacion[]>([]);
   const cargadasRef = useRef(false);
@@ -73,6 +81,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastActivo[]>([]);
 
   const userEmail = currentUser?.email?.toLowerCase();
+
+  // Solo quien tiene el rol 'tech-leap' (o acceso total) puede leer las colecciones de Tech
+  // Leap según firestore.rules — sin este chequeo, cualquier otro usuario abriría igual estos
+  // listeners y Firestore le devolvería "permission-denied" en cada uno.
+  const canSeeTechLeap = isAuthorized && (roles.includes('tech-leap') || hasFullAccess(roles));
+  const oportunidadesTechLeap = useOportunidadesTechLeap(canSeeTechLeap);
+  const vacantesTechLeap = useVacantesTechLeap(canSeeTechLeap);
+  const vinculacionesTechLeap = useVinculacionesTechLeap(canSeeTechLeap);
+  const tareasTechLeap = useTareasTechLeap(canSeeTechLeap);
 
   useEffect(() => {
     if (!isAuthorized) {
@@ -158,6 +175,104 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [isAuthorized, cargadas, raw, empresas, facturas, recaudos]);
+
+  // Recordatorios derivados de Tech Leap (§5.9 y §10 de la especificación funcional del
+  // módulo): tarea próxima a vencer/vencida, fecha de inicio de facturación próxima (Staffing)
+  // y oportunidades/vacantes sin movimiento reciente. Mismo mecanismo que el efecto de arriba
+  // (reunion_cercana/factura_cercana): se escanea al cargar/cambiar los datos, con id
+  // determinístico para no duplicar — el job programado en Cloud Functions que pide la
+  // especificación para que esto corra "aunque nadie tenga el CRM abierto" NO está construido
+  // en este proyecto (no hay infraestructura de Cloud Functions todavía); esto es una
+  // aproximación válida mientras tanto, con la misma limitación que ya acepta el resto de la
+  // app para sus propios recordatorios.
+  useEffect(() => {
+    if (!canSeeTechLeap || !cargadas) return;
+
+    const idsExistentes = new Set(raw.map((n) => n.id));
+    const hoy = new Date();
+
+    tareasTechLeap.forEach((tarea) => {
+      if (tarea.estado !== 'Pendiente' || !tarea.fechaVencimiento) return;
+      const vencimiento = new Date(tarea.fechaVencimiento);
+      const dias = diasEntre(hoy, vencimiento);
+
+      if (dias < 0) {
+        const id = `tl_tarea_vencida_${tarea.id}`;
+        if (idsExistentes.has(id)) return;
+        crearNotificacionConId(id, {
+          tipo: 'tech_leap_tarea_vencida',
+          mensaje: `Tarea vencida (${tarea.entidadTipo} · ${tarea.entidadNombre}): ${tarea.comentario}`,
+          // Normalizado a minúsculas: `notificaciones` filtra por igualdad exacta contra
+          // userEmail (también en minúsculas) — sin esto, una diferencia de mayúsculas en
+          // cómo quedó guardado `responsable` dejaría la notificación invisible para su dueño.
+          visibilidad: tarea.responsable.toLowerCase(),
+          creadoPor: 'sistema',
+        }).catch((err) => console.error('Error creando notificación de tarea vencida:', err));
+      } else if (dias <= DIAS_ALERTA_TAREA_TECH_LEAP) {
+        const id = `tl_tarea_proxima_${tarea.id}_${isoDate(vencimiento)}`;
+        if (idsExistentes.has(id)) return;
+        crearNotificacionConId(id, {
+          tipo: 'tech_leap_tarea_proxima',
+          mensaje: `Tarea próxima a vencer ${cuandoTexto(dias)} (${tarea.entidadTipo} · ${tarea.entidadNombre}): ${tarea.comentario}`,
+          visibilidad: tarea.responsable.toLowerCase(),
+          creadoPor: 'sistema',
+        }).catch((err) => console.error('Error creando notificación de tarea próxima:', err));
+      }
+    });
+
+    vinculacionesTechLeap.forEach((vinculacion) => {
+      if (!vinculacion.fechaInicioFacturacion) return;
+      const fechaInicio = new Date(vinculacion.fechaInicioFacturacion);
+      const dias = diasEntre(hoy, fechaInicio);
+      if (dias < 0 || dias > DIAS_ALERTA_INICIO_VINCULACION) return;
+
+      const id = `tl_vinc_inicio_${vinculacion.id}_${isoDate(fechaInicio)}`;
+      if (idsExistentes.has(id)) return;
+      crearNotificacionConId(id, {
+        tipo: 'tech_leap_vinculacion_inicio_proximo',
+        mensaje: `Inicia ${cuandoTexto(dias)} la vinculación de ${vinculacion.candidatoNombre} con ${vinculacion.empresaNombre} (${formatearFecha(fechaInicio)})`,
+        visibilidad: 'todos',
+        creadoPor: 'sistema',
+        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
+      }).catch((err) => console.error('Error creando notificación de inicio de vinculación próximo:', err));
+    });
+
+    const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set(['Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación']);
+    oportunidadesTechLeap.forEach((op) => {
+      if (!ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa)) return;
+      const referencia = op.updatedAt ? new Date(op.updatedAt) : new Date(op.createdAt);
+      const dias = diasEntre(referencia, hoy);
+      if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
+
+      const id = `tl_op_sin_mov_${op.id}_${isoDate(referencia)}`;
+      if (idsExistentes.has(id)) return;
+      crearNotificacionConId(id, {
+        tipo: 'tech_leap_proceso_sin_movimiento',
+        mensaje: `La oportunidad "${op.nombre}" (${op.empresaNombre}) lleva ${dias} días sin movimiento en "${op.etapa}"`,
+        visibilidad: 'todos',
+        creadoPor: 'sistema',
+        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/oportunidades' },
+      }).catch((err) => console.error('Error creando notificación de oportunidad sin movimiento:', err));
+    });
+
+    const ESTADOS_VACANTE_ACTIVOS = new Set(['Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa']);
+    vacantesTechLeap.forEach((vac) => {
+      if (!ESTADOS_VACANTE_ACTIVOS.has(vac.estado)) return;
+      const referencia = vac.updatedAt ? new Date(vac.updatedAt) : new Date(vac.createdAt);
+      const dias = diasEntre(referencia, hoy);
+      if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
+
+      const id = `tl_vac_sin_mov_${vac.id}_${isoDate(referencia)}`;
+      if (idsExistentes.has(id)) return;
+      crearNotificacionConId(id, {
+        tipo: 'tech_leap_proceso_sin_movimiento',
+        mensaje: `La vacante "${vac.titulo}" (${vac.empresaNombre}) lleva ${dias} días sin movimiento en "${vac.estado}"`,
+        visibilidad: 'todos',
+        creadoPor: 'sistema',
+        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
+      }).catch((err) => console.error('Error creando notificación de vacante sin movimiento:', err));
+    });
+  }, [canSeeTechLeap, cargadas, raw, tareasTechLeap, vinculacionesTechLeap, oportunidadesTechLeap, vacantesTechLeap]);
 
   const notificaciones = useMemo(() => {
     if (!userEmail) return [];

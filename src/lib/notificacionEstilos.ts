@@ -1,4 +1,4 @@
-import { Building2, FolderKanban, FileText, Users, CalendarClock, Wallet } from 'lucide-react';
+import { Building2, FolderKanban, FileText, Users, CalendarClock, Wallet, Handshake, UserCheck, ListChecks, AlertTriangle, Clock } from 'lucide-react';
 import { TipoNotificacion } from '@/types/notificacion';
 
 export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
@@ -12,10 +12,25 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
   cliente_eliminacion: Users,
   reunion_cercana: CalendarClock,
   factura_cercana: Wallet,
+  tech_leap_postulacion_estado: UserCheck,
+  tech_leap_oportunidad_etapa: Handshake,
+  tech_leap_vinculacion_estado: UserCheck,
+  tech_leap_tarea_proxima: ListChecks,
+  tech_leap_tarea_vencida: AlertTriangle,
+  tech_leap_vinculacion_inicio_proximo: CalendarClock,
+  tech_leap_proceso_sin_movimiento: Clock,
 };
 
+// Tipos "de alerta" (recordatorio/urgencia) — se muestran en ámbar, igual que reunion_cercana
+// y factura_cercana; el resto de tipos Tech Leap son informativos (verde, igual que el resto
+// de la app) salvo tech_leap_tarea_vencida, que es la única realmente urgente (rojo).
+const TIPOS_ALERTA: TipoNotificacion[] = [
+  'reunion_cercana', 'factura_cercana',
+  'tech_leap_tarea_proxima', 'tech_leap_vinculacion_inicio_proximo', 'tech_leap_proceso_sin_movimiento',
+];
+
 export function colorPorTipo(tipo: TipoNotificacion): string {
-  if (tipo.endsWith('_eliminacion')) return 'text-red-500 bg-red-500/10';
-  if (tipo === 'reunion_cercana' || tipo === 'factura_cercana') return 'text-amber-500 bg-amber-500/10';
+  if (tipo.endsWith('_eliminacion') || tipo === 'tech_leap_tarea_vencida') return 'text-red-500 bg-red-500/10';
+  if (TIPOS_ALERTA.includes(tipo)) return 'text-amber-500 bg-amber-500/10';
   return 'text-emerald-500 bg-emerald-500/10';
 }

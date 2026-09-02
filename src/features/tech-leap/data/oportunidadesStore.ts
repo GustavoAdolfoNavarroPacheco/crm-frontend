@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
+import { csvSafe, descargarCSV } from './csvUtils';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -9,21 +11,16 @@ import {
 
 const COLLECTION = 'tech_leap_oportunidades';
 
-function csvSafe(val: unknown): string {
-  if (val === null || val === undefined) return '';
-  let str = String(val).trim();
-  if (str.startsWith('=') || str.startsWith('+') || str.startsWith('-') || str.startsWith('@')) {
-    str = "'" + str;
-  }
-  return str;
-}
-
-export function useOportunidadesTechLeap(): OportunidadTechLeap[] {
+/** `enabled` (default true) permite NO suscribirse — usado por NotificationContext.tsx, que
+ * corre para cualquier usuario autenticado: sin esto, alguien sin el rol 'tech-leap' abriría
+ * igual un listener que firestore.rules le niega, llenando la consola de errores de permisos. */
+export function useOportunidadesTechLeap(enabled = true): OportunidadTechLeap[] {
   const [oportunidades, setOportunidades] = useState<OportunidadTechLeap[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     return subscribeToCollection<OportunidadTechLeap>(COLLECTION, setOportunidades, 'createdAt');
-  }, []);
+  }, [enabled]);
 
   return oportunidades;
 }
@@ -89,6 +86,23 @@ export async function cambiarEtapaOportunidadTechLeap(
     responsable,
     motivo: motivoPerdida,
   });
+
+  // Cambio de estado relevante (§10 de la especificación): cerrada (ganada/perdida), pausada
+  // o reactivada (vuelve a estar activa tras haber estado pausada) — no cada movimiento del
+  // pipeline, solo los desenlaces que el área marcó como dignos de notificar.
+  const reactivada = oportunidad.etapa === 'Pausada' && nuevaEtapa !== 'Pausada';
+  if (nuevaEtapa === 'Ganada' || nuevaEtapa === 'Perdida' || nuevaEtapa === 'Pausada' || reactivada) {
+    const mensaje = reactivada
+      ? `La oportunidad "${oportunidad.nombre}" (${oportunidad.empresaNombre}) se reactivó — pasó a "${nuevaEtapa}"`
+      : `La oportunidad "${oportunidad.nombre}" (${oportunidad.empresaNombre}) pasó a "${nuevaEtapa}"`;
+    await crearNotificacion({
+      tipo: 'tech_leap_oportunidad_etapa',
+      mensaje,
+      visibilidad: 'todos',
+      creadoPor: responsable,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/oportunidades' },
+    }).catch((err) => console.error('Error creando notificación de cambio de etapa:', err));
+  }
 }
 
 export async function toggleChecklistItemTechLeap(oportunidad: OportunidadTechLeap, itemId: string): Promise<void> {
@@ -137,12 +151,5 @@ export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechL
     csvSafe(op.motivoPerdida || ''),
   ]);
 
-  const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `oportunidades_tech_leap_${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+  descargarCSV(`oportunidades_tech_leap_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
 }

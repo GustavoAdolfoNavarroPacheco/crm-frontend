@@ -2,16 +2,20 @@
 // resto de Tech Leap (oportunidadesStore.ts, postulacionesStore.ts).
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { crearNotificacion } from '@/services/notificationService';
+import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
 
 const COLLECTION = 'tech_leap_vinculaciones';
 
-export function useVinculacionesTechLeap(): Vinculacion[] {
+/** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
+export function useVinculacionesTechLeap(enabled = true): Vinculacion[] {
   const [vinculaciones, setVinculaciones] = useState<Vinculacion[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     return subscribeToCollection<Vinculacion>(COLLECTION, setVinculaciones, 'createdAt');
-  }, []);
+  }, [enabled]);
 
   return vinculaciones;
 }
@@ -59,8 +63,41 @@ export async function cambiarEstadoVinculacionTechLeap(
     historialEstados: [evento, ...(vinculacion.historialEstados || [])],
     updatedAt: now,
   });
+
+  // Cambio de estado relevante (§10 de la especificación) — solo los dos desenlaces que
+  // cierran o formalizan el proceso, no cada paso intermedio de validación/documentos.
+  if (nuevoEstado === 'Vinculado' || nuevoEstado === 'Finalizado') {
+    await crearNotificacion({
+      tipo: 'tech_leap_vinculacion_estado',
+      mensaje:
+        nuevoEstado === 'Vinculado'
+          ? `${vinculacion.candidatoNombre} quedó formalmente vinculado con ${vinculacion.empresaNombre} (${vinculacion.vacanteTitulo})`
+          : `Se finalizó la vinculación de ${vinculacion.candidatoNombre} con ${vinculacion.empresaNombre}`,
+      visibilidad: 'todos',
+      creadoPor: responsable,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
+    }).catch((err) => console.error('Error creando notificación de cambio de estado de vinculación:', err));
+  }
 }
 
 export async function eliminarVinculacionTechLeap(id: string): Promise<void> {
   await deleteItem(COLLECTION, id);
+}
+
+export function exportarVinculacionesTechLeapCSV(vinculaciones: Vinculacion[]) {
+  const headers = ['Candidato', 'Documento', 'Empresa', 'Vacante', 'Modalidad', 'Estado', 'Valor Acordado (COP)', 'Fecha Inicio Facturación', 'Creado'];
+
+  const rows = vinculaciones.map((v) => [
+    csvSafe(v.candidatoNombre),
+    csvSafe(v.candidatoDocumento),
+    csvSafe(v.empresaNombre),
+    csvSafe(v.vacanteTitulo),
+    csvSafe(v.modalidad),
+    csvSafe(v.estado),
+    csvSafe(v.valorAcordado ?? ''),
+    csvSafe(v.fechaInicioFacturacion || ''),
+    csvSafe(new Date(v.createdAt).toLocaleDateString('es-CO')),
+  ]);
+
+  descargarCSV(`vinculaciones_tech_leap_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
 }

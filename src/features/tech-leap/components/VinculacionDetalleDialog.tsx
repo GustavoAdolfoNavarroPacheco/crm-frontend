@@ -22,6 +22,8 @@ import {
 } from '../data/vinculacionesData';
 import { actualizarVinculacionTechLeap, cambiarEstadoVinculacionTechLeap, eliminarVinculacionTechLeap } from '../data/vinculacionesStore';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
+import { ActividadesTareasPanel } from './ActividadesTareasPanel';
+import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
 
 interface VinculacionDetalleDialogProps {
   open: boolean;
@@ -34,7 +36,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const { getClientesByEmpresa } = useData();
   const responsable = currentUser?.email || 'Sistema';
 
-  const [tab, setTab] = useState<'info' | 'historial'>('info');
+  const [tab, setTab] = useState<'info' | 'actividades' | 'documentos' | 'historial'>('info');
   const [nuevoEstado, setNuevoEstado] = useState<EstadoVinculacion>('Pendiente de documentos');
   const [motivo, setMotivo] = useState('');
   const [valorAcordado, setValorAcordado] = useState(0);
@@ -149,6 +151,12 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
           <button type="button" onClick={() => setTab('info')} className={cn('pb-2 border-b-2 transition-colors', tab === 'info' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             Información & Estado
           </button>
+          <button type="button" onClick={() => setTab('actividades')} className={cn('pb-2 border-b-2 transition-colors', tab === 'actividades' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            Actividades
+          </button>
+          <button type="button" onClick={() => setTab('documentos')} className={cn('pb-2 border-b-2 transition-colors', tab === 'documentos' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            Documentos
+          </button>
           <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             <span>Historial</span>
             <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vinculacion.historialEstados?.length || 0}</span>
@@ -237,6 +245,18 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
               <Label className="font-semibold text-foreground">Observaciones</Label>
               <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." className="mt-1 text-xs min-h-[60px]" />
             </div>
+          </div>
+        )}
+
+        {tab === 'actividades' && (
+          <div className="mt-3">
+            <ActividadesTareasPanel entidadTipo="Vinculacion" entidadId={vinculacion.id} entidadNombre={vinculacion.candidatoNombre} />
+          </div>
+        )}
+
+        {tab === 'documentos' && (
+          <div className="mt-3">
+            <DocumentosFormalizacionPanel entidadTipo="Vinculacion" entidadId={vinculacion.id} entidadNombre={vinculacion.candidatoNombre} />
           </div>
         )}
 

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Building2, Hash, MessageSquareText, CalendarCheck, DollarSign,
   Plus, Pencil, Trash2, Check, NotebookText, Lock, CalendarPlus, Save, Info,
-  Paperclip, Upload, Eye, Download, FileText, Loader2, History,
+  Paperclip, Upload, Eye, Download, FileText, Loader2, History, ListChecks,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import {
 import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
 import { registrarEventoHistorial } from '@/features/tech-leap/data/historialStore';
 import { HistorialTimeline } from '@/features/tech-leap/components/HistorialTimeline';
+import { ActividadesTareasPanel } from '@/features/tech-leap/components/ActividadesTareasPanel';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
 import { toast } from 'sonner';
@@ -398,6 +399,17 @@ export default function InfoEmpresaPage() {
                   <PopoverContent align="start" className="w-80 p-2">
                     <p className="mb-1.5 px-1 text-[11px] font-bold uppercase text-muted-foreground">Historial Tech Leap</p>
                     <HistorialTimeline entidadId={empresa.id} emptyMessage="Todavía no hay cambios de estado Tech Leap registrados." />
+                  </PopoverContent>
+                </Popover>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Actividades y Tareas de Tech Leap">
+                      <ListChecks className="h-3.5 w-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-96 p-2">
+                    <p className="mb-1.5 px-1 text-[11px] font-bold uppercase text-muted-foreground">Actividades y Tareas — Tech Leap</p>
+                    <ActividadesTareasPanel entidadTipo="Empresa" entidadId={empresa.id} entidadNombre={empresa.nombre} />
                   </PopoverContent>
                 </Popover>
               </div>

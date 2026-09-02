@@ -29,7 +29,8 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname.startsWith('/fullservice/proyeccion') ||
     pathname === '/ia-academy' ||
     pathname.startsWith('/ia-academy/calendario') ||
-    pathname.startsWith('/fullservice/chatbot');
+    pathname.startsWith('/fullservice/chatbot') ||
+    pathname.startsWith('/tech-leap/reportes');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';

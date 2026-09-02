@@ -8,6 +8,8 @@ import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye } from 'lucide-r
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { HistorialTimeline } from './HistorialTimeline';
+import { ActividadesTareasPanel } from './ActividadesTareasPanel';
+import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
 import {
   OportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
@@ -38,7 +40,7 @@ interface DetalleOportunidadTechLeapDialogProps {
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
-  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'vacantes' | 'historial'>('info');
+  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'historial'>('info');
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -141,6 +143,12 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
           <button type="button" onClick={() => setTab('bitacora')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'bitacora' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             <span>Bitácora</span>
             <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{oportunidad.bitacora?.length || 0}</span>
+          </button>
+          <button type="button" onClick={() => setTab('actividades')} className={cn('pb-2 border-b-2 transition-colors', tab === 'actividades' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            Actividades
+          </button>
+          <button type="button" onClick={() => setTab('documentos')} className={cn('pb-2 border-b-2 transition-colors', tab === 'documentos' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            Documentos
           </button>
           {oportunidad.etapa === 'Ganada' && (
             <button type="button" onClick={() => setTab('vacantes')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'vacantes' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
@@ -281,6 +289,18 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'actividades' && (
+          <div className="mt-3">
+            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
+          </div>
+        )}
+
+        {tab === 'documentos' && (
+          <div className="mt-3">
+            <DocumentosFormalizacionPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
           </div>
         )}
 
