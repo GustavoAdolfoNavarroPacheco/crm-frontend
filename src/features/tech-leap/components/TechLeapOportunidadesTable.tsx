@@ -1,4 +1,6 @@
-import { Eye, Trash2, Building2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
+import { ExcelTable } from '@/components/shared/ExcelTable';
+import { ColumnConfig } from '@/types';
 import {
   OportunidadTechLeap,
   ETAPA_TECH_LEAP_COLOR,
@@ -14,76 +16,78 @@ interface TechLeapOportunidadesTableProps {
 }
 
 export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad, onEliminarOportunidad }: TechLeapOportunidadesTableProps) {
-  if (oportunidades.length === 0) {
-    return (
-      <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
-        No se encontraron oportunidades con los filtros seleccionados.
-      </div>
-    );
-  }
+  const columns: ColumnConfig<OportunidadTechLeap>[] = [
+    {
+      key: 'nombre',
+      header: 'Oportunidad',
+      render: (value, row) => (
+        <div>
+          <p className="font-semibold text-foreground">{value}</p>
+          {!!row.cantidadPerfilesEstimada && (
+            <p className="text-[11px] text-muted-foreground">{row.cantidadPerfilesEstimada} perfil(es) estimados</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'empresaNombre',
+      header: (
+        <span className="flex items-center gap-2">
+          <Building2 className="h-3.5 w-3.5 opacity-70" />
+          Empresa
+        </span>
+      ),
+      headerLabel: 'Empresa',
+    },
+    {
+      key: 'contactoNombre',
+      header: 'Contacto',
+      render: (value, row) => (
+        <div>
+          <p className="font-medium text-foreground">{value}</p>
+          <p className="text-[10px] text-muted-foreground">{row.contactoEmail}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'modalidad',
+      header: 'Modalidad',
+    },
+    {
+      key: 'valorEstimado',
+      header: 'Valor Estimado',
+      type: 'number',
+      render: (value) => formatMonedaCop(value),
+    },
+    {
+      key: 'etapa',
+      header: 'Etapa',
+      render: (value: OportunidadTechLeap['etapa']) => {
+        const estilo = ETAPA_TECH_LEAP_COLOR[value] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK;
+        return (
+          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>
+            {value}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'fechaEstimadaCierre',
+      header: 'Cierre Estimado',
+      render: (value) => value || '—',
+    },
+  ];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-primary text-[11px] font-bold text-primary-foreground uppercase tracking-wider">
-            <tr>
-              <th className="px-4 py-3">Oportunidad</th>
-              <th className="px-4 py-3">Empresa</th>
-              <th className="px-4 py-3">Contacto</th>
-              <th className="px-4 py-3">Modalidad</th>
-              <th className="px-4 py-3">Valor Estimado</th>
-              <th className="px-4 py-3">Etapa</th>
-              <th className="px-4 py-3">Cierre Estimado</th>
-              <th className="px-4 py-3 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {oportunidades.map((op) => {
-              const estiloEtapa = ETAPA_TECH_LEAP_COLOR[op.etapa] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK;
-
-              return (
-                <tr key={op.id} onClick={() => onSelectOportunidad(op)} className="cursor-pointer hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-foreground">{op.nombre}</p>
-                    {!!op.cantidadPerfilesEstimada && (
-                      <p className="text-[11px] text-muted-foreground">{op.cantidadPerfilesEstimada} perfil(es) estimados</p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5 font-medium text-foreground">
-                      <Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span>{op.empresaNombre}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-foreground">{op.contactoNombre}</p>
-                    <p className="text-[10px] text-muted-foreground">{op.contactoEmail}</p>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{op.modalidad}</td>
-                  <td className="px-4 py-3 font-bold text-foreground">{formatMonedaCop(op.valorEstimado)}</td>
-                  <td className="px-4 py-3">
-                    <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estiloEtapa.badge)}>
-                      {op.etapa}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{op.fechaEstimadaCierre || '—'}</td>
-                  <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-1">
-                      <button type="button" onClick={() => onSelectOportunidad(op)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Ver detalle">
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                      <button type="button" onClick={() => onEliminarOportunidad(op.id, op.nombre)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" title="Eliminar oportunidad">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ExcelTable
+      data={oportunidades}
+      columns={columns}
+      onRowClick={onSelectOportunidad}
+      onDelete={(row) => onEliminarOportunidad(row.id, row.nombre)}
+      deleteConfirmTitle="Eliminar oportunidad"
+      deleteConfirmDescription={(row) => `¿Estás seguro de eliminar la oportunidad "${row.nombre}"? Esta acción no se puede deshacer.`}
+      headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+      headerInverted
+    />
   );
 }

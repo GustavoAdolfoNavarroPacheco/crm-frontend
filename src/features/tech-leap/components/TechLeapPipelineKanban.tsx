@@ -163,18 +163,25 @@ function OportunidadCard({
 
 /** Barra de scroll horizontal "espejo": se ubica justo encima de las columnas (debajo de la
  * fila de filtros/acciones) y su `scrollLeft` se sincroniza en ambas direcciones con el
- * tablero real. Sin esto, la barra nativa del navegador queda pegada al borde inferior del
- * tablero — con columnas altas (muchas tarjetas) termina muy por debajo del pliegue, obligando
- * a bajar toda la página para poder desplazarse horizontalmente. */
+ * tablero real (moverla mueve el tablero, y viceversa — hacer scroll con la rueda o arrastrar
+ * las columnas también la mueve a ella). El tablero de abajo oculta su scrollbar nativa
+ * (`scrollbar-hide`, ver más abajo) para que esta sea la única visible: antes convivían dos
+ * barras y la de aquí arriba, sin alto propio, no tenía área realmente arrastrable con el
+ * mouse (issue real reportado). Necesita alto explícito + la clase `custom-scrollbar` para que
+ * el navegador le reserve espacio y dibuje un thumb agarrable, no solo colapsar a 0px. */
 function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElement> }) {
   const topRef = useRef<HTMLDivElement>(null);
   const [scrollWidth, setScrollWidth] = useState(0);
+  const [clientWidth, setClientWidth] = useState(0);
   const syncingRef = useRef<'top' | 'board' | null>(null);
 
   useEffect(() => {
     const target = targetRef.current;
     if (!target) return;
-    const update = () => setScrollWidth(target.scrollWidth);
+    const update = () => {
+      setScrollWidth(target.scrollWidth);
+      setClientWidth(target.clientWidth);
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(target);
@@ -205,12 +212,18 @@ function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElemen
       top.removeEventListener('scroll', onTopScroll);
       target.removeEventListener('scroll', onBoardScroll);
     };
-  }, [targetRef]);
+    // `scrollWidth` en las dependencias (no solo `targetRef`, que nunca cambia de identidad):
+    // esta barra solo se monta en el DOM cuando `scrollWidth > clientWidth` (ver el `return
+    // null` más abajo). En el primer render ambos valen 0 y el componente no renderiza nada
+    // — `topRef.current` es `null` en ese momento — así que sin este re-disparo, los listeners
+    // quedaban enganchados a un nodo que nunca llegó a existir y la barra no reaccionaba a
+    // ningún scroll ni arrastre (bug real, encontrado al probar el drag manualmente).
+  }, [targetRef, scrollWidth]);
 
-  if (scrollWidth <= 0) return null;
+  if (scrollWidth <= clientWidth) return null;
 
   return (
-    <div ref={topRef} className="overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable] -mb-1">
+    <div ref={topRef} className="custom-scrollbar h-3 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]">
       <div style={{ width: scrollWidth, height: 1 }} />
     </div>
   );
@@ -237,7 +250,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
       <TopScrollSync targetRef={boardRef} />
-      <div ref={boardRef} className="flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
+      <div ref={boardRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
         {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valorEstimado || 0), 0);

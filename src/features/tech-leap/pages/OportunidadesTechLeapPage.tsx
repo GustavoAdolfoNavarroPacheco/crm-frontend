@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -64,30 +63,21 @@ export default function OportunidadesTechLeapPage() {
     });
   }, [oportunidades, busqueda, filtroEtapa]);
 
-  // eliminarOpen controla la visibilidad; eliminarTarget conserva el último valor incluso
-  // después de cerrar (ver comentario junto al ConfirmDialog, más abajo).
-  const [eliminarOpen, setEliminarOpen] = useState(false);
-  const [eliminarTarget, setEliminarTarget] = useState<{ id: string; nombre: string } | null>(null);
-
   const handleSelectOportunidad = (op: OportunidadTechLeap) => {
     setIdSeleccionado(op.id);
     setDetalleOpen(true);
   };
 
-  const handleEliminarOportunidad = (id: string, nombre: string) => {
-    setEliminarTarget({ id, nombre });
-    setEliminarOpen(true);
-  };
-
-  const confirmEliminarOportunidad = async () => {
-    if (!eliminarTarget) return;
+  // La confirmación ya la resuelve el propio ConfirmDialog integrado en ExcelTable (mismo
+  // patrón que Empresas) — este handler solo se llama después de que el usuario confirma ahí,
+  // así que no necesita su propio diálogo ni estado aparte.
+  const handleEliminarOportunidad = async (id: string, nombre: string) => {
     try {
-      await eliminarOportunidadTechLeap(eliminarTarget.id);
-      toast.success('Oportunidad eliminada');
+      await eliminarOportunidadTechLeap(id);
+      toast.success(`Oportunidad "${nombre}" eliminada`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al eliminar la oportunidad', { description: message });
-      throw err;
     }
   };
 
@@ -167,19 +157,6 @@ export default function OportunidadesTechLeapPage() {
 
       <CrearOportunidadTechLeapDialog open={crearOpen} onOpenChange={setCrearOpen} />
       <DetalleOportunidadTechLeapDialog open={detalleOpen} onOpenChange={setDetalleOpen} oportunidad={oportunidadSeleccionada} />
-
-      <ConfirmDialog
-        open={eliminarOpen}
-        // No se limpia `eliminarTarget` aquí al cerrar — el diálogo de Radix sigue montado
-        // durante la animación de salida, y si el texto se queda sin nombre a mitad de esa
-        // animación, se alcanza a ver "...oportunidad undefined?" por un instante. El próximo
-        // clic en eliminar sobreescribe el valor de todos modos, así que no hace falta limpiarlo.
-        onOpenChange={(open) => { if (!open) setEliminarOpen(false); }}
-        title="Eliminar oportunidad"
-        description={`¿Estás seguro de eliminar la oportunidad "${eliminarTarget?.nombre}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-        onConfirm={confirmEliminarOportunidad}
-      />
     </div>
   );
 }

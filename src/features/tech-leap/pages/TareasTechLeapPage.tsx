@@ -204,6 +204,21 @@ export default function TareasTechLeapPage() {
     setEliminarOpen(true);
   };
 
+  // La vista de Lista usa el ConfirmDialog integrado en ExcelTable (mismo patrón que Empresas),
+  // así que este handler borra directo en vez de abrir el ConfirmDialog propio de la página de
+  // arriba — evita pedir doble confirmación. El diálogo de detalle sigue usando
+  // `handleEliminarTarea` (vía `handleEliminarDesdeDetalle`), que sí necesita su propio
+  // ConfirmDialog porque no tiene uno propio.
+  const handleEliminarTareaDesdeTabla = async (id: string, titulo: string) => {
+    try {
+      await eliminarTareaTechLeap(id);
+      toast.success(`Tarea "${titulo}" eliminada`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al eliminar la tarea', { description: message });
+    }
+  };
+
   // Click en una tarjeta/fila abre la ficha de solo lectura, no el formulario de edición
   // directamente — evita cambios accidentales solo por querer ver el detalle. "Editar" y
   // "Eliminar" dentro de esa ficha cierran la vista y disparan los flujos ya existentes.
@@ -335,7 +350,7 @@ export default function TareasTechLeapPage() {
           </DragOverlay>
         </DndContext>
       ) : (
-        <TareasTechLeapTable tareas={tareasOrdenadas} onSelectTarea={handleAbrirDetalle} onEliminarTarea={handleEliminarTarea} />
+        <TareasTechLeapTable tareas={tareasOrdenadas} onSelectTarea={handleAbrirDetalle} onEliminarTarea={handleEliminarTareaDesdeTabla} />
       )}
 
       <TareaDetalleDialog
