@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Paperclip, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
 import {
@@ -159,169 +160,184 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={cn('max-h-[90vh] overflow-y-auto', isEdit ? 'max-w-4xl' : 'max-w-2xl')}>
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? 'Editar Candidato' : 'Nuevo Candidato'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Nombre completo *</Label>
-              <Input
-                required
-                value={form.nombreCompleto}
-                onChange={(e) => setForm((f) => ({ ...f, nombreCompleto: e.target.value }))}
-                placeholder="Ej: Juana Pérez Gómez"
-                className="h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Documento *</Label>
-              <Input
-                required
-                disabled={isEdit}
-                value={form.documento}
-                onChange={(e) => setForm((f) => ({ ...f, documento: e.target.value }))}
-                placeholder="Cédula / documento de identidad"
-                className="h-9 text-xs md:text-xs disabled:opacity-70"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Correo</Label>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="correo@ejemplo.com"
-                className="h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Teléfono</Label>
-              <Input
-                value={form.telefono}
-                onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
-                placeholder="Ej: 300 123 4567"
-                className="h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Disponibilidad</Label>
-              <Input
-                value={form.disponibilidad}
-                onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
-                placeholder="Ej: Inmediata, 15 días, 30 días"
-                className="h-9 text-xs md:text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Experiencia y Habilidades técnicas lado a lado (antes apiladas verticalmente) —
-              junto con el resto de estos ajustes, evita el scroll vertical del diálogo en la
-              mayoría de pantallas al crear un candidato nuevo. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Experiencia</Label>
-              <Textarea
-                value={form.experiencia}
-                onChange={(e) => setForm((f) => ({ ...f, experiencia: e.target.value }))}
-                placeholder="Años de experiencia, roles anteriores, sectores..."
-                className="text-xs min-h-[60px]"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Habilidades técnicas</Label>
-              <Textarea
-                value={form.habilidadesTecnicas}
-                onChange={(e) => setForm((f) => ({ ...f, habilidadesTecnicas: e.target.value }))}
-                placeholder="Tecnologías, herramientas, certificaciones, nivel de inglés..."
-                className="text-xs min-h-[60px]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Hoja de vida</Label>
-            {pendingFile ? (
-              <div className="flex items-center gap-2 rounded-md border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs">
-                <Paperclip className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <span className="flex-1 truncate text-foreground">{pendingFile.name}</span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">Se subirá al guardar</span>
-                <button type="button" onClick={handleQuitarHojaVida} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+          {/* En edición, los campos del formulario van a la izquierda y Actividades/Historial a
+              la derecha (en vez de apilados debajo) — mismo patrón aplicado en "Editar Vacante":
+              sin este layout de 2 columnas, sumar esos dos paneles al fondo del formulario hacía
+              imposible ver todo el diálogo sin scroll interno. En creación (sin esos paneles) se
+              mantiene la columna única ya validada. */}
+          <div className={cn('grid grid-cols-1 gap-4', isEdit && 'lg:grid-cols-2 lg:gap-6')}>
+            <div className={cn('flex flex-col gap-4', isEdit && 'gap-3')}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Nombre completo *</Label>
+                  <Input
+                    required
+                    value={form.nombreCompleto}
+                    onChange={(e) => setForm((f) => ({ ...f, nombreCompleto: e.target.value }))}
+                    placeholder="Ej: Juana Pérez Gómez"
+                    className="h-9 text-xs md:text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Documento *</Label>
+                  <Input
+                    required
+                    disabled={isEdit}
+                    value={form.documento}
+                    onChange={(e) => setForm((f) => ({ ...f, documento: e.target.value }))}
+                    placeholder="Cédula / documento de identidad"
+                    className="h-9 text-xs md:text-xs disabled:opacity-70"
+                  />
+                </div>
               </div>
-            ) : hojaVidaUrl ? (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
-                <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <a href={hojaVidaUrl} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-primary hover:underline">
-                  {hojaVidaNombre || 'Hoja de vida'}
-                </a>
-                <button type="button" onClick={handleQuitarHojaVida} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Correo</Label>
+                  <Input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    placeholder="correo@ejemplo.com"
+                    className="h-9 text-xs md:text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Teléfono</Label>
+                  <Input
+                    value={form.telefono}
+                    onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
+                    placeholder="Ej: 300 123 4567"
+                    className="h-9 text-xs md:text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Disponibilidad</Label>
+                  <Input
+                    value={form.disponibilidad}
+                    onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
+                    placeholder="Ej: Inmediata, 15 días, 30 días"
+                    className="h-9 text-xs md:text-xs"
+                  />
+                </div>
               </div>
-            ) : (
-              <div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx"
-                  className="hidden"
-                  onChange={handleSeleccionarHojaVida}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 gap-1.5 text-xs"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Adjuntar hoja de vida
-                </Button>
+
+              {/* Experiencia y Habilidades técnicas lado a lado (antes apiladas verticalmente). */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Experiencia</Label>
+                  <Textarea
+                    value={form.experiencia}
+                    onChange={(e) => setForm((f) => ({ ...f, experiencia: e.target.value }))}
+                    placeholder="Años de experiencia, roles anteriores, sectores..."
+                    className="text-xs min-h-[56px]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Habilidades técnicas</Label>
+                  <Textarea
+                    value={form.habilidadesTecnicas}
+                    onChange={(e) => setForm((f) => ({ ...f, habilidadesTecnicas: e.target.value }))}
+                    placeholder="Tecnologías, herramientas, certificaciones, nivel de inglés..."
+                    className="text-xs min-h-[56px]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Hoja de vida</Label>
+                {pendingFile ? (
+                  <div className="flex items-center gap-2 rounded-md border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="flex-1 truncate text-foreground">{pendingFile.name}</span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">Se subirá al guardar</span>
+                    <button type="button" onClick={handleQuitarHojaVida} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : hojaVidaUrl ? (
+                  <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <a href={hojaVidaUrl} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-primary hover:underline">
+                      {hojaVidaNombre || 'Hoja de vida'}
+                    </a>
+                    <button type="button" onClick={handleQuitarHojaVida} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx"
+                      className="hidden"
+                      onChange={handleSeleccionarHojaVida}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 gap-1.5 text-xs"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Adjuntar hoja de vida
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* "Resultados de entrevistas / pruebas" envuelve a 2 líneas a este ancho de
+                  columna mientras "Observaciones" es 1 sola — mismo problema de nivelación ya
+                  visto en otras filas/diálogos: sin reservar la misma altura para ambas labels,
+                  sus textareas de abajo quedaban a distinta altura. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="flex min-h-10 items-end text-xs font-semibold leading-tight">Resultados de entrevistas / pruebas</Label>
+                  <Textarea
+                    value={form.resultadosEvaluacion}
+                    onChange={(e) => setForm((f) => ({ ...f, resultadosEvaluacion: e.target.value }))}
+                    placeholder="Notas generales de evaluación del candidato..."
+                    className="text-xs min-h-[56px]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex min-h-10 items-end text-xs font-medium leading-tight text-muted-foreground">Observaciones</Label>
+                  <Textarea
+                    value={form.observaciones}
+                    onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
+                    placeholder="Notas adicionales para el equipo de Talento..."
+                    className="text-xs min-h-[56px]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {isEdit && candidato && (
+              <div className="flex flex-col gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Actividades y Tareas</Label>
+                  <ActividadesTareasPanel entidadTipo="Candidato" entidadId={candidato.id} entidadNombre={candidato.nombreCompleto} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Historial</Label>
+                  {/* Tope más bajo que en otros usos de este mismo timeline (120px en vez de
+                      160px) — mismo motivo que en "Editar Vacante": deja margen para el caso
+                      extremo de un candidato con muchas actividades registradas sin volver a
+                      forzar scroll en el diálogo completo. */}
+                  <HistorialTimeline entidadId={candidato.id} emptyMessage="Todavía no hay eventos de auditoría para este candidato." className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto pr-1 text-xs" />
+                </div>
               </div>
             )}
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Resultados de entrevistas / pruebas</Label>
-              <Textarea
-                value={form.resultadosEvaluacion}
-                onChange={(e) => setForm((f) => ({ ...f, resultadosEvaluacion: e.target.value }))}
-                placeholder="Notas generales de evaluación del candidato..."
-                className="text-xs min-h-[60px]"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Observaciones</Label>
-              <Textarea
-                value={form.observaciones}
-                onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
-                placeholder="Notas adicionales para el equipo de Talento..."
-                className="text-xs min-h-[60px]"
-              />
-            </div>
-          </div>
-
-          {isEdit && candidato && (
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Actividades y Tareas</Label>
-              <ActividadesTareasPanel entidadTipo="Candidato" entidadId={candidato.id} entidadNombre={candidato.nombreCompleto} />
-            </div>
-          )}
-
-          {isEdit && candidato && (
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Historial</Label>
-              <HistorialTimeline entidadId={candidato.id} emptyMessage="Todavía no hay eventos de auditoría para este candidato." className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-1 text-xs" />
-            </div>
-          )}
 
           <DialogFooter className="mt-2 gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
