@@ -34,7 +34,7 @@ export default function MetricasEmpresasPage() {
 
     const total = filtrados.length;
 
-    // Por sector
+    // Por sector — top 5 con más empresas
     const porSector = Object.entries(
       filtrados.reduce((acc, e) => {
         const sector = sectores.find(s => s.id === e.sector)?.nombre || 'Sin sector';
@@ -42,9 +42,10 @@ export default function MetricasEmpresasPage() {
         return acc;
       }, {} as Record<string, number>)
     ).map(([name, value]) => ({ name, value }))
-     .sort((a, b) => b.value - a.value);
+     .sort((a, b) => b.value - a.value)
+     .slice(0, 5);
 
-    // Por ciudad
+    // Por ciudad — top 5 con más empresas
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
         const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
@@ -52,7 +53,8 @@ export default function MetricasEmpresasPage() {
         return acc;
       }, {} as Record<string, number>)
     ).map(([name, value]) => ({ name, value }))
-     .sort((a, b) => b.value - a.value);
+     .sort((a, b) => b.value - a.value)
+     .slice(0, 5);
 
     // Facturación promedio
     const totalFacturacion = filtrados.reduce((acc, e) => acc + (e.facturacionAnual || 0), 0);
