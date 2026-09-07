@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Trash2, Pencil, UserRound, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { Vacante } from '../data/vacantesData';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES } from '../data/postulacionesData';
@@ -219,6 +220,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                           value={motivo}
                           onChange={(e) => setMotivo(e.target.value)}
                           placeholder="Motivo del cambio (recomendado)..."
+                          maxLength={TEXT_LIMITS.comentarioCorto}
                           className="text-xs min-h-[50px]"
                         />
                         <div className="flex justify-end gap-2">

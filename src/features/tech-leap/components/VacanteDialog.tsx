@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber, isValidFechaDDMMYYYY } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   Vacante,
@@ -55,6 +56,13 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
+  // Valor de "Fecha esperada de inicio" tal como venía guardado al abrir el diálogo — algunas
+  // vacantes ya existentes tienen esa fecha en un formato distinto a DD/MM/AAAA (se guardaron
+  // antes de que este campo tuviera formato exigido). Validar el formato SOLO cuando el usuario
+  // cambia el valor (no contra el que ya traía) evita bloquear "Guardar Cambios" en un registro
+  // real por un dato antiguo que la persona ni siquiera está tocando — encontrado en vivo
+  // probando esta misma vacante.
+  const fechaInicioCargadaRef = useRef('');
 
   useEffect(() => {
     if (!open) return;
@@ -72,18 +80,28 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
         estado: vacante.estado,
         observaciones: vacante.observaciones ?? '',
       });
+      fechaInicioCargadaRef.current = vacante.fechaEsperadaInicio;
     } else {
       setOportunidadId(oportunidadFija?.id ?? '');
       setForm({ ...EMPTY_FORM, tipoVinculacion: oportunidadFija?.modalidad ?? 'Staffing' });
+      fechaInicioCargadaRef.current = '';
     }
   }, [open, vacante, oportunidadFija]);
 
   const oportunidadSeleccionada = oportunidadFija ?? oportunidadesGanadas.find((o) => o.id === oportunidadId);
+  const fechaInicioInvalida =
+    form.fechaEsperadaInicio.trim().length > 0 &&
+    form.fechaEsperadaInicio !== fechaInicioCargadaRef.current &&
+    !isValidFechaDDMMYYYY(form.fechaEsperadaInicio);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.titulo.trim() || !oportunidadSeleccionada) {
       toast.error('Por favor completa el título y selecciona la oportunidad de origen.');
+      return;
+    }
+    if (fechaInicioInvalida) {
+      toast.error('La fecha esperada de inicio no tiene un formato válido (DD/MM/AAAA).');
       return;
     }
 
@@ -189,6 +207,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                     value={form.titulo}
                     onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))}
                     placeholder="Ej: Desarrollador Backend Java Senior"
+                    maxLength={TEXT_LIMITS.titulo}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -212,6 +231,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                   value={form.perfilRequerido}
                   onChange={(e) => setForm((f) => ({ ...f, perfilRequerido: e.target.value }))}
                   placeholder="Experiencia, tecnologías, nivel de inglés, certificaciones..."
+                  maxLength={TEXT_LIMITS.comentarioLargo}
                   className="text-xs min-h-[56px]"
                 />
               </div>
@@ -240,8 +260,9 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                   <Input
                     type="number"
                     min={1}
+                    max={NUMERIC_LIMITS.cantidadMaximo}
                     value={form.cantidadVacantes}
-                    onChange={(e) => setForm((f) => ({ ...f, cantidadVacantes: Number(e.target.value) }))}
+                    onChange={(e) => setForm((f) => ({ ...f, cantidadVacantes: clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo) }))}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -256,9 +277,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                   <Input
                     type="number"
                     min={0}
+                    max={NUMERIC_LIMITS.montoMaximo}
                     step={100000}
                     value={form.salarioPresupuesto}
-                    onChange={(e) => setForm((f) => ({ ...f, salarioPresupuesto: Number(e.target.value) }))}
+                    onChange={(e) => setForm((f) => ({ ...f, salarioPresupuesto: clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo) }))}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -268,8 +290,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                     value={form.fechaEsperadaInicio}
                     onChange={(e) => setForm((f) => ({ ...f, fechaEsperadaInicio: e.target.value }))}
                     placeholder="DD/MM/YYYY"
-                    className="h-9 text-xs md:text-xs"
+                    maxLength={FECHA_TEXTO_MAX_LENGTH}
+                    className={cn('h-9 text-xs md:text-xs', fechaInicioInvalida && 'border-destructive focus-visible:ring-destructive')}
                   />
+                  {fechaInicioInvalida && <p className="mt-1 text-[11px] text-destructive">Formato inválido — usa DD/MM/AAAA.</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Duración</Label>
@@ -277,6 +301,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                     value={form.duracionEstimada}
                     onChange={(e) => setForm((f) => ({ ...f, duracionEstimada: e.target.value }))}
                     placeholder="Ej: 6 meses, Indefinido"
+                    maxLength={TEXT_LIMITS.cargo}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -288,6 +313,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                   value={form.observaciones}
                   onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
                   placeholder="Condiciones particulares, notas para el equipo de Talento..."
+                  maxLength={TEXT_LIMITS.comentarioCorto}
                   className="text-xs min-h-[60px]"
                 />
               </div>
@@ -316,7 +342,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
 
           <DialogFooter className="mt-2 gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" size="sm" disabled={loading || !oportunidadSeleccionada}>
+            <Button type="submit" size="sm" disabled={loading || !oportunidadSeleccionada || fechaInicioInvalida}>
               {loading ? 'Guardando...' : isEdit ? 'Guardar Cambios' : 'Crear Vacante'}
             </Button>
           </DialogFooter>

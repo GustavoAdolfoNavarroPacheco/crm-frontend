@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { toast } from 'sonner';
 import { ColumnConfig } from '@/types';
+import { TEXT_LIMITS } from '@/lib/validation';
 import { Candidato } from '../data/candidatosData';
 import { useCandidatosTechLeap, eliminarCandidatoTechLeap } from '../data/candidatosStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
@@ -115,6 +116,7 @@ export default function CandidatosTechLeapPage() {
             placeholder="Buscar por nombre, documento o habilidades"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
+            maxLength={TEXT_LIMITS.busqueda}
             className="pl-9 bg-card"
           />
         </div>

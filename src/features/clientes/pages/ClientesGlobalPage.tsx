@@ -12,6 +12,7 @@ import { useData } from '@/contexts/DataContext';
 import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
+import { TEXT_LIMITS, CELULAR_MAX_LENGTH, CEDULA_MAX_LENGTH, isValidCelular, isValidCedula } from '@/lib/validation';
 
 const CLIENTE_GLOBAL_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'contacto' | 'celular' | 'cargo' | 'correo' | 'rol' | 'observaciones' | 'cedula'>> = {
     'Contacto': 'nombre',
@@ -157,17 +158,26 @@ export default function ClientesGlobalPage() {
                     if (header) mapped[field] = row[header];
                 }
 
-                const nombre = String(mapped.nombre || '').trim();
-                const celular = String(mapped.celular || '').trim();
-                const cargo = String(mapped.cargo || '').trim();
-                const cedula = String(mapped.cedula || '').trim();
-                const nombreFacturacion = String(mapped.nombreFacturacion || '').trim() || undefined;
-                const contacto = String(mapped.contacto || '').trim() || undefined;
+                // Mismos límites y patrones que ClienteDialog.tsx (formulario manual) — sin esto,
+                // importar por Excel era una vía para colar celulares/cédulas con letras o
+                // símbolos que el formulario nunca habría permitido guardar.
+                const nombre = String(mapped.nombre || '').trim().slice(0, TEXT_LIMITS.nombreCorto);
+                const celular = String(mapped.celular || '').trim().slice(0, CELULAR_MAX_LENGTH);
+                const cargo = String(mapped.cargo || '').trim().slice(0, TEXT_LIMITS.cargo);
+                const cedula = String(mapped.cedula || '').trim().slice(0, CEDULA_MAX_LENGTH);
+                const nombreFacturacion = String(mapped.nombreFacturacion || '').trim().slice(0, TEXT_LIMITS.nombreLargo) || undefined;
+                const contacto = String(mapped.contacto || '').trim().slice(0, TEXT_LIMITS.nombreCorto) || undefined;
                 const empresaNombre = String(row['Empresa'] ?? '').trim();
                 const base = { rowNum, nombre, celular, cargo, cedula, nombreFacturacion, contacto, empresaNombre };
 
                 if (!nombre) {
                     return { ...base, status: 'invalid' as const, reason: 'Falta el Nombre' };
+                }
+                if (celular && !isValidCelular(celular)) {
+                    return { ...base, status: 'invalid' as const, reason: 'Celular inválido: solo números, espacios, "+" o "-" (7 a 20 caracteres)' };
+                }
+                if (cedula && !isValidCedula(cedula)) {
+                    return { ...base, status: 'invalid' as const, reason: 'Cédula inválida: solo números (5 a 15 dígitos)' };
                 }
 
                 const empresaId = empresaNombre ? empresaMap.get(empresaNombre.toLowerCase()) : undefined;
@@ -273,6 +283,7 @@ export default function ClientesGlobalPage() {
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         placeholder="Buscar por nombre..."
+                        maxLength={TEXT_LIMITS.busqueda}
                         className="pl-9 bg-card"
                     />
                 </div>

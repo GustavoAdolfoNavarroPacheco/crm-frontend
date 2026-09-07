@@ -169,10 +169,25 @@ export default function ReportesTechLeapPage() {
               {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
             </SelectContent>
           </Select>
+          {/* max/min cruzados: el selector nativo no deja elegir un rango invertido (fecha
+              "desde" posterior a "hasta"), que antes producía un filtro silenciosamente vacío
+              sin ningún aviso. */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPaginaVinculaciones(1); }} className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card" />
+            <Input
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => { setFechaDesde(e.target.value); setPaginaVinculaciones(1); }}
+              max={fechaHasta || undefined}
+              className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+            />
             <span className="shrink-0">—</span>
-            <Input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPaginaVinculaciones(1); }} className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card" />
+            <Input
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => { setFechaHasta(e.target.value); setPaginaVinculaciones(1); }}
+              min={fechaDesde || undefined}
+              className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+            />
           </div>
           {filtrosActivos && (
             <Button variant="ghost" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); setPaginaVinculaciones(1); }}>

@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
 import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
@@ -100,6 +101,7 @@ export default function VinculacionesTechLeapPage() {
             placeholder="Buscar por candidato, empresa o vacante"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
+            maxLength={TEXT_LIMITS.busqueda}
             className="pl-9 bg-card"
           />
         </div>

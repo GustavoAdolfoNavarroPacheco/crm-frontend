@@ -34,6 +34,7 @@ import { ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 
 interface DetalleOportunidadTechLeapDialogProps {
   open: boolean;
@@ -225,7 +226,14 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </div>
               <div>
                 <label className="font-semibold text-foreground">Valor Estimado (COP)</label>
-                <Input type="number" value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-8 text-xs font-bold" />
+                <Input
+                  type="number"
+                  min={0}
+                  max={NUMERIC_LIMITS.montoMaximo}
+                  value={valorEstimado}
+                  onChange={(e) => setValorEstimado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                  className="mt-1 h-8 text-xs font-bold"
+                />
               </div>
               <div>
                 <label className="font-semibold text-foreground">Estado de la empresa con Tech Leap</label>
@@ -245,7 +253,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
             <div>
               <label className="font-semibold text-foreground">Observaciones / Requerimientos</label>
-              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de negociación o acuerdos especiales..." className="mt-1 text-xs min-h-[60px]" />
+              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de negociación o acuerdos especiales..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
             </div>
           </div>
         )}
@@ -273,7 +281,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
         {tab === 'bitacora' && (
           <div className="flex flex-col gap-3 mt-3 text-xs">
             <form onSubmit={handleAgregarNota} className="flex gap-2">
-              <Input value={nuevaNota} onChange={(e) => setNuevaNota(e.target.value)} placeholder="Registrar llamada, acuerdo o avance..." className="h-8 text-xs flex-1" />
+              <Input value={nuevaNota} onChange={(e) => setNuevaNota(e.target.value)} placeholder="Registrar llamada, acuerdo o avance..." maxLength={TEXT_LIMITS.comentarioCorto} className="h-8 text-xs flex-1" />
               <Button type="submit" size="sm" className="h-8 gap-1 text-xs"><Send className="h-3 w-3" />Registrar</Button>
             </form>
             <div className="flex flex-col gap-2 mt-2 max-h-[250px] overflow-y-auto pr-1">

@@ -16,6 +16,7 @@ import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { findDuplicateIds } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { addItem } from '@/services/firebaseService';
 
 type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'pais' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
@@ -320,19 +321,21 @@ export default function EmpresasPage() {
           if (field) mapped[field] = row[header];
         }
 
-        const nombre = String(mapped.nombre || '').trim();
+        // Mismos límites que EmpresaDialog.tsx (formulario manual) — sin esto, importar por Excel
+        // era una vía para colar nombres/montos que el formulario nunca habría permitido.
+        const nombre = String(mapped.nombre || '').trim().slice(0, TEXT_LIMITS.nombreCorto);
         const nitRaw = mapped.nit;
-        const nit = String(nitRaw ?? '').trim();
-        const sectorNombre = String(mapped.sector ?? '').trim();
-        const ciudadNombre = String(mapped.ciudad ?? '').trim();
+        const nit = String(nitRaw ?? '').trim().slice(0, TEXT_LIMITS.identificador);
+        const sectorNombre = String(mapped.sector ?? '').trim().slice(0, TEXT_LIMITS.nombreCorto);
+        const ciudadNombre = String(mapped.ciudad ?? '').trim().slice(0, TEXT_LIMITS.ubicacionLibre);
         const pais = resolvePaisCode(String(mapped.pais ?? ''));
-        const razonSocial = String(mapped.razonSocial || nombre).trim();
+        const razonSocial = String(mapped.razonSocial || nombre).trim().slice(0, TEXT_LIMITS.nombreLargo);
         const facturacionRaw = mapped.facturacionAnual;
         const porcentajeRaw = mapped.porcentajeTecnologia;
         const cantidadEmpleadosRaw = mapped.cantidadEmpleados;
-        const facturacionAnual = parseNumber(facturacionRaw);
-        const porcentajeTecnologia = parseNumber(porcentajeRaw);
-        const cantidadEmpleados = parseNumber(cantidadEmpleadosRaw);
+        const facturacionAnual = clampNumber(parseNumber(facturacionRaw), 0, NUMERIC_LIMITS.montoMaximo);
+        const porcentajeTecnologia = clampNumber(parseNumber(porcentajeRaw), 0, 100);
+        const cantidadEmpleados = clampNumber(parseNumber(cantidadEmpleadosRaw), 0, NUMERIC_LIMITS.empleadosMaximo);
         const base = { rowNum, nombre, nit, sectorNombre, ciudadNombre, pais, facturacionAnual, porcentajeTecnologia, cantidadEmpleados, razonSocial };
 
         // Campos de solo números: si traen letras se marca error. Los campos vacíos sí se permiten y no bloquean la importación.
@@ -479,6 +482,7 @@ export default function EmpresasPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
+              maxLength={TEXT_LIMITS.busqueda}
               className="pl-9 bg-card"
             />
           </div>

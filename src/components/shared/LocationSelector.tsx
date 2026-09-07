@@ -21,6 +21,7 @@ import {
 import { loadWorldCountries, getMajorCities, COLOMBIA_ISO, WorldCountriesApi, WorldCountry, MajorCity } from '@/data/worldCountries';
 import { MapPin, Search, X, Globe, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
 
 // Países sugeridos por defecto en el typeahead (mercados donde más operamos), antes de escribir una búsqueda.
 const DEFAULT_PAIS_CODES = ['CO', 'US', 'MX', 'ES', 'PA', 'PE', 'EC', 'CL', 'AR', 'BR'];
@@ -418,6 +419,7 @@ export function LocationSelector({
               onClick={() => { if (!disabled && !paisLoading) setPaisOpen(true); }}
               onKeyDown={handlePaisKeyDown}
               disabled={disabled || paisLoading}
+              maxLength={TEXT_LIMITS.busqueda}
               className="bg-background text-xs md:text-sm pl-8 cursor-pointer"
               autoComplete="off"
             />
@@ -525,6 +527,7 @@ export function LocationSelector({
                   onKeyDown={handleInputKeyDown}
                   disabled={disabled}
                   required={required && !ciudadValue}
+                  maxLength={TEXT_LIMITS.busqueda}
                   className={cn(
                     "bg-background text-xs md:text-sm pl-8 pr-7 cursor-pointer",
                     resolvedCiudad ? "border-primary/50" : ""
@@ -624,6 +627,7 @@ export function LocationSelector({
               disabled={disabled}
               placeholder="Ej: Florida, Texas, Aragón..."
               title="Departamento, Estado o Provincia"
+              maxLength={TEXT_LIMITS.ubicacionLibre}
               className="bg-background text-xs md:text-sm"
             />
           </div>
@@ -645,6 +649,7 @@ export function LocationSelector({
                   onKeyDown={handleCityKeyDown}
                   disabled={disabled}
                   required={required}
+                  maxLength={TEXT_LIMITS.ubicacionLibre}
                   className="pl-8"
                   autoComplete="off"
                 />

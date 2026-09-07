@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { AlertTriangle, Building2, Trash2, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { formatMonedaCop } from '../data/oportunidadesData';
@@ -207,6 +208,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
                   placeholder="Motivo del cambio de estado (recomendado)..."
+                  maxLength={TEXT_LIMITS.comentarioCorto}
                   className="mt-2 text-xs min-h-[50px]"
                 />
               )}
@@ -218,11 +220,24 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <Label className="font-semibold text-foreground">Valor acordado (COP)</Label>
-                    <Input type="number" value={valorAcordado} onChange={(e) => setValorAcordado(Number(e.target.value))} className="mt-1 h-8 text-xs font-bold" />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={NUMERIC_LIMITS.montoMaximo}
+                      value={valorAcordado}
+                      onChange={(e) => setValorAcordado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                      className="mt-1 h-8 text-xs font-bold"
+                    />
                   </div>
                   <div>
                     <Label className="font-semibold text-foreground">Fecha de inicio</Label>
-                    <Input type="date" value={fechaInicioFacturacion} onChange={(e) => setFechaInicioFacturacion(e.target.value)} className="mt-1 h-8 text-xs" />
+                    <Input
+                      type="date"
+                      value={fechaInicioFacturacion}
+                      onChange={(e) => setFechaInicioFacturacion(e.target.value)}
+                      max={dateInputMaxYearsFromNow(3)}
+                      className="mt-1 h-8 text-xs"
+                    />
                   </div>
                   <div>
                     <Label className="font-semibold text-foreground">Periodicidad</Label>
@@ -243,7 +258,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
             <div>
               <Label className="font-semibold text-foreground">Observaciones</Label>
-              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." className="mt-1 text-xs min-h-[60px]" />
+              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
             </div>
           </div>
         )}

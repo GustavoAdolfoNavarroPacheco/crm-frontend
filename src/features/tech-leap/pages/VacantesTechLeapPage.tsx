@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
 import { ColumnConfig } from '@/types';
 import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { useVacantesTechLeap, eliminarVacanteTechLeap } from '../data/vacantesStore';
@@ -155,6 +156,7 @@ export default function VacantesTechLeapPage() {
               placeholder="Buscar vacante o empresa"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
+              maxLength={TEXT_LIMITS.busqueda}
               className="pl-9 bg-card"
             />
           </div>

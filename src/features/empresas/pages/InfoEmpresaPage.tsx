@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
 import { Empresa } from '@/types';
 import {
   getEtapaSeguimiento, getEtapaIndex, SEGUIMIENTO_STAGES,
@@ -33,6 +34,16 @@ const toDateInputValue = (value?: Date) => {
   if (!value) return '';
   const d = value instanceof Date ? value : new Date(value);
   if (isNaN(d.getTime())) return '';
+  return d.toISOString().split('T')[0];
+};
+
+// Límites del selector de "Fecha de Reunión": suficientemente amplios para no bloquear un caso
+// real (reunión reprogramada con meses de antelación), pero acotan fat-fingers de teclado nativo
+// del navegador (p. ej. terminar escribiendo el año 9999 o 0002 sin querer).
+const FECHA_REUNION_MIN = '2015-01-01';
+const fechaReunionMax = () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 2);
   return d.toISOString().split('T')[0];
 };
 
@@ -289,18 +300,21 @@ export default function InfoEmpresaPage() {
           placeholder="Nombre *"
           value={contactForm.nombre}
           onChange={(e) => setContactForm(prev => ({ ...prev, nombre: e.target.value }))}
+          maxLength={TEXT_LIMITS.nombreCorto}
           autoFocus
         />
         <Input
           placeholder="Cargo"
           value={contactForm.cargo}
           onChange={(e) => setContactForm(prev => ({ ...prev, cargo: e.target.value }))}
+          maxLength={TEXT_LIMITS.cargo}
         />
       </div>
       <Textarea
         placeholder="Observaciones / comentarios sobre este contacto"
         value={contactForm.comentario}
         onChange={(e) => setContactForm(prev => ({ ...prev, comentario: e.target.value }))}
+        maxLength={TEXT_LIMITS.comentarioCorto}
         rows={2}
       />
       <div className="flex justify-end gap-2">
@@ -423,6 +437,7 @@ export default function InfoEmpresaPage() {
                       value={notaEtapaDraft}
                       onChange={(e) => setNotaEtapaDraft(e.target.value)}
                       placeholder={`Agregar una nota sobre "${SEGUIMIENTO_STAGES[viewIndex].etapa}"`}
+                      maxLength={TEXT_LIMITS.comentarioCorto}
                       rows={2}
                       className="flex-1"
                     />
@@ -446,6 +461,8 @@ export default function InfoEmpresaPage() {
                     type="date"
                     value={toDateInputValue(empresa.fechaReunion)}
                     onChange={(e) => handleField({ fechaReunion: e.target.value ? new Date(e.target.value) : undefined })}
+                    min={FECHA_REUNION_MIN}
+                    max={fechaReunionMax()}
                     className={`w-full ${DATE_INPUT_CLASS}`}
                     disabled={!!empresa.avanceGuardado || !canModify}
                   />
@@ -647,6 +664,7 @@ export default function InfoEmpresaPage() {
               onChange={(e) => setObservaciones(e.target.value)}
               onBlur={saveObservaciones}
               placeholder="Observaciones adicionales"
+              maxLength={TEXT_LIMITS.comentarioLargo}
               disabled={!observacionesUnlocked}
               className="flex-1 min-h-[6rem] resize-none transition-shadow focus-visible:shadow-md"
             />

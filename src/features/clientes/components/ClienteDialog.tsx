@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -33,10 +33,16 @@ import { useData } from '@/contexts/DataContext';
 import { Cliente, ROL_CLIENTE_OPTIONS } from '@/types';
 import { Loader2, AlertTriangle, Building2, Check, ChevronsUpDown } from 'lucide-react';
 import { isDuplicateValue, cn } from '@/lib/utils';
+import {
+  TEXT_LIMITS,
+  EMAIL_MAX_LENGTH,
+  CELULAR_MAX_LENGTH,
+  CEDULA_MAX_LENGTH,
+  isValidEmail,
+  isValidCelular,
+  isValidCedula,
+} from '@/lib/validation';
 import { toast } from 'sonner';
-
-const CELULAR_REGEX = /^[0-9+\-\s()]{7,20}$/;
-const CEDULA_REGEX = /^[0-9]{5,15}$/;
 
 interface ClienteDialogProps {
   open: boolean;
@@ -60,14 +66,22 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
     cedula: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Valores de celular/cédula/correo tal como venían guardados al abrir el diálogo — algunos
+  // clientes ya existentes tienen esos campos en formatos que las nuevas validaciones no
+  // aceptarían si se tecleasen hoy (se guardaron antes de que este formulario los exigiera).
+  // Solo se valida el formato cuando el usuario CAMBIA el valor, nunca contra el que ya traía
+  // el registro — evita bloquear "Guardar" por un dato antiguo que la persona ni siquiera está
+  // tocando (mismo problema real ya encontrado y corregido en VacanteDialog.tsx de Tech Leap).
+  const cargadoRef = useRef({ celular: '', cedula: '', correo: '' });
 
   const clientesDeEmpresa = useMemo(() => clientes.filter(c => c.empresaId === effectiveEmpresaId), [clientes, effectiveEmpresaId]);
   const cedulaDuplicada = useMemo(
     () => isDuplicateValue(clientesDeEmpresa, c => c.cedula || '', formData.cedula, cliente?.id),
     [clientesDeEmpresa, formData.cedula, cliente?.id]
   );
-  const celularInvalido = formData.celular.trim().length > 0 && !CELULAR_REGEX.test(formData.celular.trim());
-  const cedulaInvalida = formData.cedula.trim().length > 0 && !CEDULA_REGEX.test(formData.cedula.trim());
+  const celularInvalido = formData.celular.trim().length > 0 && formData.celular !== cargadoRef.current.celular && !isValidCelular(formData.celular);
+  const cedulaInvalida = formData.cedula.trim().length > 0 && formData.cedula !== cargadoRef.current.cedula && !isValidCedula(formData.cedula);
+  const correoInvalido = formData.correo.trim().length > 0 && formData.correo !== cargadoRef.current.correo && !isValidEmail(formData.correo);
 
   useEffect(() => {
     if (cliente) {
@@ -81,6 +95,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
         cedula: cliente.cedula || '',
       });
       setSelectedEmpresaId(cliente.empresaId);
+      cargadoRef.current = { celular: cliente.celular || '', cedula: cliente.cedula || '', correo: cliente.correo || '' };
     } else {
       setFormData({
         nombre: '',
@@ -92,6 +107,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
         cedula: '',
       });
       setSelectedEmpresaId(empresaId || '');
+      cargadoRef.current = { celular: '', cedula: '', correo: '' };
     }
   }, [cliente, open, empresaId]);
 
@@ -99,7 +115,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
     e.preventDefault();
     if (!formData.nombre.trim()) return;
     if (!effectiveEmpresaId) return;
-    if (cedulaDuplicada || celularInvalido || cedulaInvalida) return;
+    if (cedulaDuplicada || celularInvalido || cedulaInvalida || correoInvalido) return;
 
     setIsSubmitting(true);
     try {
@@ -158,7 +174,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                     </PopoverTrigger>
                     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                       <Command>
-                        <CommandInput placeholder="Buscar por nombre o NIT..." />
+                        <CommandInput placeholder="Buscar por nombre o NIT..." maxLength={TEXT_LIMITS.busqueda} />
                         <CommandList>
                           <CommandEmpty>No se encontró.</CommandEmpty>
                           <CommandGroup heading="Empresas">
@@ -205,6 +221,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                   value={formData.nombre}
                   onChange={(e) => setFormData(prev => ({ ...prev, nombre: e.target.value }))}
                   placeholder="Nombre de contacto"
+                  maxLength={TEXT_LIMITS.nombreCorto}
                   required
                 />
               </div>
@@ -216,6 +233,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                   value={formData.cargo}
                   onChange={(e) => setFormData(prev => ({ ...prev, cargo: e.target.value }))}
                   placeholder="Ej: Director de Tecnología"
+                  maxLength={TEXT_LIMITS.cargo}
                 />
               </div>
             </div>
@@ -228,6 +246,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                   value={formData.celular}
                   onChange={(e) => setFormData(prev => ({ ...prev, celular: e.target.value }))}
                   placeholder="Ej: +57 300 1234567"
+                  maxLength={CELULAR_MAX_LENGTH}
                   className={celularInvalido ? 'border-destructive focus-visible:ring-destructive' : undefined}
                 />
                 {celularInvalido && (
@@ -246,7 +265,15 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                   value={formData.correo}
                   onChange={(e) => setFormData(prev => ({ ...prev, correo: e.target.value }))}
                   placeholder="ejemplo@empresa.com"
+                  maxLength={EMAIL_MAX_LENGTH}
+                  className={correoInvalido ? 'border-destructive focus-visible:ring-destructive' : undefined}
                 />
+                {correoInvalido && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    Correo inválido — revise el formato (ej: nombre@dominio.com).
+                  </p>
+                )}
               </div>
             </div>
 
@@ -273,6 +300,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                   id="cedula"
                   value={formData.cedula}
                   onChange={(e) => setFormData(prev => ({ ...prev, cedula: e.target.value }))}
+                  maxLength={CEDULA_MAX_LENGTH}
                   className={(cedulaDuplicada || cedulaInvalida) ? 'border-destructive focus-visible:ring-destructive' : undefined}
                 />
                 {cedulaDuplicada && (
@@ -297,6 +325,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
                 value={formData.observaciones}
                 onChange={(e) => setFormData(prev => ({ ...prev, observaciones: e.target.value }))}
                 placeholder="Notas adicionales o comentarios"
+                maxLength={TEXT_LIMITS.comentarioCorto}
               />
             </div>
           </div>
@@ -305,7 +334,7 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting || !effectiveEmpresaId || cedulaDuplicada || celularInvalido || cedulaInvalida}>
+            <Button type="submit" disabled={isSubmitting || !effectiveEmpresaId || cedulaDuplicada || celularInvalido || cedulaInvalida || correoInvalido}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {cliente ? 'Guardar' : 'Crear'}
             </Button>

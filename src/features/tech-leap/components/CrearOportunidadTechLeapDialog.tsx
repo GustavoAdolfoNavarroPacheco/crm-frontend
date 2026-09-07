@@ -9,6 +9,17 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import {
+  TEXT_LIMITS,
+  NUMERIC_LIMITS,
+  EMAIL_MAX_LENGTH,
+  CELULAR_MAX_LENGTH,
+  FECHA_TEXTO_MAX_LENGTH,
+  clampNumber,
+  isValidEmail,
+  isValidCelular,
+  isValidFechaDDMMYYYY,
+} from '@/lib/validation';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -42,6 +53,9 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   const [observaciones, setObservaciones] = useState('');
 
   const empresaSeleccionada = empresas.find((e) => e.id === empresaId);
+  const emailInvalido = contactoEmail.trim().length > 0 && !isValidEmail(contactoEmail);
+  const telefonoInvalido = contactoTelefono.trim().length > 0 && !isValidCelular(contactoTelefono);
+  const fechaInvalida = fechaEstimadaCierre.trim().length > 0 && !isValidFechaDDMMYYYY(fechaEstimadaCierre);
 
   const resetForm = () => {
     setNombre('');
@@ -61,6 +75,10 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
     e.preventDefault();
     if (!nombre.trim() || !empresaId || !contactoNombre.trim() || !contactoEmail.trim()) {
       toast.error('Por favor completa los campos obligatorios (incluida la empresa).');
+      return;
+    }
+    if (emailInvalido || telefonoInvalido || fechaInvalida) {
+      toast.error('Revisa los campos marcados en rojo antes de continuar.');
       return;
     }
 
@@ -114,6 +132,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej: 3 Desarrolladores Backend Java"
+                maxLength={TEXT_LIMITS.titulo}
                 className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
@@ -135,7 +154,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
                 </PopoverTrigger>
                 <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                   <Command>
-                    <CommandInput placeholder="Buscar por nombre o NIT..." className="text-xs" />
+                    <CommandInput placeholder="Buscar por nombre o NIT..." maxLength={TEXT_LIMITS.busqueda} className="text-xs" />
                     <CommandList>
                       <CommandEmpty className="text-xs">No se encontraron empresas.</CommandEmpty>
                       <CommandGroup heading="Empresas">
@@ -172,15 +191,31 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Nombre Contacto *</label>
-              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" className="mt-1 h-9 text-xs md:text-xs" />
+              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" maxLength={TEXT_LIMITS.nombreCorto} className="mt-1 h-9 text-xs md:text-xs" />
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Correo *</label>
-              <Input required type="email" value={contactoEmail} onChange={(e) => setContactoEmail(e.target.value)} placeholder="carlos@empresa.com" className="mt-1 h-9 text-xs md:text-xs" />
+              <Input
+                required
+                type="email"
+                value={contactoEmail}
+                onChange={(e) => setContactoEmail(e.target.value)}
+                placeholder="carlos@empresa.com"
+                maxLength={EMAIL_MAX_LENGTH}
+                className={cn('mt-1 h-9 text-xs md:text-xs', emailInvalido && 'border-destructive focus-visible:ring-destructive')}
+              />
+              {emailInvalido && <p className="mt-1 text-[11px] text-destructive">Correo inválido.</p>}
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground">Teléfono</label>
-              <Input value={contactoTelefono} onChange={(e) => setContactoTelefono(e.target.value)} placeholder="+57 300..." className="mt-1 h-9 text-xs md:text-xs" />
+              <Input
+                value={contactoTelefono}
+                onChange={(e) => setContactoTelefono(e.target.value)}
+                placeholder="+57 300..."
+                maxLength={CELULAR_MAX_LENGTH}
+                className={cn('mt-1 h-9 text-xs md:text-xs', telefonoInvalido && 'border-destructive focus-visible:ring-destructive')}
+              />
+              {telefonoInvalido && <p className="mt-1 text-[11px] text-destructive">Solo números, espacios, "+" o "-" (7 a 20 caracteres).</p>}
             </div>
           </div>
 
@@ -205,29 +240,57 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Perfiles estimados</label>
-              <Input type="number" min={1} value={cantidadPerfilesEstimada} onChange={(e) => setCantidadPerfilesEstimada(Number(e.target.value))} className="mt-1 h-9 text-xs md:text-xs" />
+              <Input
+                type="number"
+                min={1}
+                max={NUMERIC_LIMITS.cantidadMaximo}
+                value={cantidadPerfilesEstimada}
+                onChange={(e) => setCantidadPerfilesEstimada(clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo))}
+                className="mt-1 h-9 text-xs md:text-xs"
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Valor Estimado (COP)</label>
-              <Input type="number" min={0} step={100000} value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-9 text-xs md:text-xs font-semibold" />
+              <Input
+                type="number"
+                min={0}
+                max={NUMERIC_LIMITS.montoMaximo}
+                step={100000}
+                value={valorEstimado}
+                onChange={(e) => setValorEstimado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                className="mt-1 h-9 text-xs md:text-xs font-semibold"
+              />
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Cierre Estimado</label>
-              <Input value={fechaEstimadaCierre} onChange={(e) => setFechaEstimadaCierre(e.target.value)} placeholder="DD/MM/YYYY" className="mt-1 h-9 text-xs md:text-xs" />
+              <Input
+                value={fechaEstimadaCierre}
+                onChange={(e) => setFechaEstimadaCierre(e.target.value)}
+                placeholder="DD/MM/YYYY"
+                maxLength={FECHA_TEXTO_MAX_LENGTH}
+                className={cn('mt-1 h-9 text-xs md:text-xs', fechaInvalida && 'border-destructive focus-visible:ring-destructive')}
+              />
+              {fechaInvalida && <p className="mt-1 text-[11px] text-destructive">Formato inválido — usa DD/MM/AAAA.</p>}
             </div>
           </div>
 
           <div>
             <label className="text-xs font-medium text-muted-foreground">Observaciones / Alcance</label>
-            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Detalles del requerimiento, condiciones o plazos..." className="mt-1 text-xs min-h-[70px]" />
+            <Textarea
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              placeholder="Detalles del requerimiento, condiciones o plazos..."
+              maxLength={TEXT_LIMITS.comentarioLargo}
+              className="mt-1 text-xs min-h-[70px]"
+            />
           </div>
 
           <DialogFooter className="mt-4 gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading} size="sm">{loading ? 'Creando...' : 'Crear Oportunidad'}</Button>
+            <Button type="submit" disabled={loading || emailInvalido || telefonoInvalido || fechaInvalida} size="sm">{loading ? 'Creando...' : 'Crear Oportunidad'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

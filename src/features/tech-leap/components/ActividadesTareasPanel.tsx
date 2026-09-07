@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { CanalActividad, CANALES_ACTIVIDAD, EntidadActividadTechLeap } from '../data/actividadesData';
 import { useActividadesEntidad, registrarActividadTechLeap, eliminarActividadTechLeap } from '../data/actividadesStore';
 import { TareaDialog } from './TareaDialog';
+import { TEXT_LIMITS } from '@/lib/validation';
 
 interface ActividadesTareasPanelProps {
   entidadTipo: EntidadActividadTechLeap;
@@ -74,6 +75,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
           placeholder="Qué se hizo (llamada, correo, reunión...)"
+          maxLength={TEXT_LIMITS.comentarioCorto}
           className="text-xs min-h-[50px]"
         />
         <Button type="submit" size="sm" className="h-7 self-end text-xs" disabled={guardando}>

@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import {
   TareaTechLeap,
   EntidadTareaTechLeap,
@@ -194,12 +195,12 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 mt-1">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Título *</Label>
-            <Input required value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej: Enviar cotización a Empresa X" className="h-9 text-xs md:text-xs" />
+            <Input required value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej: Enviar cotización a Empresa X" maxLength={TEXT_LIMITS.titulo} className="h-9 text-xs md:text-xs" />
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Descripción</Label>
-            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Detalle de lo que hay que hacer..." className="text-xs min-h-[70px]" />
+            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Detalle de lo que hay que hacer..." maxLength={TEXT_LIMITS.comentarioLargo} className="text-xs min-h-[70px]" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -212,7 +213,7 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Fecha de vencimiento *</Label>
-              <Input required type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} className="h-9 text-xs md:text-xs" />
+              <Input required type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} max={dateInputMaxYearsFromNow(3)} className="h-9 text-xs md:text-xs" />
             </div>
           </div>
 

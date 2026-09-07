@@ -7,6 +7,15 @@ import { Label } from '@/components/ui/label';
 import { Paperclip, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import {
+  TEXT_LIMITS,
+  EMAIL_MAX_LENGTH,
+  CELULAR_MAX_LENGTH,
+  FILE_SIZE_LIMITS,
+  formatFileSizeMB,
+  isValidEmail,
+  isValidCelular,
+} from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
 import {
@@ -58,6 +67,12 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   // guardar con éxito, si hay que borrar el archivo anterior de Storage (fue quitado o
   // reemplazado). No es estado porque no debe cambiar mientras el diálogo está abierto.
   const originalHojaVidaUrlRef = useRef<string | undefined>(undefined);
+  // Email/teléfono tal como venían guardados al abrir el diálogo — algunos candidatos ya
+  // existentes tienen esos campos en formatos que la validación no aceptaría si se tecleasen
+  // hoy. Solo se valida el formato cuando el usuario CAMBIA el valor, nunca contra el que ya
+  // traía el registro — evita bloquear "Guardar Cambios" por un dato antiguo sin tocar (mismo
+  // problema real encontrado en VacanteDialog.tsx).
+  const cargadoRef = useRef({ email: '', telefono: '' });
 
   useEffect(() => {
     if (!open) return;
@@ -76,11 +91,13 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       setHojaVidaUrl(candidato.hojaVidaUrl);
       setHojaVidaNombre(candidato.hojaVidaNombre);
       originalHojaVidaUrlRef.current = candidato.hojaVidaUrl;
+      cargadoRef.current = { email: candidato.email ?? '', telefono: candidato.telefono ?? '' };
     } else {
       setForm(EMPTY_FORM);
       setHojaVidaUrl(undefined);
       setHojaVidaNombre(undefined);
       originalHojaVidaUrlRef.current = undefined;
+      cargadoRef.current = { email: '', telefono: '' };
     }
     setPendingFile(null);
   }, [open, candidato]);
@@ -88,6 +105,22 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   const handleSeleccionarHojaVida = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // El atributo `accept` del input es solo una sugerencia del selector de archivos del
+    // sistema operativo — no bloquea nada (un archivo renombrado o arrastrado lo evade sin
+    // problema). La extensión sí se revalida aquí; el tamaño nunca se validaba.
+    const extension = file.name.toLowerCase().split('.').pop() ?? '';
+    if (!['pdf', 'doc', 'docx'].includes(extension)) {
+      toast.error('Formato no permitido', { description: 'Solo se aceptan archivos PDF, DOC o DOCX.' });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > FILE_SIZE_LIMITS.documento) {
+      toast.error('Archivo demasiado grande', {
+        description: `El archivo pesa ${formatFileSizeMB(file.size)}; el máximo permitido es ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}.`,
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     setPendingFile(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -102,10 +135,17 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     setHojaVidaNombre(undefined);
   };
 
+  const emailInvalido = form.email.trim().length > 0 && form.email !== cargadoRef.current.email && !isValidEmail(form.email);
+  const telefonoInvalido = form.telefono.trim().length > 0 && form.telefono !== cargadoRef.current.telefono && !isValidCelular(form.telefono);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.nombreCompleto.trim() || !form.documento.trim()) {
       toast.error('Por favor completa el nombre y el documento del candidato.');
+      return;
+    }
+    if (emailInvalido || telefonoInvalido) {
+      toast.error('Revisa los campos marcados en rojo antes de continuar.');
       return;
     }
 
@@ -181,6 +221,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.nombreCompleto}
                     onChange={(e) => setForm((f) => ({ ...f, nombreCompleto: e.target.value }))}
                     placeholder="Ej: Juana Pérez Gómez"
+                    maxLength={TEXT_LIMITS.nombreCorto}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -192,6 +233,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.documento}
                     onChange={(e) => setForm((f) => ({ ...f, documento: e.target.value }))}
                     placeholder="Cédula / documento de identidad"
+                    maxLength={TEXT_LIMITS.identificador}
                     className="h-9 text-xs md:text-xs disabled:opacity-70"
                   />
                 </div>
@@ -205,8 +247,10 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     placeholder="correo@ejemplo.com"
-                    className="h-9 text-xs md:text-xs"
+                    maxLength={EMAIL_MAX_LENGTH}
+                    className={cn('h-9 text-xs md:text-xs', emailInvalido && 'border-destructive focus-visible:ring-destructive')}
                   />
+                  {emailInvalido && <p className="mt-1 text-[11px] text-destructive">Correo inválido.</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Teléfono</Label>
@@ -214,8 +258,10 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.telefono}
                     onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
                     placeholder="Ej: 300 123 4567"
-                    className="h-9 text-xs md:text-xs"
+                    maxLength={CELULAR_MAX_LENGTH}
+                    className={cn('h-9 text-xs md:text-xs', telefonoInvalido && 'border-destructive focus-visible:ring-destructive')}
                   />
+                  {telefonoInvalido && <p className="mt-1 text-[11px] text-destructive">Teléfono inválido (7 a 20 caracteres).</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Disponibilidad</Label>
@@ -223,6 +269,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.disponibilidad}
                     onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
                     placeholder="Ej: Inmediata, 15 días, 30 días"
+                    maxLength={TEXT_LIMITS.cargo}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
@@ -236,6 +283,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.experiencia}
                     onChange={(e) => setForm((f) => ({ ...f, experiencia: e.target.value }))}
                     placeholder="Años de experiencia, roles anteriores, sectores..."
+                    maxLength={TEXT_LIMITS.comentarioLargo}
                     className="text-xs min-h-[56px]"
                   />
                 </div>
@@ -245,6 +293,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.habilidadesTecnicas}
                     onChange={(e) => setForm((f) => ({ ...f, habilidadesTecnicas: e.target.value }))}
                     placeholder="Tecnologías, herramientas, certificaciones, nivel de inglés..."
+                    maxLength={TEXT_LIMITS.comentarioLargo}
                     className="text-xs min-h-[56px]"
                   />
                 </div>
@@ -305,6 +354,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.resultadosEvaluacion}
                     onChange={(e) => setForm((f) => ({ ...f, resultadosEvaluacion: e.target.value }))}
                     placeholder="Notas generales de evaluación del candidato..."
+                    maxLength={TEXT_LIMITS.comentarioLargo}
                     className="text-xs min-h-[56px]"
                   />
                 </div>
@@ -314,6 +364,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                     value={form.observaciones}
                     onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
                     placeholder="Notas adicionales para el equipo de Talento..."
+                    maxLength={TEXT_LIMITS.comentarioCorto}
                     className="text-xs min-h-[56px]"
                   />
                 </div>
@@ -341,7 +392,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
 
           <DialogFooter className="mt-2 gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" size="sm" disabled={loading}>
+            <Button type="submit" size="sm" disabled={loading || emailInvalido || telefonoInvalido}>
               {loading ? 'Guardando...' : isEdit ? 'Guardar Cambios' : 'Agregar Candidato'}
             </Button>
           </DialogFooter>

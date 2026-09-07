@@ -24,6 +24,7 @@ import { useData } from '@/contexts/DataContext';
 import { Empresa } from '@/types';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { isDuplicateValue } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { toast } from 'sonner';
 
 interface EmpresaDialogProps {
@@ -140,6 +141,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                     };
                   });
                 }}
+                maxLength={TEXT_LIMITS.nombreCorto}
                 required
               />
               {nombreExistente && (
@@ -163,6 +165,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                 id="razonSocial"
                 value={formData.razonSocial}
                 onChange={(e) => setFormData(prev => ({ ...prev, razonSocial: e.target.value }))}
+                maxLength={TEXT_LIMITS.nombreLargo}
                 required
               />
             </div>
@@ -174,6 +177,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                   id="nit"
                   value={formData.nit}
                   onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
+                  maxLength={TEXT_LIMITS.identificador}
                   className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
                 />
                 {nitDuplicado && (
@@ -245,8 +249,12 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
                 id="cantidadEmpleados"
                 type="number"
                 min={0}
+                max={NUMERIC_LIMITS.empleadosMaximo}
                 value={formData.cantidadEmpleados || ''}
-                onChange={(e) => setFormData(prev => ({ ...prev, cantidadEmpleados: parseInt(e.target.value, 10) || 0 }))}
+                onChange={(e) => setFormData(prev => ({
+                  ...prev,
+                  cantidadEmpleados: clampNumber(parseInt(e.target.value, 10) || 0, 0, NUMERIC_LIMITS.empleadosMaximo),
+                }))}
               />
             </div>
           </div>

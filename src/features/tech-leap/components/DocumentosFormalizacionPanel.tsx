@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   DocumentoFormalizacion,
@@ -31,6 +32,25 @@ interface DocumentosFormalizacionPanelProps {
   entidadTipo: EntidadDocumentoFormalizacion;
   entidadId: string;
   entidadNombre: string;
+}
+
+// Ninguno de los dos <input type="file"> de este panel tenía `accept` ni validación de tamaño —
+// cualquier archivo, de cualquier tamaño, subía directo a Storage. Cotizaciones/propuestas y
+// acuerdos/contratos son casi siempre PDF/Word/Excel (a veces una imagen del documento firmado
+// escaneado), así que se acota a esos formatos con el mismo tope de 15 MB ya usado en otros
+// adjuntos del CRM (FormacionForm.tsx, hoja de vida de Candidato).
+const EXTENSIONES_DOCUMENTO_ACEPTADAS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
+const ACCEPT_DOCUMENTO = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png';
+
+function validarArchivoFormalizacion(file: File): string | null {
+  const extension = file.name.toLowerCase().split('.').pop() ?? '';
+  if (!EXTENSIONES_DOCUMENTO_ACEPTADAS.includes(extension)) {
+    return 'Formato no permitido. Solo PDF, Word, Excel o imagen (JPG/PNG).';
+  }
+  if (file.size > FILE_SIZE_LIMITS.documento) {
+    return `El archivo pesa ${formatFileSizeMB(file.size)}; el máximo permitido es ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}.`;
+  }
+  return null;
 }
 
 /** Panel reutilizable de Documentos de formalización (§5.7 de la especificación) — se embebe
@@ -120,10 +140,26 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
               {TIPOS_DOCUMENTO_FORMALIZACION.map((t) => <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre del documento" className="h-8 flex-1 text-xs" />
+          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre del documento" maxLength={TEXT_LIMITS.titulo} className="h-8 flex-1 text-xs" />
         </div>
         <div className="flex items-center gap-2">
-          <input ref={nuevoFileInputRef} type="file" className="hidden" onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
+          <input
+            ref={nuevoFileInputRef}
+            type="file"
+            accept={ACCEPT_DOCUMENTO}
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const error = validarArchivoFormalizacion(file);
+              if (error) {
+                toast.error('Archivo no válido', { description: error });
+                if (nuevoFileInputRef.current) nuevoFileInputRef.current.value = '';
+                return;
+              }
+              setArchivo(file);
+            }}
+          />
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => nuevoFileInputRef.current?.click()}>
             <Upload className="h-3.5 w-3.5" />
             {archivo ? archivo.name : 'Adjuntar archivo'}
@@ -179,8 +215,20 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                   <input
                     ref={(el) => { versionFileInputRefs.current[doc.id] = el; }}
                     type="file"
+                    accept={ACCEPT_DOCUMENTO}
                     className="hidden"
-                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSubirVersion(doc, f); }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const error = validarArchivoFormalizacion(f);
+                      if (error) {
+                        toast.error('Archivo no válido', { description: error });
+                        const input = versionFileInputRefs.current[doc.id];
+                        if (input) input.value = '';
+                        return;
+                      }
+                      handleSubirVersion(doc, f);
+                    }}
                   />
                   <Button
                     type="button"
