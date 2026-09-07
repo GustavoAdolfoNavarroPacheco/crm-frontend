@@ -90,6 +90,7 @@ export default function MetricasEmpresasPage() {
           repite aquí: lo muestra la barra superior (TopNavbar). */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <MetricCard
+          size="lg"
           title="Total Empresas"
           value={metricas.total}
           icon={<Landmark />}
@@ -97,6 +98,7 @@ export default function MetricasEmpresasPage() {
           color="text-primary"
         />
         <MetricCard
+          size="lg"
           title="Facturación Promedio"
           value={new Intl.NumberFormat('es-CO', {
               style: 'currency',
@@ -109,6 +111,7 @@ export default function MetricasEmpresasPage() {
           color="text-blue-500"
         />
         <MetricCard
+          size="lg"
           title="Nivel Tecnología"
           value={`${metricas.promedioTec.toFixed(1)}%`}
           icon={<Laptop />}
@@ -116,6 +119,7 @@ export default function MetricasEmpresasPage() {
           color="text-blue-400"
         />
         <MetricCard
+          size="lg"
           title="Con Proyectos"
           value={metricas.empresasConProyectos}
           icon={<Building2 />}
@@ -127,7 +131,7 @@ export default function MetricasEmpresasPage() {
 
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         <Select value={sectorFilter} onValueChange={setSectorFilter}>
-          <SelectTrigger className="w-[160px] bg-card shadow-sm">
+          <SelectTrigger className="w-[220px] bg-card shadow-sm">
             <SelectValue placeholder="Sector" />
           </SelectTrigger>
           <SelectContent>
@@ -139,7 +143,7 @@ export default function MetricasEmpresasPage() {
         </Select>
 
         <Select value={ciudadFilter} onValueChange={setCiudadFilter}>
-          <SelectTrigger className="w-[180px] bg-card shadow-sm">
+          <SelectTrigger className="w-[240px] bg-card shadow-sm">
             <SelectValue placeholder="Ciudad" />
           </SelectTrigger>
           <SelectContent>
@@ -151,12 +155,12 @@ export default function MetricasEmpresasPage() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:min-h-0 lg:max-h-[420px]">
         <ChartPanel
           title="Distribución por Ciudad"
           icon={<Globe className="h-4 w-4 text-primary shrink-0" />}
           description="Presencia geográfica de las empresas"
-          className="h-[340px] lg:h-full lg:col-span-2 bg-white dark:bg-card/50"
+          className="h-[340px] lg:h-[420px] lg:col-span-2 bg-white dark:bg-card/50"
         >
           {metricas.porCiudad.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -194,7 +198,7 @@ export default function MetricasEmpresasPage() {
           title="Sectores Económicos"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Segmentación por tipo de industria"
-          className="h-[340px] lg:h-full bg-white dark:bg-card/50"
+          className="h-[340px] lg:h-[420px] bg-white dark:bg-card/50"
         >
           {metricas.porSector.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">

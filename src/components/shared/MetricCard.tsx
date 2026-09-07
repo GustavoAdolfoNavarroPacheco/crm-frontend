@@ -14,6 +14,8 @@ interface MetricCardProps {
   emptyState?: { message: string; icon?: ReactNode };
   /** Contenido extra renderizado debajo de la fila estándar (p. ej. una barra de progreso). */
   children?: ReactNode;
+  /** 'lg' agranda caja, ícono y valor — usado en páginas con pocas tarjetas por fila (p. ej. Métricas · Empresas). */
+  size?: 'default' | 'lg';
 }
 
 /**
@@ -32,10 +34,13 @@ export function MetricCard({
   trendColor = 'text-muted-foreground',
   emptyState,
   children,
+  size = 'default',
 }: MetricCardProps) {
+  const lg = size === 'lg';
+
   if (emptyState) {
     return (
-      <Card className="flex min-h-[92px] flex-col justify-center gap-1 overflow-hidden border border-dashed bg-muted/5 px-4 py-3 shadow-sm">
+      <Card className={cn('flex flex-col justify-center gap-1 overflow-hidden border border-dashed bg-muted/5 px-4 py-3 shadow-sm', lg && 'lg:min-h-[128px]', 'min-h-[92px]')}>
         <p className="truncate text-[11px] font-bold uppercase tracking-wide leading-none text-muted-foreground">
           {title}
         </p>
@@ -48,16 +53,16 @@ export function MetricCard({
   }
 
   return (
-    <Card className="flex min-h-[92px] flex-col justify-center gap-1.5 overflow-hidden border px-4 py-3 shadow-sm transition-colors hover:border-primary/30">
+    <Card className={cn('flex min-h-[92px] flex-col justify-center gap-1.5 overflow-hidden border px-4 py-3 shadow-sm transition-colors hover:border-primary/30', lg && 'lg:min-h-[128px] lg:px-5 lg:py-4')}>
       <div className="flex items-center gap-3 min-w-0">
-        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-current/15', color)}>
-          <span className={cn('flex [&>svg]:h-5 [&>svg]:w-5', color)}>{icon}</span>
+        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-current/15', color, lg && 'lg:h-14 lg:w-14')}>
+          <span className={cn('flex [&>svg]:h-5 [&>svg]:w-5', color, lg && 'lg:[&>svg]:h-7 lg:[&>svg]:w-7')}>{icon}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-bold uppercase tracking-wide leading-none text-muted-foreground">
+          <p className={cn('truncate text-[11px] font-bold uppercase tracking-wide leading-none text-muted-foreground', lg && 'lg:text-xs')}>
             {title}
           </p>
-          <p className={cn('text-2xl font-extrabold leading-tight tabular-nums truncate', color)}>{value}</p>
+          <p className={cn('text-2xl font-extrabold leading-tight tabular-nums truncate', color, lg && 'lg:text-3xl')}>{value}</p>
         </div>
         {trend && (
           <span className={cn('shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-muted', trendColor)}>
@@ -66,7 +71,7 @@ export function MetricCard({
         )}
       </div>
       {description && (
-        <p className="truncate pl-14 text-[10px] font-medium text-muted-foreground/80">{description}</p>
+        <p className={cn('truncate pl-14 text-[10px] font-medium text-muted-foreground/80', lg && 'lg:pl-[68px] lg:text-[11px]')}>{description}</p>
       )}
       {children}
     </Card>
