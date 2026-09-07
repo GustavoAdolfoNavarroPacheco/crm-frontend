@@ -159,7 +159,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? 'Editar Candidato' : 'Nuevo Candidato'}</DialogTitle>
         </DialogHeader>
@@ -173,7 +173,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                 value={form.nombreCompleto}
                 onChange={(e) => setForm((f) => ({ ...f, nombreCompleto: e.target.value }))}
                 placeholder="Ej: Juana Pérez Gómez"
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
             <div className="space-y-1.5">
@@ -184,12 +184,12 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                 value={form.documento}
                 onChange={(e) => setForm((f) => ({ ...f, documento: e.target.value }))}
                 placeholder="Cédula / documento de identidad"
-                className="h-9 text-xs disabled:opacity-70"
+                className="h-9 text-xs md:text-xs disabled:opacity-70"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Correo</Label>
               <Input
@@ -197,7 +197,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="correo@ejemplo.com"
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
             <div className="space-y-1.5">
@@ -206,39 +206,42 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                 value={form.telefono}
                 onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
                 placeholder="Ej: 300 123 4567"
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Disponibilidad</Label>
+              <Input
+                value={form.disponibilidad}
+                onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
+                placeholder="Ej: Inmediata, 15 días, 30 días"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Experiencia</Label>
-            <Textarea
-              value={form.experiencia}
-              onChange={(e) => setForm((f) => ({ ...f, experiencia: e.target.value }))}
-              placeholder="Años de experiencia, roles anteriores, sectores..."
-              className="text-xs min-h-[60px]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Habilidades técnicas</Label>
-            <Textarea
-              value={form.habilidadesTecnicas}
-              onChange={(e) => setForm((f) => ({ ...f, habilidadesTecnicas: e.target.value }))}
-              placeholder="Tecnologías, herramientas, certificaciones, nivel de inglés..."
-              className="text-xs min-h-[60px]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Disponibilidad</Label>
-            <Input
-              value={form.disponibilidad}
-              onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
-              placeholder="Ej: Inmediata, 15 días, 30 días"
-              className="h-9 text-xs"
-            />
+          {/* Experiencia y Habilidades técnicas lado a lado (antes apiladas verticalmente) —
+              junto con el resto de estos ajustes, evita el scroll vertical del diálogo en la
+              mayoría de pantallas al crear un candidato nuevo. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Experiencia</Label>
+              <Textarea
+                value={form.experiencia}
+                onChange={(e) => setForm((f) => ({ ...f, experiencia: e.target.value }))}
+                placeholder="Años de experiencia, roles anteriores, sectores..."
+                className="text-xs min-h-[60px]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Habilidades técnicas</Label>
+              <Textarea
+                value={form.habilidadesTecnicas}
+                onChange={(e) => setForm((f) => ({ ...f, habilidadesTecnicas: e.target.value }))}
+                placeholder="Tecnologías, herramientas, certificaciones, nivel de inglés..."
+                className="text-xs min-h-[60px]"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -285,24 +288,25 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Resultados de entrevistas / pruebas</Label>
-            <Textarea
-              value={form.resultadosEvaluacion}
-              onChange={(e) => setForm((f) => ({ ...f, resultadosEvaluacion: e.target.value }))}
-              placeholder="Notas generales de evaluación del candidato..."
-              className="text-xs min-h-[60px]"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">Observaciones</Label>
-            <Textarea
-              value={form.observaciones}
-              onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
-              placeholder="Notas adicionales para el equipo de Talento..."
-              className="text-xs min-h-[60px]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Resultados de entrevistas / pruebas</Label>
+              <Textarea
+                value={form.resultadosEvaluacion}
+                onChange={(e) => setForm((f) => ({ ...f, resultadosEvaluacion: e.target.value }))}
+                placeholder="Notas generales de evaluación del candidato..."
+                className="text-xs min-h-[60px]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Observaciones</Label>
+              <Textarea
+                value={form.observaciones}
+                onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
+                placeholder="Notas adicionales para el equipo de Talento..."
+                className="text-xs min-h-[60px]"
+              />
+            </div>
           </div>
 
           {isEdit && candidato && (

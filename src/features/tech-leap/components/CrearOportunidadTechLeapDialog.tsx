@@ -98,84 +98,89 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-foreground">Nueva Oportunidad de Vinculación</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          <div>
-            <label className="text-xs font-semibold text-foreground">Nombre de la Oportunidad *</label>
-            <Input
-              required
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej: 3 Desarrolladores Backend Java"
-              className="mt-1 h-9 text-xs"
-            />
-          </div>
+          {/* Nombre + Empresa lado a lado (antes apilados) — junto con el resto de estos
+              ajustes, evita el scroll vertical del diálogo en la mayoría de pantallas. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-foreground">Nombre de la Oportunidad *</label>
+              <Input
+                required
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Ej: 3 Desarrolladores Backend Java"
+                className="mt-1 h-9 text-xs md:text-xs"
+              />
+            </div>
 
-          <div>
-            <label className="text-xs font-semibold text-foreground">Empresa *</label>
-            <Popover open={empresaPickerOpen} onOpenChange={setEmpresaPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={empresaPickerOpen}
-                  className="mt-1 w-full min-w-0 justify-between font-normal h-9 text-xs"
-                >
-                  <span className="truncate">{empresaSeleccionada ? empresaSeleccionada.nombre : 'Seleccionar empresa...'}</span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Buscar por nombre o NIT..." />
-                  <CommandList>
-                    <CommandEmpty>No se encontraron empresas.</CommandEmpty>
-                    <CommandGroup heading="Empresas">
-                      {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((emp) => (
-                        <CommandItem
-                          key={emp.id}
-                          value={`${emp.nombre} ${emp.nit}`}
-                          onSelect={() => {
-                            setEmpresaId(emp.id);
-                            setEmpresaPickerOpen(false);
-                          }}
-                        >
-                          <div className="flex items-center w-full min-w-0">
-                            <Check className={cn('mr-2 h-4 w-4 shrink-0', empresaId === emp.id ? 'opacity-100' : 'opacity-0')} />
-                            <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                              <Building2 className="h-4 w-4" />
-                            </span>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-medium truncate">{emp.nombre}</span>
-                              <span className="text-xs text-muted-foreground truncate">NIT: {emp.nit}</span>
+            <div>
+              <label className="text-xs font-semibold text-foreground">Empresa *</label>
+              <Popover open={empresaPickerOpen} onOpenChange={setEmpresaPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={empresaPickerOpen}
+                    className="mt-1 w-full min-w-0 justify-between font-normal h-9 text-xs"
+                  >
+                    <span className="truncate">{empresaSeleccionada ? empresaSeleccionada.nombre : 'Seleccionar empresa...'}</span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Buscar por nombre o NIT..." className="text-xs" />
+                    <CommandList>
+                      <CommandEmpty className="text-xs">No se encontraron empresas.</CommandEmpty>
+                      <CommandGroup heading="Empresas">
+                        {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((emp) => (
+                          <CommandItem
+                            key={emp.id}
+                            value={`${emp.nombre} ${emp.nit}`}
+                            className="text-xs"
+                            onSelect={() => {
+                              setEmpresaId(emp.id);
+                              setEmpresaPickerOpen(false);
+                            }}
+                          >
+                            <div className="flex items-center w-full min-w-0">
+                              <Check className={cn('mr-2 h-4 w-4 shrink-0', empresaId === emp.id ? 'opacity-100' : 'opacity-0')} />
+                              <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                                <Building2 className="h-4 w-4" />
+                              </span>
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-medium truncate">{emp.nombre}</span>
+                                <span className="text-xs text-muted-foreground truncate">NIT: {emp.nit}</span>
+                              </div>
                             </div>
-                          </div>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Nombre Contacto *</label>
-              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" className="mt-1 h-9 text-xs" />
+              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" className="mt-1 h-9 text-xs md:text-xs" />
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Correo *</label>
-              <Input required type="email" value={contactoEmail} onChange={(e) => setContactoEmail(e.target.value)} placeholder="carlos@empresa.com" className="mt-1 h-9 text-xs" />
+              <Input required type="email" value={contactoEmail} onChange={(e) => setContactoEmail(e.target.value)} placeholder="carlos@empresa.com" className="mt-1 h-9 text-xs md:text-xs" />
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground">Teléfono</label>
-              <Input value={contactoTelefono} onChange={(e) => setContactoTelefono(e.target.value)} placeholder="+57 300..." className="mt-1 h-9 text-xs" />
+              <Input value={contactoTelefono} onChange={(e) => setContactoTelefono(e.target.value)} placeholder="+57 300..." className="mt-1 h-9 text-xs md:text-xs" />
             </div>
           </div>
 
@@ -185,7 +190,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
               <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)}>
                 <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -194,24 +199,24 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
               <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
                 <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+                  {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et} className="text-xs">{et}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Perfiles estimados</label>
-              <Input type="number" min={1} value={cantidadPerfilesEstimada} onChange={(e) => setCantidadPerfilesEstimada(Number(e.target.value))} className="mt-1 h-9 text-xs" />
+              <Input type="number" min={1} value={cantidadPerfilesEstimada} onChange={(e) => setCantidadPerfilesEstimada(Number(e.target.value))} className="mt-1 h-9 text-xs md:text-xs" />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Valor Estimado (COP)</label>
-              <Input type="number" min={0} step={100000} value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-9 text-xs font-semibold" />
+              <Input type="number" min={0} step={100000} value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-9 text-xs md:text-xs font-semibold" />
             </div>
             <div>
               <label className="text-xs font-semibold text-foreground">Cierre Estimado</label>
-              <Input value={fechaEstimadaCierre} onChange={(e) => setFechaEstimadaCierre(e.target.value)} placeholder="DD/MM/YYYY" className="mt-1 h-9 text-xs" />
+              <Input value={fechaEstimadaCierre} onChange={(e) => setFechaEstimadaCierre(e.target.value)} placeholder="DD/MM/YYYY" className="mt-1 h-9 text-xs md:text-xs" />
             </div>
           </div>
 

@@ -131,50 +131,54 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? 'Editar Vacante' : 'Nueva Vacante'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Oportunidad de origen *</Label>
-            {oportunidadFija || isEdit ? (
-              <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-xs text-muted-foreground">
-                <Building2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  {oportunidadSeleccionada ? `${oportunidadSeleccionada.nombre} — ${oportunidadSeleccionada.empresaNombre}` : '—'}
-                </span>
-              </div>
-            ) : (
-              <Select value={oportunidadId} onValueChange={setOportunidadId}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Selecciona una oportunidad ganada..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {oportunidadesGanadas.length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-muted-foreground">No hay oportunidades ganadas todavía.</div>
-                  ) : (
-                    oportunidadesGanadas.map((o) => (
-                      <SelectItem key={o.id} value={o.id} className="text-xs">
-                        {o.nombre} — {o.empresaNombre}
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
+          {/* Oportunidad de origen + Título lado a lado (antes apilados) — junto con el resto
+              de estos ajustes, evita el scroll vertical del diálogo en la mayoría de pantallas. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Oportunidad de origen *</Label>
+              {oportunidadFija || isEdit ? (
+                <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-xs text-muted-foreground">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {oportunidadSeleccionada ? `${oportunidadSeleccionada.nombre} — ${oportunidadSeleccionada.empresaNombre}` : '—'}
+                  </span>
+                </div>
+              ) : (
+                <Select value={oportunidadId} onValueChange={setOportunidadId}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Selecciona una oportunidad ganada..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {oportunidadesGanadas.length === 0 ? (
+                      <div className="px-3 py-2 text-xs text-muted-foreground">No hay oportunidades ganadas todavía.</div>
+                    ) : (
+                      oportunidadesGanadas.map((o) => (
+                        <SelectItem key={o.id} value={o.id} className="text-xs">
+                          {o.nombre} — {o.empresaNombre}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Título de la Vacante *</Label>
-            <Input
-              required
-              value={form.titulo}
-              onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))}
-              placeholder="Ej: Desarrollador Backend Java Senior"
-              className="h-9 text-xs"
-            />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Título de la Vacante *</Label>
+              <Input
+                required
+                value={form.titulo}
+                onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))}
+                placeholder="Ej: Desarrollador Backend Java Senior"
+                className="h-9 text-xs md:text-xs"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -213,39 +217,44 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                 min={1}
                 value={form.cantidadVacantes}
                 onChange={(e) => setForm((f) => ({ ...f, cantidadVacantes: Number(e.target.value) }))}
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
           </div>
 
+          {/* Los 3 labels reservan la misma altura (2 líneas a text-xs) y se alinean al final
+              (`items-end`), sin importar si el texto de cada uno ocupa 1 o 2 líneas — así los 3
+              inputs de abajo arrancan siempre a la misma altura. Antes "Duración" (1 línea) y
+              los otros dos (que envuelven a 2 líneas en este ancho de columna) quedaban
+              desnivelados porque cada Label ocupaba solo el alto de su propio texto. */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Salario / Presupuesto (COP)</Label>
+              <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Salario / Presupuesto (COP)</Label>
               <Input
                 type="number"
                 min={0}
                 step={100000}
                 value={form.salarioPresupuesto}
                 onChange={(e) => setForm((f) => ({ ...f, salarioPresupuesto: Number(e.target.value) }))}
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Fecha esperada de inicio</Label>
+              <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Fecha esperada de inicio</Label>
               <Input
                 value={form.fechaEsperadaInicio}
                 onChange={(e) => setForm((f) => ({ ...f, fechaEsperadaInicio: e.target.value }))}
                 placeholder="DD/MM/YYYY"
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Duración</Label>
+              <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Duración</Label>
               <Input
                 value={form.duracionEstimada}
                 onChange={(e) => setForm((f) => ({ ...f, duracionEstimada: e.target.value }))}
                 placeholder="Ej: 6 meses, Indefinido"
-                className="h-9 text-xs"
+                className="h-9 text-xs md:text-xs"
               />
             </div>
           </div>
