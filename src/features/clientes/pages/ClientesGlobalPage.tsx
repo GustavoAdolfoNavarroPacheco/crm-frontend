@@ -1,10 +1,9 @@
 import { useState, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Users, Upload, Loader2, Plus, Search } from 'lucide-react';
+import { Download, Upload, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -262,49 +261,48 @@ export default function ClientesGlobalPage() {
     }
 
     return (
-        <div className="flex flex-col h-full gap-4 overflow-hidden">
-            <PageHeader
-                icon={Users}
-                title="Todos los Clientes"
-                description="Listado general de clientes registrados en todas las empresas"
-                actions={
-                    <>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".xlsx,.xls"
-                            className="hidden"
-                            onChange={handleFileSelected}
-                        />
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={parsingFile}
-                        >
-                            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={handleExportExcel}>
-                            <Download className="h-4 w-4 mr-2" />
-                            Exportar Excel
-                        </Button>
-                        <Button size="sm" onClick={handleAddNew}>
-                            <Plus className="h-4 w-4 mr-2" />
-                            Nuevo Cliente
-                        </Button>
-                    </>
-                }
-            />
+        <div className="flex flex-col h-full gap-4">
+            {/* Toolbar unificada en una sola fila (mismo patrón que Empresas): buscador a la
+                izquierda, acciones a la derecha, todos al mismo alto (h-10, el tamaño por
+                defecto de Input/Button). El título "Clientes" ya no se repite aquí: lo muestra
+                la barra superior (TopNavbar). */}
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="relative max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Buscar por nombre..."
+                        className="pl-9 bg-card"
+                    />
+                </div>
 
-            <div className="relative shrink-0 max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Buscar por nombre..."
-                    className="pl-9 h-8 text-xs"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".xlsx,.xls"
+                        className="hidden"
+                        onChange={handleFileSelected}
+                    />
+                    <Button
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={parsingFile}
+                        className="bg-card"
+                    >
+                        {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                        {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                    </Button>
+                    <Button variant="outline" onClick={handleExportExcel} className="bg-card">
+                        <Download className="h-4 w-4 mr-2" />
+                        Exportar Excel
+                    </Button>
+                    <Button onClick={handleAddNew}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        Nuevo Cliente
+                    </Button>
+                </div>
             </div>
 
             <div className="flex-1 min-h-0">
@@ -315,6 +313,8 @@ export default function ClientesGlobalPage() {
                     onDelete={handleDelete}
                     deleteConfirmTitle="Eliminar cliente"
                     deleteConfirmDescription={(cliente) => `¿Está seguro de eliminar al cliente "${cliente.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
+                    headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                    headerInverted
                 />
             </div>
 

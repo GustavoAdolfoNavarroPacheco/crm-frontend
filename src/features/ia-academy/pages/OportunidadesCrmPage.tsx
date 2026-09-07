@@ -6,10 +6,8 @@ import {
   Plus,
   Download,
   Search,
-  Handshake,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -142,52 +140,9 @@ export default function OportunidadesCrmPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Principal */}
-      <PageHeader
-        icon={Handshake}
-        title="CRM de Oportunidades"
-        description="Pipeline comercial de programas corporativos, prospectos y tomadores de decisión"
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
-              className="h-9 gap-1.5 text-xs shadow-sm"
-            >
-              <Download className="h-4 w-4" />
-              Exportar CSV
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setContactoParaEditar(null);
-                setCrearContactoOpen(true);
-              }}
-              className="h-9 gap-1.5 text-xs shadow-sm"
-            >
-              <Users className="h-4 w-4" />
-              Nuevo Contacto
-            </Button>
-
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCrearOportunidadOpen(true)}
-              className="h-9 gap-1.5 text-xs shadow-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Nueva Oportunidad
-            </Button>
-          </>
-        }
-      />
-
-      {/* Tarjetas KPI de Resumen */}
+      {/* El título "CRM de Oportunidades" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Switch, filtros y acciones (antes en un PageHeader aparte) quedan en una
+          sola fila, mismo patrón que Oportunidades de Tech Leap. */}
       <CrmSummaryKpis metricas={metricas} />
 
       {/* Barra de Herramientas */}
@@ -283,6 +238,38 @@ export default function OportunidadesCrmPage() {
               className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
             />
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
+            className="h-9 gap-1.5 text-xs shadow-sm bg-card"
+          >
+            <Download className="h-4 w-4" />
+            Exportar CSV
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setContactoParaEditar(null);
+              setCrearContactoOpen(true);
+            }}
+            className="h-9 gap-1.5 text-xs shadow-sm bg-card"
+          >
+            <Users className="h-4 w-4" />
+            Nuevo Contacto
+          </Button>
+
+          <Button
+            type="button"
+            onClick={() => setCrearOportunidadOpen(true)}
+            className="h-9 gap-1.5 text-xs shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva Oportunidad
+          </Button>
         </div>
       </div>
 

@@ -91,9 +91,6 @@ export default function ListaClientesPage() {
                         <h2 className="text-2xl font-bold text-foreground">
                             Lista de Clientes
                         </h2>
-                        <p className="text-muted-foreground">
-                            {clientes.length} cliente{clientes.length !== 1 ? 's' : ''} en total
-                        </p>
                     </div>
                 </div>
                 <div className="flex gap-2">

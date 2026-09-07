@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Kanban, Table as TableIcon, Plus, Download, Search, Handshake } from 'lucide-react';
+import { Kanban, Table as TableIcon, Plus, Download, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -106,24 +105,9 @@ export default function OportunidadesTechLeapPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon={Handshake}
-        title="Oportunidades de Vinculación"
-        description="Pipeline de empresas con necesidad de talento tecnológico"
-        actions={
-          <>
-            <Button type="button" variant="outline" size="sm" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)} className="h-9 gap-1.5 text-xs shadow-sm">
-              <Download className="h-4 w-4" />
-              Exportar CSV
-            </Button>
-            <Button type="button" size="sm" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
-              <Plus className="h-4 w-4" />
-              Nueva Oportunidad
-            </Button>
-          </>
-        }
-      />
-
+      {/* El título "Oportunidades de Vinculación" ya no se repite aquí: lo muestra la barra
+          superior (TopNavbar). Switch, desplegable, buscador y acciones quedan en una sola fila,
+          todos al mismo alto (h-9), con el switch a la izquierda y el resto agrupado a la derecha. */}
       <TechLeapSummaryKpis metricas={metricas} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,6 +147,15 @@ export default function OportunidadesTechLeapPage() {
               className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
             />
           </div>
+
+          <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Download className="h-4 w-4" />
+            Exportar CSV
+          </Button>
+          <Button type="button" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Plus className="h-4 w-4" />
+            Nueva Oportunidad
+          </Button>
         </div>
       </div>
 

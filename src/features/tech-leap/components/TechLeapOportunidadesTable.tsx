@@ -26,7 +26,7 @@ export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad,
     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+          <thead className="bg-primary text-[11px] font-bold text-primary-foreground uppercase tracking-wider">
             <tr>
               <th className="px-4 py-3">Oportunidad</th>
               <th className="px-4 py-3">Empresa</th>

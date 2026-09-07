@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +20,6 @@ import {
     SlidersHorizontal,
     Sparkles,
     RotateCcw,
-    BarChart3
 } from 'lucide-react';
 import {
     Dialog,
@@ -234,7 +232,7 @@ export default function ProyeccionPage() {
                         key: `${mes}_total`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary-foreground/80 transition-colors"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -274,7 +272,7 @@ export default function ProyeccionPage() {
                         key: `${mes}_cantidad`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors font-bold"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary-foreground/80 transition-colors font-bold"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -301,7 +299,7 @@ export default function ProyeccionPage() {
                         key: `${mes}_total`,
                         header: (
                             <div
-                                className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors font-bold text-center"
+                                className="flex items-center gap-1 cursor-pointer hover:text-primary-foreground/80 transition-colors font-bold text-center"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     toggleMonth(mes);
@@ -391,69 +389,49 @@ export default function ProyeccionPage() {
 
     return (
         <div className="flex flex-col h-full gap-3.5 overflow-hidden">
-            {/* 1. Nivel Superior: Identificación, Título, Modo de Vista y Exportar */}
-            <PageHeader
-                icon={BarChart3}
-                title="Proyección Anual"
-                titleExtra={
-                    <Badge variant="outline" className="text-[11px] font-medium bg-muted/50 border-border/80 px-2.5 py-0.5">
+            {/* El título "Proyección Anual" ya no se repite aquí: lo muestra la barra superior
+                (TopNavbar). Todo lo que antes vivía en el PageHeader (modo de vista, Agregar
+                Producto, Exportar Excel) se fusionó con la barra de filtros que ya existía,
+                mismo patrón que Empresas: controles blancos, alto por defecto h-10. */}
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                {/* Modo de vista + Filtros */}
+                <div className="flex items-center gap-2 flex-wrap">
+                    <ToggleGroup
+                        type="single"
+                        value={viewMode}
+                        onValueChange={(v) => v && setViewMode(v as any)}
+                        className="h-10 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
+                    >
+                        <ToggleGroupItem
+                            value="project"
+                            aria-label="Por Proyecto"
+                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                        >
+                            <Layers className="h-4 w-4 mr-2" />
+                            Proyectos
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
+                            value="product"
+                            aria-label="Por Producto"
+                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                        >
+                            <Package className="h-4 w-4 mr-2" />
+                            Productos
+                        </ToggleGroupItem>
+                    </ToggleGroup>
+
+                    <Badge variant="outline" className="h-10 items-center text-[11px] font-medium bg-card border-border/80 px-2.5 py-0.5">
                         {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
                     </Badge>
-                }
-                description={`Resumen y planificación mensual de ingresos proyectados por cliente y producto para el año ${selectedYear}.`}
-                actions={
-                    <>
-                        {viewMode === 'product' && (
-                            <Button size="sm" onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
-                                <Plus className="h-4 w-4 mr-2" />
-                                Agregar Producto
-                            </Button>
-                        )}
 
-                        <ToggleGroup
-                            type="single"
-                            value={viewMode}
-                            onValueChange={(v) => v && setViewMode(v as any)}
-                            className="h-9 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
-                        >
-                            <ToggleGroupItem
-                                value="project"
-                                aria-label="Por Proyecto"
-                                className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
-                            >
-                                <Layers className="h-4 w-4 mr-2" />
-                                Proyectos
-                            </ToggleGroupItem>
-                            <ToggleGroupItem
-                                value="product"
-                                aria-label="Por Producto"
-                                className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
-                            >
-                                <Package className="h-4 w-4 mr-2" />
-                                Productos
-                            </ToggleGroupItem>
-                        </ToggleGroup>
-
-                        <Button variant="outline" size="sm" onClick={handleExportExcel} className="shrink-0 shadow-xs">
-                            <Download className="h-4 w-4 mr-2" />
-                            Exportar Excel
-                        </Button>
-                    </>
-                }
-            />
-
-            {/* 2. Nivel Secundario: Barra de Filtros + Leyenda de Probabilidades */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 p-2 px-3 rounded-xl border border-border/70 bg-card/60 backdrop-blur-xs shadow-xs shrink-0">
-                {/* Filtros de Datos */}
-                <div className="flex items-center gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 text-muted-foreground mr-1">
+                    <div className="flex items-center gap-1.5 text-muted-foreground mx-1">
                         <SlidersHorizontal className="h-3.5 w-3.5" />
                         <span className="text-[11px] font-bold uppercase tracking-wider">Filtros:</span>
                     </div>
 
                     {/* Selector de Año */}
                     <Select value={selectedYear} onValueChange={setSelectedYear}>
-                        <SelectTrigger className="w-[100px] h-8 text-xs bg-background/80 border-border/80 shadow-xs">
+                        <SelectTrigger className="w-[100px] bg-card shadow-xs">
                             <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
                             <SelectValue placeholder="Año" />
                         </SelectTrigger>
@@ -467,7 +445,7 @@ export default function ProyeccionPage() {
                     {/* Personalización de Columnas Visibles */}
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" size="sm" className="bg-background/80 border-border/80 shadow-xs">
+                            <Button variant="outline" className="bg-card shadow-xs">
                                 <LayoutGrid className="h-4 w-4 mr-2 text-muted-foreground" />
                                 Columnas
                                 {hiddenColumns.length > 0 && (
@@ -549,9 +527,19 @@ export default function ProyeccionPage() {
                     </Popover>
                 </div>
 
-                {/* Leyenda de Probabilidades (funciona también como filtro) */}
-                <div className="pt-2 lg:pt-0 border-t lg:border-t-0 border-border/40 shrink-0">
+                {/* Leyenda de Probabilidades (funciona también como filtro) + Acciones */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <ProbabilityLegend selectedValue={selectedColorFilter} onSelect={setSelectedColorFilter} />
+                    {viewMode === 'product' && (
+                        <Button onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
+                            <Plus className="h-4 w-4 mr-2" />
+                            Agregar Producto
+                        </Button>
+                    )}
+                    <Button variant="outline" className="bg-card shrink-0 shadow-xs" onClick={handleExportExcel}>
+                        <Download className="h-4 w-4 mr-2" />
+                        Exportar Excel
+                    </Button>
                 </div>
             </div>
 
@@ -575,7 +563,8 @@ export default function ProyeccionPage() {
                         columns={viewMode === 'project' ? columns : productColumns}
                         onCellEdit={viewMode === 'project' ? handleProjectCellEdit : handleProductCellEdit}
                         getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
-                        headerClassName={viewMode === 'product' ? "bg-popover text-popover-foreground hover:bg-popover/90" : undefined}
+                        headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                        headerInverted
                         stickyColumnCount={2}
                         compact={true}
                         isSummaryRow={(row) => !!row.isTotal}

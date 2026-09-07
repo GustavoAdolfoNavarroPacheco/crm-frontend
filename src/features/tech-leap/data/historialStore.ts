@@ -6,7 +6,7 @@
 // índice compuesto (`entidadId ==` + `orderBy(createdAt)` lo requeriría) — se ordena en el
 // cliente, sobre un resultado ya acotado a una sola entidad.
 import { useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { addItem, convertDoc } from '@/services/firebaseService';
 import { EventoHistorialTechLeap, EntidadHistorialTechLeap } from './historialData';
@@ -28,6 +28,24 @@ export function useHistorialEntidad(entidadId: string | undefined): EventoHistor
       setEventos(lista);
     });
   }, [entidadId]);
+
+  return eventos;
+}
+
+/** Últimos `cantidad` eventos de TODA la colección (sin filtrar por entidad) — a diferencia de
+ * `useHistorialEntidad`, aquí sí se combina `orderBy` con la consulta a Firestore porque no hay
+ * `where` de por medio (un solo campo ordenado no exige índice compuesto). Pensado para el
+ * feed de "Actividad reciente" del Dashboard: es la primera vez que este log de auditoría se
+ * muestra de forma agregada en vez de dentro de la ficha de una sola entidad. */
+export function useHistorialReciente(cantidad: number): EventoHistorialTechLeap[] {
+  const [eventos, setEventos] = useState<EventoHistorialTechLeap[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, COLLECTION), orderBy('createdAt', 'desc'), limit(cantidad));
+    return onSnapshot(q, (snap) => {
+      setEventos(snap.docs.map((d) => convertDoc<EventoHistorialTechLeap>(d)));
+    });
+  }, [cantidad]);
 
   return eventos;
 }

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, GraduationCap } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/FormacionesToolbar';
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable, FormacionSortKey, SortDirection } from '../components/formaciones/FormacionesTable';
@@ -92,23 +91,9 @@ export default function FormacionesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon={GraduationCap}
-        title="Formaciones"
-        description="Catálogo y seguimiento de formaciones ejecutadas y activas"
-        actions={
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => navigate('/ia-academy/formaciones/nueva')}
-            className="h-9 gap-1.5 text-xs shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva Formación
-          </Button>
-        }
-      />
-
+      {/* El título "Formaciones" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). "Nueva Formación" se bajó a la fila del toolbar (antes vivía aparte, en
+          un PageHeader). */}
       <FormacionesToolbar
         vista={vista}
         onVistaChange={setVista}
@@ -121,6 +106,17 @@ export default function FormacionesPage() {
         busqueda={busqueda}
         onBusquedaChange={setBusqueda}
         scope={scope}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => navigate('/ia-academy/formaciones/nueva')}
+            className="h-9 gap-1.5 text-xs shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva Formación
+          </Button>
+        }
       />
 
       {vista === 'cards' ? (

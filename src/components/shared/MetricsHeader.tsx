@@ -1,5 +1,4 @@
 import { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 
 interface MetricsHeaderProps {
   icon: ReactNode;
@@ -11,29 +10,18 @@ interface MetricsHeaderProps {
 }
 
 /**
- * Single-row, fixed-height header for metrics pages: icon + title (+ description,
- * hidden below xl to save space) on the left, filters/actions on the right.
- * Kept shrink-0 by the page so it never eats into the charts' flex-1 budget.
+ * Fila de filtros/acciones de las páginas de métricas, alineada a la derecha.
  *
- * Mismo patrón visual (icono + h1) que `PageHeader` — usado en cada apartado de la barra
- * lateral — solo que aquí el `icon` llega pre-renderizado (con su propio color/tamaño) por
- * compatibilidad con los llamadores existentes, en vez de recibir el componente de ícono.
+ * `icon`, `iconClassName`, `title` y `description` se mantienen en la interfaz (para no tocar
+ * cada llamador que todavía los pasa) pero ya NO se renderizan: el ícono + título se eliminó
+ * porque queda duplicado con el título que ya muestra TopNavbar, a petición explícita del
+ * usuario — mismo cambio aplicado en `PageHeader`.
  */
-export function MetricsHeader({ icon, iconClassName, title, description, filters, actions }: MetricsHeaderProps) {
-  return (
-    <header className="shrink-0 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span className={cn('shrink-0', iconClassName)}>{icon}</span>
-        <div className="min-w-0">
-          <h1 className="flex items-center text-2xl font-bold tracking-tight leading-tight text-foreground truncate">
-            {title}
-          </h1>
-          {description && (
-            <p className="hidden xl:block mt-0.5 text-sm text-muted-foreground truncate">{description}</p>
-          )}
-        </div>
-      </div>
+export function MetricsHeader({ filters, actions }: MetricsHeaderProps) {
+  if (!filters && !actions) return null;
 
+  return (
+    <header className="shrink-0 flex flex-wrap items-center justify-end gap-3">
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         {filters}
         {actions}

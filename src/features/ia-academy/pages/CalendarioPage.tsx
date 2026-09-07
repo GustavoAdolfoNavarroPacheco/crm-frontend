@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '../data/formacionesData';
 import {
@@ -203,8 +202,8 @@ export default function CalendarioPage() {
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
-      <PageHeader icon={CalendarDays} title="Calendario administrativo" />
-
+      {/* El título "Calendario administrativo" ya no se repite aquí: lo muestra la barra
+          superior (TopNavbar). */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1 shadow-sm">
           <button

@@ -3,7 +3,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useData } from '@/contexts/DataContext';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { Building2, Globe, Laptop, Landmark, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
-import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -86,39 +85,9 @@ export default function MetricasEmpresasPage() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <MetricsHeader
-        icon={<Building2 className="h-5 w-5 text-primary" />}
-        title="Análisis de Empresas"
-        description="Demografía corporativa y potencial tecnológico."
-        filters={
-          <>
-            <Select value={sectorFilter} onValueChange={setSectorFilter}>
-              <SelectTrigger className="w-[160px] h-8 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Sector" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos los Sectores</SelectItem>
-                {sectores.map(s => (
-                  <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={ciudadFilter} onValueChange={setCiudadFilter}>
-              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Ciudad" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las Ciudades</SelectItem>
-                {ciudades.map(c => (
-                  <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </>
-        }
-      />
-
+      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero,
+          agrupados con el título en MetricsHeader. El título "Análisis de Empresas" ya no se
+          repite aquí: lo muestra la barra superior (TopNavbar). */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <MetricCard
           title="Total Empresas"
@@ -156,12 +125,38 @@ export default function MetricasEmpresasPage() {
         />
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Select value={sectorFilter} onValueChange={setSectorFilter}>
+          <SelectTrigger className="w-[160px] bg-card shadow-sm">
+            <SelectValue placeholder="Sector" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los Sectores</SelectItem>
+            {sectores.map(s => (
+              <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={ciudadFilter} onValueChange={setCiudadFilter}>
+          <SelectTrigger className="w-[180px] bg-card shadow-sm">
+            <SelectValue placeholder="Ciudad" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas las Ciudades</SelectItem>
+            {ciudades.map(c => (
+              <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
         <ChartPanel
           title="Distribución por Ciudad"
           icon={<Globe className="h-4 w-4 text-primary shrink-0" />}
           description="Presencia geográfica de las empresas"
-          className="h-[340px] lg:h-full lg:col-span-2"
+          className="h-[340px] lg:h-full lg:col-span-2 bg-white dark:bg-card/50"
         >
           {metricas.porCiudad.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -199,7 +194,7 @@ export default function MetricasEmpresasPage() {
           title="Sectores Económicos"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Segmentación por tipo de industria"
-          className="h-[340px] lg:h-full lg:max-h-[460px]"
+          className="h-[340px] lg:h-full bg-white dark:bg-card/50"
         >
           {metricas.porSector.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">

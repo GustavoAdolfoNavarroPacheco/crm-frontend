@@ -9,7 +9,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { PaginationBar } from '@/components/ui/pagination-bar';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '@/features/ia-academy/data/formacionesData';
 import { ESTADOS_PERMISO, ESTADO_PERMISO_COLOR, SolicitudPermiso } from '../data/permisosData';
@@ -195,19 +194,14 @@ export default function PermisosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon={ClipboardList}
-        title="Revisión de permisos"
-        description="Aprueba o rechaza solicitudes de trainers."
-        actions={
-          <div className="flex divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-            <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
-            <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
-            <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
-            <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
-          </div>
-        }
-      />
+      {/* El título "Revisión de permisos" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Filtros al alto por defecto (h-10), mismo patrón que Empresas. */}
+      <div className="flex shrink-0 divide-x divide-border self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
+        <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
+        <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
+        <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
+      </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Select
@@ -217,7 +211,7 @@ export default function PermisosPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="h-9 gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+          <SelectTrigger className="bg-card">
             <SelectValue placeholder="Trainer" />
           </SelectTrigger>
           <SelectContent>
@@ -237,7 +231,7 @@ export default function PermisosPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="h-9 gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+          <SelectTrigger className="bg-card">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
@@ -258,7 +252,7 @@ export default function PermisosPage() {
             setFechaDesde(e.target.value);
             setPage(1);
           }}
-          className="h-9 border-border bg-card text-xs shadow-sm"
+          className="bg-card text-xs"
         />
         <Input
           type="date"
@@ -268,7 +262,7 @@ export default function PermisosPage() {
             setFechaHasta(e.target.value);
             setPage(1);
           }}
-          className="h-9 border-border bg-card text-xs shadow-sm"
+          className="bg-card text-xs"
         />
       </div>
 

@@ -1,11 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search, FolderKanban } from 'lucide-react';
+import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { ProyectoDialog } from '@/features/proyectos/components/ProyectoDialog';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, ColumnConfig, EstadoProyecto } from '@/types';
@@ -318,43 +317,40 @@ export default function ProyectosPage() {
 
   return (
     <div className="flex flex-col h-full gap-4">
-      <PageHeader
-        icon={FolderKanban}
-        title="Proyectos"
-        description={`Haz clic en un proyecto para ver su seguimiento (${filteredProyectos.length} en total)`}
-        actions={
-          <>
-            <Button
-              variant={showArchived ? "secondary" : "outline"}
-              size="sm"
-              onClick={() => setShowArchived(!showArchived)}
-              className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "")}
-            >
-              {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
-              {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleExportExcel}>
-              <Download className="h-4 w-4 mr-2" />
-              Exportar Excel
-            </Button>
-            {canModify && (
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Nuevo Proyecto
-              </Button>
-            )}
-          </>
-        }
-      />
+      {/* El título "Proyectos" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
+          Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador a la
+          izquierda (blanco, alto por defecto h-10), acciones a la derecha. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar por nombre de proyecto..."
+            className="pl-9 bg-card"
+          />
+        </div>
 
-      <div className="relative shrink-0 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Buscar por nombre de proyecto..."
-          className="pl-9"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={showArchived ? "secondary" : "outline"}
+            onClick={() => setShowArchived(!showArchived)}
+            className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "bg-card")}
+          >
+            {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
+            {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
+          </Button>
+          <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
+            <Download className="h-4 w-4 mr-2" />
+            Exportar Excel
+          </Button>
+          {canModify && (
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nuevo Proyecto
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 min-h-0">
@@ -368,6 +364,8 @@ export default function ProyectosPage() {
           deleteConfirmDescription={(proyecto) => `¿Está seguro de eliminar el proyecto "${proyecto.nombre}"?`}
           onCellEdit={canModify ? handleCellEdit : undefined}
           getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-muted-foreground'}
+          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+          headerInverted
         />
       </div>
 

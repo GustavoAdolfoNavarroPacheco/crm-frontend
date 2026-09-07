@@ -30,6 +30,13 @@ export const ESTADOS_POSTULACION: EstadoPostulacion[] = [
   'Retirado',
 ];
 
+/** Estados desde "Presentado a empresa" en adelante — usado por Reportes (KPI "candidatos
+ * presentados") y por el Dashboard (para detectar postulaciones presentadas hace varios días
+ * sin que la empresa haya dado respuesta). */
+export const ESTADOS_POSTULACION_PRESENTADO_O_MAS = new Set<EstadoPostulacion>([
+  'Presentado a empresa', 'En entrevista', 'En prueba técnica', 'Seleccionado', 'Vinculado', 'No seleccionado',
+]);
+
 export const ESTADO_POSTULACION_STYLES: Record<EstadoPostulacion, { badge: string }> = {
   Identificado: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300' },
   Preseleccionado: { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400' },

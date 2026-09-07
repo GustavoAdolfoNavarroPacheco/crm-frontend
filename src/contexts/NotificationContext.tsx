@@ -13,7 +13,7 @@ import {
 import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidadesStore';
 import { useVacantesTechLeap } from '@/features/tech-leap/data/vacantesStore';
 import { useVinculacionesTechLeap } from '@/features/tech-leap/data/vinculacionesStore';
-import { useTareasTechLeap } from '@/features/tech-leap/data/actividadesStore';
+import { useTareasTechLeap } from '@/features/tech-leap/data/tareasTechLeapStore';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
@@ -192,16 +192,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const hoy = new Date();
 
     tareasTechLeap.forEach((tarea) => {
-      if (tarea.estado !== 'Pendiente' || !tarea.fechaVencimiento) return;
+      if (tarea.estado === 'Completada' || !tarea.fechaVencimiento) return;
       const vencimiento = new Date(tarea.fechaVencimiento);
       const dias = diasEntre(hoy, vencimiento);
+      const origen = tarea.entidadNombre ? ` (${tarea.entidadTipo} · ${tarea.entidadNombre})` : '';
 
       if (dias < 0) {
         const id = `tl_tarea_vencida_${tarea.id}`;
         if (idsExistentes.has(id)) return;
         crearNotificacionConId(id, {
           tipo: 'tech_leap_tarea_vencida',
-          mensaje: `Tarea vencida (${tarea.entidadTipo} · ${tarea.entidadNombre}): ${tarea.comentario}`,
+          mensaje: `Tarea vencida: ${tarea.titulo}${origen}`,
           // Normalizado a minúsculas: `notificaciones` filtra por igualdad exacta contra
           // userEmail (también en minúsculas) — sin esto, una diferencia de mayúsculas en
           // cómo quedó guardado `responsable` dejaría la notificación invisible para su dueño.
@@ -213,7 +214,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         if (idsExistentes.has(id)) return;
         crearNotificacionConId(id, {
           tipo: 'tech_leap_tarea_proxima',
-          mensaje: `Tarea próxima a vencer ${cuandoTexto(dias)} (${tarea.entidadTipo} · ${tarea.entidadNombre}): ${tarea.comentario}`,
+          mensaje: `Tarea próxima a vencer ${cuandoTexto(dias)}: ${tarea.titulo}${origen}`,
           visibilidad: tarea.responsable.toLowerCase(),
           creadoPor: 'sistema',
         }).catch((err) => console.error('Error creando notificación de tarea próxima:', err));

@@ -1,6 +1,5 @@
 import { StringToBoolean } from "class-variance-authority/types";
 import { ContactoSeguimiento, DocumentoAdjunto, NotaEtapaEntry } from './etapa';
-import { EstadoTechLeap } from './techLeap';
 
 // Tipos base
 export interface Empresa {
@@ -44,10 +43,6 @@ export interface Empresa {
   cotizado?: boolean;
   montoCotizado?: number;
   observaciones?: string;
-
-  /** Estado de relación propio de Tech Leap (Empleabilidad) — independiente del embudo
-   * comercial general de arriba (conexion/primerMensaje/pitch/.../cotizado). Ver types/techLeap.ts. */
-  estadoTechLeap?: EstadoTechLeap;
 
   createdAt: Date;
 }

@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Contact,
   Download,
   Plus,
   Search,
@@ -16,7 +15,6 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -166,38 +164,15 @@ export default function EstudiantesPage() {
 
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Encabezado Superior con Métricas y Acciones */}
-      <PageHeader
-        icon={Contact}
-        title="Estudiantes"
-        className="items-center"
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportCSV}
-              className="h-9 gap-1.5 text-xs shadow-sm border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
-            >
-              <Download className="h-4 w-4" />
-              Exportar CSV
-            </Button>
-
-            <Button type="button" size="sm" onClick={() => navigate('/ia-academy/estudiantes/nuevo')} className="h-9 gap-1.5 text-xs shadow-sm">
-              <Plus className="h-4 w-4" />
-              Nuevo Estudiante
-            </Button>
-          </>
-        }
-      />
-
-      {/* Barra de Filtros y Búsqueda */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0 rounded-lg border border-border bg-card/60 p-2 shadow-sm">
+      {/* El título "Estudiantes" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas:
+          buscador/filtros a la izquierda (blancos, alto por defecto h-10), acciones a la
+          derecha. Se quitó el recuadro (bg-card/60) que envolvía los filtros. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-1 flex-wrap items-center gap-2 min-w-[260px]">
           {/* Input Buscador */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar estudiante"
               value={searchTerm}
@@ -205,13 +180,13 @@ export default function EstudiantesPage() {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="h-8 pl-8 pr-7 text-xs bg-background/50 border-border/80"
+              className="pl-9 pr-8 bg-card"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -226,16 +201,16 @@ export default function EstudiantesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-8 w-[140px] text-xs bg-background/50 border-border/80">
+            <SelectTrigger className="w-[140px] bg-card">
               <SelectValue placeholder="Estado" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">Estado: Todos</SelectItem>
-              <SelectItem value="En formación" className="text-xs">En formación</SelectItem>
-              <SelectItem value="Inscrito" className="text-xs">Inscrito</SelectItem>
-              <SelectItem value="Formado" className="text-xs">Formado</SelectItem>
-              <SelectItem value="Sin iniciar" className="text-xs">Sin iniciar</SelectItem>
-              <SelectItem value="Retirado" className="text-xs">Retirado</SelectItem>
+              <SelectItem value="all">Estado: Todos</SelectItem>
+              <SelectItem value="En formación">En formación</SelectItem>
+              <SelectItem value="Inscrito">Inscrito</SelectItem>
+              <SelectItem value="Formado">Formado</SelectItem>
+              <SelectItem value="Sin iniciar">Sin iniciar</SelectItem>
+              <SelectItem value="Retirado">Retirado</SelectItem>
             </SelectContent>
           </Select>
 
@@ -247,13 +222,13 @@ export default function EstudiantesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-8 w-[120px] text-xs bg-background/50 border-border/80">
+            <SelectTrigger className="w-[120px] bg-card">
               <SelectValue placeholder="Plan" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">Plan: Todos</SelectItem>
-              <SelectItem value="Odyssey" className="text-xs">Odyssey</SelectItem>
-              <SelectItem value="Booster" className="text-xs">Booster</SelectItem>
+              <SelectItem value="all">Plan: Todos</SelectItem>
+              <SelectItem value="Odyssey">Odyssey</SelectItem>
+              <SelectItem value="Booster">Booster</SelectItem>
             </SelectContent>
           </Select>
 
@@ -265,29 +240,46 @@ export default function EstudiantesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="h-8 w-[180px] text-xs bg-background/50 border-border/80 truncate">
+            <SelectTrigger className="w-[180px] bg-card truncate">
               <SelectValue placeholder="Formacion" />
             </SelectTrigger>
             <SelectContent className="max-h-60">
-              <SelectItem value="all" className="text-xs">Formación: Todas</SelectItem>
+              <SelectItem value="all">Formación: Todas</SelectItem>
               {formaciones.map((f) => (
-                <SelectItem key={f.id} value={f.nombre} className="text-xs">
+                <SelectItem key={f.id} value={f.nombre}>
                   {f.nombre}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
+          {/* Botón de Restablecer Filtros */}
+          <button
+            type="button"
+            onClick={resetFilters}
+            title="Restablecer filtros"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* Botón de Restablecer Filtros */}
-        <button
-          type="button"
-          onClick={resetFilters}
-          title="Restablecer filtros"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleExportCSV}
+            className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+          >
+            <Download className="h-4 w-4" />
+            Exportar CSV
+          </Button>
+
+          <Button type="button" onClick={() => navigate('/ia-academy/estudiantes/nuevo')} className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Nuevo Estudiante
+          </Button>
+        </div>
       </div>
 
       {/* Vista de tarjetas en móvil — la tabla de 12 columnas es usable con scroll horizontal,

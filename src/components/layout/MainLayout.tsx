@@ -24,13 +24,17 @@ export function MainLayout({ children }: MainLayoutProps) {
   // hace scroll, así que ya no requieren el contenedor de altura acotada — por eso el
   // chequeo de IA Academy es específico a Dashboard ('/ia-academy' exacto) y Calendario,
   // no un `startsWith('/ia-academy')` genérico que capturaría también Formaciones/Estudiantes.
+  // '/tech-leap/reportes' salió de esta lista: el rediseño de Reportes (KPIs más angostos,
+  // gráficas más altas para mostrar las 9 etapas completas, tabla paginada) ya no está pensado
+  // para caber en un solo alto de viewport — ahora fluye y hace scroll como el resto de
+  // páginas de Tech Leap (Oportunidades, Vacantes, Tareas), así que forzar lg:h-full aquí ya
+  // no aplica y solo dejaría un contenedor más alto de lo que su contenido necesita.
   const needsBoundedHeight =
     isMetricas ||
     pathname.startsWith('/fullservice/proyeccion') ||
     pathname === '/ia-academy' ||
     pathname.startsWith('/ia-academy/calendario') ||
-    pathname.startsWith('/fullservice/chatbot') ||
-    pathname.startsWith('/tech-leap/reportes');
+    pathname.startsWith('/fullservice/chatbot');
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';

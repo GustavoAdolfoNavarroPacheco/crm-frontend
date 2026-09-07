@@ -96,7 +96,9 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
 
     setIsSubmitting(true);
     try {
-      const updatedData = { ...formData };
+      // Sin trim, un espacio inicial/final se quedaba guardado tal cual (el check de arriba solo
+      // valida que el campo no sea puro espacio en blanco, no lo limpia).
+      const updatedData = { ...formData, nombre: formData.nombre.trim(), razonSocial: formData.razonSocial.trim() };
 
       if (empresa) {
         await updateEmpresa(empresa.id, updatedData);

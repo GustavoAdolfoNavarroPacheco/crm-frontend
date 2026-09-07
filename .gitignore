@@ -10,7 +10,12 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist_build_tmp
 *.local
+
+# Vite temporary config files (written/removed automatically at build/dev time)
+vite.config.ts.timestamp-*.mjs
+vite.config.js.timestamp-*.mjs
 
 # Editor directories and files
 .vscode/*

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Wrench, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { IA_TOOLS_CATALOG, CATEGORIAS_IA_TOOLS, CATEGORIA_DESCRIPCION } from '../data/iaToolsData';
 import { IaToolListItem } from '../components/iatools/IaToolListItem';
 
@@ -28,23 +27,17 @@ export default function HerramientasIaPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Header Principal */}
-      <PageHeader
-        icon={Wrench}
-        title="Herramientas"
-        description="Consulta las herramientas de IA disponibles para formación."
-        actions={
-          <div className="relative min-w-[220px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar herramienta"
-              className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
-            />
-          </div>
-        }
-      />
+      {/* El título "Herramientas" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). */}
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar herramienta"
+          className="pl-9 bg-card"
+        />
+      </div>
 
       {/* Categorías con lista desplegable */}
       {categoriasConHerramientas.length === 0 ? (

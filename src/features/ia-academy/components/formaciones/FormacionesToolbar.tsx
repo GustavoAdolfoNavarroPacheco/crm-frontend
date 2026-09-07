@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { ReactNode, useRef } from 'react';
 import { LayoutGrid, List, Search, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,6 +21,8 @@ interface FormacionesToolbarProps {
   busqueda: string;
   onBusquedaChange: (value: string) => void;
   scope?: TrainerScope;
+  /** Botones de acción (p. ej. "Nueva Formación"), alineados a la derecha del todo. */
+  actions?: ReactNode;
 }
 
 /** Switch de dos opciones: un indicador se desliza suavemente hacia la opción seleccionada. */
@@ -74,9 +76,11 @@ export function FormacionesToolbar({
   busqueda,
   onBusquedaChange,
   scope,
+  actions,
 }: FormacionesToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
       <VistaSwitch vista={vista} onVistaChange={onVistaChange} />
 
       <Select value={estado} onValueChange={onEstadoChange}>
@@ -137,6 +141,8 @@ export function FormacionesToolbar({
           className="h-9 pl-9 text-xs shadow-sm bg-card border-border placeholder:text-muted-foreground focus-visible:ring-primary/20"
         />
       </div>
+    </div>
+    {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
   );
 }

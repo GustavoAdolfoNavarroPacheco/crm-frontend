@@ -1,10 +1,9 @@
 import { useState, useMemo } from 'react';
-import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X, Receipt } from 'lucide-react';
+import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ExcelTable } from '@/components/shared/ExcelTable';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
 import { Factura, ColumnConfig } from '@/types';
@@ -194,28 +193,10 @@ export default function FacturacionPage() {
 
   return (
     <div className="flex flex-col h-full gap-3 md:gap-4 overflow-hidden">
-      <PageHeader
-        icon={Receipt}
-        title="Facturación"
-        description="Gestione las facturas generales del sistema"
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={handleExportExcel}>
-              <Download className="h-4 w-4 mr-2" />
-              Exportar
-            </Button>
-
-            {canModify && (
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Nueva Factura
-              </Button>
-            )}
-          </>
-        }
-      />
-
-      {/* Total: misma tarjeta que usa Cartera para el mismo tipo de dato (total monetario de página) */}
+      {/* El título "Facturación" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas: filtros a
+          la izquierda (blancos, alto por defecto h-10), acciones a la derecha. Se quitó el
+          recuadro que envolvía los filtros. */}
       <div className="shrink-0">
         <Card className="border shadow-sm border-border bg-card w-full sm:w-56">
           <CardHeader className="p-3 pb-1">
@@ -229,66 +210,84 @@ export default function FacturacionPage() {
         </Card>
       </div>
 
-      {/* Panel de Filtros */}
-      <div className="bg-card p-2 md:p-3 rounded-lg border border-border shadow-sm flex flex-wrap items-end gap-2 md:gap-4 shrink-0">
-        <div className="space-y-1">
-          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Año</label>
-          <Select value={selectedYear} onValueChange={setSelectedYear}>
-            <SelectTrigger className="w-[85px] md:w-[100px] h-8 bg-background text-xs md:text-xs">
-              <SelectValue placeholder="Año" />
-            </SelectTrigger>
-            <SelectContent>
-              {availableYears.map(year => (
-                <SelectItem key={year} value={year}>{year}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Mes</label>
-          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-            <SelectTrigger className="w-[100px] md:w-[120px] h-8 bg-background text-xs md:text-xs">
-              <SelectValue placeholder="Mes" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {meses.map((mes, index) => (
-                <SelectItem key={index} value={index.toString()}>{mes}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Fecha</label>
-          <div className="relative">
-            <Input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className={`w-[130px] md:w-[145px] h-8 bg-background text-xs md:text-xs px-2.5 py-1 ${
-                selectedDate ? 'pr-7' : 'pr-2'
-              }`}
-            />
-            {selectedDate && (
-              <button
-                onClick={() => setSelectedDate('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                title="Limpiar fecha"
-                aria-label="Limpiar fecha"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Año</label>
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger className="w-[100px] bg-card">
+                <SelectValue placeholder="Año" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableYears.map(year => (
+                  <SelectItem key={year} value={year}>{year}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Mes</label>
+            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+              <SelectTrigger className="w-[120px] bg-card">
+                <SelectValue placeholder="Mes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {meses.map((mes, index) => (
+                  <SelectItem key={index} value={index.toString()}>{mes}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Fecha</label>
+            <div className="relative">
+              <Input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className={cn(
+                  // Ancho e text-xs calibrados junto con el ícono nativo de calendario (ver
+                  // comentario en index.css) — si el texto crece de tamaño sin dar más ancho,
+                  // el ícono queda cortado (mismo bug ya corregido en Reportes de Tech Leap).
+                  'w-[190px] text-xs bg-card px-2.5 py-1',
+                  selectedDate ? 'pr-7' : 'pr-2',
+                )}
+              />
+              {selectedDate && (
+                <button
+                  onClick={() => setSelectedDate('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  title="Limpiar fecha"
+                  aria-label="Limpiar fecha"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {(selectedYear !== new Date().getFullYear().toString() || selectedMonth !== 'all' || selectedDate) && (
+            <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
+              Limpiar
+            </Button>
+          )}
         </div>
 
-        {(selectedYear !== new Date().getFullYear().toString() || selectedMonth !== 'all' || selectedDate) && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs text-muted-foreground">
-            Limpiar
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
+            <Download className="h-4 w-4 mr-2" />
+            Exportar
           </Button>
-        )}
+          {canModify && (
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nueva Factura
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 bg-card rounded-lg border border-border overflow-hidden">
@@ -299,6 +298,8 @@ export default function FacturacionPage() {
           onDelete={canModify ? handleDelete : undefined}
           deleteConfirmTitle="Eliminar factura"
           deleteConfirmDescription={(factura) => `¿Está seguro de eliminar la factura "${factura.numeroFactura}"?`}
+          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+          headerInverted
         />
       </div>
 

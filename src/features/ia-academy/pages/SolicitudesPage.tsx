@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Plus, MessageCircle } from 'lucide-react';
+import { Search, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PaginationBar } from '@/components/ui/pagination-bar';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { cn } from '@/lib/utils';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { ESTADOS_SOLICITUD, FORMACIONES_INTERES, HORARIOS_SOLICITUD, EstadoSolicitud } from '../data/solicitudesData';
@@ -58,19 +57,12 @@ export default function SolicitudesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon={MessageCircle}
-        title="Solicitudes de Contacto"
-        actions={
-          <Button size="sm" className="gap-1.5" onClick={() => setMasterclassOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Masterclass
-          </Button>
-        }
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
+      {/* El título "Solicitudes de Contacto" ya no se repite aquí: lo muestra la barra
+          superior (TopNavbar). "Masterclass" se bajó a la fila del toolbar (antes vivía
+          aparte, en un PageHeader). */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+        <div className="relative min-w-[220px] max-w-sm flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busqueda}
@@ -136,6 +128,12 @@ export default function SolicitudesPage() {
             </button>
           ))}
         </div>
+        </div>
+
+        <Button className="gap-1.5 shrink-0" onClick={() => setMasterclassOpen(true)}>
+          <Plus className="h-4 w-4" />
+          Masterclass
+        </Button>
       </div>
 
       {pageItems.length === 0 ? (

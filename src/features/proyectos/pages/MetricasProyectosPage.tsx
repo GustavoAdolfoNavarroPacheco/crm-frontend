@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BarChart3, PieChart as PieChartIcon, Target, TrendingUp, Briefcase } from 'lucide-react';
+import { BarChart3, PieChart as PieChartIcon, Target, TrendingUp } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
 import { ESTADOS_PROYECTO_ORDENADOS } from '@/features/proyectos/data/estadosProyecto';
-import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -92,41 +91,9 @@ export default function MetricasProyectosPage() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <MetricsHeader
-        icon={<Briefcase className="h-5 w-5 text-primary" />}
-        title="Métricas de Proyectos"
-        description="Panel de control estratégico y estados de avance."
-        filters={
-          <>
-            <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Estado" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos los Estados</SelectItem>
-                {ESTADOS_PROYECTO_ORDENADOS.map((e) => (
-                  <SelectItem key={e.value} value={e.value}>
-                    {e.label}
-                  </SelectItem>
-                ))}
-                <SelectItem value="archivado">Archivado</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-              <SelectTrigger className="w-[110px] h-8 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Etapa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas</SelectItem>
-                <SelectItem value="START">START</SelectItem>
-                <SelectItem value="DEVELOP">DEVELOP</SelectItem>
-              </SelectContent>
-            </Select>
-          </>
-        }
-      />
-
+      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero. El
+          título "Métricas de Proyectos" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <MetricCard
           title="Proyectos Totales"
@@ -165,12 +132,40 @@ export default function MetricasProyectosPage() {
         />
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Select value={estadoFilter} onValueChange={setEstadoFilter}>
+          <SelectTrigger className="w-[180px] bg-card shadow-sm">
+            <SelectValue placeholder="Estado" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los Estados</SelectItem>
+            {ESTADOS_PROYECTO_ORDENADOS.map((e) => (
+              <SelectItem key={e.value} value={e.value}>
+                {e.label}
+              </SelectItem>
+            ))}
+            <SelectItem value="archivado">Archivado</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={etapaFilter} onValueChange={setEtapaFilter}>
+          <SelectTrigger className="w-[110px] bg-card shadow-sm">
+            <SelectValue placeholder="Etapa" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas</SelectItem>
+            <SelectItem value="START">START</SelectItem>
+            <SelectItem value="DEVELOP">DEVELOP</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
         <ChartPanel
           title="Distribución por Fase"
           icon={<TrendingUp className="h-4 w-4 text-primary shrink-0" />}
           description="Cantidad de proyectos en cada etapa operativa"
-          className="h-[340px] lg:h-full lg:max-h-[500px] lg:col-span-2"
+          className="h-[340px] lg:h-full lg:max-h-[500px] lg:col-span-2 bg-white dark:bg-card/50"
           headerExtra={
             stats.porEtapa.length > 0 && (
               <div className="flex flex-wrap justify-end gap-1">
@@ -220,7 +215,7 @@ export default function MetricasProyectosPage() {
           title="Estado del Portafolio"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Resumen porcentual de estados"
-          className="h-[340px] lg:h-full lg:max-h-[500px]"
+          className="h-[340px] lg:h-full lg:max-h-[500px] bg-white dark:bg-card/50"
         >
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>

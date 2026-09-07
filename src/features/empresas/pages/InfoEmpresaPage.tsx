@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Building2, Hash, MessageSquareText, CalendarCheck, DollarSign,
   Plus, Pencil, Trash2, Check, NotebookText, Lock, CalendarPlus, Save, Info,
-  Paperclip, Upload, Eye, Download, FileText, Loader2, History, ListChecks,
+  Paperclip, Upload, Eye, Download, FileText, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,24 +14,17 @@ import { Badge } from '@/components/ui/badge';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { hasFullAccess } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { Empresa } from '@/types';
 import {
   getEtapaSeguimiento, getEtapaIndex, SEGUIMIENTO_STAGES,
   ContactoSeguimiento, NotaEtapaEntry, DocumentoAdjunto,
 } from '@/types/etapa';
-import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
-import { registrarEventoHistorial } from '@/features/tech-leap/data/historialStore';
-import { HistorialTimeline } from '@/features/tech-leap/components/HistorialTimeline';
-import { ActividadesTareasPanel } from '@/features/tech-leap/components/ActividadesTareasPanel';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
-import { EmpresaEmpleabilidadSection } from '@/features/empresas/components/EmpresaEmpleabilidadSection';
 import { toast } from 'sonner';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
@@ -59,12 +52,7 @@ export default function InfoEmpresaPage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const { empresas, sectores, ciudades, updateEmpresa, uploadFile, deleteFile } = useData();
-  const { canModifyEmpresas: canModify, roles, currentUser } = useAuth();
-  // El estado Tech Leap es propio de esa área — solo lo ve el rol 'tech-leap' o quien tiene
-  // acceso total (dev/ceo/coordinador-operaciones), igual criterio que canAccessModule() para
-  // los módulos exclusivos de un área en permissions.ts. FullService y los demás roles
-  // departamentales no deben verlo ni editarlo.
-  const canSeeTechLeap = roles.includes('tech-leap') || hasFullAccess(roles);
+  const { canModifyEmpresas: canModify } = useAuth();
 
   const empresa = empresas.find(e => e.id === empresaId);
   const currency: 'COP' | 'USD' = 'COP';
@@ -151,24 +139,6 @@ export default function InfoEmpresaPage() {
     setSavedPulse(true);
     if (pulseTimeoutRef.current) clearTimeout(pulseTimeoutRef.current);
     pulseTimeoutRef.current = setTimeout(() => setSavedPulse(false), 1500);
-  };
-
-  // Cambio de estado Tech Leap: se registra en el historial de auditoría (§5.11 de la
-  // especificación) además de guardarse el campo — a diferencia de handleField() (genérico,
-  // usado por muchos campos de Empresa de otras áreas), este SÍ es propio de Tech Leap.
-  const handleEstadoTechLeapChange = (v: string) => {
-    const nuevoEstado = v === 'none' ? undefined : (v as EstadoTechLeap);
-    const anterior = empresa.estadoTechLeap;
-    handleField({ estadoTechLeap: nuevoEstado });
-    registrarEventoHistorial({
-      entidadTipo: 'Empresa',
-      entidadId: empresa.id,
-      accion: 'Cambio de estado Tech Leap',
-      campo: 'estadoTechLeap',
-      valorAnterior: anterior ?? 'Sin estado',
-      valorNuevo: nuevoEstado ?? 'Sin estado',
-      responsable: currentUser?.email || 'Sistema',
-    }).catch((err) => console.error('Error registrando historial de estado Tech Leap:', err));
   };
 
   const handleStageSelect = (clickedIndex: number) => {
@@ -356,64 +326,6 @@ export default function InfoEmpresaPage() {
                 <DollarSign className="h-3 w-3" />
                 Valor potencial: {formatCurrency(empresa.montoCotizado)}
               </Badge>
-            )}
-            {canSeeTechLeap && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase text-muted-foreground">Tech Leap:</span>
-                {canModify ? (
-                  <Select
-                    value={empresa.estadoTechLeap ?? 'none'}
-                    onValueChange={handleEstadoTechLeapChange}
-                  >
-                    <SelectTrigger
-                      className={cn(
-                        'h-6 w-auto min-w-[130px] gap-1 rounded-full border px-2.5 text-[10px] font-bold uppercase',
-                        empresa.estadoTechLeap ? ESTADO_TECH_LEAP_STYLES[empresa.estadoTechLeap].badge : 'border-border bg-muted text-muted-foreground',
-                      )}
-                    >
-                      <SelectValue placeholder="Sin estado" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none" className="text-xs">Sin estado</SelectItem>
-                      {ESTADOS_TECH_LEAP.map((e) => (
-                        <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'text-[10px] font-bold uppercase',
-                      empresa.estadoTechLeap ? ESTADO_TECH_LEAP_STYLES[empresa.estadoTechLeap].badge : 'border-border text-muted-foreground',
-                    )}
-                  >
-                    {empresa.estadoTechLeap ?? 'Sin estado'}
-                  </Badge>
-                )}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button type="button" className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Historial de Tech Leap">
-                      <History className="h-3.5 w-3.5" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 p-2">
-                    <p className="mb-1.5 px-1 text-[11px] font-bold uppercase text-muted-foreground">Historial Tech Leap</p>
-                    <HistorialTimeline entidadId={empresa.id} emptyMessage="Todavía no hay cambios de estado Tech Leap registrados." />
-                  </PopoverContent>
-                </Popover>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button type="button" className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Actividades y Tareas de Tech Leap">
-                      <ListChecks className="h-3.5 w-3.5" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-96 p-2">
-                    <p className="mb-1.5 px-1 text-[11px] font-bold uppercase text-muted-foreground">Actividades y Tareas — Tech Leap</p>
-                    <ActividadesTareasPanel entidadTipo="Empresa" entidadId={empresa.id} entidadNombre={empresa.nombre} />
-                  </PopoverContent>
-                </Popover>
-              </div>
             )}
           </div>
           <p className="text-sm text-muted-foreground flex items-center gap-3 flex-wrap mt-1">
@@ -746,8 +658,6 @@ export default function InfoEmpresaPage() {
             )}
           </CardContent>
         </Card>
-
-        {canSeeTechLeap && <EmpresaEmpleabilidadSection empresaId={empresa.id} />}
       </div>
 
       <ConfirmDialog

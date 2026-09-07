@@ -148,6 +148,8 @@ export default function CarteraPage() {
           data={rows}
           columns={columns}
           onRowClick={(row) => navigate(`/fullservice/cartera/${row.empresaId}`)}
+          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+          headerInverted
         />
       </div>
     </div>

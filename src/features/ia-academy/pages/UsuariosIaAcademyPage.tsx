@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GraduationCap, Search, Plus, MoreVertical, ArrowUp, ArrowDown, ArrowUpDown, AlertCircle, Loader2, UserCog } from 'lucide-react';
-import { PageHeader } from '@/components/shared/PageHeader';
+import { GraduationCap, Search, Plus, MoreVertical, ArrowUp, ArrowDown, ArrowUpDown, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -211,57 +210,55 @@ export default function UsuariosIaAcademyPage() {
         Administración
       </span>
 
-      <PageHeader
-        icon={UserCog}
-        title="Gestión de usuarios"
-        description="Crea, edita y controla el acceso de administradores y trainers."
-        actions={
-          <>
-            <div className="relative min-w-[180px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar..."
-                className="h-9 pl-9 text-xs shadow-sm bg-card border-border"
-              />
-            </div>
+      {/* El título "Gestión de usuarios" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador y
+          filtros a la izquierda (blancos, alto por defecto h-10), acción a la derecha. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[180px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar..."
+              className="pl-9 bg-card"
+            />
+          </div>
 
-            <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
-              <SelectTrigger className="h-9 w-[130px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
-                <SelectValue placeholder="Estado" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {ESTADOS_USUARIO_IA_ACADEMY.map((e) => (
-                  <SelectItem key={e} value={e}>
-                    {e}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
+            <SelectTrigger className="w-[130px] bg-card">
+              <SelectValue placeholder="Estado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              {ESTADOS_USUARIO_IA_ACADEMY.map((e) => (
+                <SelectItem key={e} value={e}>
+                  {e}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-            <Select value={rolFiltro} onValueChange={setRolFiltro}>
-              <SelectTrigger className="h-9 w-[130px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
-                <SelectValue placeholder="Rol" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {ROLES_USUARIO_IA_ACADEMY.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Select value={rolFiltro} onValueChange={setRolFiltro}>
+            <SelectTrigger className="w-[130px] bg-card">
+              <SelectValue placeholder="Rol" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              {ROLES_USUARIO_IA_ACADEMY.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-            <Button size="sm" className="h-9 gap-1.5" onClick={openCreate}>
-              <Plus className="h-4 w-4" />
-              Nuevo usuario
-            </Button>
-          </>
-        }
-      />
+        <Button className="gap-1.5" onClick={openCreate}>
+          <Plus className="h-4 w-4" />
+          Nuevo usuario
+        </Button>
+      </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="overflow-x-auto">

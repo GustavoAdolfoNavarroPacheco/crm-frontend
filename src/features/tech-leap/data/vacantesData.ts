@@ -24,6 +24,13 @@ export const ESTADOS_VACANTE: EstadoVacante[] = [
   'Cerrada',
 ];
 
+/** Estados en los que una Vacante sigue en proceso (ni cubierta, pausada ni cerrada) — usado
+ * por Reportes (KPI "vacantes activas"/"sin movimiento") y por el Dashboard (feed "Requiere tu
+ * atención"). Ambos deben mirar exactamente el mismo criterio. */
+export const ESTADOS_VACANTE_ACTIVOS = new Set<EstadoVacante>([
+  'Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa',
+]);
+
 export type ModalidadTrabajo = 'Presencial' | 'Remoto' | 'Híbrido';
 
 export const MODALIDADES_TRABAJO: ModalidadTrabajo[] = ['Presencial', 'Remoto', 'Híbrido'];

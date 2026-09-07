@@ -46,6 +46,12 @@ interface ExcelTableProps<T extends { id: string }> {
   onCellEdit?: (rowId: string, key: string, value: any) => void;
   getRowIndicatorColor?: (row: T) => string;
   headerClassName?: string;
+  /** Cuando `headerClassName` pone un fondo de color/oscuro (p. ej. el azul de marca), este
+   * flag pone en blanco los elementos interactivos del encabezado que de otro modo quedan fijos
+   * en tonos oscuros (`text-popover-foreground`): el ícono de filtro por columna y el badge de
+   * "N seleccionados". Por defecto (sin `headerClassName`, o con uno claro como en Proyección)
+   * no cambia nada. */
+  headerInverted?: boolean;
   stickyColumnCount?: number;
   compact?: boolean;
   /** Filas que representan un resumen (p. ej. "TOTAL GENERAL"): se excluyen del conteo/paginación
@@ -75,6 +81,7 @@ export function ExcelTable<T extends { id: string }>({
   onCellEdit,
   getRowIndicatorColor,
   headerClassName,
+  headerInverted = false,
   stickyColumnCount = 1,
   compact = false,
   isSummaryRow,
@@ -571,7 +578,10 @@ export function ExcelTable<T extends { id: string }>({
                 >
                   <div className="flex items-center justify-between gap-2 group">
                     <button
-                      className="flex flex-1 items-center gap-1 font-semibold hover:text-primary transition-colors text-left"
+                      className={cn(
+                        "flex flex-1 items-center gap-1 font-semibold transition-colors text-left",
+                        headerInverted ? "hover:text-primary-foreground/80" : "hover:text-primary",
+                      )}
                       onClick={() => handleSort(colKey)}
                     >
                       {column.header}
@@ -585,11 +595,18 @@ export function ExcelTable<T extends { id: string }>({
                       onSelectAll={() => selectAllFilter(colKey)}
                       onClear={() => clearFilter(colKey)}
                       onToggle={(val) => toggleFilter(colKey, val)}
+                      headerInverted={headerInverted}
                     />
                   </div>
                   {isFiltered(colKey) && (
                     <div className="flex flex-wrap gap-1 mt-1">
-                      <Badge variant="secondary" className="px-1 py-0 text-[10px] h-4 bg-popover-foreground/10 text-popover-foreground border-none">
+                      <Badge
+                        variant="secondary"
+                        className={cn(
+                          "px-1 py-0 text-[10px] h-4 border-none",
+                          headerInverted ? "bg-primary-foreground/15 text-primary-foreground" : "bg-popover-foreground/10 text-popover-foreground",
+                        )}
+                      >
                         {filters[colKey].length} seleccionados
                       </Badge>
                     </div>
@@ -602,9 +619,9 @@ export function ExcelTable<T extends { id: string }>({
             {(onEdit || onDelete) && (
               <TableHead
                 className={cn(
-                  "w-12 text-center text-popover-foreground font-semibold sticky top-0",
+                  "w-12 text-center font-semibold sticky top-0",
                   compact ? "h-8 px-1" : "h-14 p-2",
-                  headerClassName || "bg-popover hover:bg-popover/90"
+                  headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground"
                 )}
                 title="Acciones"
               >
@@ -669,6 +686,7 @@ interface FilterPopoverProps<T> {
   onSelectAll: () => void;
   onClear: () => void;
   onToggle: (value: string) => void;
+  headerInverted?: boolean;
 }
 
 function FilterPopover<T>({
@@ -678,6 +696,7 @@ function FilterPopover<T>({
   onSelectAll,
   onClear,
   onToggle,
+  headerInverted = false,
 }: FilterPopoverProps<T>) {
   const isFiltered = selectedValues.length > 0;
 
@@ -691,8 +710,12 @@ function FilterPopover<T>({
             "h-8 p-0 shrink-0 overflow-hidden transition-all duration-150",
             "w-0 opacity-0 group-hover:w-8 group-hover:opacity-100 focus-visible:w-8 focus-visible:opacity-100 data-[state=open]:w-8 data-[state=open]:opacity-100",
             isFiltered && "w-8 opacity-100",
-            "data-[state=open]:bg-popover-foreground/10 text-popover-foreground/70 hover:text-popover-foreground hover:bg-popover-foreground/10",
-            isFiltered && "text-popover-foreground bg-popover-foreground/15 hover:bg-popover-foreground/25"
+            headerInverted
+              ? "data-[state=open]:bg-primary-foreground/15 text-primary-foreground/70 hover:text-primary-foreground hover:bg-primary-foreground/15"
+              : "data-[state=open]:bg-popover-foreground/10 text-popover-foreground/70 hover:text-popover-foreground hover:bg-popover-foreground/10",
+            isFiltered && (headerInverted
+              ? "text-primary-foreground bg-primary-foreground/20 hover:bg-primary-foreground/30"
+              : "text-popover-foreground bg-popover-foreground/15 hover:bg-popover-foreground/25")
           )}
         >
           <Filter className="h-4 w-4" />

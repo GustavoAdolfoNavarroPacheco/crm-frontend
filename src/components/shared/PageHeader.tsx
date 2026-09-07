@@ -15,22 +15,21 @@ interface PageHeaderProps {
 }
 
 /**
- * Encabezado estándar de cada apartado de la barra lateral: ícono + título arriba a la
- * izquierda (mismo patrón en toda la app), con descripción opcional debajo y acciones
- * opcionales a la derecha. No lo uses para encabezados de diálogos/tarjetas internas —
- * es específicamente el título de página, uno por apartado.
+ * Fila de encabezado de cada apartado: acciones/filtros a la derecha (y `titleExtra`, si lo
+ * hay, a la izquierda). No lo uses para encabezados de diálogos/tarjetas internas — es
+ * específicamente la fila superior de la página, una por apartado.
+ *
+ * `icon`, `title` y `description` se mantienen en la interfaz (para no tocar cada uno de los
+ * ~25 llamadores que todavía los pasan) pero ya NO se renderizan: el ícono + título de cada
+ * apartado se eliminó porque queda duplicado con el título que ya muestra TopNavbar, a
+ * petición explícita del usuario.
  */
-export function PageHeader({ icon: Icon, title, titleExtra, description, actions, className }: PageHeaderProps) {
+export function PageHeader({ titleExtra, actions, className }: PageHeaderProps) {
+  if (!titleExtra && !actions) return null;
+
   return (
-    <header className={cn('flex shrink-0 flex-wrap items-start justify-between gap-3', className)}>
-      <div className="min-w-0">
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight leading-tight text-foreground">
-          <Icon className="h-5 w-5 shrink-0 text-primary" />
-          {title}
-          {titleExtra}
-        </h1>
-        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-      </div>
+    <header className={cn('flex shrink-0 flex-wrap items-center justify-between gap-3', className)}>
+      <div className="min-w-0">{titleExtra}</div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </header>
   );

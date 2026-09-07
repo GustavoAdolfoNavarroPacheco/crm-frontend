@@ -4,7 +4,6 @@ import { Progress } from '@/components/ui/progress';
 import { useData } from '@/contexts/DataContext';
 import { Target, TrendingUp, DollarSign, Calendar, BarChart3 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { MetricsHeader } from '@/components/shared/MetricsHeader';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -109,47 +108,11 @@ export default function MetricasCarteraPage() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <MetricsHeader
-        icon={<Target className="h-5 w-5 text-primary" />}
-        title="Métricas de Facturación"
-        description="Cumplimiento de objetivos financieros y tendencias de venta."
-        filters={
-          <>
-            <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Empresa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las Empresas</SelectItem>
-                {empresas.map(e => (
-                  <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={anioFilter} onValueChange={setAnioFilter}>
-              <SelectTrigger className="w-[90px] h-8 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Año" />
-              </SelectTrigger>
-              <SelectContent>
-                {aniosDisponibles.map(anio => (
-                  <SelectItem key={anio} value={anio}>{anio}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </>
-        }
-      />
-
-      {metricas.chartData.length === 0 ? (
-        <EmptyState
-          className="lg:flex-1 lg:min-h-0 min-h-[320px]"
-          icon={<DollarSign />}
-          title="Sin facturas registradas"
-          description="Registra facturas o ajusta los filtros para ver la tendencia de facturación y el cumplimiento de metas."
-        />
-      ) : (
-      <>
+      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero,
+          agrupados con el título en MetricsHeader. El título "Métricas de Facturación" ya no
+          se repite aquí: lo muestra la barra superior (TopNavbar). Los KPIs y los filtros ahora
+          quedan siempre visibles (antes desaparecían junto con las gráficas si no había
+          facturas) — solo el bloque de gráficas cae a un EmptyState cuando no hay datos. */}
       <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-2.5">
         <MetricCard
           title="Total Facturado"
@@ -195,12 +158,45 @@ export default function MetricasCarteraPage() {
         })()}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
+          <SelectTrigger className="w-[180px] bg-card shadow-sm">
+            <SelectValue placeholder="Empresa" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas las Empresas</SelectItem>
+            {empresas.map(e => (
+              <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={anioFilter} onValueChange={setAnioFilter}>
+          <SelectTrigger className="w-[90px] bg-card shadow-sm">
+            <SelectValue placeholder="Año" />
+          </SelectTrigger>
+          <SelectContent>
+            {aniosDisponibles.map(anio => (
+              <SelectItem key={anio} value={anio}>{anio}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {metricas.chartData.length === 0 ? (
+        <EmptyState
+          className="lg:flex-1 lg:min-h-0 min-h-[320px]"
+          icon={<DollarSign />}
+          title="Sin facturas registradas"
+          description="Registra facturas o ajusta los filtros para ver la tendencia de facturación y el cumplimiento de metas."
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
         <ChartPanel
           title="Tendencia de Facturación vs Metas"
           icon={<BarChart3 className="h-4 w-4 text-blue-500 shrink-0" />}
           description="Historial de ventas mensuales comparadas con objetivos"
-          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-2"
+          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-2 bg-white dark:bg-card/50"
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={metricas.chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
@@ -251,7 +247,7 @@ export default function MetricasCarteraPage() {
           </ResponsiveContainer>
         </ChartPanel>
 
-        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] lg:h-full lg:max-h-[480px]">
+        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] lg:h-full lg:max-h-[480px] bg-white dark:bg-card/50">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={metricas.porAnio} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
               <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
@@ -269,7 +265,6 @@ export default function MetricasCarteraPage() {
           </ResponsiveContainer>
         </ChartPanel>
       </div>
-      </>
       )}
     </div>
   );

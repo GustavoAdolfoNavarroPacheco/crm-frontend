@@ -4,6 +4,8 @@
 // incluye "probabilidad" — en el original nunca alimentaba el cálculo de métricas (solo
 // decoraba la tarjeta), así que aquí se omite en vez de copiar un campo que no aporta.
 
+import { EstadoTechLeap } from '@/types/techLeap';
+
 export type EtapaOportunidadTechLeap =
   | 'Identificada'
   | 'Requerimiento levantado'
@@ -26,6 +28,18 @@ export const ETAPAS_OPORTUNIDAD_TECH_LEAP: EtapaOportunidadTechLeap[] = [
   'Perdida',
   'Pausada',
 ];
+
+/** Etapas en las que una Oportunidad sigue "viva" (ni ganada ni perdida) — usado por Reportes
+ * (KPI "sin movimiento") y por el Dashboard (feed "Requiere tu atención") para detectar
+ * oportunidades estancadas. Ambos deben mirar exactamente el mismo criterio. */
+export const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set<EtapaOportunidadTechLeap>([
+  'Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación',
+]);
+
+/** Días sin actualizar (`updatedAt`/`createdAt`) para considerar una Oportunidad o Vacante
+ * activa como "sin movimiento" / estancada. Un solo umbral compartido entre Reportes y el
+ * Dashboard. */
+export const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
 
 export type ModalidadVinculacion = 'Aprendiz SENA' | 'Talent Pool' | 'Staffing';
 
@@ -64,6 +78,11 @@ export interface OportunidadTechLeap {
   fechaEstimadaCierre: string;
   fechaCierreReal?: string;
   motivoPerdida?: string;
+  /** Estado de relación de la EMPRESA con Tech Leap (prospecto → cliente activo), independiente
+   * de `etapa` (que es el avance de ESTA oportunidad puntual) — una empresa puede seguir siendo
+   * "cliente activo" mucho después de que una oportunidad concreta ya se cerró. Vive aquí (y no
+   * en Empresa, el apartado general) porque es un dato exclusivo de Tech Leap. */
+  estadoTechLeap?: EstadoTechLeap;
   observaciones?: string;
   checklist: ChecklistItemTechLeap[];
   bitacora: NotaBitacoraTechLeap[];

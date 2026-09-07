@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -161,8 +161,64 @@ function OportunidadCard({
   );
 }
 
+/** Barra de scroll horizontal "espejo": se ubica justo encima de las columnas (debajo de la
+ * fila de filtros/acciones) y su `scrollLeft` se sincroniza en ambas direcciones con el
+ * tablero real. Sin esto, la barra nativa del navegador queda pegada al borde inferior del
+ * tablero — con columnas altas (muchas tarjetas) termina muy por debajo del pliegue, obligando
+ * a bajar toda la página para poder desplazarse horizontalmente. */
+function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElement> }) {
+  const topRef = useRef<HTMLDivElement>(null);
+  const [scrollWidth, setScrollWidth] = useState(0);
+  const syncingRef = useRef<'top' | 'board' | null>(null);
+
+  useEffect(() => {
+    const target = targetRef.current;
+    if (!target) return;
+    const update = () => setScrollWidth(target.scrollWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(target);
+    return () => ro.disconnect();
+  }, [targetRef]);
+
+  useEffect(() => {
+    const top = topRef.current;
+    const target = targetRef.current;
+    if (!top || !target) return;
+
+    const onTopScroll = () => {
+      if (syncingRef.current === 'board') return;
+      syncingRef.current = 'top';
+      target.scrollLeft = top.scrollLeft;
+      requestAnimationFrame(() => { syncingRef.current = null; });
+    };
+    const onBoardScroll = () => {
+      if (syncingRef.current === 'top') return;
+      syncingRef.current = 'board';
+      top.scrollLeft = target.scrollLeft;
+      requestAnimationFrame(() => { syncingRef.current = null; });
+    };
+
+    top.addEventListener('scroll', onTopScroll);
+    target.addEventListener('scroll', onBoardScroll);
+    return () => {
+      top.removeEventListener('scroll', onTopScroll);
+      target.removeEventListener('scroll', onBoardScroll);
+    };
+  }, [targetRef]);
+
+  if (scrollWidth <= 0) return null;
+
+  return (
+    <div ref={topRef} className="overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable] -mb-1">
+      <div style={{ width: scrollWidth, height: 1 }} />
+    </div>
+  );
+}
+
 export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa }: TechLeapPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const activeOportunidad = activeId ? oportunidades.find((o) => o.id === activeId) ?? null : null;
@@ -180,7 +236,8 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-      <div className="flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
+      <TopScrollSync targetRef={boardRef} />
+      <div ref={boardRef} className="flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
         {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valorEstimado || 0), 0);

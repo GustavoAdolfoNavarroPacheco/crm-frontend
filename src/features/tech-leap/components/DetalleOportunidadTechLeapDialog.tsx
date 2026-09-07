@@ -4,12 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye } from 'lucide-react';
+import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
+import { registrarEventoHistorial } from '../data/historialStore';
+import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
 import {
   OportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
@@ -28,6 +30,8 @@ import {
 } from '../data/oportunidadesStore';
 import { Vacante, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { useVacantesTechLeap } from '../data/vacantesStore';
+import { ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
+import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
 
@@ -40,21 +44,26 @@ interface DetalleOportunidadTechLeapDialogProps {
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
-  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'historial'>('info');
+  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial'>('info');
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Vacantes de ESTA oportunidad — se filtra en el cliente sobre el listener ya suscrito, el
-  // mismo patrón que ya usan filterEstudiantesByScope/filterFormacionesByScope en IA Academy:
-  // el volumen de Tech Leap es pequeño, no justifica una query aparte por oportunidadId.
+  // Vacantes y Vinculaciones de ESTA oportunidad — se filtra en el cliente sobre el listener ya
+  // suscrito, el mismo patrón que ya usan filterEstudiantesByScope/filterFormacionesByScope en
+  // IA Academy: el volumen de Tech Leap es pequeño, no justifica una query aparte por
+  // oportunidadId. La ficha de Empresa (apartado general) NO debe reflejar estos datos — su
+  // relación con Tech Leap vive aquí, en la Oportunidad.
   const vacantes = useVacantesTechLeap();
   const vacantesDeEstaOportunidad = oportunidad ? vacantes.filter((v) => v.oportunidadId === oportunidad.id) : [];
+  const vinculaciones = useVinculacionesTechLeap();
+  const vinculacionesDeEstaOportunidad = oportunidad ? vinculaciones.filter((v) => v.oportunidadId === oportunidad.id) : [];
   const [crearVacanteOpen, setCrearVacanteOpen] = useState(false);
   const [vacanteEditar, setVacanteEditar] = useState<Vacante | null>(null);
 
   const [valorEstimado, setValorEstimado] = useState(oportunidad?.valorEstimado || 0);
   const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>(oportunidad?.etapa || 'Identificada');
   const [modalidad, setModalidad] = useState<ModalidadVinculacion>(oportunidad?.modalidad || 'Staffing');
+  const [estadoTechLeap, setEstadoTechLeap] = useState<EstadoTechLeap | 'none'>(oportunidad?.estadoTechLeap ?? 'none');
   const [observaciones, setObservaciones] = useState(oportunidad?.observaciones || '');
 
   useEffect(() => {
@@ -62,6 +71,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
       setValorEstimado(oportunidad.valorEstimado);
       setEtapa(oportunidad.etapa);
       setModalidad(oportunidad.modalidad);
+      setEstadoTechLeap(oportunidad.estadoTechLeap ?? 'none');
       setObservaciones(oportunidad.observaciones || '');
     }
   }, [oportunidad]);
@@ -73,13 +83,26 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const handleGuardarCambios = async () => {
     try {
       setIsSaving(true);
+      const nuevoEstadoTechLeap = estadoTechLeap === 'none' ? undefined : estadoTechLeap;
       await actualizarOportunidadTechLeap(oportunidad.id, {
         valorEstimado: Number(valorEstimado) || 0,
         modalidad,
+        estadoTechLeap: nuevoEstadoTechLeap,
         observaciones: observaciones.trim(),
       });
       if (etapa !== oportunidad.etapa) {
         await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable);
+      }
+      if (nuevoEstadoTechLeap !== oportunidad.estadoTechLeap) {
+        await registrarEventoHistorial({
+          entidadTipo: 'Oportunidad',
+          entidadId: oportunidad.id,
+          accion: 'Cambio de estado Tech Leap',
+          campo: 'estadoTechLeap',
+          valorAnterior: oportunidad.estadoTechLeap ?? 'Sin estado',
+          valorNuevo: nuevoEstadoTechLeap ?? 'Sin estado',
+          responsable,
+        });
       }
       toast.success('Oportunidad actualizada');
     } catch (err) {
@@ -156,6 +179,12 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vacantesDeEstaOportunidad.length}</span>
             </button>
           )}
+          {vinculacionesDeEstaOportunidad.length > 0 && (
+            <button type="button" onClick={() => setTab('vinculaciones')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'vinculaciones' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+              <span>Vinculaciones</span>
+              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vinculacionesDeEstaOportunidad.length}</span>
+            </button>
+          )}
           <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             Historial
           </button>
@@ -175,7 +204,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="font-semibold text-foreground">Etapa en Pipeline</label>
                 <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
@@ -197,6 +226,20 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               <div>
                 <label className="font-semibold text-foreground">Valor Estimado (COP)</label>
                 <Input type="number" value={valorEstimado} onChange={(e) => setValorEstimado(Number(e.target.value))} className="mt-1 h-8 text-xs font-bold" />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground">Estado de la empresa con Tech Leap</label>
+                <Select value={estadoTechLeap} onValueChange={(v) => setEstadoTechLeap(v as EstadoTechLeap | 'none')}>
+                  <SelectTrigger
+                    className={cn('mt-1 h-8 text-xs', estadoTechLeap !== 'none' && ESTADO_TECH_LEAP_STYLES[estadoTechLeap].badge)}
+                  >
+                    <SelectValue placeholder="Sin estado" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin estado</SelectItem>
+                    {ESTADOS_TECH_LEAP.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -289,6 +332,26 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'vinculaciones' && (
+          <div className="flex flex-col gap-2 mt-3 max-h-[280px] overflow-y-auto pr-1 text-xs">
+            {vinculacionesDeEstaOportunidad.map((v) => {
+              const estilo = ESTADO_VINCULACION_STYLES[v.estado];
+              return (
+                <div key={v.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground truncate">{v.candidatoNombre}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">{v.vacanteTitulo}</p>
+                    </div>
+                  </div>
+                  <span className={cn('shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>{v.estado}</span>
+                </div>
+              );
+            })}
           </div>
         )}
 

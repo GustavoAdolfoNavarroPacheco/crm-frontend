@@ -1,12 +1,11 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe, Briefcase } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ExcelTable } from '@/components/shared/ExcelTable';
-import { PageHeader } from '@/components/shared/PageHeader';
 import { EmpresaDialog } from '@/features/empresas/components/EmpresaDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -16,10 +15,8 @@ import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { hasFullAccess } from '@/lib/permissions';
 import { findDuplicateIds } from '@/lib/utils';
 import { addItem } from '@/services/firebaseService';
-import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidadesStore';
 
 type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'pais' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
 
@@ -60,20 +57,10 @@ type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 export default function EmpresasPage() {
   const navigate = useNavigate();
   const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
-  const { canModifyEmpresas: canModify, roles } = useAuth();
-  // Filtro "Con oportunidad Tech Leap activa" (§5.2 de la especificación funcional del módulo
-  // Tech Leap) — NO es una vista ni una colección aparte, solo un filtro sobre el mismo
-  // listado de Empresas. Gateado igual que el resto de Tech Leap: solo ese rol o acceso total.
-  const canSeeTechLeap = roles.includes('tech-leap') || hasFullAccess(roles);
-  const oportunidadesTechLeap = useOportunidadesTechLeap(canSeeTechLeap);
-  const empresasConOportunidadActivaIds = useMemo(
-    () => new Set(oportunidadesTechLeap.filter((o) => o.etapa !== 'Ganada' && o.etapa !== 'Perdida').map((o) => o.empresaId)),
-    [oportunidadesTechLeap],
-  );
+  const { canModifyEmpresas: canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
-  const [soloConOportunidadTechLeap, setSoloConOportunidadTechLeap] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchField, setSearchField] = useState<'razonSocial' | 'nit'>('razonSocial');
   const [parsingFile, setParsingFile] = useState(false);
@@ -119,7 +106,6 @@ export default function EmpresasPage() {
   );
   const displayedEmpresas = useMemo(() => {
     let result = showOnlyDuplicates ? empresas.filter(e => duplicateIds.has(e.id)) : empresas;
-    if (soloConOportunidadTechLeap) result = result.filter(e => empresasConOportunidadActivaIds.has(e.id));
     const term = searchTerm.trim().toLowerCase();
     if (term) {
       result = result.filter(e => {
@@ -128,7 +114,7 @@ export default function EmpresasPage() {
       });
     }
     return result;
-  }, [empresas, showOnlyDuplicates, duplicateIds, soloConOportunidadTechLeap, empresasConOportunidadActivaIds, searchTerm, searchField]);
+  }, [empresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField]);
 
   const columns: ColumnConfig<Empresa>[] = [
     {
@@ -471,86 +457,74 @@ export default function EmpresasPage() {
 
   return (
     <div className="flex flex-col h-full gap-4">
-      <PageHeader
-        icon={Building2}
-        title="Empresas"
-        description="Gestione las empresas y haga clic en una fila para ver su Info Empresa"
-        actions={
-          <>
-            {canModify && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  className="hidden"
-                  onChange={handleFileSelected}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={parsingFile}
-                >
-                  {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                  {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                </Button>
-              </>
-            )}
-            {duplicateIds.size > 0 && (
-              <Button
-                variant={showOnlyDuplicates ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setShowOnlyDuplicates(v => !v)}
-                className="gap-2"
-              >
-                <CopyX className="h-4 w-4" />
-                {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
-              </Button>
-            )}
-            {canSeeTechLeap && (
-              <Button
-                variant={soloConOportunidadTechLeap ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSoloConOportunidadTechLeap(v => !v)}
-                className="gap-2"
-              >
-                <Briefcase className="h-4 w-4" />
-                {soloConOportunidadTechLeap ? 'Ver Todas' : `Con oportunidad Tech Leap activa (${empresasConOportunidadActivaIds.size})`}
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={handleExportExcel}>
-              <Download className="h-4 w-4 mr-2" />
-              Exportar Excel
-            </Button>
-            {canModify && (
-              <Button size="sm" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Nueva Empresa
-              </Button>
-            )}
-          </>
-        }
-      />
+      {/* Toolbar unificada en una sola fila (antes: título+botones en el PageHeader arriba,
+          buscador+desplegable en una fila aparte debajo) — buscador/desplegable a la izquierda,
+          acciones a la derecha, todos al mismo alto (h-10, el tamaño por defecto de Input/Select/
+          Button), igual que la propuesta de diseño compartida. El título "Empresas" ya no se
+          repite aquí: lo muestra la barra superior (TopNavbar). */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
+            <SelectTrigger className="w-[150px] shrink-0 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="razonSocial">Razón Social</SelectItem>
+              <SelectItem value="nit">NIT</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
+              className="pl-9 bg-card"
+            />
+          </div>
+        </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
-          <SelectTrigger className="w-[150px] shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="razonSocial">Razón Social</SelectItem>
-            <SelectItem value="nit">NIT</SelectItem>
-          </SelectContent>
-        </Select>
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
-            className="pl-9"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {canModify && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                onChange={handleFileSelected}
+              />
+              <Button
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={parsingFile}
+                className="bg-card"
+              >
+                {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+              </Button>
+            </>
+          )}
+          {duplicateIds.size > 0 && (
+            <Button
+              variant={showOnlyDuplicates ? 'default' : 'outline'}
+              onClick={() => setShowOnlyDuplicates(v => !v)}
+              className="gap-2"
+            >
+              <CopyX className="h-4 w-4" />
+              {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
+            </Button>
+          )}
+          <Button variant="outline" onClick={handleExportExcel} className="bg-card">
+            <Download className="h-4 w-4 mr-2" />
+            Exportar Excel
+          </Button>
+          {canModify && (
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nueva Empresa
+            </Button>
+          )}
         </div>
       </div>
 
@@ -564,6 +538,8 @@ export default function EmpresasPage() {
           deleteConfirmTitle="Eliminar empresa"
           deleteConfirmDescription={(empresa) => `¿Está seguro de eliminar la empresa "${empresa.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
           getRowIndicatorColor={(row) => duplicateIds.has(row.id) ? 'bg-red-500' : ''}
+          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+          headerInverted
         />
       </div>
 

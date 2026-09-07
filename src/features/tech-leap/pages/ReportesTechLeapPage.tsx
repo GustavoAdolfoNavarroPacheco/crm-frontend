@@ -1,24 +1,25 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Clock, Download,
+  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
-  PieChart, Pie, Legend,
+  PieChart, Pie,
 } from 'recharts';
-import { MetricsHeader } from '@/components/shared/MetricsHeader';
-import { MetricCard } from '@/components/shared/MetricCard';
+import { KpiTile } from '../components/KpiTile';
 import { ChartPanel } from '@/components/shared/ChartPanel';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { useData } from '@/contexts/DataContext';
 import { CHART_COLORS } from '@/lib/chartColors';
 import { cn } from '@/lib/utils';
 import {
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
+  ETAPAS_OPORTUNIDAD_ACTIVAS,
+  DIAS_SIN_MOVIMIENTO_TECH_LEAP,
   ModalidadVinculacion,
   MODALIDADES_VINCULACION,
   calcularMetricasTechLeap,
@@ -26,14 +27,14 @@ import {
 } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap, exportarOportunidadesTechLeapCSV } from '../data/oportunidadesStore';
 import { useVacantesTechLeap } from '../data/vacantesStore';
+import { ESTADOS_VACANTE_ACTIVOS } from '../data/vacantesData';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
+import { ESTADOS_POSTULACION_PRESENTADO_O_MAS } from '../data/postulacionesData';
 import { useVinculacionesTechLeap, exportarVinculacionesTechLeapCSV } from '../data/vinculacionesStore';
 import { ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 
-const DIAS_SIN_MOVIMIENTO = 7;
-const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set(['Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación']);
-const ESTADOS_VACANTE_ACTIVOS = new Set(['Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa']);
-const ESTADOS_POSTULACION_PRESENTADO_O_MAS = new Set(['Presentado a empresa', 'En entrevista', 'En prueba técnica', 'Seleccionado', 'Vinculado', 'No seleccionado']);
+const DIAS_SIN_MOVIMIENTO = DIAS_SIN_MOVIMIENTO_TECH_LEAP;
+const VINCULACIONES_POR_PAGINA = 5;
 const ESTADOS_POSTULACION_SELECCIONADO_O_MAS = new Set(['Seleccionado', 'Vinculado']);
 const ESTADOS_VINCULACION_EFECTIVOS = new Set(['Vinculado', 'Finalizado']);
 
@@ -65,7 +66,6 @@ function dentroDeRango(fechaIso: string, desde: string, hasta: string): boolean 
  * filtro explícito) requeriría modelar esos campos primero.
  */
 export default function ReportesTechLeapPage() {
-  const { empresas } = useData();
   const oportunidades = useOportunidadesTechLeap();
   const vacantes = useVacantesTechLeap();
   const postulaciones = usePostulacionesTechLeap();
@@ -74,6 +74,7 @@ export default function ReportesTechLeapPage() {
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [modalidadFiltro, setModalidadFiltro] = useState<'all' | ModalidadVinculacion>('all');
+  const [paginaVinculaciones, setPaginaVinculaciones] = useState(1);
 
   const vacantesPorId = useMemo(() => new Map(vacantes.map((v) => [v.id, v])), [vacantes]);
 
@@ -101,7 +102,10 @@ export default function ReportesTechLeapPage() {
   const metricasPipeline = useMemo(() => calcularMetricasTechLeap(oportunidadesFiltradas), [oportunidadesFiltradas]);
 
   const kpis = useMemo(() => {
-    const empresasContactadas = empresas.filter((e) => !!e.estadoTechLeap).length;
+    // "Empresas contactadas" = empresas distintas con al menos una Oportunidad con estado
+    // Tech Leap asignado — ese estado vive en la Oportunidad, no en Empresa (ver §13: Empresa
+    // es el apartado general, no exclusivo de Tech Leap).
+    const empresasContactadas = new Set(oportunidadesFiltradas.filter((op) => !!op.estadoTechLeap).map((op) => op.empresaId)).size;
     const vacantesActivas = vacantesFiltradas.filter((v) => ESTADOS_VACANTE_ACTIVOS.has(v.estado)).length;
     const candidatosPresentados = postulacionesFiltradas.filter((p) => ESTADOS_POSTULACION_PRESENTADO_O_MAS.has(p.estado)).length;
     const candidatosSeleccionados = postulacionesFiltradas.filter((p) => ESTADOS_POSTULACION_SELECCIONADO_O_MAS.has(p.estado)).length;
@@ -121,7 +125,7 @@ export default function ReportesTechLeapPage() {
       tasaConversion,
       procesosSinMovimiento: opSinMovimiento + vacSinMovimiento,
     };
-  }, [empresas, oportunidadesFiltradas, vacantesFiltradas, postulacionesFiltradas, vinculacionesFiltradas, metricasPipeline]);
+  }, [oportunidadesFiltradas, vacantesFiltradas, postulacionesFiltradas, vinculacionesFiltradas, metricasPipeline]);
 
   const pipelineChartData = useMemo(
     () => ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa, i) => ({
@@ -142,101 +146,132 @@ export default function ReportesTechLeapPage() {
   const filtrosActivos = fechaDesde || fechaHasta || modalidadFiltro !== 'all';
   const sinDatos = oportunidades.length === 0 && vacantes.length === 0 && postulaciones.length === 0 && vinculaciones.length === 0;
 
+  const totalPaginasVinculaciones = Math.max(1, Math.ceil(vinculacionesFiltradas.length / VINCULACIONES_POR_PAGINA));
+  const paginaVinculacionesClamped = Math.min(paginaVinculaciones, totalPaginasVinculaciones);
+  const inicioVinculaciones = (paginaVinculacionesClamped - 1) * VINCULACIONES_POR_PAGINA;
+  const finVinculaciones = Math.min(inicioVinculaciones + VINCULACIONES_POR_PAGINA, vinculacionesFiltradas.length);
+  const vinculacionesPaginadas = vinculacionesFiltradas.slice(inicioVinculaciones, finVinculaciones);
+
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      <MetricsHeader
-        icon={<BarChart3 className="h-5 w-5 text-primary" />}
-        title="Reportes Tech Leap"
-        description="Indicadores del pipeline de empleabilidad: empresas, oportunidades, vacantes, candidatos y vinculaciones."
-        filters={
-          <>
-            <Select value={modalidadFiltro} onValueChange={(v) => setModalidadFiltro(v as 'all' | ModalidadVinculacion)}>
-              <SelectTrigger className="h-8 w-[150px] gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Modalidad" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las modalidades</SelectItem>
-                {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Input type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} className="w-[150px] h-8 px-2.5 text-xs shadow-sm border-muted-foreground/20" />
-            <Input type="date" value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} className="w-[150px] h-8 px-2.5 text-xs shadow-sm border-muted-foreground/20" />
-            {filtrosActivos && (
-              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); }}>
-                Limpiar
-              </Button>
-            )}
-          </>
-        }
-        actions={
-          <>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={oportunidadesFiltradas.length === 0} onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)}>
-              <Download className="h-3.5 w-3.5" /> Oportunidades
+    <div className="flex flex-col gap-3">
+      {/* El título "Reportes Tech Leap" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Filtros (izquierda) y acciones de exportar (derecha) quedan en una sola
+          fila, mismo patrón que Empresas: controles blancos, alto por defecto h-10. Se quitó
+          el recuadro (bg-card/60) que envolvía los filtros. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={modalidadFiltro} onValueChange={(v) => { setModalidadFiltro(v as 'all' | ModalidadVinculacion); setPaginaVinculaciones(1); }}>
+            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
+              <SelectValue placeholder="Modalidad" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las modalidades</SelectItem>
+              {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPaginaVinculaciones(1); }} className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card" />
+            <span className="shrink-0">—</span>
+            <Input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPaginaVinculaciones(1); }} className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card" />
+          </div>
+          {filtrosActivos && (
+            <Button variant="ghost" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); setPaginaVinculaciones(1); }}>
+              Limpiar filtros
             </Button>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={vinculacionesFiltradas.length === 0} onClick={() => exportarVinculacionesTechLeapCSV(vinculacionesFiltradas)}>
-              <Download className="h-3.5 w-3.5" /> Vinculaciones
-            </Button>
-          </>
-        }
-      />
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="bg-card" disabled={oportunidadesFiltradas.length === 0} onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)}>
+            <Download className="h-4 w-4 mr-2" /> Oportunidades
+          </Button>
+          <Button variant="outline" className="bg-card" disabled={vinculacionesFiltradas.length === 0} onClick={() => exportarVinculacionesTechLeapCSV(vinculacionesFiltradas)}>
+            <Download className="h-4 w-4 mr-2" /> Vinculaciones
+          </Button>
+        </div>
+      </div>
 
       {sinDatos ? (
         <EmptyState icon={<BarChart3 />} title="Todavía no hay datos de Tech Leap" description="Los reportes se generan automáticamente a medida que se registran oportunidades, vacantes, candidatos y vinculaciones." />
       ) : (
         <>
-          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <MetricCard title="Empresas contactadas" value={kpis.empresasContactadas} icon={<Building2 />} color="text-primary" description="Con estado Tech Leap" />
-            <MetricCard title="Oportunidades" value={kpis.oportunidadesGeneradas} icon={<Handshake />} color="text-blue-500" description={`${metricasPipeline.cantidadGanadas} ganadas · ${metricasPipeline.cantidadPerdidas} perdidas`} />
-            <MetricCard title="Vacantes activas" value={kpis.vacantesActivas} icon={<UserSearch />} color="text-sky-500" description={`De ${vacantesFiltradas.length} en el periodo`} />
-            <MetricCard title="Candidatos presentados" value={kpis.candidatosPresentados} icon={<IdCard />} color="text-indigo-500" description="Postulaciones presentadas a empresa" />
-            <MetricCard title="Candidatos seleccionados" value={kpis.candidatosSeleccionados} icon={<IdCard />} color="text-emerald-500" description="Seleccionados o vinculados" />
-            <MetricCard title="Vinculaciones efectivas" value={kpis.vinculacionesEfectivas} icon={<UserCheck />} color="text-emerald-600" description="Vinculado o Finalizado" />
-            <MetricCard title="Conversión" value={`${kpis.tasaConversion}%`} icon={<TrendingUp />} color="text-violet-500" description="Vinculaciones / Oportunidades ganadas" />
-            <MetricCard title="Sin movimiento" value={kpis.procesosSinMovimiento} icon={<Clock />} color="text-amber-500" description={`Oportunidad/Vacante activa, ${DIAS_SIN_MOVIMIENTO}+ días quieta`} />
+          {/* xl (no lg): a 1024-1279px el sidebar colapsado + padding dejan ~146px por
+              tarjeta en 6 columnas — insuficiente para etiquetas como "Vinculaciones
+              efectivas" sin recortarse. 3 columnas hasta xl y 6 desde ahí evita ese punto
+              muerto (confirmado midiendo el ancho real disponible en ese rango). */}
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+            <KpiTile label="Empresas" value={kpis.empresasContactadas} icon={Building2} description="Contactadas, con estado Tech Leap" />
+            <KpiTile label="Oportunidades" value={kpis.oportunidadesGeneradas} icon={Handshake} description={`${metricasPipeline.cantidadGanadas} ganadas · ${metricasPipeline.cantidadPerdidas} perdidas`} />
+            <KpiTile label="Vacantes activas" value={kpis.vacantesActivas} icon={UserSearch} description={`De ${vacantesFiltradas.length} en el periodo`} />
+            <KpiTile label="Candidatos" value={kpis.candidatosPresentados} icon={IdCard} description="Presentados a empresa" />
+            <KpiTile label="Vinculaciones" value={kpis.vinculacionesEfectivas} icon={UserCheck} description="Vinculado o Finalizado" />
+            <KpiTile label="Conversión" value={`${kpis.tasaConversion}%`} icon={TrendingUp} description="Vinculaciones sobre ganadas" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:flex-1 lg:min-h-0">
-            <ChartPanel title="Pipeline de Oportunidades" icon={<Handshake className="h-4 w-4 text-primary shrink-0" />} description="Cantidad por etapa" className="h-[280px] lg:h-full">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+            <ChartPanel title="Pipeline de Oportunidades" icon={<Handshake className="h-4 w-4 text-primary shrink-0" />} description="Cantidad por etapa" className="h-[460px] bg-white dark:bg-card/50">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={pipelineChartData} layout="vertical" margin={{ top: 0, right: 20, left: 8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} allowDecimals={false} />
-                  <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 500 }} width={120} />
+                  <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10.5, fontWeight: 500 }} width={168} interval={0} />
                   <RechartsTooltip
                     cursor={{ fill: 'hsl(var(--muted))' }}
                     contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
                     formatter={(value: number) => [`${value} oportunidades`, '']}
                   />
-                  <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={18}>
+                  <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={20}>
                     {pipelineChartData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </ChartPanel>
 
-            <ChartPanel title="Vinculaciones por Modalidad" icon={<UserCheck className="h-4 w-4 text-primary shrink-0" />} description="Aprendiz SENA / Talent Pool / Staffing" className="h-[280px] lg:h-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={vinculacionesPorModalidad} cx="50%" cy="50%" innerRadius="40%" outerRadius="65%" dataKey="value" paddingAngle={3} stroke="none">
-                    {vinculacionesPorModalidad.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
-                  </Pie>
-                  <RechartsTooltip
-                    contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                    formatter={(value: number, name: string) => [`${value} vinculaciones`, name]}
-                  />
-                  <Legend verticalAlign="bottom" iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} formatter={(value: string) => <span className="text-[11px] text-muted-foreground">{value}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+            <ChartPanel title="Vinculaciones por Modalidad" icon={<UserCheck className="h-4 w-4 text-primary shrink-0" />} description="Aprendiz SENA / Talent Pool / Staffing" className="h-[460px] bg-white dark:bg-card/50" contentClassName="flex flex-col items-center gap-2">
+              {/* Caja 1:1 — el ancho se deriva del alto disponible (aspect-square sobre un
+                  flex-1 con altura ya definida por el flex column) en vez de estirarse con el
+                  alto arbitrario que le tocara a la fila. La leyenda vive FUERA de esta caja
+                  (fila propia debajo) para que no le quite espacio al donut y su centro real
+                  coincida siempre con el centro del total superpuesto. */}
+              <div className="relative mx-auto aspect-square max-h-full min-h-0 w-auto flex-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={vinculacionesPorModalidad} cx="50%" cy="50%" innerRadius="55%" outerRadius="80%" dataKey="value" paddingAngle={3} stroke="none">
+                      {vinculacionesPorModalidad.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
+                    </Pie>
+                    <RechartsTooltip
+                      contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
+                      formatter={(value: number, name: string) => [`${value} vinculaciones`, name]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                {/* Total al centro de la dona — mejora aplicada por iniciativa propia: con el
+                    cuadro ahora 1:1 el centro queda con espacio de sobra, y un total es lo
+                    primero que se espera leer en una dona. */}
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <p className="text-2xl font-extrabold leading-tight text-foreground">{vinculacionesFiltradas.length}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Vinculaciones</p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                {vinculacionesPorModalidad.map((entry) => (
+                  <span key={entry.name} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="h-2 w-2 rounded-full" style={{ background: entry.fill }} />
+                    {entry.name}
+                  </span>
+                ))}
+              </div>
             </ChartPanel>
           </div>
 
           <ChartPanel
             title="Resumen de Vinculaciones"
             description={`${vinculacionesFiltradas.length} vinculaciones ${vinculacionesFiltradas.length !== vinculaciones.length ? `(filtradas de ${vinculaciones.length})` : 'en total'}`}
-            className="h-[280px] lg:h-[260px]"
-            contentClassName="p-0"
+            className="bg-white dark:bg-card/50"
+            contentClassName="flex flex-col p-0"
           >
-            <div className="h-full overflow-y-auto custom-scrollbar">
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-card z-10">
                   <tr className="border-b border-border">
@@ -248,7 +283,7 @@ export default function ReportesTechLeapPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {vinculacionesFiltradas.slice(0, 50).map((v) => {
+                  {vinculacionesPaginadas.map((v) => {
                     const estilo = ESTADO_VINCULACION_STYLES[v.estado];
                     return (
                       <tr key={v.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
@@ -267,10 +302,17 @@ export default function ReportesTechLeapPage() {
               {vinculacionesFiltradas.length === 0 && (
                 <div className="py-8 text-center text-sm text-muted-foreground">No se encontraron vinculaciones con los filtros actuales.</div>
               )}
-              {vinculacionesFiltradas.length > 50 && (
-                <p className="px-3 py-2 text-center text-[10px] text-muted-foreground">Mostrando 50 de {vinculacionesFiltradas.length}. Exporta el CSV para ver todas.</p>
-              )}
             </div>
+            <PaginationBar
+              page={paginaVinculacionesClamped}
+              totalPages={totalPaginasVinculaciones}
+              totalItems={vinculacionesFiltradas.length}
+              startIndex={inicioVinculaciones}
+              endIndex={finVinculaciones}
+              onPageChange={setPaginaVinculaciones}
+              itemLabel="vinculaciones"
+              compact
+            />
           </ChartPanel>
         </>
       )}
