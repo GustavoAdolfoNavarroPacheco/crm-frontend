@@ -34,6 +34,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 
 interface FaseCotizacionProps {
   proyecto: Proyecto;
@@ -175,6 +176,10 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             if (viewUnit === 'horas') {
               numValue = numValue * HOUR_FACTOR;
             }
+            // Tope de seguridad: sin esto se podía teclear cualquier cantidad de días/horas por
+            // rol (p. ej. un cero de más por error), inflando el costo calculado sin ningún
+            // aviso.
+            numValue = clampNumber(numValue, 0, NUMERIC_LIMITS.cantidadMaximo);
 
             return {
               ...node,
@@ -598,7 +603,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             <Input
               type="number"
               value={margen}
-              onChange={(e) => setMargen(parseFloat(e.target.value) || 0)}
+              onChange={(e) => setMargen(clampNumber(parseFloat(e.target.value) || 0, 0, 99))}
               className="h-8 w-20 text-right font-bold"
               min="0"
               max="99"
@@ -663,6 +668,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                       <Input
                         value={item.nombre}
                         onChange={(e) => handleUpdateItem(item.id, 'nombre', e.target.value)}
+                        maxLength={TEXT_LIMITS.titulo}
                         className={`h-8 w-full border-0 focus-visible:ring-1 bg-transparent px-1 ${hasChildren ? 'font-bold' : 'font-medium'}`}
                         placeholder="Nombre..."
                       />
@@ -679,6 +685,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                           type="number"
                           step="0.1"
                           min="0"
+                          max={NUMERIC_LIMITS.cantidadMaximo}
                           disabled={!canEditRolesAndPhases}
                           value={displayVal > 0 ? parseFloat(displayVal.toFixed(2)) : ''}
                           onChange={(e) => handleUpdateItem(item.id, rol.id, e.target.value)}
@@ -692,6 +699,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                     <Input
                       value={item.fase || ''}
                       onChange={(e) => handleUpdateItem(item.id, 'fase', e.target.value)}
+                      maxLength={TEXT_LIMITS.identificador}
                       className="h-8 text-center bg-transparent"
                       placeholder="Fase"
                       disabled={!canEditRolesAndPhases}
@@ -770,6 +778,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
           placeholder="Escribe aquí notas internas, consideraciones especiales o detalles del alcance..."
           value={observaciones}
           onChange={(e) => setObservaciones(e.target.value)}
+          maxLength={TEXT_LIMITS.comentarioLargo}
           className="min-h-[100px] bg-muted/20 border-muted-foreground/20 focus-visible:ring-primary"
           disabled={!canEditRolesAndPhases}
         />

@@ -36,6 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ProbabilityLegend, getProbabilityStyle, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 
 const meses = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -590,6 +591,7 @@ export default function ProyeccionPage() {
                                 id="name"
                                 value={newProduct.nombre}
                                 onChange={(e) => setNewProduct({ ...newProduct, nombre: e.target.value })}
+                                maxLength={TEXT_LIMITS.nombreLargo}
                                 className="col-span-3 h-8 text-xs"
                                 placeholder="Ej. Licencias Cloud"
                             />
@@ -601,8 +603,10 @@ export default function ProyeccionPage() {
                             <Input
                                 id="ticket"
                                 type="number"
+                                min={0}
+                                max={NUMERIC_LIMITS.montoMaximo}
                                 value={newProduct.ticketPromedio}
-                                onChange={(e) => setNewProduct({ ...newProduct, ticketPromedio: Number(e.target.value) })}
+                                onChange={(e) => setNewProduct({ ...newProduct, ticketPromedio: clampNumber(Number(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) })}
                                 className="col-span-3 h-8 text-xs"
                                 placeholder="0"
                             />

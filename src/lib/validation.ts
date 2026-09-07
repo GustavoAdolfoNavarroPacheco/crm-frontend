@@ -117,3 +117,29 @@ export function dateInputMaxYearsFromNow(years: number): string {
   d.setFullYear(d.getFullYear() + years);
   return d.toISOString().split('T')[0];
 }
+
+/** Piso razonable para fechas "históricas" en inputs `type="date"` (fecha de reunión, fecha de
+ * realización de una fase) — el CRM y la operación de la empresa no tienen registros reales
+ * anteriores a esta fecha, así que atrapa fat-fingers del selector nativo (año 1999, 0001) sin
+ * bloquear ningún dato legítimo. Nació en InfoEmpresaPage.tsx (Empresas); se centraliza aquí
+ * porque Proyectos necesita el mismo piso en varios campos de "fecha de realización de fase". */
+export const FECHA_HISTORICA_MIN = '2015-01-01';
+
+// Extensión y tamaño para adjuntos PDF de solo-lectura documental (kickoff, contrato, alcance,
+// propuesta) — incluso con `accept=".pdf"` en el input, ese atributo es solo una sugerencia del
+// selector de archivos del sistema operativo y no bloquea nada (un archivo renombrado o
+// arrastrado lo evade sin problema), así que se revalida aquí. Mismo tope de 15 MB que
+// FILE_SIZE_LIMITS.documento (ya usado en hoja de vida de Candidato y documentos de
+// formalización de Tech Leap) para no introducir un segundo número arbitrario para el mismo caso
+// de uso. Centralizado porque Proyectos repite este mismo input ".pdf" en 6 lugares distintos
+// (Kick Off, Cierre, Alcances, Propuesta técnica, Propuesta comercial).
+export function validarArchivoPdf(file: File): string | null {
+  const extension = file.name.toLowerCase().split('.').pop() ?? '';
+  if (extension !== 'pdf') {
+    return 'Formato no permitido. Solo se aceptan archivos PDF.';
+  }
+  if (file.size > FILE_SIZE_LIMITS.documento) {
+    return `El archivo pesa ${formatFileSizeMB(file.size)}; el máximo permitido es ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}.`;
+  }
+  return null;
+}

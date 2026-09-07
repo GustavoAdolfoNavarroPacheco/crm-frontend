@@ -24,6 +24,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseFacturaProps {
   proyecto: Proyecto;
@@ -219,7 +220,7 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
                 </PopoverTrigger>
                 <PopoverContent className="w-[300px] p-0">
                   <Command>
-                    <CommandInput placeholder="Buscar factura..." />
+                    <CommandInput placeholder="Buscar factura..." maxLength={TEXT_LIMITS.busqueda} />
                     <CommandList>
                       <CommandEmpty>No se encontró.</CommandEmpty>
                       <CommandGroup>
@@ -323,6 +324,8 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
                 type="date"
                 value={phaseDate}
                 onChange={(e) => setPhaseDate(e.target.value)}
+                min={FECHA_HISTORICA_MIN}
+                max={dateInputMaxYearsFromNow(2)}
               />
             </div>
             <Button onClick={handleSavePhase} className="flex-1" disabled={isSaving}>

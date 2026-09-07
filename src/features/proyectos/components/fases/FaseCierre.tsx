@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, CierreData } from '@/types';
 import { Loader2 } from 'lucide-react';
+import { clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseCierreProps {
   proyecto: Proyecto;
@@ -111,16 +112,21 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setContratoPdf(file.name);
+    if (!file) return;
+    const error = validarArchivoPdf(file);
+    if (error) {
+      toast({ variant: "destructive", title: "Archivo no válido", description: error });
+      e.target.value = '';
+      return;
     }
+    setSelectedFile(file);
+    setContratoPdf(file.name);
   };
 
   const total = facturasPorcentaje.reduce((a, b) => a + b, 0);
 
   const actualizarPorcentaje = (index: number, value: string) => {
-    const nuevoValor = parseFloat(value) || 0;
+    const nuevoValor = clampNumber(parseFloat(value) || 0, 0, 100);
 
     const nuevos = [...facturasPorcentaje];
     nuevos[index] = nuevoValor;
@@ -246,6 +252,8 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
               type="date"
               value={phaseDate}
               onChange={(e) => setPhaseDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
             />
           </div>
           <Button onClick={handleSave} className="flex-1" disabled={!porcentajeValido || isSaving}>

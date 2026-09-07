@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, AlcanceItem } from '@/types';
 import { Loader2 } from 'lucide-react';
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseAlcancesProps {
   proyecto: Proyecto;
@@ -122,10 +123,15 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setNewAlcance(prev => ({ ...prev, pdfArchivo: file.name }));
+    if (!file) return;
+    const error = validarArchivoPdf(file);
+    if (error) {
+      toast({ variant: "destructive", title: "Archivo no válido", description: error });
+      e.target.value = '';
+      return;
     }
+    setSelectedFile(file);
+    setNewAlcance(prev => ({ ...prev, pdfArchivo: file.name }));
   };
 
   const alcances = proyecto.alcances || [];
@@ -146,6 +152,7 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
                 placeholder="Descripción del alcance"
                 value={newAlcance.descripcion}
                 onChange={(e) => setNewAlcance(prev => ({ ...prev, descripcion: e.target.value }))}
+                maxLength={TEXT_LIMITS.comentarioCorto}
               />
             </div>
             <div className="grid gap-2">
@@ -153,8 +160,10 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
               <Input
                 type="number"
                 placeholder="0"
+                min={0}
+                max={NUMERIC_LIMITS.montoMaximo}
                 value={newAlcance.costo || ''}
-                onChange={(e) => setNewAlcance(prev => ({ ...prev, costo: parseFloat(e.target.value) || 0 }))}
+                onChange={(e) => setNewAlcance(prev => ({ ...prev, costo: clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) }))}
               />
             </div>
             <div className="grid gap-2">
@@ -233,6 +242,8 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
               type="date"
               value={phaseDate}
               onChange={(e) => setPhaseDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
             />
           </div>
           <Button onClick={handleSavePhase} className="flex-1" disabled={isSavingPhase}>

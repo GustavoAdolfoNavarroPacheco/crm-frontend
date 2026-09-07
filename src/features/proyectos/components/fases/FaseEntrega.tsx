@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, EntregaItem } from '@/types';
 import { Label } from '@/components/ui/label';
+import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseEntregaProps {
   proyecto: Proyecto;
@@ -205,6 +206,7 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
               value={newItem}
               onChange={(e) => setNewItem(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
+              maxLength={TEXT_LIMITS.titulo}
             />
             <Input
               type="date"
@@ -278,6 +280,8 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
               type="date"
               value={meetingDate}
               onChange={(e) => setMeetingDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
               className="max-w-xs"
             />
           </div>
@@ -290,6 +294,7 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
               placeholder="Escribe aquí los comentarios sobre la entrega..."
               value={comment}
               onChange={(e) => setComment(e.target.value)}
+              maxLength={TEXT_LIMITS.comentarioLargo}
               rows={4}
             />
           </div>
@@ -306,6 +311,8 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
                 type="date"
                 value={phaseDate}
                 onChange={(e) => setPhaseDate(e.target.value)}
+                min={FECHA_HISTORICA_MIN}
+                max={dateInputMaxYearsFromNow(2)}
               />
             </div>
             <Button onClick={handleSavePhase} className="flex-1" disabled={isSaving}>

@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, PropuestaData } from '@/types';
 import { Loader2 } from 'lucide-react';
+import { NUMERIC_LIMITS, clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FasePropuestaProps {
   proyecto: Proyecto;
@@ -140,6 +141,12 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const newFiles = Array.from(e.target.files);
+      const invalido = newFiles.map(f => validarArchivoPdf(f)).find(Boolean);
+      if (invalido) {
+        toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
+        e.target.value = '';
+        return;
+      }
       setSelectedFiles(prev => [...prev, ...newFiles]);
       e.target.value = '';
     }
@@ -148,6 +155,12 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
   const handleComercialFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const newFiles = Array.from(e.target.files);
+      const invalido = newFiles.map(f => validarArchivoPdf(f)).find(Boolean);
+      if (invalido) {
+        toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
+        e.target.value = '';
+        return;
+      }
       setSelectedComercialFiles(prev => [...prev, ...newFiles]);
       e.target.value = '';
     }
@@ -271,8 +284,10 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
               <Input
                 id="costoAproximado"
                 type="number"
+                min={0}
+                max={NUMERIC_LIMITS.montoMaximo}
                 value={costoAproximado || ''}
-                onChange={(e) => setCostoAproximado(parseFloat(e.target.value) || 0)}
+                onChange={(e) => setCostoAproximado(clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo))}
                 placeholder="Ingrese el valor..."
               />
             </div>
@@ -362,6 +377,8 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
               type="date"
               value={phaseDate}
               onChange={(e) => setPhaseDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
             />
           </div>
           <Button onClick={handleSave} className="flex-1" disabled={isSaving}>

@@ -8,6 +8,7 @@ import { useData } from '@/contexts/DataContext';
 import { Proyecto } from '@/types';
 import { Save, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseIdentificacionProps {
   proyecto: Proyecto;
@@ -92,6 +93,7 @@ export function FaseIdentificacion({ proyecto }: FaseIdentificacionProps) {
             placeholder="Describa el proyecto, sus objetivos y alcance general..."
             value={identificacion}
             onChange={(e) => setIdentificacion(e.target.value)}
+            maxLength={TEXT_LIMITS.comentarioLargo}
             rows={6}
           />
         </div>
@@ -103,6 +105,8 @@ export function FaseIdentificacion({ proyecto }: FaseIdentificacionProps) {
               type="date"
               value={phaseDate}
               onChange={(e) => setPhaseDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
             />
           </div>
           <Button onClick={handleSave} className="flex-1" disabled={isSaving}>

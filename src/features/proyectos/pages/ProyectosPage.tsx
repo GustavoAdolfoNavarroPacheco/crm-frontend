@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
+import { TEXT_LIMITS } from '@/lib/validation';
 
 // Colores diferenciados por estado: "cerrado" (ganado) usa azul para distinguirlo
 // claramente de "perdido" (rojo/rosa) y "cancelado" (gris) — antes los tres se veían
@@ -327,6 +328,7 @@ export default function ProyectosPage() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar por nombre de proyecto..."
+            maxLength={TEXT_LIMITS.busqueda}
             className="pl-9 bg-card"
           />
         </div>

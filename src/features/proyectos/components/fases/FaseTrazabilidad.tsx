@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, Visita } from '@/types';
 import { Loader2 } from 'lucide-react';
+import { TEXT_LIMITS } from '@/lib/validation';
 
 interface FaseTrazabilidadProps {
     proyecto: Proyecto;
@@ -153,6 +154,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                                         placeholder="Lugar de la reunión"
                                         value={visita.ubicacion}
                                         onChange={(e) => handleChange(visita.id, 'ubicacion', e.target.value)}
+                                        maxLength={TEXT_LIMITS.ubicacionLibre}
                                     />
                                 </div>
 
@@ -165,6 +167,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                                         placeholder="Ej. Google Meet, Oficina Cliente..."
                                         value={visita.medio}
                                         onChange={(e) => handleChange(visita.id, 'medio', e.target.value)}
+                                        maxLength={TEXT_LIMITS.cargo}
                                     />
                                 </div>
 
@@ -177,6 +180,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                                         placeholder="Detalles importantes de la visita..."
                                         value={visita.descripcion}
                                         onChange={(e) => handleChange(visita.id, 'descripcion', e.target.value)}
+                                        maxLength={TEXT_LIMITS.comentarioLargo}
                                     />
                                 </div>
 

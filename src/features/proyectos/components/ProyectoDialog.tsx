@@ -26,6 +26,7 @@ import { Proyecto, EstadoProyecto } from '@/types';
 import { Loader2, Check, ChevronsUpDown, AlertTriangle, Building2, User } from 'lucide-react';
 import { isDuplicateValue } from '@/lib/utils';
 import { cn } from "@/lib/utils";
+import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import {
   Popover,
   PopoverContent,
@@ -158,6 +159,7 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                 value={formData.nombre}
                 onChange={(e) => setFormData(prev => ({ ...prev, nombre: e.target.value }))}
                 required
+                maxLength={TEXT_LIMITS.titulo}
                 className={nombreDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
               />
               {nombreDuplicado && (
@@ -190,7 +192,7 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                 </PopoverTrigger>
                 <PopoverContent className="w-[min(452px,90vw)] p-0">
                   <Command>
-                    <CommandInput placeholder="Buscar por nombre o NIT/CC..." />
+                    <CommandInput placeholder="Buscar por nombre o NIT/CC..." maxLength={TEXT_LIMITS.busqueda} />
                     <CommandList>
                       <CommandEmpty>No se encontró.</CommandEmpty>
 
@@ -337,8 +339,10 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                 <Input
                   id="costo"
                   type="number"
+                  min={0}
+                  max={NUMERIC_LIMITS.montoMaximo}
                   value={formData.costo}
-                  onChange={(e) => setFormData(prev => ({ ...prev, costo: parseFloat(e.target.value) || 0 }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, costo: clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) }))}
                 />
               </div>
 
@@ -347,8 +351,10 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                 <Input
                   id="valorAproximado"
                   type="number"
+                  min={0}
+                  max={NUMERIC_LIMITS.montoMaximo}
                   value={formData.valorAproximado}
-                  onChange={(e) => setFormData(prev => ({ ...prev, valorAproximado: parseFloat(e.target.value) || 0 }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, valorAproximado: clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) }))}
                 />
               </div>
             </div>
@@ -361,7 +367,7 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
                 min="0"
                 max="100"
                 value={formData.porcentajeCierre}
-                onChange={(e) => setFormData(prev => ({ ...prev, porcentajeCierre: parseFloat(e.target.value) || 0 }))}
+                onChange={(e) => setFormData(prev => ({ ...prev, porcentajeCierre: clampNumber(parseFloat(e.target.value) || 0, 0, 100) }))}
               />
             </div>
           </div>

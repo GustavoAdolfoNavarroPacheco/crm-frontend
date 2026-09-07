@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto } from '@/types';
 import { Loader2 } from 'lucide-react';
+import { validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseKickOffProps {
   proyecto: Proyecto;
@@ -92,10 +93,15 @@ export function FaseKickOff({ proyecto }: FaseKickOffProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setKickoffPdf(file.name);
+    if (!file) return;
+    const error = validarArchivoPdf(file);
+    if (error) {
+      toast({ variant: "destructive", title: "Archivo no válido", description: error });
+      e.target.value = '';
+      return;
     }
+    setSelectedFile(file);
+    setKickoffPdf(file.name);
   };
 
   return (
@@ -128,6 +134,8 @@ export function FaseKickOff({ proyecto }: FaseKickOffProps) {
               type="date"
               value={phaseDate}
               onChange={(e) => setPhaseDate(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={dateInputMaxYearsFromNow(2)}
             />
           </div>
           <Button onClick={handleSave} className="flex-1" disabled={isSaving}>

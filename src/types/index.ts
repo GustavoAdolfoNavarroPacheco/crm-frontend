@@ -323,6 +323,9 @@ export interface ColumnConfig<T> {
   width?: string;
   editable?: boolean;
   type?: 'text' | 'number' | 'date' | 'select' | 'percentage';
+  /** Longitud máxima para la edición inline de columnas de texto. Si se omite, usa
+   *  TEXT_LIMITS.nombreLargo (150) como techo genérico — ver ExcelTable.tsx. */
+  maxLength?: number;
   options?: { value: string; label: string }[];
   render?: (value: any, row: T) => React.ReactNode;
   format?: (value: any) => string;

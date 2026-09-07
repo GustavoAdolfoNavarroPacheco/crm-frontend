@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS, clampNumber } from '@/lib/validation';
 
 const PAGE_SIZE = 20;
 
@@ -331,7 +332,12 @@ export function ExcelTable<T extends { id: string }>({
       const column = columns.find(c => c.key === editingCell.key);
       let finalValue: any = editValue;
 
-      if (column?.type === 'number' || column?.type === 'percentage') {
+      if (column?.type === 'percentage') {
+        // El input nativo solo bloquea las flechitas; sin este clamp se podía guardar
+        // cualquier número tecleado directamente (ej. 9999), rompiendo columnas como
+        // "% Cierre" que asumen un rango 0-100.
+        finalValue = clampNumber(parseFloat(editValue) || 0, 0, 100);
+      } else if (column?.type === 'number') {
         finalValue = parseFloat(editValue) || 0;
       } else if (column?.type === 'date') {
         finalValue = new Date(editValue);
@@ -456,6 +462,12 @@ export function ExcelTable<T extends { id: string }>({
                         if (e.key === 'Enter') saveEdit();
                         if (e.key === 'Escape') cancelEdit();
                       }}
+                      // Sin tope, la edición inline de texto (ej. "Nombre" en Proyectos) no
+                      // tenía ningún límite de longitud, a diferencia del mismo campo en su
+                      // diálogo de creación/edición. `maxLength` en ColumnConfig permite que
+                      // cada tabla ajuste el límite según el campo real; nombreLargo (150) es
+                      // el techo genérico razonable cuando no se especifica.
+                      maxLength={column.type === 'date' ? undefined : (column.maxLength ?? TEXT_LIMITS.nombreLargo)}
                       className="h-7 text-sm"
                       autoFocus
                     />

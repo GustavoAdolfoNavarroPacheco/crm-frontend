@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, RecaudoProyecto } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 
 interface FaseRecaudosProps {
   proyecto: Proyecto;
@@ -118,6 +119,7 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
                 placeholder="RC-001"
                 value={newRecaudo.numeroRecaudo}
                 onChange={(e) => setNewRecaudo(prev => ({ ...prev, numeroRecaudo: e.target.value }))}
+                maxLength={TEXT_LIMITS.identificador}
               />
             </div>
             <div className="grid gap-2">
@@ -208,6 +210,8 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
               <Label>Fecha de Conciliación de Recaudos</Label>
               <Input
                 type="date"
+                min={FECHA_HISTORICA_MIN}
+                max={dateInputMaxYearsFromNow(2)}
                 value={(() => {
                   const date = proyecto.fechasFases?.['recaudos'];
                   if (!date) return '';
