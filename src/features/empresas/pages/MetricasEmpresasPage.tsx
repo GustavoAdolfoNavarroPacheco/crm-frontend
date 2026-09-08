@@ -17,8 +17,25 @@ import {
   Cell,
   PieChart,
   Pie,
-  Legend
+  Legend,
+  type LegendPayload
 } from 'recharts';
+
+/** Leyenda del donut de sectores: grid de 2 columnas (punto + etiqueta) en vez de una
+ * fila inline que se comprime en una sola línea de texto difícil de escanear. */
+function renderSectorLegend({ payload }: { payload?: readonly LegendPayload[] }) {
+  if (!payload || payload.length === 0) return null;
+  return (
+    <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 px-1">
+      {payload.map((entry, index) => (
+        <li key={`${entry.value}-${index}`} className="flex min-w-0 items-center gap-1.5">
+          <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+          <span className="truncate text-[11px] font-medium text-muted-foreground">{entry.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
@@ -90,9 +107,9 @@ export default function MetricasEmpresasPage() {
       {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero,
           agrupados con el título en MetricsHeader. El título "Análisis de Empresas" ya no se
           repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricCard
-          size="lg"
+          layout="stacked"
           title="Total Empresas"
           value={metricas.total}
           icon={<Landmark />}
@@ -100,7 +117,7 @@ export default function MetricasEmpresasPage() {
           color="text-primary"
         />
         <MetricCard
-          size="lg"
+          layout="stacked"
           title="Facturación Promedio"
           value={new Intl.NumberFormat('es-CO', {
               style: 'currency',
@@ -113,7 +130,7 @@ export default function MetricasEmpresasPage() {
           color="text-blue-500"
         />
         <MetricCard
-          size="lg"
+          layout="stacked"
           title="Nivel Tecnología"
           value={`${metricas.promedioTec.toFixed(1)}%`}
           icon={<Laptop />}
@@ -121,7 +138,7 @@ export default function MetricasEmpresasPage() {
           color="text-blue-400"
         />
         <MetricCard
-          size="lg"
+          layout="stacked"
           title="Con Proyectos"
           value={metricas.empresasConProyectos}
           icon={<Building2 />}
@@ -157,36 +174,35 @@ export default function MetricasEmpresasPage() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:min-h-0 lg:max-h-[420px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-3 lg:min-h-0 lg:max-h-[480px]">
         <ChartPanel
           title="Distribución por Ciudad"
           icon={<Globe className="h-4 w-4 text-primary shrink-0" />}
           description="Presencia geográfica de las empresas"
-          className="h-[340px] lg:h-[420px] lg:col-span-2 bg-white dark:bg-card/50"
+          className="h-[340px] lg:h-[480px] bg-white dark:bg-card/50"
+          contentClassName="p-3.5 lg:p-4"
         >
           {metricas.porCiudad.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={metricas.porCiudad} margin={{ top: 4, left: 8, right: 20, bottom: 4 }}>
-                <XAxis type="number" hide />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
-                  width={90}
-                />
-                <RechartsTooltip
-                  cursor={{ fill: 'transparent' }}
-                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                />
-                <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={18}>
-                  {metricas.porCiudad.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="flex h-full w-full items-center justify-center">
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart layout="vertical" data={metricas.porCiudad} margin={{ top: 4, left: 8, right: 24, bottom: 4 }}>
+                  <XAxis type="number" hide />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
+                    width={96}
+                  />
+                  <RechartsTooltip
+                    cursor={{ fill: 'transparent' }}
+                    contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                  />
+                  <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={15} fill="hsl(var(--primary))" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           ) : (
             <EmptyState
               icon={<Globe />}
@@ -200,16 +216,17 @@ export default function MetricasEmpresasPage() {
           title="Sectores Económicos"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Segmentación por tipo de industria"
-          className="h-[340px] lg:h-[420px] bg-white dark:bg-card/50"
+          className="h-[340px] lg:h-[480px] bg-white dark:bg-card/50"
+          contentClassName="p-3.5 lg:p-4"
         >
           {metricas.porSector.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={metricas.porSector}
-                  innerRadius="40%"
-                  outerRadius="65%"
-                  paddingAngle={5}
+                  innerRadius={58}
+                  outerRadius={90}
+                  paddingAngle={4}
                   dataKey="value"
                   stroke="none"
                 >
@@ -220,7 +237,7 @@ export default function MetricasEmpresasPage() {
                 <RechartsTooltip
                   contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                 />
-                <Legend verticalAlign="bottom" iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
+                <Legend verticalAlign="bottom" content={renderSectorLegend} />
               </PieChart>
             </ResponsiveContainer>
           ) : (

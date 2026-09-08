@@ -85,7 +85,7 @@ export default function VinculacionesTechLeapPage() {
       key: 'updatedAt',
       header: 'Última actualización',
       headerLabel: 'Última actualización',
-      render: (_value, row) => new Date(row.updatedAt || row.createdAt).toLocaleDateString(),
+      render: (_value, row) => new Date(row.updatedAt || row.createdAt).toLocaleDateString('es-CO'),
     },
   ];
 

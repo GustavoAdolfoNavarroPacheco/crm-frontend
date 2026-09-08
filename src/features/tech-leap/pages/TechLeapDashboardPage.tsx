@@ -21,7 +21,7 @@ import { ESTADOS_POSTULACION_PRESENTADO_O_MAS } from '../data/postulacionesData'
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import {
-  esTareaTechLeapVencida, formatVencimientoRelativo, PRIORIDAD_TAREA_TECH_LEAP_STYLES,
+  esTareaTechLeapVencida, fechaSoloDiaALocal, formatVencimientoRelativo, PRIORIDAD_TAREA_TECH_LEAP_STYLES,
 } from '../data/tareasTechLeapData';
 import { useTareasTechLeap, cambiarEstadoTareaTechLeap } from '../data/tareasTechLeapStore';
 import { useHistorialReciente } from '../data/historialStore';
@@ -111,7 +111,7 @@ export default function TechLeapDashboardPage() {
   const misTareasPendientes = useMemo(() => {
     return tareas
       .filter((t) => t.responsable === currentUser?.email && t.estado !== 'Completada')
-      .sort((a, b) => new Date(a.fechaVencimiento).getTime() - new Date(b.fechaVencimiento).getTime());
+      .sort((a, b) => fechaSoloDiaALocal(a.fechaVencimiento).getTime() - fechaSoloDiaALocal(b.fechaVencimiento).getTime());
   }, [tareas, currentUser]);
 
   const handleCompletarTarea = async (id: string) => {
@@ -132,7 +132,7 @@ export default function TechLeapDashboardPage() {
 
     tareas.forEach((t) => {
       if (t.estado === 'Completada') return;
-      const dias = Math.floor((Date.now() - new Date(t.fechaVencimiento).getTime()) / (24 * 60 * 60 * 1000));
+      const dias = Math.floor((Date.now() - fechaSoloDiaALocal(t.fechaVencimiento).getTime()) / (24 * 60 * 60 * 1000));
       if (dias < -1) return; // ni vencida, ni vence hoy/mañana
       items.push({
         id: `tarea-${t.id}`,
@@ -325,7 +325,7 @@ export default function TechLeapDashboardPage() {
                       <button type="button" onClick={() => navigate('/tech-leap/tareas')} className="min-w-0 flex-1 text-left">
                         <p className="font-medium text-foreground truncate">{tarea.titulo}</p>
                         <p className="text-[10px] text-muted-foreground">
-                          {tarea.entidadNombre ? `${tarea.entidadTipo} · ${tarea.entidadNombre} · ` : ''}Vence {new Date(tarea.fechaVencimiento).toLocaleDateString()}
+                          {tarea.entidadNombre ? `${tarea.entidadTipo} · ${tarea.entidadNombre} · ` : ''}Vence {fechaSoloDiaALocal(tarea.fechaVencimiento).toLocaleDateString('es-CO')}
                         </p>
                       </button>
                       {vencida && <span className="shrink-0 rounded-full border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-destructive">Vencida</span>}

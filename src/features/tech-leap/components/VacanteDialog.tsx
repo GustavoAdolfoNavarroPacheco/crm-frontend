@@ -48,7 +48,13 @@ const EMPTY_FORM = {
 };
 
 export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: VacanteDialogProps) {
-  const oportunidadesGanadas = useOportunidadesTechLeap().filter((o) => o.etapa === 'Ganada');
+  // Lista completa (no solo "Ganada") para poder resolver el nombre de la Oportunidad de origen
+  // en modo edición: la vacante sigue referenciando la misma oportunidadId aunque esta, después
+  // de crear la vacante, cambie de etapa (reapertura, regresión) — filtrar acá dejaría el campo
+  // en blanco para una vacante real y ya guardada. El filtro a "Ganada" solo debe limitar qué
+  // opciones son SELECCIONABLES al crear una vacante nueva.
+  const oportunidadesTodas = useOportunidadesTechLeap();
+  const oportunidadesGanadas = oportunidadesTodas.filter((o) => o.etapa === 'Ganada');
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
   const isEdit = !!vacante;
@@ -88,7 +94,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     }
   }, [open, vacante, oportunidadFija]);
 
-  const oportunidadSeleccionada = oportunidadFija ?? oportunidadesGanadas.find((o) => o.id === oportunidadId);
+  const oportunidadSeleccionada = oportunidadFija ?? oportunidadesTodas.find((o) => o.id === oportunidadId);
   const fechaInicioInvalida =
     form.fechaEsperadaInicio.trim().length > 0 &&
     form.fechaEsperadaInicio !== fechaInicioCargadaRef.current &&

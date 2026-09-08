@@ -31,8 +31,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
   const [guardando, setGuardando] = useState(false);
   const [crearTareaOpen, setCrearTareaOpen] = useState(false);
 
-  const handleAgregar = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAgregar = async () => {
     if (!comentario.trim()) return;
 
     setGuardando(true);
@@ -59,7 +58,10 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <form onSubmit={handleAgregar} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
+      {/* div, no <form>: este panel se embebe dentro del <form> principal de VacanteDialog /
+          CandidatoDialog (edición) — un <form> anidado es HTML inválido y el comportamiento de
+          submit/Enter entre navegadores no está garantizado. */}
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
         <div className="flex gap-2">
           <Select value={canal} onValueChange={(v) => setCanal(v as CanalActividad)}>
             <SelectTrigger className="h-8 flex-1 text-xs"><SelectValue /></SelectTrigger>
@@ -78,10 +80,10 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
           maxLength={TEXT_LIMITS.comentarioCorto}
           className="text-xs min-h-[50px]"
         />
-        <Button type="submit" size="sm" className="h-7 self-end text-xs" disabled={guardando}>
+        <Button type="button" size="sm" className="h-7 self-end text-xs" disabled={guardando} onClick={handleAgregar}>
           {guardando ? 'Guardando...' : 'Registrar actividad'}
         </Button>
-      </form>
+      </div>
 
       <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
         {items.length === 0 ? (
@@ -92,7 +94,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground truncate">{item.canal}</span>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="text-[10px] text-muted-foreground">{item.createdAt.toLocaleDateString()}</span>
+                  <span className="text-[10px] text-muted-foreground">{item.createdAt.toLocaleDateString('es-CO')}</span>
                   <button type="button" onClick={() => handleEliminar(item.id)} className="text-muted-foreground hover:text-destructive transition-colors" title="Eliminar">
                     <Trash2 className="h-3 w-3" />
                   </button>

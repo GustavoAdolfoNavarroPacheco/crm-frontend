@@ -7,6 +7,7 @@ import {
   ESTADO_TAREA_TECH_LEAP_STYLES,
   esTareaTechLeapVencida,
   formatVencimientoRelativo,
+  fechaSoloDiaALocal,
 } from '../data/tareasTechLeapData';
 import { cn } from '@/lib/utils';
 
@@ -65,7 +66,7 @@ export function TareaDetalleDialog({ open, onOpenChange, tarea, onEditar, onElim
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Vencimiento</p>
                 <p className={cn('truncate font-medium', vencida ? 'text-destructive' : 'text-foreground')}>
-                  {formatVencimientoRelativo(tarea)} · {new Date(tarea.fechaVencimiento).toLocaleDateString('es-CO')}
+                  {formatVencimientoRelativo(tarea)} · {fechaSoloDiaALocal(tarea.fechaVencimiento).toLocaleDateString('es-CO')}
                 </p>
               </div>
             </div>

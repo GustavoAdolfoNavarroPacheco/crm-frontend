@@ -54,9 +54,14 @@ export interface TareaTechLeap {
   updatedAt?: string;
 }
 
+// Reexportada tal cual para no tener que tocar cada archivo que ya la importa de aquí — ahora
+// vive en fechaUtils.ts porque Factura/Recaudo (facturasTechLeapData.ts) también la necesitan.
+export { fechaSoloDiaALocal } from './fechaUtils';
+import { fechaSoloDiaALocal } from './fechaUtils';
+
 export function esTareaTechLeapVencida(tarea: TareaTechLeap): boolean {
   if (tarea.estado === 'Completada') return false;
-  return new Date(tarea.fechaVencimiento) < new Date();
+  return fechaSoloDiaALocal(tarea.fechaVencimiento) < new Date();
 }
 
 export interface MetricasTareasTechLeap {
@@ -96,8 +101,7 @@ export function calcularMetricasTareasTechLeap(tareas: TareaTechLeap[]): Metrica
 export function formatVencimientoRelativo(tarea: TareaTechLeap): string {
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
-  const vencimiento = new Date(tarea.fechaVencimiento);
-  vencimiento.setHours(0, 0, 0, 0);
+  const vencimiento = fechaSoloDiaALocal(tarea.fechaVencimiento);
   const diffDias = Math.round((vencimiento.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
 
   if (tarea.estado === 'Completada') return 'Completada';

@@ -2,10 +2,11 @@
 // Vacante + Candidato ganador. Es la entidad que conecta Tech Leap con el resto del CRM (crea
 // el Cliente de la empresa si aún no existe) — ver especificación funcional del módulo Tech
 // Leap, sección 5.6.
-// El seguimiento de facturación PROPIO de Tech Leap (tech_leap_facturas, sección 6.3 de la
-// especificación) todavía no está construido — mientras tanto, los datos de facturación de una
-// vinculación Staffing (valorAcordado/fechaInicioFacturacion/periodicidadFacturacion) se
-// capturan aquí mismo para no perderlos, y se migran a ese módulo cuando se construya.
+// Los campos valorAcordado/fechaInicioFacturacion/periodicidadFacturacion (solo Staffing) son
+// las condiciones NEGOCIADAS que se capturan aquí durante el proceso — al pasar a "Vinculado" se
+// usan como snapshot para generar la Factura propia de Tech Leap (tech_leap_facturas, sección
+// 6.3, ver facturasTechLeapStore.ts). Un ajuste posterior aquí no reescribe una factura ya
+// generada — ver nota de diseño en facturasTechLeapData.ts.
 
 import { ModalidadVinculacion } from './oportunidadesData';
 

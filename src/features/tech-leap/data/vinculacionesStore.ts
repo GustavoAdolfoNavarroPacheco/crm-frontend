@@ -5,6 +5,7 @@ import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/servic
 import { crearNotificacion } from '@/services/notificationService';
 import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
+import { crearFacturaDesdeVinculacionTechLeap, eliminarFacturaDeVinculacion } from './facturasTechLeapStore';
 
 const COLLECTION = 'tech_leap_vinculaciones';
 
@@ -78,9 +79,19 @@ export async function cambiarEstadoVinculacionTechLeap(
       accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
     }).catch((err) => console.error('Error creando notificación de cambio de estado de vinculación:', err));
   }
+
+  // §6.3: al llegar a "Vinculado", si la modalidad es Staffing, se genera la Factura propia de
+  // Tech Leap con los datos ya capturados. Se mezclan `extraUpdates` sobre `vinculacion` porque
+  // este objeto es el que trae el diálogo ANTES de guardar — los campos de facturación y el
+  // clienteId recién confirmados viven en `extraUpdates`, no en `vinculacion`.
+  if (nuevoEstado === 'Vinculado') {
+    await crearFacturaDesdeVinculacionTechLeap({ ...vinculacion, ...extraUpdates, estado: nuevoEstado }, responsable)
+      .catch((err) => console.error('Error generando la facturación Tech Leap de la vinculación:', err));
+  }
 }
 
 export async function eliminarVinculacionTechLeap(id: string): Promise<void> {
+  await eliminarFacturaDeVinculacion(id);
   await deleteItem(COLLECTION, id);
 }
 

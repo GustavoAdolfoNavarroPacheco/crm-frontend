@@ -252,7 +252,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                     {doc.versiones.map((v) => (
                       <div key={v.version} className="text-[11px]">
                         <a href={v.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">v{v.version} — {v.nombreArchivo}</a>
-                        <span className="text-muted-foreground"> · {v.subidoPor} · {new Date(v.fecha).toLocaleString()}</span>
+                        <span className="text-muted-foreground"> · {v.subidoPor} · {new Date(v.fecha).toLocaleString('es-CO')}</span>
                         {v.comentario && <p className="italic text-muted-foreground">"{v.comentario}"</p>}
                       </div>
                     ))}

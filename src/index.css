@@ -125,45 +125,44 @@
     --chart-accent: #3b82f6;
   }
 
-  /* Alias por módulo */
-  .theme-royal,
-  .theme-midnight,
-  .theme-obsidian,
-  .theme-ocean,
-  .theme-emerald,
-  .theme-forest,
-  .theme-wine,
-  .theme-indigo,
-  .theme-slate,
-  .theme-amber {
-    --module: 207 71% 42%;       /* blue-700 */
+  /* Alias por módulo — cada uno con su propio matiz (antes los 10 duplicaban al byte el valor
+     de :root, así que todos se veían idénticos al azul por defecto pese a la intención de
+     diferenciarlos; ver MainLayout.tsx `getThemeClass`). --module solo se usa como acento sutil
+     (hover 5% de opacidad en ExcelTable) y --surface-accent como fondo general de la app, así
+     que en ambos se mantiene la misma luminosidad/saturación ya validada para el tema por
+     defecto — únicamente cambia el matiz (H) por módulo. */
+  .theme-royal      { --module: 228 75% 42%; --surface-accent: 228 100% 96%; }   /* Proyectos: azul real */
+  .theme-midnight   { --module: 224 55% 32%; --surface-accent: 224 100% 96%; }   /* Facturación: azul noche, más oscuro/desaturado que royal */
+  .theme-obsidian   { --module: 250 15% 35%; --surface-accent: 250 40% 96%; }    /* Cartera: gris volcánico casi neutro */
+  .theme-ocean      { --module: 192 75% 38%; --surface-accent: 192 100% 96%; }   /* Métricas/Documentación: cian-teal */
+  .theme-emerald    { --module: 160 75% 35%; --surface-accent: 160 100% 96%; }   /* Chatbot: verde esmeralda */
+  .theme-forest     { --module: 142 45% 32%; --surface-accent: 142 60% 96%; }    /* Empresas/IA Academy: verde bosque, más apagado que emerald */
+  .theme-wine       { --module: 350 65% 40%; --surface-accent: 350 100% 97%; }   /* Proyección: vinotinto */
+  .theme-indigo     { --module: 255 60% 50%; --surface-accent: 255 100% 97%; }   /* Clientes: índigo-violeta */
+  .theme-slate      { --module: 215 20% 40%; --surface-accent: 215 30% 96%; }    /* Configuración: gris pizarra, deliberadamente casi sin saturación */
+  .theme-amber      { --module: 38 90% 45%; --surface-accent: 38 100% 96%; }     /* Tech Leap: ámbar */
+  .theme-royal,  .theme-midnight, .theme-obsidian, .theme-ocean, .theme-emerald,
+  .theme-forest, .theme-wine,     .theme-indigo,   .theme-slate, .theme-amber {
     --module-foreground: 0 0% 100%;
-    --surface-accent: 206 100% 96%; /* blue-50 */
   }
 
-  :root[data-theme="dark"] .theme-royal,
-  :root[data-theme="dark"] .theme-midnight,
-  :root[data-theme="dark"] .theme-obsidian,
-  :root[data-theme="dark"] .theme-ocean,
-  :root[data-theme="dark"] .theme-emerald,
-  :root[data-theme="dark"] .theme-forest,
-  :root[data-theme="dark"] .theme-wine,
-  :root[data-theme="dark"] .theme-indigo,
-  :root[data-theme="dark"] .theme-slate,
+  :root[data-theme="dark"] .theme-royal,    .dark .theme-royal      { --module: 228 85% 64%; --surface-accent: 228 12% 5%; }
+  :root[data-theme="dark"] .theme-midnight, .dark .theme-midnight   { --module: 224 60% 52%; --surface-accent: 224 14% 4%; }
+  :root[data-theme="dark"] .theme-obsidian, .dark .theme-obsidian   { --module: 250 20% 58%; --surface-accent: 250 8% 5%; }
+  :root[data-theme="dark"] .theme-ocean,    .dark .theme-ocean      { --module: 192 85% 55%; --surface-accent: 192 16% 5%; }
+  :root[data-theme="dark"] .theme-emerald,  .dark .theme-emerald    { --module: 160 84% 50%; --surface-accent: 160 16% 5%; }
+  :root[data-theme="dark"] .theme-forest,   .dark .theme-forest     { --module: 142 50% 48%; --surface-accent: 142 12% 5%; }
+  :root[data-theme="dark"] .theme-wine,     .dark .theme-wine       { --module: 350 70% 58%; --surface-accent: 350 16% 5%; }
+  :root[data-theme="dark"] .theme-indigo,   .dark .theme-indigo     { --module: 255 75% 68%; --surface-accent: 255 16% 5%; }
+  :root[data-theme="dark"] .theme-slate,    .dark .theme-slate      { --module: 215 15% 62%; --surface-accent: 215 8% 5%; }
+  :root[data-theme="dark"] .theme-amber,    .dark .theme-amber      { --module: 38 95% 60%;  --surface-accent: 38 16% 5%; }
+  :root[data-theme="dark"] .theme-royal,    :root[data-theme="dark"] .theme-midnight, :root[data-theme="dark"] .theme-obsidian,
+  :root[data-theme="dark"] .theme-ocean,    :root[data-theme="dark"] .theme-emerald,  :root[data-theme="dark"] .theme-forest,
+  :root[data-theme="dark"] .theme-wine,     :root[data-theme="dark"] .theme-indigo,   :root[data-theme="dark"] .theme-slate,
   :root[data-theme="dark"] .theme-amber,
-  .dark .theme-royal,
-  .dark .theme-midnight,
-  .dark .theme-obsidian,
-  .dark .theme-ocean,
-  .dark .theme-emerald,
-  .dark .theme-forest,
-  .dark .theme-wine,
-  .dark .theme-indigo,
-  .dark .theme-slate,
-  .dark .theme-amber {
-    --module: 217 91% 60%;
+  .dark .theme-royal,  .dark .theme-midnight, .dark .theme-obsidian, .dark .theme-ocean, .dark .theme-emerald,
+  .dark .theme-forest, .dark .theme-wine,     .dark .theme-indigo,   .dark .theme-slate, .dark .theme-amber {
     --module-foreground: 0 0% 100%;
-    --surface-accent: 240 6% 4%;
   }
 }
 

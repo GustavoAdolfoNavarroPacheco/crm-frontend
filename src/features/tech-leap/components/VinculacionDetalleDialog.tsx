@@ -25,6 +25,7 @@ import { actualizarVinculacionTechLeap, cambiarEstadoVinculacionTechLeap, elimin
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
+import { FacturacionVinculacionPanel } from './FacturacionVinculacionPanel';
 
 interface VinculacionDetalleDialogProps {
   open: boolean;
@@ -37,7 +38,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const { getClientesByEmpresa } = useData();
   const responsable = currentUser?.email || 'Sistema';
 
-  const [tab, setTab] = useState<'info' | 'actividades' | 'documentos' | 'historial'>('info');
+  const [tab, setTab] = useState<'info' | 'facturacion' | 'actividades' | 'documentos' | 'historial'>('info');
   const [nuevoEstado, setNuevoEstado] = useState<EstadoVinculacion>('Pendiente de documentos');
   const [motivo, setMotivo] = useState('');
   const [valorAcordado, setValorAcordado] = useState(0);
@@ -130,14 +131,25 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* El botón "Eliminar" se posiciona absolute (mismo top-6 que el X de cerrar del
+              DialogContent, ver dialog.tsx) para quedar perfectamente alineado con la misma
+              altura de 16px (h-4) — puesto en el flujo normal dentro de un flex `items-center`,
+              su caja de 28px (h-7) quedaba centrada contra la caja de 16px del X y los dos
+              parecían desalineados (encontrado en vivo). Va DENTRO de esta fila (no como
+              hermano directo de DialogHeader) a propósito: DialogHeader tiene `space-y-1.5`, que
+              le agrega un margin-top de 6px a cualquier hijo directo que no sea el primero —
+              incluso siendo `absolute`, ese margin lo desplazaba 6px de más (otro desalineado
+              distinto, encontrado al medir en vivo). Anidado un nivel más adentro, esa regla de
+              `space-y` no lo alcanza. pr-16 en la fila reserva espacio para ambos botones (X en
+              right-4, Eliminar en right-10) sin que el texto se les monte encima. */}
+          <div className="relative flex flex-wrap items-center justify-between gap-2 pr-16">
             <div className="flex items-center gap-2">
               <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
                 {vinculacion.estado}
               </span>
               <span className="text-xs text-muted-foreground">• {vinculacion.modalidad}</span>
             </div>
-            <button type="button" onClick={() => setEliminarOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" title="Eliminar proceso de vinculación">
+            <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors" title="Eliminar proceso de vinculación">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -152,6 +164,11 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
           <button type="button" onClick={() => setTab('info')} className={cn('pb-2 border-b-2 transition-colors', tab === 'info' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             Información & Estado
           </button>
+          {esStaffing && (
+            <button type="button" onClick={() => setTab('facturacion')} className={cn('pb-2 border-b-2 transition-colors', tab === 'facturacion' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+              Facturación
+            </button>
+          )}
           <button type="button" onClick={() => setTab('actividades')} className={cn('pb-2 border-b-2 transition-colors', tab === 'actividades' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             Actividades
           </button>
@@ -250,8 +267,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                   </div>
                 </div>
                 <p className="mt-2 text-[11px] text-muted-foreground italic">
-                  El módulo de facturación propio de Tech Leap (§6.3 de la especificación) todavía no está construido —
-                  estos datos quedan aquí guardados mientras tanto.
+                  Estas son las condiciones negociadas. Al pasar a &quot;Vinculado&quot; se usan para generar la
+                  Factura de Tech Leap — ver la pestaña &quot;Facturación&quot;.
                 </p>
               </div>
             )}
@@ -260,6 +277,12 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
               <Label className="font-semibold text-foreground">Observaciones</Label>
               <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
             </div>
+          </div>
+        )}
+
+        {tab === 'facturacion' && esStaffing && (
+          <div className="mt-3">
+            <FacturacionVinculacionPanel vinculacion={vinculacion} />
           </div>
         )}
 
@@ -283,7 +306,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                   <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', ESTADO_VINCULACION_STYLES[evt.estado].badge)}>
                     {evt.estado}
                   </span>
-                  <span className="text-[10px] text-muted-foreground">{new Date(evt.fecha).toLocaleString()}</span>
+                  <span className="text-[10px] text-muted-foreground">{new Date(evt.fecha).toLocaleString('es-CO')}</span>
                 </div>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
                   <span className="font-semibold text-foreground">{evt.responsable}</span>

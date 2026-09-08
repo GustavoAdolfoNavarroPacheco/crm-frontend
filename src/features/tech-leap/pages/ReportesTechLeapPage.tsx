@@ -110,7 +110,17 @@ export default function ReportesTechLeapPage() {
     const candidatosPresentados = postulacionesFiltradas.filter((p) => ESTADOS_POSTULACION_PRESENTADO_O_MAS.has(p.estado)).length;
     const candidatosSeleccionados = postulacionesFiltradas.filter((p) => ESTADOS_POSTULACION_SELECCIONADO_O_MAS.has(p.estado)).length;
     const vinculacionesEfectivas = vinculacionesFiltradas.filter((v) => ESTADOS_VINCULACION_EFECTIVOS.has(v.estado)).length;
-    const tasaConversion = metricasPipeline.cantidadGanadas > 0 ? Math.round((vinculacionesEfectivas / metricasPipeline.cantidadGanadas) * 100) : 0;
+    // % de oportunidades GANADAS que ya tienen al menos una vinculación efectiva — no
+    // "vinculaciones ÷ ganadas": una sola oportunidad ganada puede generar varias vacantes y por
+    // lo tanto varias vinculaciones (§5.4), así que esa división simple podía superar el 100% (se
+    // vio en vivo "200%" con 4 vinculaciones y 2 ganadas) para algo etiquetado como "Conversión".
+    const idsGanadasFiltradas = new Set(oportunidadesFiltradas.filter((op) => op.etapa === 'Ganada').map((op) => op.id));
+    const idsGanadasConVinculacion = new Set(
+      vinculacionesFiltradas
+        .filter((v) => ESTADOS_VINCULACION_EFECTIVOS.has(v.estado) && idsGanadasFiltradas.has(v.oportunidadId))
+        .map((v) => v.oportunidadId),
+    );
+    const tasaConversion = metricasPipeline.cantidadGanadas > 0 ? Math.round((idsGanadasConVinculacion.size / metricasPipeline.cantidadGanadas) * 100) : 0;
 
     const opSinMovimiento = oportunidadesFiltradas.filter((op) => ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa) && diasDesde(op.updatedAt || op.createdAt) >= DIAS_SIN_MOVIMIENTO).length;
     const vacSinMovimiento = vacantesFiltradas.filter((v) => ESTADOS_VACANTE_ACTIVOS.has(v.estado) && diasDesde(v.updatedAt || v.createdAt) >= DIAS_SIN_MOVIMIENTO).length;
@@ -220,7 +230,7 @@ export default function ReportesTechLeapPage() {
             <KpiTile label="Vacantes activas" value={kpis.vacantesActivas} icon={UserSearch} description={`De ${vacantesFiltradas.length} en el periodo`} />
             <KpiTile label="Candidatos" value={kpis.candidatosPresentados} icon={IdCard} description="Presentados a empresa" />
             <KpiTile label="Vinculaciones" value={kpis.vinculacionesEfectivas} icon={UserCheck} description="Vinculado o Finalizado" />
-            <KpiTile label="Conversión" value={`${kpis.tasaConversion}%`} icon={TrendingUp} description="Vinculaciones sobre ganadas" />
+            <KpiTile label="Conversión" value={`${kpis.tasaConversion}%`} icon={TrendingUp} description="Ganadas con vinculación efectiva" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">

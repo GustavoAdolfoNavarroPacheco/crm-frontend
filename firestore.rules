@@ -202,7 +202,8 @@ service cloud.firestore {
       return collection in [
         'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos', 'tech_leap_postulaciones',
         'tech_leap_vinculaciones', 'tech_leap_historial', 'tech_leap_actividades',
-        'tech_leap_documentos_formalizacion', 'tech_leap_tareas'
+        'tech_leap_documentos_formalizacion', 'tech_leap_tareas',
+        'tech_leap_facturas', 'tech_leap_recaudos'
       ];
     }
 

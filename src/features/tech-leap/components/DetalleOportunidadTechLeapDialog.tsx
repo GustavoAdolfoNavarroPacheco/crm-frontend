@@ -144,7 +144,10 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* pr-8 en la fila: el valor estimado queda justify-between al borde derecho, justo
+              donde el DialogContent posiciona su X de cerrar (absolute right-4) — sin este
+              padding un monto largo se solapa visualmente con la X. */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <div className="flex items-center gap-2">
               <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estiloEtapa.badge)}>
                 {oportunidad.etapa}
@@ -292,7 +295,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                   <div key={nota.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm text-xs">
                     <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                       <span className="font-bold text-foreground">{nota.usuario}</span>
-                      <span>{new Date(nota.fecha).toLocaleString()}</span>
+                      <span>{new Date(nota.fecha).toLocaleString('es-CO')}</span>
                     </div>
                     <p className="mt-1 text-foreground">{nota.comentario}</p>
                   </div>

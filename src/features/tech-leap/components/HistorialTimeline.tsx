@@ -29,7 +29,7 @@ export function HistorialTimeline({ entidadId, emptyMessage = 'Todavía no hay e
         <div key={evt.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-foreground">{evt.accion}</span>
-            <span className="text-[10px] text-muted-foreground shrink-0">{evt.createdAt.toLocaleString()}</span>
+            <span className="text-[10px] text-muted-foreground shrink-0">{evt.createdAt.toLocaleString('es-CO')}</span>
           </div>
           {evt.campo && (
             <p className="mt-1 text-muted-foreground">

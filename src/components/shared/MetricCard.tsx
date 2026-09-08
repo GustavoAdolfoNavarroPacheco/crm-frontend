@@ -16,6 +16,13 @@ interface MetricCardProps {
   children?: ReactNode;
   /** 'lg' agranda caja, ícono y valor — usado en páginas con pocas tarjetas por fila (p. ej. Métricas · Empresas). */
   size?: 'default' | 'lg';
+  /**
+   * 'row' (default): ícono en badge de color + valor a la derecha, en fila — lenguaje visual
+   * de `KpiTile` (Tech Leap), usado por Cartera/Proyectos/Comercial.
+   * 'stacked': ícono inline junto al título (sin badge), valor grande debajo — jerarquía
+   * número-protagonista para dashboards analíticos (Métricas · Empresas).
+   */
+  layout?: 'row' | 'stacked';
 }
 
 /**
@@ -35,6 +42,7 @@ export function MetricCard({
   emptyState,
   children,
   size = 'default',
+  layout = 'row',
 }: MetricCardProps) {
   const lg = size === 'lg';
 
@@ -48,6 +56,33 @@ export function MetricCard({
           {emptyState.icon}
           {emptyState.message}
         </p>
+      </Card>
+    );
+  }
+
+  if (layout === 'stacked') {
+    return (
+      <Card className="flex min-h-[104px] flex-col justify-center gap-1.5 overflow-hidden border px-4 py-3 shadow-none transition-colors hover:border-primary/30 lg:min-h-[120px] lg:gap-2 lg:px-5 lg:py-4">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={cn('flex shrink-0 [&>svg]:h-4 [&>svg]:w-4 lg:[&>svg]:h-5 lg:[&>svg]:w-5', color)}>{icon}</span>
+            <p className="truncate text-[10px] font-bold uppercase tracking-wide text-muted-foreground lg:text-xs lg:tracking-[0.04em]">
+              {title}
+            </p>
+          </div>
+          {trend && (
+            <span className={cn('flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-[10px] font-semibold', trendColor)}>
+              {trend}
+            </span>
+          )}
+        </div>
+        <div className="pl-6 lg:pl-7">
+          <p className={cn('text-2xl font-extrabold leading-none tabular-nums truncate lg:text-3xl', color)}>{value}</p>
+          {description && (
+            <p className="mt-1 truncate text-[10px] font-medium leading-snug text-muted-foreground/80 lg:text-[11px]">{description}</p>
+          )}
+        </div>
+        {children}
       </Card>
     );
   }

@@ -19,6 +19,7 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
   tech_leap_tarea_vencida: AlertTriangle,
   tech_leap_vinculacion_inicio_proximo: CalendarClock,
   tech_leap_proceso_sin_movimiento: Clock,
+  tech_leap_factura_generada: Wallet,
 };
 
 // Tipos "de alerta" (recordatorio/urgencia) — se muestran en ámbar, igual que reunion_cercana
@@ -27,6 +28,7 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
 const TIPOS_ALERTA: TipoNotificacion[] = [
   'reunion_cercana', 'factura_cercana',
   'tech_leap_tarea_proxima', 'tech_leap_vinculacion_inicio_proximo', 'tech_leap_proceso_sin_movimiento',
+  'tech_leap_factura_generada',
 ];
 
 export function colorPorTipo(tipo: TipoNotificacion): string {

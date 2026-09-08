@@ -22,6 +22,7 @@ import {
   esTareaTechLeapVencida,
   calcularMetricasTareasTechLeap,
   formatVencimientoRelativo,
+  fechaSoloDiaALocal,
 } from '../data/tareasTechLeapData';
 import { useTareasTechLeap, cambiarEstadoTareaTechLeap, eliminarTareaTechLeap } from '../data/tareasTechLeapStore';
 import { TareaDialog } from '../components/TareaDialog';
@@ -165,7 +166,7 @@ export default function TareasTechLeapPage() {
   // por la vista de Lista y por las búsquedas de drag-and-drop; el tablero Kanban usa su propio
   // orden por columna (ver `tareasKanbanPorEstado`).
   const tareasOrdenadas = useMemo(
-    () => [...tareasFiltradas].sort((a, b) => new Date(a.fechaVencimiento).getTime() - new Date(b.fechaVencimiento).getTime()),
+    () => [...tareasFiltradas].sort((a, b) => fechaSoloDiaALocal(a.fechaVencimiento).getTime() - fechaSoloDiaALocal(b.fechaVencimiento).getTime()),
     [tareasFiltradas],
   );
 
@@ -177,7 +178,7 @@ export default function TareasTechLeapPage() {
     const grupos: Record<EstadoTareaTechLeap, TareaTechLeap[]> = { Pendiente: [], 'En progreso': [], Completada: [] };
     tareasFiltradas.forEach((t) => grupos[t.estado].push(t));
     const porVencimientoAsc = (a: TareaTechLeap, b: TareaTechLeap) =>
-      new Date(a.fechaVencimiento).getTime() - new Date(b.fechaVencimiento).getTime();
+      fechaSoloDiaALocal(a.fechaVencimiento).getTime() - fechaSoloDiaALocal(b.fechaVencimiento).getTime();
     grupos.Pendiente.sort(porVencimientoAsc);
     grupos['En progreso'].sort(porVencimientoAsc);
     grupos.Completada.sort((a, b) => new Date(b.fechaCompletada || 0).getTime() - new Date(a.fechaCompletada || 0).getTime());
