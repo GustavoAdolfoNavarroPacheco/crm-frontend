@@ -173,7 +173,7 @@ const configuracionItems = [
 // suba o baje fluidamente entre el menú principal y el acordeón de configuración.
 function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, activeKey: string | null, deps: unknown[]) {
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0 });
+  const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0, gutter: 0, clipTop: 0, clipBottom: 0 });
 
   // Devuelve false cuando no pudo medir (target inexistente o con alto 0 en
   // ese instante, típico justo al cambiar de layout) para que el llamador
@@ -192,15 +192,43 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
 
     const newTop = elRect.top - containerRect.top;
     const newHeight = elRect.height;
+    // El indicador se posiciona sobre sidebarContainerRef (todo el panel), pero
+    // SidebarContent y SidebarFooter tienen cada uno su propio overflow-y-auto
+    // independiente: cuando a alguno le sale la barra de scroll nativa, esta le
+    // resta ancho a su clientWidth sin que el contenedor del indicador se
+    // entere, y el pill (que llegaba hasta un right fijo) terminaba
+    // dibujándose debajo de la barra de scroll. Se mide cuánto ancho le resta
+    // la barra de scroll al ancestro scrollable real del ítem activo para
+    // descontárselo al indicador (0 si no hay barra visible, p. ej. con
+    // scrollbars superpuestos de macOS).
+    const scrollableAncestor = activeEl.closest<HTMLElement>('[data-sidebar="content"], [data-sidebar="footer"]');
+    const newGutter = scrollableAncestor ? Math.max(0, scrollableAncestor.offsetWidth - scrollableAncestor.clientWidth) : 0;
+    // El indicador vive FUERA de SidebarContent/SidebarFooter (en el wrapper que
+    // envuelve a ambos), así que el overflow-y-auto de cada uno no lo recorta:
+    // si el ítem activo queda desplazado por scroll más allá del propio borde
+    // visible de su contenedor (p. ej. scrolleado hacia abajo dentro de
+    // SidebarContent, o simplemente aún no revelado), su getBoundingClientRect
+    // sigue devolviendo su posición "real" sin recortar, y el indicador se
+    // dibuja ahí igual — sobreponiéndose visualmente a Configuración/Cerrar
+    // Sesión en el footer (bug real, reportado por el usuario). Se recorta el
+    // propio indicador (vía clip-path) a la intersección con el rect visible
+    // del contenedor scrollable real, para que desaparezca/se corte igual que
+    // el ítem al que representa en vez de invadir la sección de al lado.
+    const ancestorRect = scrollableAncestor ? scrollableAncestor.getBoundingClientRect() : null;
+    const newClipTop = ancestorRect ? Math.max(0, ancestorRect.top - elRect.top) : 0;
+    const newClipBottom = ancestorRect ? Math.max(0, elRect.bottom - ancestorRect.bottom) : 0;
     setStyle((prev) => {
       if (
         Math.abs(prev.top - newTop) < 0.5 &&
         Math.abs(prev.height - newHeight) < 0.5 &&
+        Math.abs(prev.gutter - newGutter) < 0.5 &&
+        Math.abs(prev.clipTop - newClipTop) < 0.5 &&
+        Math.abs(prev.clipBottom - newClipBottom) < 0.5 &&
         prev.opacity === 1
       ) {
         return prev;
       }
-      return { top: newTop, height: newHeight, opacity: 1 };
+      return { top: newTop, height: newHeight, opacity: 1, gutter: newGutter, clipTop: newClipTop, clipBottom: newClipBottom };
     });
     return true;
   };
@@ -254,6 +282,14 @@ function useIndicatorGeometry(
     top: collapsed && hasTarget ? style.top + (style.height - 36) / 2 : style.top,
     height: collapsed ? (hasTarget ? 36 : 0) : style.height,
     opacity: style.opacity,
+    // En modo colapsado SidebarContent fuerza overflow-hidden (no hay barra de
+    // scroll que descontar); en modo expandido se le suma el ancho medido de
+    // la barra de scroll real al inset base de 8px.
+    right: collapsed ? 10 : 8 + style.gutter,
+    // Igual que con el gutter: en modo colapsado nunca hay scroll (overflow-
+    // hidden), así que no hace falta recortar el indicador.
+    clipTop: collapsed ? 0 : style.clipTop,
+    clipBottom: collapsed ? 0 : style.clipBottom,
   };
 }
 
@@ -262,12 +298,18 @@ function SlidingIndicator({
   collapsed,
   top,
   height,
+  right,
   opacity,
+  clipTop,
+  clipBottom,
 }: {
   collapsed: boolean;
   top: number;
   height: number;
+  right: number;
   opacity: number;
+  clipTop: number;
+  clipBottom: number;
 }) {
   return (
     <div
@@ -276,10 +318,16 @@ function SlidingIndicator({
         // duration-200 ease-linear en Sidebar) para arrancar en simultáneo al
         // expandir/colapsar, pero más rápido (120ms) que los 200ms del panel — el
         // indicador debe sentirse ágil, no arrastrarse al mismo ritmo que el ancho.
+        // "right" se pasa por style (no por clase) porque depende del ancho de
+        // la barra de scroll medido en tiempo real — ver useIndicatorGeometry.
         'absolute bg-sidebar-primary transition-all duration-[120ms] ease-linear pointer-events-none z-0',
-        collapsed ? 'left-[10px] right-[10px] rounded-lg' : 'left-2 right-2 rounded-md'
+        collapsed ? 'left-[10px] rounded-lg' : 'left-2 rounded-md'
       )}
-      style={{ top, height, opacity }}
+      // clipPath recorta el pill a la parte que cae dentro del contenedor
+      // scrollable real (SidebarContent o SidebarFooter) del ítem activo, para
+      // que no se dibuje por encima de la sección vecina cuando ese ítem está
+      // desplazado por scroll más allá del borde visible de su contenedor.
+      style={{ top, height, right, opacity, clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)` }}
     />
   );
 }
@@ -329,8 +377,10 @@ export function AppSidebar() {
   // array — con '/tech-leap/oportunidades' activo, marcaba erróneamente "Dashboard" como
   // seleccionado en vez de "Oportunidades" (bug real, reportado por el usuario). Se ordena
   // por longitud de URL descendente antes de buscar, para que gane el match más específico,
-  // sin importar el orden en que se declararon los ítems.
-  const mostSpecificMatch = (items: NavItem[]) =>
+  // sin importar el orden en que se declararon los ítems. Genérica (no atada a NavItem) para
+  // poder reutilizarla también con listas como iaAcademyAdminItems, que mezclan NavItem con
+  // ítems sin ícono (p. ej. iaAcademyPermisosItem).
+  const mostSpecificMatch = <T extends { url: string }>(items: T[]) =>
     [...items].sort((a, b) => b.url.length - a.url.length).find((i) => isActivePath(i.url));
 
   // DEV, CEO y Coordinador de Operaciones "supervisan" todas las áreas desde desplegables
@@ -461,7 +511,11 @@ export function AppSidebar() {
     // no en el acordeón de Configuración del footer.
     if (isIaAcademyAdminRoute) {
       if (collapsed || !iaAcademyOpen) return 'ia-academy-admin';
-      const sub = filteredIaAcademyAdminItems.find((i) => isActivePath(i.url));
+      // mostSpecificMatch (no un simple .find): "/ia-academy" (Dashboard) es prefijo de
+      // "/ia-academy/formaciones", etc., así que un .find() sin ordenar siempre encontraba
+      // primero Dashboard (el primero del array) sin importar la subsección real activa —
+      // mismo bug ya corregido para Tech Leap más abajo.
+      const sub = mostSpecificMatch(filteredIaAcademyAdminItems);
       return sub ? sub.key : 'ia-academy-admin';
     }
     if (isTechLeapAdminRoute) {
@@ -525,7 +579,10 @@ export function AppSidebar() {
             collapsed={collapsed}
             top={indicator.top}
             height={indicator.height}
+            right={indicator.right}
             opacity={indicator.opacity}
+            clipTop={indicator.clipTop}
+            clipBottom={indicator.clipBottom}
           />
           <SidebarContent className="pt-4 flex-1">
             {!hasAnyAccess ? null : (

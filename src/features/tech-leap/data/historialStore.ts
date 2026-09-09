@@ -50,6 +50,80 @@ export function useHistorialReciente(cantidad: number): EventoHistorialTechLeap[
   return eventos;
 }
 
+/** Fecha (createdAt) del primer evento en que cada Vacante pasó a estado "Cubierta" — usado por
+ * Reportes para el KPI "tiempo promedio para cubrir una vacante" (§8.2, marcado como
+ * PARCIALMENTE RESUELTO en la verificación de requerimientos por falta de este dato). Se
+ * consulta filtrando por entidadTipo + campo + valorNuevo (3 igualdades) en vez de traer toda
+ * la colección — Firestore resuelve varias igualdades sobre campos distintos sin necesitar un
+ * índice compuesto manual. Si una Vacante pasó a "Cubierta" más de una vez (reabierta y vuelta
+ * a cubrir), se conserva la PRIMERA fecha: es la que responde "cuánto tardó en cubrirse por
+ * primera vez", que es la pregunta que hizo el área. */
+export function useFechasVacanteCubierta(): Map<string, Date> {
+  const [mapa, setMapa] = useState<Map<string, Date>>(new Map());
+
+  useEffect(() => {
+    const q = query(
+      collection(db, COLLECTION),
+      where('entidadTipo', '==', 'Vacante'),
+      where('campo', '==', 'estado'),
+      where('valorNuevo', '==', 'Cubierta'),
+    );
+    return onSnapshot(q, (snap) => {
+      const eventos = snap.docs.map((d) => convertDoc<EventoHistorialTechLeap>(d));
+      const porVacante = new Map<string, Date>();
+      eventos.forEach((ev) => {
+        const actual = porVacante.get(ev.entidadId);
+        if (!actual || ev.createdAt.getTime() < actual.getTime()) {
+          porVacante.set(ev.entidadId, ev.createdAt);
+        }
+      });
+      setMapa(porVacante);
+    });
+  }, []);
+
+  return mapa;
+}
+
+/** Días entre que una Oportunidad entró a la etapa "Perfiles enviados" y el siguiente cambio de
+ * etapa (a "En entrevistas", o directo a Ganada/Perdida) — usado por Reportes para el KPI
+ * "tiempo de respuesta de la empresa" (§8.2). Definición acordada con el área: mide cuánto
+ * tarda la empresa en reaccionar una vez que ya recibió los perfiles, no el proceso completo.
+ * Trae TODOS los cambios de etapa (no solo los que llegan a "Perfiles enviados") porque hace
+ * falta el evento SIGUIENTE al de entrada para saber cuándo salió de ese estado. */
+export function useTiempoRespuestaEmpresaPorOportunidad(): Map<string, number> {
+  const [mapa, setMapa] = useState<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const q = query(
+      collection(db, COLLECTION),
+      where('entidadTipo', '==', 'Oportunidad'),
+      where('campo', '==', 'etapa'),
+    );
+    return onSnapshot(q, (snap) => {
+      const eventos = snap.docs.map((d) => convertDoc<EventoHistorialTechLeap>(d));
+      const porOportunidad = new Map<string, EventoHistorialTechLeap[]>();
+      eventos.forEach((ev) => {
+        if (!porOportunidad.has(ev.entidadId)) porOportunidad.set(ev.entidadId, []);
+        porOportunidad.get(ev.entidadId)!.push(ev);
+      });
+
+      const resultado = new Map<string, number>();
+      porOportunidad.forEach((lista, oportunidadId) => {
+        lista.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        const idxEntrada = lista.findIndex((ev) => ev.valorNuevo === 'Perfiles enviados');
+        if (idxEntrada === -1) return;
+        const eventoSalida = lista[idxEntrada + 1];
+        if (!eventoSalida) return;
+        const dias = (eventoSalida.createdAt.getTime() - lista[idxEntrada].createdAt.getTime()) / (24 * 60 * 60 * 1000);
+        if (dias >= 0) resultado.set(oportunidadId, dias);
+      });
+      setMapa(resultado);
+    });
+  }, []);
+
+  return mapa;
+}
+
 /** Registra un evento de auditoría. Se llama ÚNICAMENTE desde las funciones de escritura de
  * cada store (crearXxx/actualizarXxx/cambiarEstadoXxx) — nunca directamente desde un
  * componente — para que quede garantizado que ninguna escritura de negocio pasa sin dejar

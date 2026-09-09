@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download, Users, Radar,
+  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download, Users, Radar, Clock, FileDown,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
@@ -8,14 +8,13 @@ import {
 } from 'recharts';
 import { KpiTile } from '../components/KpiTile';
 import { ChartPanel } from '@/components/shared/ChartPanel';
-import { PaginationBar } from '@/components/ui/pagination-bar';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import { CHART_COLORS } from '@/lib/chartColors';
-import { cn } from '@/lib/utils';
+import { useData } from '@/contexts/DataContext';
+import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import {
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
   ETAPAS_OPORTUNIDAD_ACTIVAS,
@@ -29,12 +28,12 @@ import { useOportunidadesTechLeap, exportarOportunidadesTechLeapCSV } from '../d
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { ESTADOS_VACANTE_ACTIVOS } from '../data/vacantesData';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
-import { ESTADOS_POSTULACION_PRESENTADO_O_MAS } from '../data/postulacionesData';
+import { ESTADOS_POSTULACION_PRESENTADO_O_MAS, tiempoRespuestaCandidatoDias } from '../data/postulacionesData';
 import { useVinculacionesTechLeap, exportarVinculacionesTechLeapCSV } from '../data/vinculacionesStore';
-import { ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
+import { useFechasVacanteCubierta, useTiempoRespuestaEmpresaPorOportunidad } from '../data/historialStore';
+import { exportarReportesTechLeapPDF } from '../data/reportesTechLeapExport';
 
 const DIAS_SIN_MOVIMIENTO = DIAS_SIN_MOVIMIENTO_TECH_LEAP;
-const VINCULACIONES_POR_PAGINA = 5;
 const ESTADOS_POSTULACION_SELECCIONADO_O_MAS = new Set(['Seleccionado', 'Vinculado']);
 const ESTADOS_VINCULACION_EFECTIVOS = new Set(['Vinculado', 'Finalizado']);
 
@@ -58,46 +57,150 @@ function dentroDeRango(fechaIso: string, desde: string, hasta: string): boolean 
  * que se pueden calcular con los datos que YA existen en el módulo (Oportunidades, Vacantes,
  * Postulaciones, Vinculaciones, Empresas), más "resultados por responsable" y "desempeño por
  * canal de prospección" desde que Oportunidad tiene `responsable`/`canalProspeccion` (ver
- * oportunidadesData.ts). Deliberadamente NO incluye "tiempo de respuesta de empresas/
- * candidatos" (no hay campo que lo respalde) ni "facturación pendiente" (depende de datos que
- * el módulo de Facturación propio de Tech Leap, §6.3, todavía no expone agregados aquí). Los
- * filtros de fecha/modalidad son un subconjunto de los 12 que pide §8.3 — el resto (candidato,
- * región/ciudad, prioridad, "sin seguimiento reciente" como filtro explícito) requeriría
- * modelar esos campos primero.
+ * oportunidadesData.ts), "tiempo promedio para cubrir vacante" desde el historial de cambios de
+ * estado de Vacante (ver `useFechasVacanteCubierta`), filtros de Responsable y Ciudad (§8.3), y
+ * exportación a PDF ejecutivo (§8.4) además del CSV ya existente. Deliberadamente NO incluye
+ * "tiempo de respuesta de la empresa" (Perfiles enviados → siguiente cambio de etapa, ver
+ * `useTiempoRespuestaEmpresaPorOportunidad`) y "tiempo de respuesta del candidato" (Presentado a
+ * empresa → En entrevista, ver `tiempoRespuestaCandidatoDias`) — ambas definiciones confirmadas
+ * con el área. Deliberadamente NO incluye "facturación pendiente" (depende de datos que el
+ * módulo de Facturación propio de Tech Leap, §6.3, todavía no expone agregados aquí). Los
+ * filtros de fecha/modalidad/responsable/ciudad cubren 4 de los 12 que pide §8.3 — candidato,
+ * prioridad y "sin seguimiento reciente" como filtro explícito quedan pendientes.
  */
 export default function ReportesTechLeapPage() {
   const oportunidades = useOportunidadesTechLeap();
   const vacantes = useVacantesTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
+  const fechasCubrimiento = useFechasVacanteCubierta();
+  const tiempoRespuestaEmpresaPorOportunidad = useTiempoRespuestaEmpresaPorOportunidad();
+  const { empresas, allowedUsers, ciudades } = useData();
 
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [modalidadFiltro, setModalidadFiltro] = useState<'all' | ModalidadVinculacion>('all');
-  const [paginaVinculaciones, setPaginaVinculaciones] = useState(1);
+  const [responsableFiltro, setResponsableFiltro] = useState<'all' | string>('all');
+  const [ciudadFiltro, setCiudadFiltro] = useState<'all' | string>('all');
 
   const vacantesPorId = useMemo(() => new Map(vacantes.map((v) => [v.id, v])), [vacantes]);
+  const empresasPorId = useMemo(() => new Map(empresas.map((e) => [e.id, e])), [empresas]);
+  const nombrePorEmail = useMemo(() => new Map(allowedUsers.map((u) => [u.email, u.nombre || u.email])), [allowedUsers]);
+
+  // Listas de opciones de los filtros de Responsable/Ciudad: se derivan de TODOS los datos del
+  // módulo (no de los ya filtrados) para que las opciones disponibles no cambien mientras el
+  // usuario ajusta otros filtros — mismo criterio que MODALIDADES_VINCULACION, que es una lista
+  // fija en vez de calculada.
+  const responsablesDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    oportunidades.forEach((op) => { if (op.responsable) set.add(op.responsable); });
+    vacantes.forEach((v) => { if (v.responsable) set.add(v.responsable); });
+    return Array.from(set).sort((a, b) => (nombrePorEmail.get(a) || a).localeCompare(nombrePorEmail.get(b) || b));
+  }, [oportunidades, vacantes, nombrePorEmail]);
+
+  const ciudadesDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    oportunidades.forEach((op) => { if (empresasPorId.get(op.empresaId)?.ciudad) set.add(empresasPorId.get(op.empresaId)!.ciudad); });
+    return Array.from(set);
+  }, [oportunidades, empresasPorId]);
+
+  const ciudadLabel = (ciudadCodigo: string) => {
+    const empresaConEsaCiudad = empresas.find((e) => e.ciudad === ciudadCodigo);
+    return getLocationDisplayName(ciudadCodigo, empresaConEsaCiudad?.departamento, ciudades, empresaConEsaCiudad?.pais);
+  };
+
+  // Ciudad y Responsable de Postulaciones/Vinculaciones se resuelven vía su Vacante (ambas
+  // "heredan" de dónde/quién trabajó esa vacante) — ninguna de las dos entidades tiene su
+  // propio campo de responsable o de empresa/ciudad directo salvo Vinculación (que sí trae
+  // `empresaId` propio, se usa ese en vez del de la vacante por si difieren).
+  const empresaCoincideCiudad = (empresaId: string | undefined) =>
+    ciudadFiltro === 'all' || (empresaId ? empresasPorId.get(empresaId)?.ciudad === ciudadFiltro : false);
 
   const oportunidadesFiltradas = useMemo(
-    () => oportunidades.filter((op) => (modalidadFiltro === 'all' || op.modalidad === modalidadFiltro) && dentroDeRango(op.createdAt, fechaDesde, fechaHasta)),
-    [oportunidades, modalidadFiltro, fechaDesde, fechaHasta],
+    () => oportunidades.filter((op) =>
+      (modalidadFiltro === 'all' || op.modalidad === modalidadFiltro)
+      && (responsableFiltro === 'all' || op.responsable === responsableFiltro)
+      && empresaCoincideCiudad(op.empresaId)
+      && dentroDeRango(op.createdAt, fechaDesde, fechaHasta)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [oportunidades, modalidadFiltro, responsableFiltro, ciudadFiltro, empresasPorId, fechaDesde, fechaHasta],
   );
   const vacantesFiltradas = useMemo(
-    () => vacantes.filter((v) => (modalidadFiltro === 'all' || v.tipoVinculacion === modalidadFiltro) && dentroDeRango(v.createdAt, fechaDesde, fechaHasta)),
-    [vacantes, modalidadFiltro, fechaDesde, fechaHasta],
+    () => vacantes.filter((v) =>
+      (modalidadFiltro === 'all' || v.tipoVinculacion === modalidadFiltro)
+      && (responsableFiltro === 'all' || v.responsable === responsableFiltro)
+      && empresaCoincideCiudad(v.empresaId)
+      && dentroDeRango(v.createdAt, fechaDesde, fechaHasta)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vacantes, modalidadFiltro, responsableFiltro, ciudadFiltro, empresasPorId, fechaDesde, fechaHasta],
   );
   const postulacionesFiltradas = useMemo(
     () => postulaciones.filter((p) => {
       const vacante = vacantesPorId.get(p.vacanteId);
       if (modalidadFiltro !== 'all' && vacante?.tipoVinculacion !== modalidadFiltro) return false;
+      if (responsableFiltro !== 'all' && vacante?.responsable !== responsableFiltro) return false;
+      if (!empresaCoincideCiudad(vacante?.empresaId)) return false;
       return dentroDeRango(p.fechaPostulacion, fechaDesde, fechaHasta);
     }),
-    [postulaciones, vacantesPorId, modalidadFiltro, fechaDesde, fechaHasta],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [postulaciones, vacantesPorId, modalidadFiltro, responsableFiltro, ciudadFiltro, empresasPorId, fechaDesde, fechaHasta],
   );
   const vinculacionesFiltradas = useMemo(
-    () => vinculaciones.filter((v) => (modalidadFiltro === 'all' || v.modalidad === modalidadFiltro) && dentroDeRango(v.createdAt, fechaDesde, fechaHasta)),
-    [vinculaciones, modalidadFiltro, fechaDesde, fechaHasta],
+    () => vinculaciones.filter((v) => {
+      if (modalidadFiltro !== 'all' && v.modalidad !== modalidadFiltro) return false;
+      if (responsableFiltro !== 'all' && vacantesPorId.get(v.vacanteId)?.responsable !== responsableFiltro) return false;
+      if (!empresaCoincideCiudad(v.empresaId)) return false;
+      return dentroDeRango(v.createdAt, fechaDesde, fechaHasta);
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vinculaciones, vacantesPorId, modalidadFiltro, responsableFiltro, ciudadFiltro, empresasPorId, fechaDesde, fechaHasta],
   );
+
+  // Tiempo promedio para cubrir una vacante (§8.2): de las vacantes filtradas que YA están
+  // "Cubierta", cuánto pasó entre su creación y la primera vez que llegó a ese estado (ver
+  // useFechasVacanteCubierta). Vacantes sin evento de historial (creadas antes de que este
+  // mecanismo existiera, o migradas directamente en estado "Cubierta") se excluyen de la
+  // muestra en vez de contarlas como 0 días.
+  const tiempoCubrirVacante = useMemo(() => {
+    const dias: number[] = [];
+    let totalCubiertas = 0;
+    vacantesFiltradas.forEach((v) => {
+      if (v.estado !== 'Cubierta') return;
+      totalCubiertas += 1;
+      const fechaCubierta = fechasCubrimiento.get(v.id);
+      if (!fechaCubierta) return;
+      const dif = (fechaCubierta.getTime() - new Date(v.createdAt).getTime()) / (24 * 60 * 60 * 1000);
+      if (dif >= 0) dias.push(dif);
+    });
+    const promedio = dias.length > 0 ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null;
+    return { promedio, muestra: dias.length, totalCubiertas };
+  }, [vacantesFiltradas, fechasCubrimiento]);
+
+  // Tiempo de respuesta de la EMPRESA (§8.2): de "Perfiles enviados" al siguiente cambio de
+  // etapa — definición confirmada con el área (ver useTiempoRespuestaEmpresaPorOportunidad).
+  const tiempoRespuestaEmpresa = useMemo(() => {
+    const dias: number[] = [];
+    oportunidadesFiltradas.forEach((op) => {
+      const valor = tiempoRespuestaEmpresaPorOportunidad.get(op.id);
+      if (valor !== undefined) dias.push(valor);
+    });
+    const promedio = dias.length > 0 ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null;
+    return { promedio, muestra: dias.length };
+  }, [oportunidadesFiltradas, tiempoRespuestaEmpresaPorOportunidad]);
+
+  // Tiempo de respuesta del CANDIDATO (§8.2): de "Presentado a empresa" a "En entrevista" —
+  // definición confirmada con el área (ver tiempoRespuestaCandidatoDias). A diferencia de los
+  // dos KPIs anteriores, no depende de una consulta aparte: el historial de estados ya viene
+  // embebido en cada Postulación.
+  const tiempoRespuestaCandidato = useMemo(() => {
+    const dias: number[] = [];
+    postulacionesFiltradas.forEach((p) => {
+      const valor = tiempoRespuestaCandidatoDias(p);
+      if (valor !== null) dias.push(valor);
+    });
+    const promedio = dias.length > 0 ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null;
+    return { promedio, muestra: dias.length };
+  }, [postulacionesFiltradas]);
 
   const metricasPipeline = useMemo(() => calcularMetricasTechLeap(oportunidadesFiltradas), [oportunidadesFiltradas]);
 
@@ -185,14 +288,30 @@ export default function ReportesTechLeapPage() {
     return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
   }, [oportunidadesFiltradas]);
 
-  const filtrosActivos = fechaDesde || fechaHasta || modalidadFiltro !== 'all';
+  const filtrosActivos = fechaDesde || fechaHasta || modalidadFiltro !== 'all' || responsableFiltro !== 'all' || ciudadFiltro !== 'all';
   const sinDatos = oportunidades.length === 0 && vacantes.length === 0 && postulaciones.length === 0 && vinculaciones.length === 0;
 
-  const totalPaginasVinculaciones = Math.max(1, Math.ceil(vinculacionesFiltradas.length / VINCULACIONES_POR_PAGINA));
-  const paginaVinculacionesClamped = Math.min(paginaVinculaciones, totalPaginasVinculaciones);
-  const inicioVinculaciones = (paginaVinculacionesClamped - 1) * VINCULACIONES_POR_PAGINA;
-  const finVinculaciones = Math.min(inicioVinculaciones + VINCULACIONES_POR_PAGINA, vinculacionesFiltradas.length);
-  const vinculacionesPaginadas = vinculacionesFiltradas.slice(inicioVinculaciones, finVinculaciones);
+  const handleExportarPDF = () => {
+    exportarReportesTechLeapPDF({
+      kpis,
+      cantidadGanadas: metricasPipeline.cantidadGanadas,
+      cantidadPerdidas: metricasPipeline.cantidadPerdidas,
+      tiempoPromedioCubrirVacante: tiempoCubrirVacante.promedio,
+      muestraTiempoCubrimiento: tiempoCubrirVacante.muestra,
+      tiempoRespuestaEmpresa,
+      tiempoRespuestaCandidato,
+      porEtapa: metricasPipeline.porEtapa,
+      resultadosPorResponsable,
+      desempenoPorCanal,
+      filtros: {
+        fechaDesde,
+        fechaHasta,
+        modalidad: modalidadFiltro === 'all' ? 'Todas' : modalidadFiltro,
+        responsable: responsableFiltro === 'all' ? 'Todos' : (nombrePorEmail.get(responsableFiltro) || responsableFiltro),
+        ciudad: ciudadFiltro === 'all' ? 'Todas' : ciudadLabel(ciudadFiltro),
+      },
+    });
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -202,7 +321,7 @@ export default function ReportesTechLeapPage() {
           el recuadro (bg-card/60) que envolvía los filtros. */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={modalidadFiltro} onValueChange={(v) => { setModalidadFiltro(v as 'all' | ModalidadVinculacion); setPaginaVinculaciones(1); }}>
+          <Select value={modalidadFiltro} onValueChange={(v) => { setModalidadFiltro(v as 'all' | ModalidadVinculacion); }}>
             <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
               <SelectValue placeholder="Modalidad" />
             </SelectTrigger>
@@ -218,7 +337,7 @@ export default function ReportesTechLeapPage() {
             <Input
               type="date"
               value={fechaDesde}
-              onChange={(e) => { setFechaDesde(e.target.value); setPaginaVinculaciones(1); }}
+              onChange={(e) => { setFechaDesde(e.target.value); }}
               max={fechaHasta || undefined}
               className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
             />
@@ -226,13 +345,31 @@ export default function ReportesTechLeapPage() {
             <Input
               type="date"
               value={fechaHasta}
-              onChange={(e) => { setFechaHasta(e.target.value); setPaginaVinculaciones(1); }}
+              onChange={(e) => { setFechaHasta(e.target.value); }}
               min={fechaDesde || undefined}
               className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
             />
           </div>
+          <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
+            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
+              <SelectValue placeholder="Responsable" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los responsables</SelectItem>
+              {responsablesDisponibles.map((r) => <SelectItem key={r} value={r}>{nombrePorEmail.get(r) || r}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={ciudadFiltro} onValueChange={setCiudadFiltro}>
+            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
+              <SelectValue placeholder="Ciudad" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las ciudades</SelectItem>
+              {ciudadesDisponibles.map((c) => <SelectItem key={c} value={c}>{ciudadLabel(c)}</SelectItem>)}
+            </SelectContent>
+          </Select>
           {filtrosActivos && (
-            <Button variant="ghost" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); setPaginaVinculaciones(1); }}>
+            <Button variant="ghost" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); setResponsableFiltro('all'); setCiudadFiltro('all'); }}>
               Limpiar filtros
             </Button>
           )}
@@ -245,6 +382,9 @@ export default function ReportesTechLeapPage() {
           <Button variant="outline" className="bg-card" disabled={vinculacionesFiltradas.length === 0} onClick={() => exportarVinculacionesTechLeapCSV(vinculacionesFiltradas)}>
             <Download className="h-4 w-4 mr-2" /> Vinculaciones
           </Button>
+          <Button variant="outline" className="bg-card" disabled={sinDatos} onClick={handleExportarPDF}>
+            <FileDown className="h-4 w-4 mr-2" /> PDF Ejecutivo
+          </Button>
         </div>
       </div>
 
@@ -256,35 +396,89 @@ export default function ReportesTechLeapPage() {
               tarjeta en 6 columnas — insuficiente para etiquetas como "Vinculaciones
               efectivas" sin recortarse. 3 columnas hasta xl y 6 desde ahí evita ese punto
               muerto (confirmado midiendo el ancho real disponible en ese rango). */}
-          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          {/* 8 tarjetas, 4 arriba + 4 abajo desde sm en adelante (grid-cols-4 fijo, sin
+              escalón intermedio de 3 ni 5/6/7 columnas) — se mantienen las 6 tarjetas
+              originales; "Resp. empresa" y "Resp. candidato" se fusionaron en una sola
+              tarjeta de "Tiempo de Respuesta" (ambos valores, con su propio detalle) en vez
+              de sacrificar alguno de los KPIs ya verificados con el área. */}
+          <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-3">
             <KpiTile label="Empresas" value={kpis.empresasContactadas} icon={Building2} description="Contactadas, con estado Tech Leap" />
             <KpiTile label="Oportunidades" value={kpis.oportunidadesGeneradas} icon={Handshake} description={`${metricasPipeline.cantidadGanadas} ganadas · ${metricasPipeline.cantidadPerdidas} perdidas`} />
             <KpiTile label="Vacantes activas" value={kpis.vacantesActivas} icon={UserSearch} description={`De ${vacantesFiltradas.length} en el periodo`} />
             <KpiTile label="Candidatos" value={kpis.candidatosPresentados} icon={IdCard} description="Presentados a empresa" />
             <KpiTile label="Vinculaciones" value={kpis.vinculacionesEfectivas} icon={UserCheck} description="Vinculado o Finalizado" />
             <KpiTile label="Conversión" value={`${kpis.tasaConversion}%`} icon={TrendingUp} description="Ganadas con vinculación efectiva" />
+            <KpiTile
+              label="Tiempo p/ cubrir"
+              value={tiempoCubrirVacante.promedio !== null ? `${tiempoCubrirVacante.promedio}d` : '—'}
+              icon={Clock}
+              description={tiempoCubrirVacante.muestra > 0 ? `Prom. de ${tiempoCubrirVacante.muestra} vacante(s)` : 'Sin datos suficientes'}
+            />
+            <KpiTile
+              label="Tiempo de Respuesta"
+              value={`${tiempoRespuestaEmpresa.promedio !== null ? `${tiempoRespuestaEmpresa.promedio}d` : '—'} / ${tiempoRespuestaCandidato.promedio !== null ? `${tiempoRespuestaCandidato.promedio}d` : '—'}`}
+              icon={Clock}
+              description="Empresa / Candidato"
+            />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-            <ChartPanel title="Pipeline de Oportunidades" icon={<Handshake className="h-4 w-4 text-primary shrink-0" />} description="Cantidad por etapa" className="h-[460px] bg-white dark:bg-card/50">
+          <div className="grid grid-cols-1 lg:grid-cols-6 gap-3 items-start">
+            <ChartPanel
+              title="Pipeline de Oportunidades"
+              icon={<Handshake className="h-4 w-4 text-primary shrink-0" />}
+              description="Cantidad por etapa"
+              className="lg:col-span-4 h-[460px] bg-white dark:bg-card/50"
+            >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={pipelineChartData} layout="vertical" margin={{ top: 0, right: 20, left: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
-                  <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} allowDecimals={false} />
-                  <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10.5, fontWeight: 500 }} width={168} interval={0} />
-                  <RechartsTooltip
-                    cursor={{ fill: 'hsl(var(--muted))' }}
-                    contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                    formatter={(value: number) => [`${value} oportunidades`, '']}
+                <BarChart data={pipelineChartData} margin={{ top: 16, right: 16, left: -8, bottom: 56 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
+                  <XAxis
+                    dataKey="name"
+                    type="category"
+                    axisLine={{ stroke: 'hsl(var(--border))' }}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
+                    interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                    height={56}
                   />
-                  <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={20}>
-                    {pipelineChartData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
+                  <YAxis
+                    type="number"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                    allowDecimals={false}
+                    width={36}
+                  />
+                  <RechartsTooltip
+                    cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
+                    contentStyle={{
+                      background: 'hsl(var(--popover))',
+                      color: 'hsl(var(--popover-foreground))',
+                      borderRadius: '12px',
+                      border: 'none',
+                      boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)',
+                    }}
+                    formatter={(value: number) => [`${value} oportunidades`, 'Total']}
+                    labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
+                  />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                    {pipelineChartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.fill} />
+                    ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </ChartPanel>
 
-            <ChartPanel title="Vinculaciones por Modalidad" icon={<UserCheck className="h-4 w-4 text-primary shrink-0" />} description="Aprendiz SENA / Talent Pool / Staffing" className="h-[460px] bg-white dark:bg-card/50" contentClassName="flex flex-col items-center gap-2">
+            <ChartPanel
+              title="Vinculaciones por Modalidad"
+              icon={<UserCheck className="h-4 w-4 text-primary shrink-0" />}
+              description="Aprendiz SENA / Talent Pool / Staffing"
+              className="lg:col-span-2 h-[460px] bg-white dark:bg-card/50"
+              contentClassName="flex flex-col items-center gap-2"
+            >
               {/* Caja 1:1 — el ancho se deriva del alto disponible (aspect-square sobre un
                   flex-1 con altura ya definida por el flex column) en vez de estirarse con el
                   alto arbitrario que le tocara a la fila. La leyenda vive FUERA de esta caja
@@ -381,56 +575,6 @@ export default function ReportesTechLeapPage() {
               </div>
             </ChartPanel>
           </div>
-
-          <ChartPanel
-            title="Resumen de Vinculaciones"
-            description={`${vinculacionesFiltradas.length} vinculaciones ${vinculacionesFiltradas.length !== vinculaciones.length ? `(filtradas de ${vinculaciones.length})` : 'en total'}`}
-            className="bg-white dark:bg-card/50"
-            contentClassName="flex flex-col p-0"
-          >
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-card z-10">
-                  <tr className="border-b border-border">
-                    <th className="text-left px-3 py-1.5 font-bold text-foreground">Candidato</th>
-                    <th className="text-left px-3 py-1.5 font-bold text-foreground">Empresa / Vacante</th>
-                    <th className="text-left px-3 py-1.5 font-bold text-foreground">Modalidad</th>
-                    <th className="text-left px-3 py-1.5 font-bold text-foreground">Estado</th>
-                    <th className="text-right px-3 py-1.5 font-bold text-foreground">Valor Acordado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vinculacionesPaginadas.map((v) => {
-                    const estilo = ESTADO_VINCULACION_STYLES[v.estado];
-                    return (
-                      <tr key={v.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                        <td className="px-3 py-1.5 font-medium truncate max-w-[140px]">{v.candidatoNombre}</td>
-                        <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[180px]">{v.empresaNombre} · {v.vacanteTitulo}</td>
-                        <td className="px-3 py-1.5 text-muted-foreground">{v.modalidad}</td>
-                        <td className="px-3 py-1.5">
-                          <Badge variant="outline" className={cn('text-[10px] font-bold px-1.5 py-0', estilo.badge)}>{v.estado}</Badge>
-                        </td>
-                        <td className="px-3 py-1.5 text-right font-medium tabular-nums">{v.valorAcordado ? formatMonedaCop(v.valorAcordado) : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {vinculacionesFiltradas.length === 0 && (
-                <div className="py-8 text-center text-sm text-muted-foreground">No se encontraron vinculaciones con los filtros actuales.</div>
-              )}
-            </div>
-            <PaginationBar
-              page={paginaVinculacionesClamped}
-              totalPages={totalPaginasVinculaciones}
-              totalItems={vinculacionesFiltradas.length}
-              startIndex={inicioVinculaciones}
-              endIndex={finVinculaciones}
-              onPageChange={setPaginaVinculaciones}
-              itemLabel="vinculaciones"
-              compact
-            />
-          </ChartPanel>
         </>
       )}
     </div>

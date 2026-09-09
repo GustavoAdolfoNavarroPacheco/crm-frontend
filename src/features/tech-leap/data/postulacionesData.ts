@@ -81,3 +81,24 @@ export interface Postulacion {
   createdAt: string;
   updatedAt?: string;
 }
+
+/** Días entre que la Postulación llegó a "Presentado a empresa" y a "En entrevista" — usado por
+ * Reportes para el KPI "tiempo de respuesta del candidato" (§8.2, marcado como PARCIALMENTE
+ * RESUELTO en la verificación de requerimientos por falta de este dato). Definición acordada
+ * con el área: mide cuánto tarda el candidato en confirmar disponibilidad una vez presentado a
+ * la empresa, no el proceso completo de selección. `historialEstados` ya vive embebido en la
+ * propia Postulación (ver comentario de la interfaz arriba), así que no requiere ninguna
+ * consulta adicional a Firestore. Devuelve `null` cuando la postulación no pasó por ambos
+ * estados (todavía no llegó a "En entrevista", o se salteó directo a otro estado). */
+export function tiempoRespuestaCandidatoDias(postulacion: Postulacion): number | null {
+  const eventos = [...postulacion.historialEstados].sort(
+    (a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime(),
+  );
+  const eventoPresentado = eventos.find((e) => e.estado === 'Presentado a empresa');
+  if (!eventoPresentado) return null;
+  const fechaPresentado = new Date(eventoPresentado.fecha).getTime();
+  const eventoEntrevista = eventos.find((e) => e.estado === 'En entrevista' && new Date(e.fecha).getTime() >= fechaPresentado);
+  if (!eventoEntrevista) return null;
+  const dias = (new Date(eventoEntrevista.fecha).getTime() - fechaPresentado) / (24 * 60 * 60 * 1000);
+  return dias >= 0 ? dias : null;
+}
