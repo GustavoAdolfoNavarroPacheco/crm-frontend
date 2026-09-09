@@ -2,14 +2,62 @@ import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
+import { crearTareaTechLeap } from './tareasTechLeapStore';
 import { csvSafe, descargarCSV } from './csvUtils';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
+  CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP,
   generarChecklistInicialTechLeap,
 } from './oportunidadesData';
 
 const COLLECTION = 'tech_leap_oportunidades';
+
+/** Plazo por defecto de las tareas creadas automáticamente al entrar a una etapa (§6.1 de la
+ * verificación de requerimientos: "creación de tareas según la etapa"). Como cualquier otra
+ * tarea del módulo, queda 100% editable después de creada (fecha, responsable, prioridad) desde
+ * su propio diálogo — este valor es solo el punto de partida. */
+const DIAS_PLAZO_TAREA_AUTOMATICA = 2;
+
+function fechaVencimientoEnDias(dias: number): string {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() + dias);
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
+/** Crea, en el módulo de Tareas (tablero Kanban con responsable/prioridad/fecha — no el
+ * checklist informativo embebido en la propia Oportunidad), una tarea por cada acción ya
+ * definida para esa etapa en CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP. Se dispara tanto al crear una
+ * Oportunidad directamente en una etapa con checklist, como al cambiarla de etapa después (ver
+ * los dos call-sites). "Perdida" y "Pausada" no tienen checklist definido — no hay una
+ * "siguiente acción" natural al llegar ahí — así que esas etapas no generan tareas. Responsable
+ * de la tarea = responsable de la Oportunidad (a quien ya se le asignó el proceso); si no tiene
+ * uno asignado, cae al creador para no dejar la tarea sin dueño. */
+async function crearTareasAutomaticasPorEtapa(
+  oportunidad: Pick<OportunidadTechLeap, 'id' | 'nombre' | 'responsable'>,
+  etapa: EtapaOportunidadTechLeap,
+  creadoPor: string,
+): Promise<void> {
+  const grupo = CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP.find((g) => g.etapa === etapa);
+  if (!grupo) return;
+
+  const fechaVencimiento = fechaVencimientoEnDias(DIAS_PLAZO_TAREA_AUTOMATICA);
+  await Promise.all(
+    grupo.tareas.map((titulo) => crearTareaTechLeap({
+      titulo,
+      entidadTipo: 'Oportunidad',
+      entidadId: oportunidad.id,
+      entidadNombre: oportunidad.nombre,
+      prioridad: 'Media',
+      responsable: oportunidad.responsable || creadoPor,
+      creadoPor,
+      fechaVencimiento,
+    })),
+  );
+}
 
 /** `enabled` (default true) permite NO suscribirse — usado por NotificationContext.tsx, que
  * corre para cualquier usuario autenticado: sin esto, alguien sin el rol 'tech-leap' abriría
@@ -53,6 +101,7 @@ export async function crearOportunidadTechLeap(
   await registrarEventoHistorial({
     entidadTipo: 'Oportunidad', entidadId: ref.id, accion: 'Creación', responsable, valorNuevo: data.nombre,
   });
+  await crearTareasAutomaticasPorEtapa({ id: ref.id, nombre: data.nombre, responsable: data.responsable }, data.etapa, responsable);
   return ref.id;
 }
 
@@ -86,6 +135,12 @@ export async function cambiarEtapaOportunidadTechLeap(
     responsable,
     motivo: motivoPerdida,
   });
+
+  // Solo si la etapa realmente cambió: evita crear tareas duplicadas si esta función se llama
+  // para actualizar otra cosa (p. ej. el motivo de pérdida) sin mover la etapa de verdad.
+  if (nuevaEtapa !== oportunidad.etapa) {
+    await crearTareasAutomaticasPorEtapa(oportunidad, nuevaEtapa, responsable);
+  }
 
   // Cambio de estado relevante (§10 de la especificación): cerrada (ganada/perdida), pausada
   // o reactivada (vuelve a estar activa tras haber estado pausada) — no cada movimiento del

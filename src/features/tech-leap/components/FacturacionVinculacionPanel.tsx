@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Wallet, Trash2, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { Vinculacion } from '../data/vinculacionesData';
@@ -223,13 +224,10 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
 
         <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
           <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="number"
-              min={0}
-              max={NUMERIC_LIMITS.montoMaximo}
+            <CurrencyInput
               placeholder="Valor (COP)"
-              value={recaudoValor || ''}
-              onChange={(e) => setRecaudoValor(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+              value={recaudoValor}
+              onChange={setRecaudoValor}
               className="h-8 text-xs"
             />
             <Input

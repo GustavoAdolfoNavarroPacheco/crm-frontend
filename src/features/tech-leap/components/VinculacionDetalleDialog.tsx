@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -9,7 +10,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { AlertTriangle, Building2, Trash2, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { formatMonedaCop } from '../data/oportunidadesData';
@@ -237,12 +238,9 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <Label className="font-semibold text-foreground">Valor acordado (COP)</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={NUMERIC_LIMITS.montoMaximo}
+                    <CurrencyInput
                       value={valorAcordado}
-                      onChange={(e) => setValorAcordado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                      onChange={setValorAcordado}
                       className="mt-1 h-8 text-xs font-bold"
                     />
                   </div>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -290,13 +291,10 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Valor Estimado (COP)</label>
-              <Input
-                type="number"
-                min={0}
-                max={NUMERIC_LIMITS.montoMaximo}
-                step={100000}
+              <CurrencyInput
                 value={valorEstimado}
-                onChange={(e) => setValorEstimado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                onChange={setValorEstimado}
+                max={NUMERIC_LIMITS.montoMaximo}
                 className="mt-1 h-9 text-xs md:text-xs font-semibold"
               />
             </div>

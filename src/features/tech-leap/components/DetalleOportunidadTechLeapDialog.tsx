@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck } from 'lucide-react';
@@ -37,7 +38,7 @@ import { ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
+import { TEXT_LIMITS } from '@/lib/validation';
 
 interface DetalleOportunidadTechLeapDialogProps {
   open: boolean;
@@ -260,12 +261,9 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </div>
               <div>
                 <label className="font-semibold text-foreground">Valor Estimado (COP)</label>
-                <Input
-                  type="number"
-                  min={0}
-                  max={NUMERIC_LIMITS.montoMaximo}
+                <CurrencyInput
                   value={valorEstimado}
-                  onChange={(e) => setValorEstimado(clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo))}
+                  onChange={setValorEstimado}
                   className="mt-1 h-8 text-xs font-bold"
                 />
               </div>

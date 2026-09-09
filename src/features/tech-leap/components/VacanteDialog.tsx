@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -301,13 +302,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Salario / Presupuesto (COP)</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={NUMERIC_LIMITS.montoMaximo}
-                    step={100000}
+                  <CurrencyInput
                     value={form.salarioPresupuesto}
-                    onChange={(e) => setForm((f) => ({ ...f, salarioPresupuesto: clampNumber(Number(e.target.value), 0, NUMERIC_LIMITS.montoMaximo) }))}
+                    onChange={(val) => setForm((f) => ({ ...f, salarioPresupuesto: val }))}
+                    max={NUMERIC_LIMITS.montoMaximo}
                     className="h-9 text-xs md:text-xs"
                   />
                 </div>
