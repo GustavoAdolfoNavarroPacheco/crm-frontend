@@ -38,6 +38,24 @@ export function useDocumentosFormalizacion(entidadId: string | undefined): Docum
   return items;
 }
 
+/** Todos los documentos "En revisión" de TODAS las entidades (no uno en particular) — usado
+ * por Reportes para el panel "Pendientes por Función" (§13.3 de la verificación de
+ * requerimientos): necesita ver cuántos documentos esperan aprobación por cada función, no los
+ * de una sola Oportunidad/Vinculación. Filtra por estado en la propia consulta a Firestore (un
+ * único `where`, no necesita índice compuesto) en vez de traer TODA la colección. */
+export function useDocumentosFormalizacionEnRevision(): DocumentoFormalizacion[] {
+  const [items, setItems] = useState<DocumentoFormalizacion[]>([]);
+
+  useEffect(() => {
+    const q = query(collection(db, COLLECTION), where('estado', '==', 'En revisión'));
+    return onSnapshot(q, (snap) => {
+      setItems(snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d)));
+    });
+  }, []);
+
+  return items;
+}
+
 async function subirArchivoVersion(entidadId: string, version: number, file: File): Promise<string> {
   const path = `tech-leap/documentos-formalizacion/${entidadId}/v${version}_${Date.now()}_${file.name}`;
   const storageRef = ref(storage, path);

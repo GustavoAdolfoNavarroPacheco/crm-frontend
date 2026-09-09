@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download, Users, Radar, Clock, FileDown,
+  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download, Users, Radar, Clock, FileDown, ClipboardList,
+  CalendarDays, SlidersHorizontal, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
@@ -12,7 +13,9 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CHART_COLORS } from '@/lib/chartColors';
+import { cn } from '@/lib/utils';
 import { useData } from '@/contexts/DataContext';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import {
@@ -32,6 +35,10 @@ import { ESTADOS_POSTULACION_PRESENTADO_O_MAS, tiempoRespuestaCandidatoDias } fr
 import { useVinculacionesTechLeap, exportarVinculacionesTechLeapCSV } from '../data/vinculacionesStore';
 import { useFechasVacanteCubierta, useTiempoRespuestaEmpresaPorOportunidad } from '../data/historialStore';
 import { exportarReportesTechLeapPDF } from '../data/reportesTechLeapExport';
+import { useDocumentosFormalizacionEnRevision } from '../data/documentosFormalizacionStore';
+import { AREA_APROBADORA_POR_TIPO } from '../data/documentosFormalizacionData';
+import { useFacturasTechLeap } from '../data/facturasTechLeapStore';
+import { FuncionTechLeap, FUNCIONES_TECH_LEAP } from '@/lib/permissions';
 
 const DIAS_SIN_MOVIMIENTO = DIAS_SIN_MOVIMIENTO_TECH_LEAP;
 const ESTADOS_POSTULACION_SELECCIONADO_O_MAS = new Set(['Seleccionado', 'Vinculado']);
@@ -75,6 +82,8 @@ export default function ReportesTechLeapPage() {
   const vinculaciones = useVinculacionesTechLeap();
   const fechasCubrimiento = useFechasVacanteCubierta();
   const tiempoRespuestaEmpresaPorOportunidad = useTiempoRespuestaEmpresaPorOportunidad();
+  const documentosEnRevision = useDocumentosFormalizacionEnRevision();
+  const facturas = useFacturasTechLeap();
   const { empresas, allowedUsers, ciudades } = useData();
 
   const [fechaDesde, setFechaDesde] = useState('');
@@ -288,6 +297,48 @@ export default function ReportesTechLeapPage() {
     return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
   }, [oportunidadesFiltradas]);
 
+  // "Pendientes por Función" (§13.3 de la verificación de requerimientos): qué le falta hacer a
+  // cada función dentro del área, en un solo lugar — decisión de negocio confirmada con el
+  // área para cada fila: Comercial = oportunidades activas sin movimiento; Operativo = vacantes
+  // activas sin movimiento (mismo criterio que ya usan los KPIs de arriba y el Dashboard);
+  // Administrativa/Jurídica y Líderes = documentos de formalización "En revisión" cuya función
+  // aprobadora (AREA_APROBADORA_POR_TIPO) sea esa; Financiera = facturas que todavía requieren
+  // alguna gestión suya. A diferencia de las demás secciones de esta página, esta NO respeta los
+  // filtros de fecha/modalidad/responsable/ciudad: es una vista de "qué hay pendiente AHORA
+  // MISMO", no un reporte histórico — filtrarla por fecha ocultaría trabajo pendiente real.
+  const pendientesPorFuncion = useMemo(() => {
+    const oportunidadesSinMovimiento = oportunidades.filter(
+      (op) => ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa) && diasDesde(op.updatedAt || op.createdAt) >= DIAS_SIN_MOVIMIENTO,
+    ).length;
+    const vacantesSinMovimiento = vacantes.filter(
+      (v) => ESTADOS_VACANTE_ACTIVOS.has(v.estado) && diasDesde(v.updatedAt || v.createdAt) >= DIAS_SIN_MOVIMIENTO,
+    ).length;
+    const documentosPorFuncion = new Map<FuncionTechLeap, number>();
+    documentosEnRevision.forEach((d) => {
+      const funcion = AREA_APROBADORA_POR_TIPO[d.tipo];
+      documentosPorFuncion.set(funcion, (documentosPorFuncion.get(funcion) || 0) + 1);
+    });
+    const facturasPendientes = facturas.filter(
+      (f) => f.estado === 'Pendiente de habilitación' || f.estado === 'Pendiente de facturar' || f.estado === 'Con novedad',
+    ).length;
+
+    const detalle: Record<FuncionTechLeap, { pendientes: number; detalle: string }> = {
+      Comercial: { pendientes: oportunidadesSinMovimiento, detalle: `${oportunidadesSinMovimiento} oportunidad(es) sin movimiento en ${DIAS_SIN_MOVIMIENTO}+ días` },
+      Operativo: { pendientes: vacantesSinMovimiento, detalle: `${vacantesSinMovimiento} vacante(s) sin movimiento en ${DIAS_SIN_MOVIMIENTO}+ días` },
+      'Administrativa/Jurídica': {
+        pendientes: documentosPorFuncion.get('Administrativa/Jurídica') || 0,
+        detalle: `${documentosPorFuncion.get('Administrativa/Jurídica') || 0} documento(s) esperando su aprobación`,
+      },
+      Financiera: { pendientes: facturasPendientes, detalle: `${facturasPendientes} factura(s) por gestionar` },
+      Líderes: {
+        pendientes: documentosPorFuncion.get('Líderes') || 0,
+        detalle: `${documentosPorFuncion.get('Líderes') || 0} documento(s) tipo "Otro" esperando aprobación`,
+      },
+    };
+
+    return FUNCIONES_TECH_LEAP.map((funcion) => ({ funcion, ...detalle[funcion] }));
+  }, [oportunidades, vacantes, documentosEnRevision, facturas]);
+
   const filtrosActivos = fechaDesde || fechaHasta || modalidadFiltro !== 'all' || responsableFiltro !== 'all' || ciudadFiltro !== 'all';
   const sinDatos = oportunidades.length === 0 && vacantes.length === 0 && postulaciones.length === 0 && vinculaciones.length === 0;
 
@@ -316,58 +367,90 @@ export default function ReportesTechLeapPage() {
   return (
     <div className="flex flex-col gap-3">
       {/* El título "Reportes Tech Leap" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). Filtros (izquierda) y acciones de exportar (derecha) quedan en una sola
-          fila, mismo patrón que Empresas: controles blancos, alto por defecto h-10. Se quitó
-          el recuadro (bg-card/60) que envolvía los filtros. */}
+          (TopNavbar). La barra de arriba tenía 8 controles sueltos (3 filtros "todos", 2 fechas,
+          3 botones de descarga) — demasiados para una sola fila (feedback del área: "muy alto").
+          Se agrupan en 3 botones (Fecha / Filtros / Descargas), cada uno un Popover propio que
+          despliega su contenido — mismo componente (y misma animación de apertura, ya incluida
+          en PopoverContent) que se reutiliza para los 3, así que basta con un solo patrón. Un
+          punto en el botón indica cuándo ese grupo tiene algo activo, ya que su contenido queda
+          oculto por defecto. */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={modalidadFiltro} onValueChange={(v) => { setModalidadFiltro(v as 'all' | ModalidadVinculacion); }}>
-            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
-              <SelectValue placeholder="Modalidad" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las modalidades</SelectItem>
-              {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          {/* max/min cruzados: el selector nativo no deja elegir un rango invertido (fecha
-              "desde" posterior a "hasta"), que antes producía un filtro silenciosamente vacío
-              sin ningún aviso. */}
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => { setFechaDesde(e.target.value); }}
-              max={fechaHasta || undefined}
-              className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
-            />
-            <span className="shrink-0">—</span>
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => { setFechaHasta(e.target.value); }}
-              min={fechaDesde || undefined}
-              className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
-            />
-          </div>
-          <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
-            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
-              <SelectValue placeholder="Responsable" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los responsables</SelectItem>
-              {responsablesDisponibles.map((r) => <SelectItem key={r} value={r}>{nombrePorEmail.get(r) || r}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={ciudadFiltro} onValueChange={setCiudadFiltro}>
-            <SelectTrigger className="w-[190px] shrink-0 text-xs bg-card">
-              <SelectValue placeholder="Ciudad" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las ciudades</SelectItem>
-              {ciudadesDisponibles.map((c) => <SelectItem key={c} value={c}>{ciudadLabel(c)}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-card gap-2">
+                <CalendarDays className="h-4 w-4" />
+                Fecha
+                {(fechaDesde || fechaHasta) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-3">
+              {/* max/min cruzados: el selector nativo no deja elegir un rango invertido (fecha
+                  "desde" posterior a "hasta"), que antes producía un filtro silenciosamente
+                  vacío sin ningún aviso. */}
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Input
+                  type="date"
+                  value={fechaDesde}
+                  onChange={(e) => { setFechaDesde(e.target.value); }}
+                  max={fechaHasta || undefined}
+                  className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+                />
+                <span className="shrink-0">—</span>
+                <Input
+                  type="date"
+                  value={fechaHasta}
+                  onChange={(e) => { setFechaHasta(e.target.value); }}
+                  min={fechaDesde || undefined}
+                  className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+                />
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-card gap-2">
+                <SlidersHorizontal className="h-4 w-4" />
+                Filtros
+                {(modalidadFiltro !== 'all' || responsableFiltro !== 'all' || ciudadFiltro !== 'all') && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                )}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[220px] p-3 flex flex-col gap-2">
+              <Select value={modalidadFiltro} onValueChange={(v) => { setModalidadFiltro(v as 'all' | ModalidadVinculacion); }}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Modalidad" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las modalidades</SelectItem>
+                  {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Responsable" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los responsables</SelectItem>
+                  {responsablesDisponibles.map((r) => <SelectItem key={r} value={r}>{nombrePorEmail.get(r) || r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={ciudadFiltro} onValueChange={setCiudadFiltro}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Ciudad" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las ciudades</SelectItem>
+                  {ciudadesDisponibles.map((c) => <SelectItem key={c} value={c}>{ciudadLabel(c)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </PopoverContent>
+          </Popover>
+
           {filtrosActivos && (
             <Button variant="ghost" onClick={() => { setFechaDesde(''); setFechaHasta(''); setModalidadFiltro('all'); setResponsableFiltro('all'); setCiudadFiltro('all'); }}>
               Limpiar filtros
@@ -375,17 +458,26 @@ export default function ReportesTechLeapPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" className="bg-card" disabled={oportunidadesFiltradas.length === 0} onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)}>
-            <Download className="h-4 w-4 mr-2" /> Oportunidades
-          </Button>
-          <Button variant="outline" className="bg-card" disabled={vinculacionesFiltradas.length === 0} onClick={() => exportarVinculacionesTechLeapCSV(vinculacionesFiltradas)}>
-            <Download className="h-4 w-4 mr-2" /> Vinculaciones
-          </Button>
-          <Button variant="outline" className="bg-card" disabled={sinDatos} onClick={handleExportarPDF}>
-            <FileDown className="h-4 w-4 mr-2" /> PDF Ejecutivo
-          </Button>
-        </div>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="bg-card gap-2">
+              <Download className="h-4 w-4" />
+              Descargas
+              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-[220px] p-1.5 flex flex-col gap-0.5">
+            <Button variant="ghost" className="justify-start" disabled={oportunidadesFiltradas.length === 0} onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)}>
+              <Download className="h-4 w-4 mr-2" /> Oportunidades
+            </Button>
+            <Button variant="ghost" className="justify-start" disabled={vinculacionesFiltradas.length === 0} onClick={() => exportarVinculacionesTechLeapCSV(vinculacionesFiltradas)}>
+              <Download className="h-4 w-4 mr-2" /> Vinculaciones
+            </Button>
+            <Button variant="ghost" className="justify-start" disabled={sinDatos} onClick={handleExportarPDF}>
+              <FileDown className="h-4 w-4 mr-2" /> PDF Ejecutivo
+            </Button>
+          </PopoverContent>
+        </Popover>
       </div>
 
       {sinDatos ? (
@@ -516,67 +608,237 @@ export default function ReportesTechLeapPage() {
             </ChartPanel>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-            <ChartPanel title="Resultados por Responsable" icon={<Users className="h-4 w-4 text-primary shrink-0" />} description="Oportunidades ganadas/perdidas por quién las tiene asignadas" className="bg-white dark:bg-card/50" contentClassName="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-card">
-                    <tr className="border-b border-border">
-                      <th className="text-left px-3 py-1.5 font-bold text-foreground">Responsable</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Total</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Ganadas</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Perdidas</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Valor Ganado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultadosPorResponsable.map((r) => (
-                      <tr key={r.responsable} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                        <td className="px-3 py-1.5 font-medium truncate max-w-[160px]">{r.responsable}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{r.total}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{r.ganadas}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">{r.perdidas}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums font-medium">{formatMonedaCop(r.valorGanado)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {resultadosPorResponsable.length === 0 && (
-                  <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
-                )}
-              </div>
-            </ChartPanel>
-
-            <ChartPanel title="Desempeño por Canal de Prospección" icon={<Radar className="h-4 w-4 text-primary shrink-0" />} description="Cómo llegó el contacto inicial con la empresa" className="bg-white dark:bg-card/50" contentClassName="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-card">
-                    <tr className="border-b border-border">
-                      <th className="text-left px-3 py-1.5 font-bold text-foreground">Canal</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Oportunidades</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Ganadas</th>
-                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Tasa</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {desempenoPorCanal.map((c) => (
-                      <tr key={c.canal} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                        <td className="px-3 py-1.5 font-medium truncate max-w-[160px]">{c.canal}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{c.total}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{c.ganadas}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums font-medium">{c.total > 0 ? Math.round((c.ganadas / c.total) * 100) : 0}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {desempenoPorCanal.length === 0 && (
-                  <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
-                )}
-              </div>
-            </ChartPanel>
-          </div>
+          {/* "Resultados por Responsable", "Desempeño por Canal" y "Pendientes por Función" ya
+              no van en el flujo normal de la página (el área pidió reducir cuánto hay que
+              scrollear/mirar de una vez) — ahora son 3 paneles acoplados abajo, ver
+              <TableDockTechLeap/> más abajo en este archivo. */}
         </>
       )}
+
+      {!sinDatos && (
+        <TableDockTechLeap
+          resultadosPorResponsable={resultadosPorResponsable}
+          desempenoPorCanal={desempenoPorCanal}
+          pendientesPorFuncion={pendientesPorFuncion}
+        />
+      )}
+    </div>
+  );
+}
+
+interface TableDockTechLeapProps {
+  resultadosPorResponsable: { responsable: string; total: number; ganadas: number; perdidas: number; valorGanado: number }[];
+  desempenoPorCanal: { canal: string; total: number; ganadas: number }[];
+  pendientesPorFuncion: { funcion: FuncionTechLeap; pendientes: number; detalle: string }[];
+}
+
+type DockPanelKey = 'responsable' | 'canal' | 'pendientes';
+
+/**
+ * Dock fijo al pie de pantalla — patrón "chat heads" (Facebook Messenger en escritorio): 3
+ * pestañas siempre visibles y, al hacer clic, su tabla sube con una animación suave justo
+ * encima. A propósito NO se construyó sobre Popover de Radix (se probó primero): su capa de
+ * "clic afuera cierra" se dispara con el simple pointerdown de clickear OTRA pestaña del mismo
+ * dock, sin forma confiable de exceptuarla sin pelear contra su ciclo interno. Con estado
+ * propio (qué pestaña está abierta) más un único listener de `pointerdown` en `document` para
+ * "clic afuera cierra", el comportamiento queda 100% predecible: solo una pestaña abierta a la
+ * vez (confirmado con el área) — abrir una cierra cualquier otra, clic en la misma la cierra,
+ * y Escape/clic fuera del dock también cierra la que esté abierta.
+ *
+ * Centrado abajo (no en una esquina): abajo-derecha ya lo usan los toast (sonner, posición por
+ * defecto) y abajo-izquierda queda debajo de la barra lateral — el centro es la única franja
+ * libre en cualquier ancho de pantalla.
+ */
+function TableDockTechLeap({ resultadosPorResponsable, desempenoPorCanal, pendientesPorFuncion }: TableDockTechLeapProps) {
+  const totalPendientes = pendientesPorFuncion.reduce((acc, p) => acc + p.pendientes, 0);
+  const [openPanels, setOpenPanels] = useState<Record<DockPanelKey, boolean>>({ responsable: false, canal: false, pendientes: false });
+  const dockRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const cerrarTodas = () => setOpenPanels({ responsable: false, canal: false, pendientes: false });
+    const handlePointerDown = (e: PointerEvent) => {
+      if (dockRef.current && !dockRef.current.contains(e.target as Node)) cerrarTodas();
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cerrarTodas();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Solo una pestaña abierta a la vez: abrir una cierra cualquier otra que ya estuviera
+  // abierta (confirmado con el área) — clic en la misma pestaña abierta la cierra, clic en
+  // otra cambia cuál está abierta, nunca quedan dos abiertas al mismo tiempo.
+  const toggle = (key: DockPanelKey) =>
+    setOpenPanels((prev) => ({ responsable: false, canal: false, pendientes: false, [key]: !prev[key] }));
+
+  return (
+    <div ref={dockRef} className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-end gap-2">
+      <DockPanel
+        icon={<Users className="h-4 w-4 text-primary" />}
+        label="Por Responsable"
+        isOpen={openPanels.responsable}
+        onToggle={() => toggle('responsable')}
+        widthClassName="w-[640px]"
+      >
+        <ChartPanel title="Resultados por Responsable" icon={<Users className="h-4 w-4 text-primary shrink-0" />} description="Oportunidades ganadas/perdidas por quién las tiene asignadas" className="bg-white/90 dark:bg-card/90 backdrop-blur-md" contentClassName="p-0 max-h-[50vh] overflow-y-auto">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-card sticky top-0">
+                <tr className="border-b border-border">
+                  <th className="text-left px-3 py-2.5 font-bold text-foreground">Responsable</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Total</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Ganadas</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Perdidas</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Valor Ganado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultadosPorResponsable.map((r) => (
+                  <tr key={r.responsable} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                    <td className="px-3 py-2.5 font-medium truncate max-w-[180px]">{r.responsable}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold">{r.total}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold text-emerald-600 dark:text-emerald-400">{r.ganadas}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold text-rose-600 dark:text-rose-400">{r.perdidas}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold">{formatMonedaCop(r.valorGanado)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {resultadosPorResponsable.length === 0 && (
+              <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
+            )}
+          </div>
+        </ChartPanel>
+      </DockPanel>
+
+      <DockPanel
+        icon={<Radar className="h-4 w-4 text-primary" />}
+        label="Por Canal"
+        isOpen={openPanels.canal}
+        onToggle={() => toggle('canal')}
+        widthClassName="w-[500px]"
+      >
+        <ChartPanel title="Desempeño por Canal de Prospección" icon={<Radar className="h-4 w-4 text-primary shrink-0" />} description="Cómo llegó el contacto inicial con la empresa" className="bg-white/90 dark:bg-card/90 backdrop-blur-md" contentClassName="p-0 max-h-[50vh] overflow-y-auto">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-card sticky top-0">
+                <tr className="border-b border-border">
+                  <th className="text-left px-3 py-2.5 font-bold text-foreground">Canal</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Oportunidades</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Ganadas</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Tasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {desempenoPorCanal.map((c) => (
+                  <tr key={c.canal} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                    <td className="px-3 py-2.5 font-medium truncate max-w-[180px]">{c.canal}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold">{c.total}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold text-emerald-600 dark:text-emerald-400">{c.ganadas}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-base font-semibold">{c.total > 0 ? Math.round((c.ganadas / c.total) * 100) : 0}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {desempenoPorCanal.length === 0 && (
+              <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
+            )}
+          </div>
+        </ChartPanel>
+      </DockPanel>
+
+      <DockPanel
+        icon={<ClipboardList className="h-4 w-4 text-primary" />}
+        label="Pendientes"
+        badge={totalPendientes > 0 ? totalPendientes : undefined}
+        isOpen={openPanels.pendientes}
+        onToggle={() => toggle('pendientes')}
+        widthClassName="w-[560px]"
+      >
+        {/* "Pendientes por Función" (§13.3): a diferencia de las otras dos tablas del dock, NO
+            respeta los filtros de fecha/modalidad/responsable/ciudad de la página — es una
+            vista de "qué hay pendiente ahora mismo", no un reporte histórico (ver comentario
+            en el useMemo de pendientesPorFuncion, en el componente de la página). */}
+        <ChartPanel
+          title="Pendientes por Función"
+          icon={<ClipboardList className="h-4 w-4 text-primary shrink-0" />}
+          description="Qué le falta hacer a cada función dentro del área, ahora mismo"
+          className="bg-white/90 dark:bg-card/90 backdrop-blur-md"
+          contentClassName="p-0 max-h-[50vh] overflow-y-auto"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-card sticky top-0">
+                <tr className="border-b border-border">
+                  <th className="text-left px-3 py-2.5 font-bold text-foreground">Función</th>
+                  <th className="text-right px-3 py-2.5 font-bold text-foreground">Pendientes</th>
+                  <th className="text-left px-3 py-2.5 font-bold text-foreground">Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendientesPorFuncion.map((p) => (
+                  <tr key={p.funcion} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                    <td className="px-3 py-2.5 font-medium">{p.funcion}</td>
+                    <td className={cn(
+                      'px-3 py-2.5 text-right tabular-nums text-base font-semibold',
+                      p.pendientes > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400',
+                    )}>
+                      {p.pendientes}
+                    </td>
+                    <td className="px-3 py-2.5 text-muted-foreground">{p.detalle}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ChartPanel>
+      </DockPanel>
+    </div>
+  );
+}
+
+interface DockPanelProps {
+  icon: React.ReactNode;
+  label: string;
+  badge?: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  widthClassName: string;
+  children: React.ReactNode;
+}
+
+/** Un botón "pestaña" fijo más su panel flotante, que sube justo encima con una transición de
+ * opacidad + traslado (mismo tipo de easing que ya usa el resto de animaciones de Tech Leap).
+ * El panel queda siempre montado (solo se oculta con opacity/pointer-events) para que la
+ * transición de CIERRE también se vea — desmontarlo de una la haría invisible. */
+function DockPanel({ icon, label, badge, isOpen, onToggle, widthClassName, children }: DockPanelProps) {
+  return (
+    <div className="relative">
+      <div
+        className={cn(
+          'absolute bottom-full left-1/2 mb-2 -translate-x-1/2 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+          widthClassName,
+          'max-w-[92vw]',
+          isOpen ? 'translate-y-0 scale-100 opacity-100' : 'pointer-events-none translate-y-3 scale-95 opacity-0',
+        )}
+      >
+        {children}
+      </div>
+      <Button data-dock-trigger variant="outline" className="bg-card shadow-lg gap-2 group" onClick={onToggle}>
+        {icon}
+        {label}
+        {badge !== undefined && (
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+            {badge}
+          </span>
+        )}
+        <ChevronUp className={cn('h-3.5 w-3.5 opacity-60 transition-transform', isOpen && 'rotate-180')} />
+      </Button>
     </div>
   );
 }
