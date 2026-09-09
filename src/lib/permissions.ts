@@ -82,6 +82,21 @@ export function isIaAcademyUsuariosAdmin(email?: string | null): boolean {
   return IA_ACADEMY_ADMIN_EMAILS.includes(email.toLowerCase().trim());
 }
 
+/** Correos de las personas de Tech Leap que pueden asignar la "función dentro del área" a sus
+ * compañeros — mismo patrón que IA_ACADEMY_ADMIN_EMAILS. El resto de las personas con rol
+ * 'tech-leap' no ven este apartado, aunque sí ven (de solo lectura) su propia función asignada. */
+export const TECH_LEAP_USUARIOS_ADMIN_EMAILS = [
+  'karolain.huerfano@campuslands.com',
+  'sara.lozano@campuslands.com',
+  'marcela.parra@campuslands.com',
+  'claudia.murillo@campuslands.com',
+];
+
+export function isTechLeapUsuariosAdmin(email?: string | null): boolean {
+  if (!email) return false;
+  return TECH_LEAP_USUARIOS_ADMIN_EMAILS.includes(email.toLowerCase().trim());
+}
+
 /** "Función dentro del área" para quien tiene el rol 'tech-leap' — resuelve la decisión abierta
  * §13.2 de la especificación funcional del módulo: determina qué tipos de documento de
  * formalización puede aprobar cada persona (ver AREA_APROBADORA_POR_TIPO en
@@ -125,7 +140,8 @@ export type ModuleKey =
   | 'candidatos-tech-leap'
   | 'vinculaciones-tech-leap'
   | 'reportes-tech-leap'
-  | 'tareas-tech-leap';
+  | 'tareas-tech-leap'
+  | 'usuarios-tech-leap';
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -191,6 +207,14 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   // revisa antes que hasFullAccess porque FullService (también acceso total) NO debe verlo.
   if (module === 'usuarios-ia-academy') {
     return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('ia-academy') && isIaAcademyUsuariosAdmin(email));
+  }
+  // Usuarios de Tech Leap: mismo patrón que Usuarios de IA Academy justo arriba — exclusivo de
+  // los admins del área (por correo, no por rol) más DEV/CEO/Coordinador de Operaciones. Aquí es
+  // donde se asigna la "función dentro del área" (Comercial/Operativo/Líderes/Administrativa-
+  // Jurídica/Financiera) a cada persona con rol 'tech-leap' — ya no se hace desde el Usuarios
+  // general de Configuración.
+  if (module === 'usuarios-tech-leap') {
+    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('tech-leap') && isTechLeapUsuariosAdmin(email));
   }
   // Usuarios "clásico" (Configuración > Usuarios): exclusivo de quien gestiona allowed_users
   // (DEV/CEO/Coordinador de Operaciones) — ni FullService ni los roles de solo-vista (incluido

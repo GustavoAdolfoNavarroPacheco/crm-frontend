@@ -103,6 +103,26 @@ service cloud.firestore {
         && !('roles' in request.resource.data && request.resource.data.roles.hasAny(['dev', 'ceo', 'coordinador-operaciones']));
     }
 
+    // Correos de las personas de Tech Leap que pueden asignar la "función dentro del área" a
+    // sus compañeros — espejo exacto de TECH_LEAP_USUARIOS_ADMIN_EMAILS en
+    // frontend/src/lib/permissions.ts. Si esa lista cambia, esto debe cambiar junto.
+    function isTechLeapUsuariosAdmin() {
+      return requesterEmail() in [
+        'karolain.huerfano@campuslands.com',
+        'sara.lozano@campuslands.com',
+        'marcela.parra@campuslands.com',
+        'claudia.murillo@campuslands.com'
+      ];
+    }
+
+    // Solo permite tocar `funcionTechLeap` (ningún otro campo) y solo sobre un documento que YA
+    // tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta vía para tocar
+    // roles, isCotizador, ni asignarle la función a alguien fuera del área.
+    function esCambioSoloFuncionTechLeap() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
+        && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
+    }
+
     // --- Gestión de usuarios ---
     // Lectura: quien gestiona usuarios, quien tiene solo-vista (ve la pestaña Usuarios en
     // modo lectura), o cualquiera leyendo su propio documento (para que AuthContext
@@ -111,6 +131,9 @@ service cloud.firestore {
     // puede crear/editar/borrar a ningún usuario con rol 'ceo' (ni antes ni después del
     // cambio, para que tampoco pueda quitarle o darle ese rol a alguien). Tampoco nadie
     // puede revocarse su propio acceso, ni quitarse su propio rol de gestión de usuarios.
+    // Excepción aparte: los admins de Tech Leap (por correo, no por rol de gestión) pueden
+    // actualizar SOLO el campo `funcionTechLeap` de un usuario que ya tenga rol 'tech-leap' —
+    // ver apartado exclusivo de Usuarios dentro de Tech Leap (usuarios-tech-leap).
     match /allowed_users/{email} {
       allow get: if canManageUsers() || hasRestrictedView() || (request.auth != null && requesterEmail() == email);
       allow list: if canManageUsers() || hasRestrictedView();
@@ -119,6 +142,8 @@ service cloud.firestore {
       allow update: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
         && !selfLosingUserManagement(email);
+      allow update: if request.auth != null && requesterRoles().hasAny(['tech-leap']) && isTechLeapUsuariosAdmin()
+        && esCambioSoloFuncionTechLeap();
       allow delete: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
         && requesterEmail() != email;

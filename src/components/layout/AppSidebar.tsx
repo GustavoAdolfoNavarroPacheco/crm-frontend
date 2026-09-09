@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin } from '@/lib/permissions';
+import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin, isTechLeapUsuariosAdmin } from '@/lib/permissions';
 
 interface NavItem {
   key: string;
@@ -77,7 +77,14 @@ const techLeapCandidatosItem: NavItem = { key: 'candidatos-tech-leap', title: 'C
 const techLeapVinculacionesItem: NavItem = { key: 'vinculaciones-tech-leap', title: 'Vinculaciones', url: '/tech-leap/vinculaciones', icon: UserCheck };
 const techLeapReportesItem: NavItem = { key: 'reportes-tech-leap', title: 'Reportes', url: '/tech-leap/reportes', icon: BarChart3 };
 const techLeapTareasItem: NavItem = { key: 'tareas-tech-leap', title: 'Tareas', url: '/tech-leap/tareas', icon: ListChecks };
+const techLeapUsuariosItem: NavItem = { key: 'usuarios-tech-leap', title: 'Usuarios', url: '/tech-leap/usuarios', icon: UserCog };
 const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem];
+// Set completo para quien SUPERVISA el área (DEV/CEO/Coordinador de Operaciones) — a diferencia
+// de techLeapAdminItems (la propia sección de área del rol 'tech-leap', sin Usuarios: ese
+// apartado está restringido por correo y para el rol se resuelve aparte, dentro de
+// Configuración — ver canSeeUsuariosTechLeap), un supervisor siempre ve Usuarios también, igual
+// que iaAcademyAdminItems incluye iaAcademyUsuariosItem.
+const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuariosItem];
 
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
@@ -156,6 +163,7 @@ const configuracionItems = [
   { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
+  techLeapUsuariosItem,
   { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
 ];
 
@@ -346,7 +354,7 @@ export function AppSidebar() {
   const isIaAcademyAdminRoute =
     isAdminSupervisor && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
   const isTechLeapAdminRoute =
-    isAdminSupervisor && techLeapAdminItems.some((i) => location.pathname.startsWith(i.url));
+    isAdminSupervisor && techLeapSupervisorItems.some((i) => location.pathname.startsWith(i.url));
 
   // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
@@ -396,20 +404,26 @@ export function AppSidebar() {
   // Usuarios de IA Academy: mismo patrón que Permisos, pero además restringido por correo —
   // dentro del rol ia-academy solo los admins del área (por correo) lo ven, no los trainers.
   const canSeeUsuariosIaAcademy = roles.includes('ia-academy') && isIaAcademyUsuariosAdmin(currentUser?.email);
+  // Usuarios de Tech Leap: mismo patrón — dentro del rol tech-leap, solo los admins del área
+  // (por correo) ven este apartado; el resto del equipo no.
+  const canSeeUsuariosTechLeap = roles.includes('tech-leap') && isTechLeapUsuariosAdmin(currentUser?.email);
 
   // "Usuarios" (config-usuarios) es visible para quien gestiona usuarios; el resto de los
   // sub-ítems de Configuración son exclusivos de acceso total (salvo Permisos y Usuarios de
-  // IA Academy, que tienen su propia regla arriba).
+  // IA Academy / Tech Leap, que tienen su propia regla arriba).
   const filteredConfiguracionItems = canModify
     ? configuracionItems.filter((i) => {
         if (i.key === 'config-usuarios') return canManageUsers;
         if (i.key === 'config-permisos') return canSeePermisos && !isAdminSupervisor;
         if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminSupervisor;
+        if (i.key === 'usuarios-tech-leap') return canSeeUsuariosTechLeap && !isAdminSupervisor;
         return true;
       })
     : hasRestrictedView
       ? configuracionItems.filter(
-          (i) => (i.key === 'config-permisos' && canSeePermisos) || (i.key === 'usuarios-ia-academy' && canSeeUsuariosIaAcademy),
+          (i) => (i.key === 'config-permisos' && canSeePermisos)
+            || (i.key === 'usuarios-ia-academy' && canSeeUsuariosIaAcademy)
+            || (i.key === 'usuarios-tech-leap' && canSeeUsuariosTechLeap),
         )
       : [];
 
@@ -452,7 +466,7 @@ export function AppSidebar() {
     }
     if (isTechLeapAdminRoute) {
       if (collapsed || !techLeapOpen) return 'tech-leap-admin';
-      const sub = mostSpecificMatch(techLeapAdminItems);
+      const sub = mostSpecificMatch(techLeapSupervisorItems);
       return sub ? sub.key : 'tech-leap-admin';
     }
     // Configuración vive en el footer y es la misma para todos los roles — se
@@ -543,7 +557,7 @@ export function AppSidebar() {
                 {isAdminSupervisor ? (
                   // Áreas: un desplegable por área, solo para quien la supervisa sin ser el
                   // rol mismo (DEV, CEO, Coordinador de Operaciones).
-                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapAdminItems.length > 0) && (
+                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapSupervisorItems.length > 0) && (
                     <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                       <SidebarGroupLabel>Áreas</SidebarGroupLabel>
                       <SidebarGroupContent>
@@ -652,7 +666,7 @@ export function AppSidebar() {
                             </>
                           )}
 
-                          {techLeapAdminItems.length > 0 && (
+                          {techLeapSupervisorItems.length > 0 && (
                             <>
                               <SidebarMenuItem>
                                 <SidebarMenuButton
@@ -684,7 +698,7 @@ export function AppSidebar() {
                                 }}
                               >
                                 <div className="overflow-hidden">
-                                  {techLeapAdminItems.map((item) => (
+                                  {techLeapSupervisorItems.map((item) => (
                                     <SidebarMenuItem key={item.key}>
                                       <SidebarMenuButton
                                         asChild
