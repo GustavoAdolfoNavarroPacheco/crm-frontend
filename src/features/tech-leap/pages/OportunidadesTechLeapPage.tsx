@@ -129,14 +129,14 @@ export default function OportunidadesTechLeapPage() {
             </SelectContent>
           </Select>
 
-          <div className="relative min-w-[200px] max-w-xs">
+          <div className="relative w-full sm:w-[280px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar oportunidad o empresa..."
               maxLength={TEXT_LIMITS.busqueda}
-              className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
+              className="h-9 pl-9 text-xs md:text-xs placeholder:text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
             />
           </div>
 

@@ -223,7 +223,7 @@ function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElemen
   if (scrollWidth <= clientWidth) return null;
 
   return (
-    <div ref={topRef} className="custom-scrollbar h-3 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]">
+    <div ref={topRef} className="tech-leap-kanban-scrollbar h-[18px] overflow-x-auto overflow-y-hidden mb-1 [scrollbar-gutter:stable]">
       <div style={{ width: scrollWidth, height: 1 }} />
     </div>
   );

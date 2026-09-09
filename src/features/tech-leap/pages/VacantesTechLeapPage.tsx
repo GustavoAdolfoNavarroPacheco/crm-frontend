@@ -150,7 +150,7 @@ export default function VacantesTechLeapPage() {
           derecha. Se quitó el recuadro (bg-card/60) que envolvía la fila. */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] max-w-sm">
+          <div className="relative w-full sm:w-[280px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar vacante o empresa"

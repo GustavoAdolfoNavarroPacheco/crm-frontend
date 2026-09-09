@@ -12,6 +12,7 @@ import {
   Bar,
   XAxis,
   YAxis,
+  CartesianGrid,
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
   Cell,
@@ -62,7 +63,7 @@ export default function MetricasEmpresasPage() {
      .sort((a, b) => b.value - a.value)
      .slice(0, 5);
 
-    // Por ciudad — top 5 con más empresas
+    // Por ciudad — top 10 con más empresas
     const porCiudad = Object.entries(
       filtrados.reduce((acc, e) => {
         const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
@@ -71,7 +72,7 @@ export default function MetricasEmpresasPage() {
       }, {} as Record<string, number>)
     ).map(([name, value]) => ({ name, value }))
      .sort((a, b) => b.value - a.value)
-     .slice(0, 5);
+     .slice(0, 10);
 
     // Facturación promedio
     const totalFacturacion = filtrados.reduce((acc, e) => acc + (e.facturacionAnual || 0), 0);
@@ -183,23 +184,43 @@ export default function MetricasEmpresasPage() {
           contentClassName="p-3.5 lg:p-4"
         >
           {metricas.porCiudad.length > 0 ? (
-            <div className="flex h-full w-full items-center justify-center">
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart layout="vertical" data={metricas.porCiudad} margin={{ top: 4, left: 8, right: 24, bottom: 4 }}>
-                  <XAxis type="number" hide />
-                  <YAxis
+            <div className="flex h-full w-full items-center justify-center min-h-[260px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={metricas.porCiudad} margin={{ top: 12, left: -8, right: 12, bottom: 52 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
+                  <XAxis
                     dataKey="name"
                     type="category"
+                    axisLine={{ stroke: 'hsl(var(--border))' }}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
+                    interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                    height={54}
+                    tickFormatter={(val: string) => (val.length > 16 ? `${val.slice(0, 14)}...` : val)}
+                  />
+                  <YAxis
+                    type="number"
+                    allowDecimals={false}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
-                    width={96}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                    width={32}
                   />
                   <RechartsTooltip
-                    cursor={{ fill: 'transparent' }}
-                    contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
+                    contentStyle={{
+                      background: 'hsl(var(--popover))',
+                      color: 'hsl(var(--popover-foreground))',
+                      borderRadius: '12px',
+                      border: 'none',
+                      boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                    }}
+                    formatter={(value: number) => [`${value} empresa(s)`, 'Empresas']}
+                    labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
                   />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={15} fill="hsl(var(--primary))" />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={38} fill="hsl(var(--primary))" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
