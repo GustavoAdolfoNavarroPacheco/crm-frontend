@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber, isValidFechaDDMMYYYY } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
 import {
   Vacante,
   EstadoVacante,
@@ -44,6 +45,7 @@ const EMPTY_FORM = {
   duracionEstimada: '',
   cantidadVacantes: 1,
   estado: 'Abierta' as EstadoVacante,
+  responsable: '',
   observaciones: '',
 };
 
@@ -56,8 +58,11 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const oportunidadesTodas = useOportunidadesTechLeap();
   const oportunidadesGanadas = oportunidadesTodas.filter((o) => o.etapa === 'Ganada');
   const { currentUser } = useAuth();
+  const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
   const isEdit = !!vacante;
+  // Mismo criterio que TareaDialog.tsx / CrearOportunidadTechLeapDialog.tsx.
+  const asignables = allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r)));
 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');
   const [form, setForm] = useState(EMPTY_FORM);
@@ -84,15 +89,16 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
         duracionEstimada: vacante.duracionEstimada ?? '',
         cantidadVacantes: vacante.cantidadVacantes,
         estado: vacante.estado,
+        responsable: vacante.responsable,
         observaciones: vacante.observaciones ?? '',
       });
       fechaInicioCargadaRef.current = vacante.fechaEsperadaInicio;
     } else {
       setOportunidadId(oportunidadFija?.id ?? '');
-      setForm({ ...EMPTY_FORM, tipoVinculacion: oportunidadFija?.modalidad ?? 'Staffing' });
+      setForm({ ...EMPTY_FORM, tipoVinculacion: oportunidadFija?.modalidad ?? 'Staffing', responsable: currentUser?.email || '' });
       fechaInicioCargadaRef.current = '';
     }
-  }, [open, vacante, oportunidadFija]);
+  }, [open, vacante, oportunidadFija, currentUser]);
 
   const oportunidadSeleccionada = oportunidadFija ?? oportunidadesTodas.find((o) => o.id === oportunidadId);
   const fechaInicioInvalida =
@@ -104,6 +110,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     e.preventDefault();
     if (!form.titulo.trim() || !oportunidadSeleccionada) {
       toast.error('Por favor completa el título y selecciona la oportunidad de origen.');
+      return;
+    }
+    if (!form.responsable) {
+      toast.error('Selecciona un responsable para la vacante.');
       return;
     }
     if (fechaInicioInvalida) {
@@ -124,6 +134,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           duracionEstimada: form.duracionEstimada.trim() || undefined,
           cantidadVacantes: Number(form.cantidadVacantes) || 1,
           estado: form.estado,
+          responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
         }, responsable);
         toast.success('Vacante actualizada');
@@ -141,6 +152,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           duracionEstimada: form.duracionEstimada.trim() || undefined,
           cantidadVacantes: Number(form.cantidadVacantes) || 1,
           estado: form.estado,
+          responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
         }, responsable);
         toast.success('Vacante creada exitosamente');
@@ -242,7 +254,16 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Responsable</Label>
+                  <Select value={form.responsable} onValueChange={(v) => setForm((f) => ({ ...f, responsable: v }))}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecciona responsable" /></SelectTrigger>
+                    <SelectContent>
+                      {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Modalidad de trabajo</Label>
                   <Select value={form.modalidadTrabajo} onValueChange={(v) => setForm((f) => ({ ...f, modalidadTrabajo: v as ModalidadTrabajo }))}>

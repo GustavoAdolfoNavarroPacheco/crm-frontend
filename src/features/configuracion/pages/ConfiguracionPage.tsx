@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   RoleSlug, ROLE_LABELS, ALL_ROLES, FULL_ACCESS_ROLES, RESTRICTED_VIEW_ROLES,
+  FuncionTechLeap, FUNCIONES_TECH_LEAP,
   canEditUser, isCoordinadorOperacionesOnly
 } from '@/lib/permissions';
 
@@ -47,6 +48,7 @@ interface UserPermission {
     nombre?: string;
     roles: RoleSlug[];
     isCotizador: boolean;
+    funcionTechLeap?: FuncionTechLeap;
     createdAt?: Date;
 }
 
@@ -283,7 +285,7 @@ export default function ConfiguracionPage() {
   const [deleteMetaTarget, setDeleteMetaTarget] = useState<{ id: string; label: string } | null>(null);
 
   const [newUserNombre, setNewUserNombre] = useState('');
-  const [newPermissions, setNewPermissions] = useState<{ roles: RoleSlug[], isCotizador: boolean }>({
+  const [newPermissions, setNewPermissions] = useState<{ roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }>({
     roles: ['fullservice'],
     isCotizador: false
   });
@@ -327,7 +329,7 @@ export default function ConfiguracionPage() {
     try {
       await addAllowedUser(newUserEmail, newUserNombre, newPermissions);
       setNewUserNombre('');
-      setNewPermissions({ roles: ['fullservice'], isCotizador: false });
+      setNewPermissions({ roles: ['fullservice'], isCotizador: false, funcionTechLeap: undefined });
       setIsAddDialogOpen(false);
       toast({
         title: "Acceso Concedido",
@@ -411,7 +413,8 @@ export default function ConfiguracionPage() {
     try {
       await updateAllowedUser(editingUser.id, {
         roles: editingUser.roles,
-        isCotizador: editingUser.isCotizador
+        isCotizador: editingUser.isCotizador,
+        funcionTechLeap: editingUser.roles.includes('tech-leap') ? (editingUser.funcionTechLeap ?? null) : null,
       });
       setEditingUser(null);
       toast({ title: "Guardado", description: "Permisos actualizados correctamente." });
@@ -879,6 +882,24 @@ export default function ConfiguracionPage() {
                         Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
                       </p>
                     </div>
+                    {newPermissions.roles.includes('tech-leap') && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Función en Tech Leap</Label>
+                        <Select
+                          value={newPermissions.funcionTechLeap ?? 'none'}
+                          onValueChange={(v) => setNewPermissions({ ...newPermissions, funcionTechLeap: v === 'none' ? undefined : (v as FuncionTechLeap) })}
+                        >
+                          <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Sin asignar</SelectItem>
+                            {FUNCIONES_TECH_LEAP.map((f) => <SelectItem key={f} value={f} className="text-xs">{f}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Determina qué documentos de formalización puede aprobar dentro del área.
+                        </p>
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-4">
                       <div className="flex items-center gap-2">
                         <Checkbox
@@ -964,6 +985,24 @@ export default function ConfiguracionPage() {
                           Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
                         </p>
                       </div>
+                      {editingUser.roles.includes('tech-leap') && (
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Función en Tech Leap</Label>
+                          <Select
+                            value={editingUser.funcionTechLeap ?? 'none'}
+                            onValueChange={(v) => setEditingUser({ ...editingUser, funcionTechLeap: v === 'none' ? undefined : (v as FuncionTechLeap) })}
+                          >
+                            <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Sin asignar</SelectItem>
+                              {FUNCIONES_TECH_LEAP.map((f) => <SelectItem key={f} value={f} className="text-xs">{f}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground">
+                            Determina qué documentos de formalización puede aprobar dentro del área.
+                          </p>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                           <Checkbox
                               id="edit-perm-cot"

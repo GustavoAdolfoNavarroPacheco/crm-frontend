@@ -181,6 +181,37 @@ service cloud.firestore {
       return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['tech-leap']));
     }
 
+    // "Función dentro del área" (§9.1/§9.2 de la especificación, decisión abierta §13.2 ya
+    // resuelta): un campo adicional en allowed_users, solo relevante para quien tiene el rol
+    // 'tech-leap', que determina qué tipos de documento de formalización puede aprobar/
+    // rechazar. Espejo exacto de puedeAprobarDocumentoTechLeap()/AREA_APROBADORA_POR_TIPO en
+    // frontend/src/lib/permissions.ts y features/tech-leap/data/documentosFormalizacionData.ts
+    // — si esos cambian, esto debe cambiar junto (ver ocultar-botón-no-es-seguridad-real en la
+    // cabecera de este archivo).
+    function requesterFuncionTechLeap() {
+      return 'funcionTechLeap' in requesterDoc().data ? requesterDoc().data.funcionTechLeap : null;
+    }
+
+    function funcionRequeridaParaDocumentoTechLeap(tipo) {
+      return tipo == 'Cotización' ? 'Comercial'
+        : tipo == 'Propuesta comercial' ? 'Comercial'
+        : tipo == 'Acuerdo comercial' ? 'Administrativa/Jurídica'
+        : tipo == 'Contrato' ? 'Administrativa/Jurídica'
+        : tipo == 'Formato de vinculación' ? 'Administrativa/Jurídica'
+        : 'Líderes'; // 'Otro'
+    }
+
+    function puedeAprobarDocumentoTechLeap(tipo) {
+      return hasFullAccess() || requesterFuncionTechLeap() == funcionRequeridaParaDocumentoTechLeap(tipo);
+    }
+
+    // Solo importa si el estado ESTÁ CAMBIANDO hacia Aprobado/Rechazado — editar cualquier otro
+    // campo (o cambiar a cualquier otro estado) de un documento ya aprobado no pasa por aquí.
+    function esCambioAprobatorioDocumentoTechLeap() {
+      return request.resource.data.estado != resource.data.estado
+        && (request.resource.data.estado == 'Aprobado' || request.resource.data.estado == 'Rechazado');
+    }
+
     // NOTA (encontrado en auditoría): 'ia_academy_contactos', 'ia_academy_encuestas',
     // 'ia_academy_integraciones' y 'ia_academy_oportunidades' faltaban aquí por completo —
     // esas 4 colecciones no tenían NINGUNA regla (ni siquiera esta genérica), así que caían
@@ -198,13 +229,24 @@ service cloud.firestore {
       ];
     }
 
+    // 'tech_leap_documentos_formalizacion' NO va en esta lista a propósito — tiene su propia
+    // regla más abajo (match /tech_leap_documentos_formalizacion/{docId}) que exige, además de
+    // hasTechLeapAccess(), la función correcta para aprobar/rechazar. Mismo patrón que
+    // 'ia_academy_usuarios' (tampoco está en isIaAcademyCollection): una colección con permiso
+    // MÁS FINO que el genérico necesita su propio match, nunca sumarse aquí — la regla genérica
+    // de abajo es un OR, así que incluirla aquí anularía la restricción por completo.
     function isTechLeapCollection(collection) {
       return collection in [
         'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos', 'tech_leap_postulaciones',
         'tech_leap_vinculaciones', 'tech_leap_historial', 'tech_leap_actividades',
-        'tech_leap_documentos_formalizacion', 'tech_leap_tareas',
-        'tech_leap_facturas', 'tech_leap_recaudos'
+        'tech_leap_tareas', 'tech_leap_facturas', 'tech_leap_recaudos'
       ];
+    }
+
+    match /tech_leap_documentos_formalizacion/{docId} {
+      allow read, create, delete: if hasTechLeapAccess();
+      allow update: if hasTechLeapAccess()
+        && (!esCambioAprobatorioDocumentoTechLeap() || puedeAprobarDocumentoTechLeap(resource.data.tipo));
     }
 
     // Usuarios de IA Academy (ia_academy_usuarios) tiene una regla aparte porque, dentro

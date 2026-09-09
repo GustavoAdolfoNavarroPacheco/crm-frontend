@@ -9,6 +9,8 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { puedeAprobarDocumentoTechLeap } from '@/lib/permissions';
 import {
   DocumentoFormalizacion,
   EstadoDocumentoFormalizacion,
@@ -56,9 +58,13 @@ function validarArchivoFormalizacion(file: File): string | null {
 /** Panel reutilizable de Documentos de formalización (§5.7 de la especificación) — se embebe
  * en Oportunidad (cotizaciones/propuestas) y Vinculación (acuerdos/contratos). */
 export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNombre }: DocumentosFormalizacionPanelProps) {
-  const { currentUser } = useAuth();
+  const { currentUser, roles } = useAuth();
+  const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
   const documentos = useDocumentosFormalizacion(entidadId);
+  // Función asignada a quien está logueado (§9.1/§9.2) — determina qué tipos de documento
+  // puede aprobar/rechazar. Ver puedeAprobarDocumentoTechLeap() en lib/permissions.ts.
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
 
   const [tipo, setTipo] = useState<TipoDocumentoFormalizacion>('Cotización');
   const [nombre, setNombre] = useState('');
@@ -110,6 +116,15 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   };
 
   const handleCambiarEstado = async (doc: DocumentoFormalizacion, nuevoEstado: EstadoDocumentoFormalizacion) => {
+    if (
+      (nuevoEstado === 'Aprobado' || nuevoEstado === 'Rechazado') &&
+      !puedeAprobarDocumentoTechLeap(roles, miFuncion, AREA_APROBADORA_POR_TIPO[doc.tipo])
+    ) {
+      toast.error('No autorizado', {
+        description: `Este documento requiere la función "${AREA_APROBADORA_POR_TIPO[doc.tipo]}" para aprobarlo o rechazarlo.`,
+      });
+      return;
+    }
     try {
       await cambiarEstadoDocumentoFormalizacion(doc.id, nuevoEstado, responsable);
     } catch (err) {
@@ -209,7 +224,16 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                   <Select value={doc.estado} onValueChange={(v) => handleCambiarEstado(doc, v as EstadoDocumentoFormalizacion)}>
                     <SelectTrigger className="h-7 flex-1 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {ESTADOS_DOCUMENTO_FORMALIZACION.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}
+                      {ESTADOS_DOCUMENTO_FORMALIZACION.map((e) => {
+                        const requiereAprobacion = e === 'Aprobado' || e === 'Rechazado';
+                        const funcionRequerida = AREA_APROBADORA_POR_TIPO[doc.tipo];
+                        const bloqueado = requiereAprobacion && !puedeAprobarDocumentoTechLeap(roles, miFuncion, funcionRequerida);
+                        return (
+                          <SelectItem key={e} value={e} disabled={bloqueado} className="text-xs">
+                            {e}{bloqueado ? ` (requiere ${funcionRequerida})` : ''}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                   <input

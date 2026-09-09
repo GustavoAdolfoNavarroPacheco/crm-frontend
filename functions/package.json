@@ -1,0 +1,13 @@
+{
+  "name": "crm-campuslands-functions",
+  "description": "Cloud Functions del CRM Campuslands — alertas Tech Leap programadas (§5.9 de la especificación funcional del módulo).",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "firebase-functions": "^5.0.0"
+  }
+}

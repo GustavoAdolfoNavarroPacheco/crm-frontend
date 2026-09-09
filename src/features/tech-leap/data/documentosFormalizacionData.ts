@@ -5,6 +5,8 @@
 // exigen versión + estado de aprobación — de ahí este tipo nuevo, no una extensión de
 // DocumentoAdjunto.
 
+import { FuncionTechLeap } from '@/lib/permissions';
+
 export type EstadoDocumentoFormalizacion =
   | 'Borrador'
   | 'En revisión'
@@ -33,10 +35,7 @@ export const ESTADO_DOCUMENTO_FORMALIZACION_STYLES: Record<EstadoDocumentoFormal
 
 /** Una vez en uno de estos estados, el documento queda "bloqueado frente a cambios no
  * autorizados" (spec §5.7): no se puede subir una nueva versión hasta devolverlo
- * explícitamente a Borrador/En revisión/Rechazado. Sin el campo de "función dentro del área"
- * (§13, decisión abierta 2) todavía sin resolver, el bloqueo aplica por igual a cualquier
- * usuario con acceso al módulo — no hay forma hoy de distinguir "no autorizado" de
- * "autorizado" dentro del mismo rol 'tech-leap'. */
+ * explícitamente a Borrador/En revisión/Rechazado. */
 export const ESTADOS_DOCUMENTO_BLOQUEADOS: EstadoDocumentoFormalizacion[] = ['Aprobado', 'Pendiente de firma', 'Firmado'];
 
 export type TipoDocumentoFormalizacion =
@@ -56,15 +55,16 @@ export const TIPOS_DOCUMENTO_FORMALIZACION: TipoDocumentoFormalizacion[] = [
   'Otro',
 ];
 
-/** Solo informativo (§9.1): qué área aprobaría este tipo de documento según la
- * especificación. No se aplica como permiso real — el mecanismo de "función dentro del área"
- * que lo haría cumplir todavía no existe (ver ESTADOS_DOCUMENTO_BLOQUEADOS arriba). */
-export const AREA_APROBADORA_POR_TIPO: Record<TipoDocumentoFormalizacion, string> = {
+/** Qué función dentro del área (ver FuncionTechLeap en lib/permissions.ts) puede aprobar cada
+ * tipo de documento — §9.1/§9.2 de la especificación. A diferencia de antes, esto SÍ se hace
+ * cumplir como permiso real: ver `puedeAprobarDocumentoTechLeap()` en permissions.ts, usado por
+ * DocumentosFormalizacionPanel.tsx (UI) y espejado en firestore.rules (la barrera real). */
+export const AREA_APROBADORA_POR_TIPO: Record<TipoDocumentoFormalizacion, FuncionTechLeap> = {
   Cotización: 'Comercial',
   'Propuesta comercial': 'Comercial',
-  'Acuerdo comercial': 'Jurídica',
-  Contrato: 'Jurídica',
-  'Formato de vinculación': 'Jurídica',
+  'Acuerdo comercial': 'Administrativa/Jurídica',
+  Contrato: 'Administrativa/Jurídica',
+  'Formato de vinculación': 'Administrativa/Jurídica',
   Otro: 'Líderes',
 };
 

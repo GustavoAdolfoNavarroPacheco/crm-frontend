@@ -52,6 +52,9 @@ export interface Vacante {
   duracionEstimada?: string;
   cantidadVacantes: number;
   estado: EstadoVacante;
+  /** A quién se le asignó esta vacante — alimenta el KPI "resultados por responsable" de
+   * Reportes (§8.2). Por defecto, quien la crea; reasignable desde el detalle. */
+  responsable: string;
   observaciones?: string;
   createdAt: string;
   updatedAt?: string;

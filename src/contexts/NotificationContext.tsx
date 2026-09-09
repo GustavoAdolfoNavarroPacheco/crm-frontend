@@ -14,6 +14,7 @@ import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidade
 import { useVacantesTechLeap } from '@/features/tech-leap/data/vacantesStore';
 import { useVinculacionesTechLeap } from '@/features/tech-leap/data/vinculacionesStore';
 import { useTareasTechLeap } from '@/features/tech-leap/data/tareasTechLeapStore';
+import { fechaSoloDiaALocal } from '@/features/tech-leap/data/fechaUtils';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
@@ -180,11 +181,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   // módulo): tarea próxima a vencer/vencida, fecha de inicio de facturación próxima (Staffing)
   // y oportunidades/vacantes sin movimiento reciente. Mismo mecanismo que el efecto de arriba
   // (reunion_cercana/factura_cercana): se escanea al cargar/cambiar los datos, con id
-  // determinístico para no duplicar — el job programado en Cloud Functions que pide la
-  // especificación para que esto corra "aunque nadie tenga el CRM abierto" NO está construido
-  // en este proyecto (no hay infraestructura de Cloud Functions todavía); esto es una
-  // aproximación válida mientras tanto, con la misma limitación que ya acepta el resto de la
-  // app para sus propios recordatorios.
+  // determinístico para no duplicar. Esto sigue corriendo en cliente (best-effort, mientras
+  // alguien tenga el CRM abierto) ADEMÁS de `functions/index.js` (alertasTechLeap, Cloud
+  // Function programada diaria) — no se quitó de aquí porque da feedback inmediato mientras el
+  // usuario navega, sin esperar a la próxima corrida programada. El id determinístico es
+  // idéntico entre ambos (mismo esquema `tl_..._<entidadId>_<fecha>`), así que cualquiera de
+  // los dos que corra primero "gana" y el otro simplemente no duplica.
   useEffect(() => {
     if (!canSeeTechLeap || !cargadas) return;
 
@@ -193,7 +195,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     tareasTechLeap.forEach((tarea) => {
       if (tarea.estado === 'Completada' || !tarea.fechaVencimiento) return;
-      const vencimiento = new Date(tarea.fechaVencimiento);
+      const vencimiento = fechaSoloDiaALocal(tarea.fechaVencimiento);
       const dias = diasEntre(hoy, vencimiento);
       const origen = tarea.entidadNombre ? ` (${tarea.entidadTipo} · ${tarea.entidadNombre})` : '';
 
@@ -223,7 +225,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     vinculacionesTechLeap.forEach((vinculacion) => {
       if (!vinculacion.fechaInicioFacturacion) return;
-      const fechaInicio = new Date(vinculacion.fechaInicioFacturacion);
+      const fechaInicio = fechaSoloDiaALocal(vinculacion.fechaInicioFacturacion);
       const dias = diasEntre(hoy, fechaInicio);
       if (dias < 0 || dias > DIAS_ALERTA_INICIO_VINCULACION) return;
 

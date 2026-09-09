@@ -133,7 +133,7 @@ export async function eliminarOportunidadTechLeap(id: string): Promise<void> {
 
 export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechLeap[]) {
   const headers = [
-    'Oportunidad', 'Empresa', 'Contacto', 'Correo', 'Teléfono', 'Modalidad',
+    'Oportunidad', 'Empresa', 'Contacto', 'Correo', 'Teléfono', 'Responsable', 'Canal de Prospección', 'Modalidad',
     'Valor (COP)', 'Etapa', 'Perfiles estimados', 'Fecha Cierre Estimada', 'Motivo Pérdida',
   ];
 
@@ -143,6 +143,8 @@ export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechL
     csvSafe(op.contactoNombre),
     csvSafe(op.contactoEmail),
     csvSafe(op.contactoTelefono || ''),
+    csvSafe(op.responsable),
+    csvSafe(op.canalProspeccion || ''),
     csvSafe(op.modalidad),
     csvSafe(op.valorEstimado),
     csvSafe(op.etapa),

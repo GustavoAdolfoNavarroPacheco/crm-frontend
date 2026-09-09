@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
@@ -16,8 +17,10 @@ import {
   OportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
   MODALIDADES_VINCULACION,
+  CANALES_PROSPECCION_TECH_LEAP,
   EtapaOportunidadTechLeap,
   ModalidadVinculacion,
+  CanalProspeccionTechLeap,
   ETAPA_TECH_LEAP_COLOR,
   ETAPA_TECH_LEAP_COLOR_FALLBACK,
   formatMonedaCop,
@@ -44,7 +47,10 @@ interface DetalleOportunidadTechLeapDialogProps {
 
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
   const { currentUser } = useAuth();
+  const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
+  // Mismo criterio que TareaDialog.tsx / CrearOportunidadTechLeapDialog.tsx.
+  const asignables = allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r)));
   const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial'>('info');
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -66,6 +72,8 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const [modalidad, setModalidad] = useState<ModalidadVinculacion>(oportunidad?.modalidad || 'Staffing');
   const [estadoTechLeap, setEstadoTechLeap] = useState<EstadoTechLeap | 'none'>(oportunidad?.estadoTechLeap ?? 'none');
   const [observaciones, setObservaciones] = useState(oportunidad?.observaciones || '');
+  const [responsableAsignado, setResponsableAsignado] = useState(oportunidad?.responsable || '');
+  const [canalProspeccion, setCanalProspeccion] = useState<CanalProspeccionTechLeap | 'none'>(oportunidad?.canalProspeccion ?? 'none');
 
   useEffect(() => {
     if (oportunidad) {
@@ -74,6 +82,8 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
       setModalidad(oportunidad.modalidad);
       setEstadoTechLeap(oportunidad.estadoTechLeap ?? 'none');
       setObservaciones(oportunidad.observaciones || '');
+      setResponsableAsignado(oportunidad.responsable || '');
+      setCanalProspeccion(oportunidad.canalProspeccion ?? 'none');
     }
   }, [oportunidad]);
 
@@ -90,6 +100,8 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
         modalidad,
         estadoTechLeap: nuevoEstadoTechLeap,
         observaciones: observaciones.trim(),
+        responsable: responsableAsignado || oportunidad.responsable,
+        canalProspeccion: canalProspeccion === 'none' ? undefined : canalProspeccion,
       });
       if (etapa !== oportunidad.etapa) {
         await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable);
@@ -224,6 +236,25 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                   <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="font-semibold text-foreground">Responsable</label>
+                <Select value={responsableAsignado} onValueChange={setResponsableAsignado}>
+                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                  <SelectContent>
+                    {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="font-semibold text-foreground">Canal de prospección</label>
+                <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap | 'none')}>
+                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin especificar</SelectItem>
+                    {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

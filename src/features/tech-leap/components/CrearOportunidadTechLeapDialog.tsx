@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -25,8 +25,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
   MODALIDADES_VINCULACION,
+  CANALES_PROSPECCION_TECH_LEAP,
   EtapaOportunidadTechLeap,
   ModalidadVinculacion,
+  CanalProspeccionTechLeap,
 } from '../data/oportunidadesData';
 import { crearOportunidadTechLeap } from '../data/oportunidadesStore';
 
@@ -36,7 +38,7 @@ interface CrearOportunidadTechLeapDialogProps {
 }
 
 export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOportunidadTechLeapDialogProps) {
-  const { empresas } = useData();
+  const { empresas, allowedUsers } = useData();
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [nombre, setNombre] = useState('');
@@ -45,12 +47,21 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   const [contactoNombre, setContactoNombre] = useState('');
   const [contactoEmail, setContactoEmail] = useState('');
   const [contactoTelefono, setContactoTelefono] = useState('');
+  const [responsable, setResponsable] = useState(currentUser?.email || '');
+  const [canalProspeccion, setCanalProspeccion] = useState<CanalProspeccionTechLeap | ''>('');
   const [modalidad, setModalidad] = useState<ModalidadVinculacion>('Staffing');
   const [valorEstimado, setValorEstimado] = useState<number>(0);
   const [cantidadPerfilesEstimada, setCantidadPerfilesEstimada] = useState<number>(1);
   const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>('Identificada');
   const [fechaEstimadaCierre, setFechaEstimadaCierre] = useState('');
   const [observaciones, setObservaciones] = useState('');
+
+  // Mismo criterio que TareaDialog.tsx: solo se puede asignar a quien realmente tiene acceso
+  // al módulo (canAccessModule() en permissions.ts para los módulos propios de Tech Leap).
+  const asignables = useMemo(
+    () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
+    [allowedUsers],
+  );
 
   const empresaSeleccionada = empresas.find((e) => e.id === empresaId);
   const emailInvalido = contactoEmail.trim().length > 0 && !isValidEmail(contactoEmail);
@@ -63,6 +74,8 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
     setContactoNombre('');
     setContactoEmail('');
     setContactoTelefono('');
+    setResponsable(currentUser?.email || '');
+    setCanalProspeccion('');
     setModalidad('Staffing');
     setValorEstimado(0);
     setCantidadPerfilesEstimada(1);
@@ -73,8 +86,8 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !empresaId || !contactoNombre.trim() || !contactoEmail.trim()) {
-      toast.error('Por favor completa los campos obligatorios (incluida la empresa).');
+    if (!nombre.trim() || !empresaId || !contactoNombre.trim() || !contactoEmail.trim() || !responsable) {
+      toast.error('Por favor completa los campos obligatorios (incluidos empresa y responsable).');
       return;
     }
     if (emailInvalido || telefonoInvalido || fechaInvalida) {
@@ -91,6 +104,8 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
         contactoNombre: contactoNombre.trim(),
         contactoEmail: contactoEmail.trim(),
         contactoTelefono: contactoTelefono.trim() || undefined,
+        responsable,
+        canalProspeccion: canalProspeccion || undefined,
         modalidad,
         valorEstimado: Number(valorEstimado) || 0,
         cantidadPerfilesEstimada: cantidadPerfilesEstimada ? Number(cantidadPerfilesEstimada) : undefined,
@@ -216,6 +231,27 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
                 className={cn('mt-1 h-9 text-xs md:text-xs', telefonoInvalido && 'border-destructive focus-visible:ring-destructive')}
               />
               {telefonoInvalido && <p className="mt-1 text-[11px] text-destructive">Solo números, espacios, "+" o "-" (7 a 20 caracteres).</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-foreground">Responsable *</label>
+              <Select value={responsable} onValueChange={setResponsable}>
+                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue placeholder="Selecciona responsable" /></SelectTrigger>
+                <SelectContent>
+                  {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Canal de prospección</label>
+              <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap)}>
+                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue placeholder="¿Cómo llegó el contacto?" /></SelectTrigger>
+                <SelectContent>
+                  {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

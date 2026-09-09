@@ -45,6 +45,15 @@ export type ModalidadVinculacion = 'Aprendiz SENA' | 'Talent Pool' | 'Staffing';
 
 export const MODALIDADES_VINCULACION: ModalidadVinculacion[] = ['Aprendiz SENA', 'Talent Pool', 'Staffing'];
 
+/** Fuente por la que llegó el contacto inicial con la empresa — alimenta el KPI "desempeño por
+ * canal de prospección" de Reportes (§8.2/§10 de la especificación). Lista genérica inicial;
+ * se ajusta si no calza con cómo trabaja realmente el área. */
+export type CanalProspeccionTechLeap = 'Referido' | 'LinkedIn' | 'Llamada en frío' | 'Feria/Evento' | 'Página web' | 'Otro';
+
+export const CANALES_PROSPECCION_TECH_LEAP: CanalProspeccionTechLeap[] = [
+  'Referido', 'LinkedIn', 'Llamada en frío', 'Feria/Evento', 'Página web', 'Otro',
+];
+
 export interface ChecklistItemTechLeap {
   id: string;
   etapa: EtapaOportunidadTechLeap;
@@ -69,6 +78,10 @@ export interface OportunidadTechLeap {
   contactoNombre: string;
   contactoEmail: string;
   contactoTelefono?: string;
+  /** A quién se le asignó esta oportunidad — alimenta el KPI "resultados por responsable" de
+   * Reportes (§8.2). Por defecto, quien la crea; reasignable desde el detalle. */
+  responsable: string;
+  canalProspeccion?: CanalProspeccionTechLeap;
   modalidad: ModalidadVinculacion;
   valorEstimado: number;
   /** Estimación aproximada de perfiles a cubrir, dada en el levantamiento inicial — el desglose

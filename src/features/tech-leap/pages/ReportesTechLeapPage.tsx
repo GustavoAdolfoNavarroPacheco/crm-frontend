@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download,
+  BarChart3, Building2, Handshake, UserSearch, IdCard, UserCheck, TrendingUp, Download, Users, Radar,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
@@ -56,14 +56,14 @@ function dentroDeRango(fechaIso: string, desde: string, hasta: string): boolean 
 /**
  * Reportes e Indicadores de Tech Leap (§5.10 de la especificación). Cubre los KPIs y gráficas
  * que se pueden calcular con los datos que YA existen en el módulo (Oportunidades, Vacantes,
- * Postulaciones, Vinculaciones, Empresas). Deliberadamente NO incluye — porque no hay campo
- * que los respalde todavía — "tiempo de respuesta de empresas/candidatos", "resultados por
- * responsable" (Oportunidad/Vacante no tienen un dueño asignado, solo quien hizo el último
- * cambio) ni "desempeño por canal de prospección" (no existe ese campo); "facturación
- * pendiente" depende del módulo de Facturación propio de Tech Leap, todavía no construido
- * (§6.3). Los filtros de fecha/modalidad son un subconjunto de los 12 que pide §8.3 — el resto
- * (candidato, región/ciudad, fuente de prospección, prioridad, "sin seguimiento reciente" como
- * filtro explícito) requeriría modelar esos campos primero.
+ * Postulaciones, Vinculaciones, Empresas), más "resultados por responsable" y "desempeño por
+ * canal de prospección" desde que Oportunidad tiene `responsable`/`canalProspeccion` (ver
+ * oportunidadesData.ts). Deliberadamente NO incluye "tiempo de respuesta de empresas/
+ * candidatos" (no hay campo que lo respalde) ni "facturación pendiente" (depende de datos que
+ * el módulo de Facturación propio de Tech Leap, §6.3, todavía no expone agregados aquí). Los
+ * filtros de fecha/modalidad son un subconjunto de los 12 que pide §8.3 — el resto (candidato,
+ * región/ciudad, prioridad, "sin seguimiento reciente" como filtro explícito) requeriría
+ * modelar esos campos primero.
  */
 export default function ReportesTechLeapPage() {
   const oportunidades = useOportunidadesTechLeap();
@@ -152,6 +152,38 @@ export default function ReportesTechLeapPage() {
     vinculacionesFiltradas.forEach((v) => conteo.set(v.modalidad, (conteo.get(v.modalidad) || 0) + 1));
     return MODALIDADES_VINCULACION.map((m, i) => ({ name: m, value: conteo.get(m) || 0, fill: CHART_COLORS[i % CHART_COLORS.length] }));
   }, [vinculacionesFiltradas]);
+
+  // "Resultados por responsable" (§8.2) — agrupa Oportunidades por quién las tiene asignadas.
+  // No incluye Vinculaciones: esa entidad no tiene su propio `responsable` (nace de una
+  // Postulación, no de una asignación directa), así que el desempeño comercial se mide sobre
+  // Oportunidades, que es donde vive el campo.
+  const resultadosPorResponsable = useMemo(() => {
+    const mapa = new Map<string, { responsable: string; total: number; ganadas: number; perdidas: number; valorGanado: number }>();
+    oportunidadesFiltradas.forEach((op) => {
+      const key = op.responsable || 'Sin asignar';
+      if (!mapa.has(key)) mapa.set(key, { responsable: key, total: 0, ganadas: 0, perdidas: 0, valorGanado: 0 });
+      const entry = mapa.get(key)!;
+      entry.total += 1;
+      if (op.etapa === 'Ganada') { entry.ganadas += 1; entry.valorGanado += op.valorEstimado || 0; }
+      if (op.etapa === 'Perdida') entry.perdidas += 1;
+    });
+    return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+  }, [oportunidadesFiltradas]);
+
+  // "Desempeño por canal de prospección" (§8.2) — agrupa Oportunidades por cómo llegó el
+  // contacto inicial. `canalProspeccion` es opcional (oportunidades creadas antes de este
+  // campo, o donde no se registró), así que esas caen en "Sin especificar" en vez de perderse.
+  const desempenoPorCanal = useMemo(() => {
+    const mapa = new Map<string, { canal: string; total: number; ganadas: number }>();
+    oportunidadesFiltradas.forEach((op) => {
+      const key = op.canalProspeccion || 'Sin especificar';
+      if (!mapa.has(key)) mapa.set(key, { canal: key, total: 0, ganadas: 0 });
+      const entry = mapa.get(key)!;
+      entry.total += 1;
+      if (op.etapa === 'Ganada') entry.ganadas += 1;
+    });
+    return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+  }, [oportunidadesFiltradas]);
 
   const filtrosActivos = fechaDesde || fechaHasta || modalidadFiltro !== 'all';
   const sinDatos = oportunidades.length === 0 && vacantes.length === 0 && postulaciones.length === 0 && vinculaciones.length === 0;
@@ -286,6 +318,66 @@ export default function ReportesTechLeapPage() {
                     {entry.name}
                   </span>
                 ))}
+              </div>
+            </ChartPanel>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+            <ChartPanel title="Resultados por Responsable" icon={<Users className="h-4 w-4 text-primary shrink-0" />} description="Oportunidades ganadas/perdidas por quién las tiene asignadas" className="bg-white dark:bg-card/50" contentClassName="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-card">
+                    <tr className="border-b border-border">
+                      <th className="text-left px-3 py-1.5 font-bold text-foreground">Responsable</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Total</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Ganadas</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Perdidas</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Valor Ganado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {resultadosPorResponsable.map((r) => (
+                      <tr key={r.responsable} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                        <td className="px-3 py-1.5 font-medium truncate max-w-[160px]">{r.responsable}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{r.total}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{r.ganadas}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">{r.perdidas}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-medium">{formatMonedaCop(r.valorGanado)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {resultadosPorResponsable.length === 0 && (
+                  <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
+                )}
+              </div>
+            </ChartPanel>
+
+            <ChartPanel title="Desempeño por Canal de Prospección" icon={<Radar className="h-4 w-4 text-primary shrink-0" />} description="Cómo llegó el contacto inicial con la empresa" className="bg-white dark:bg-card/50" contentClassName="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-card">
+                    <tr className="border-b border-border">
+                      <th className="text-left px-3 py-1.5 font-bold text-foreground">Canal</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Oportunidades</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Ganadas</th>
+                      <th className="text-right px-3 py-1.5 font-bold text-foreground">Tasa</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {desempenoPorCanal.map((c) => (
+                      <tr key={c.canal} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                        <td className="px-3 py-1.5 font-medium truncate max-w-[160px]">{c.canal}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{c.total}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{c.ganadas}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-medium">{c.total > 0 ? Math.round((c.ganadas / c.total) * 100) : 0}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {desempenoPorCanal.length === 0 && (
+                  <div className="py-8 text-center text-sm text-muted-foreground">No hay oportunidades con los filtros actuales.</div>
+                )}
               </div>
             </ChartPanel>
           </div>

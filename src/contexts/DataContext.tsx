@@ -14,7 +14,7 @@ import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
-import { RoleSlug, canEditUser, canManageUsers as canManageUsersFromRoles } from '@/lib/permissions';
+import { RoleSlug, FuncionTechLeap, canEditUser, canManageUsers as canManageUsersFromRoles } from '@/lib/permissions';
 
 interface UserPermission {
     id: string; // email
@@ -22,6 +22,8 @@ interface UserPermission {
     nombre?: string;
     roles: RoleSlug[];
     isCotizador: boolean;
+    /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
+    funcionTechLeap?: FuncionTechLeap;
     createdAt?: Date;
 }
 
@@ -105,8 +107,8 @@ interface DataContextType {
 
   // Auth / Users
   allowedUsers: UserPermission[];
-  addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean }) => Promise<void>;
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => Promise<void>;
+  addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => Promise<void>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null }>) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
   canModify: boolean;
   canManageUsers: boolean;
@@ -441,7 +443,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addAllowedUser = async (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean }) => {
+  const addAllowedUser = async (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     if (!canEditUser(currentUserRoles, permissions.roles)) {
       throw new Error('No autorizado: no puedes asignar el rol CEO.');
@@ -452,7 +454,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const isEditingSelf = (email: string) => currentUser?.email?.toLowerCase() === email.toLowerCase().trim();
 
-  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => {
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null }>) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     assertCanEditTarget(email);
     if (data.roles) {

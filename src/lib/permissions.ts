@@ -82,6 +82,16 @@ export function isIaAcademyUsuariosAdmin(email?: string | null): boolean {
   return IA_ACADEMY_ADMIN_EMAILS.includes(email.toLowerCase().trim());
 }
 
+/** "Función dentro del área" para quien tiene el rol 'tech-leap' — resuelve la decisión abierta
+ * §13.2 de la especificación funcional del módulo: determina qué tipos de documento de
+ * formalización puede aprobar cada persona (ver AREA_APROBADORA_POR_TIPO en
+ * features/tech-leap/data/documentosFormalizacionData.ts). No es un rol nuevo — es un campo
+ * adicional en `allowed_users` que solo aplica dentro del rol 'tech-leap', mismo tipo de "scope
+ * dentro de un rol" que ya resuelve trainerScope.ts para trainers de IA Academy. */
+export type FuncionTechLeap = 'Comercial' | 'Operativo' | 'Líderes' | 'Administrativa/Jurídica' | 'Financiera';
+
+export const FUNCIONES_TECH_LEAP: FuncionTechLeap[] = ['Comercial', 'Operativo', 'Líderes', 'Administrativa/Jurídica', 'Financiera'];
+
 export type ModuleKey =
   | 'empresas'
   | 'proyectos'
@@ -245,6 +255,16 @@ export function isCoordinadorOperacionesOnly(roles: RoleSlug[]): boolean {
 export function canEditUser(actorRoles: RoleSlug[], targetRoles: RoleSlug[]): boolean {
   if (isCoordinadorOperacionesOnly(actorRoles) && targetRoles.includes('ceo')) return false;
   return true;
+}
+
+/** Puede aprobar/rechazar un documento de formalización de Tech Leap cuyo tipo requiere la
+ * función `funcionRequerida` — acceso total (DEV/CEO/Coordinador) siempre puede, igual que el
+ * resto de acciones sensibles del módulo (§9.2); cualquier otro usuario con rol 'tech-leap'
+ * necesita tener esa función asignada en `allowed_users`. Misma regla espejada en
+ * firestore.rules (puedeAprobarDocumentoTechLeap) — esto es solo la UI, no la barrera real. */
+export function puedeAprobarDocumentoTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined, funcionRequerida: FuncionTechLeap): boolean {
+  if (hasFullAccess(roles)) return true;
+  return funcion === funcionRequerida;
 }
 
 /** Normaliza cualquier valor leído de Firestore a un array de slugs válidos conocidos. */
