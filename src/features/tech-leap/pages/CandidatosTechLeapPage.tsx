@@ -1,24 +1,211 @@
-import { useMemo, useState } from 'react';
-import { Plus, Search, Paperclip, Mail, Phone } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Plus, Search, Paperclip, Mail, Phone, Upload, Loader2 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { toast } from 'sonner';
 import { ColumnConfig } from '@/types';
-import { TEXT_LIMITS } from '@/lib/validation';
+import { TEXT_LIMITS, EMAIL_MAX_LENGTH, CELULAR_MAX_LENGTH, isValidEmail, isValidCelular } from '@/lib/validation';
+import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Candidato } from '../data/candidatosData';
-import { useCandidatosTechLeap, eliminarCandidatoTechLeap } from '../data/candidatosStore';
+import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { CandidatoDialog } from '../components/CandidatoDialog';
+import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
+
+type CandidatoImportField = 'nombreCompleto' | 'documento' | 'email' | 'telefono' | 'experiencia' | 'habilidadesTecnicas' | 'disponibilidad';
+
+// Quita tildes, signos y mayúsculas para poder comparar encabezados de Excel sin importar cómo
+// estén escritos — misma función que EmpresasPage.tsx (no se comparte porque ninguna otra parte
+// del código la necesita fuera de estas dos pantallas de import).
+const normalizeHeader = (h: string) =>
+  h
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const CANDIDATO_FIELD_ALIASES: Record<CandidatoImportField, string[]> = {
+  nombreCompleto: ['nombre completo', 'nombre', 'candidato'],
+  documento: ['documento', 'cedula', 'identificacion', 'numero documento', 'no documento', 'no de documento'],
+  email: ['correo', 'email', 'correo electronico', 'e mail'],
+  telefono: ['telefono', 'celular', 'numero telefono', 'whatsapp', 'numero celular'],
+  experiencia: ['experiencia'],
+  habilidadesTecnicas: ['habilidades tecnicas', 'habilidades', 'conocimientos tecnicos', 'conocimientos', 'skills'],
+  disponibilidad: ['disponibilidad'],
+};
+
+const matchCandidatoField = (header: string): CandidatoImportField | undefined => {
+  const normalized = normalizeHeader(header);
+  return (Object.entries(CANDIDATO_FIELD_ALIASES) as [CandidatoImportField, string[]][])
+    .find(([, aliases]) => aliases.includes(normalized))?.[0];
+};
 
 export default function CandidatosTechLeapPage() {
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
+  const { currentUser, roles } = useAuth();
+  const { allowedUsers } = useData();
+  const responsable = currentUser?.email || 'Sistema';
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
 
   const [busqueda, setBusqueda] = useState('');
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [candidatoEditar, setCandidatoEditar] = useState<Candidato | null>(null);
+
+  // Importación desde Excel (§12.1 de la verificación de requerimientos) — mismo flujo de 2
+  // fases que Empresas: primero se arma una vista previa (sin escribir nada), y solo al
+  // confirmar se crean los candidatos marcados "ok".
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [parsingFile, setParsingFile] = useState(false);
+  const [confirmingImport, setConfirmingImport] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewFileName, setPreviewFileName] = useState('');
+  const [previewRows, setPreviewRows] = useState<CandidatoImportRow[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importErrorsOpen, setImportErrorsOpen] = useState(false);
+
+  // Fase 1: lee y analiza el Excel, arma la vista previa. No escribe nada todavía.
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setParsingFile(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) {
+        toast.error('El archivo Excel no contiene hojas.');
+        return;
+      }
+
+      const sheet = workbook.Sheets[sheetName];
+      const rows: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      if (rows.length === 0) {
+        toast.info('La hoja de cálculo está vacía.');
+        return;
+      }
+
+      // Documentos ya existentes (BBDD o repetidos dentro del propio archivo) para no crear
+      // candidatos duplicados — mismo criterio que usa el formulario manual (el documento
+      // normalizado ES el id del documento en Firestore, ver candidatosStore.ts).
+      const seenDocumentos = new Map<string, { source: 'db' | 'file'; label: string }>();
+      candidatos.forEach((c) => {
+        const key = normalizeDocumento(c.documento);
+        if (key && !seenDocumentos.has(key)) {
+          seenDocumentos.set(key, { source: 'db', label: c.nombreCompleto || c.documento });
+        }
+      });
+
+      const preview: CandidatoImportRow[] = rows.map((row, i) => {
+        const rowNum = i + 2;
+        const mapped: Record<string, unknown> = {};
+        for (const header of Object.keys(row)) {
+          const field = matchCandidatoField(header);
+          if (field) mapped[field] = row[header];
+        }
+
+        // Mismos límites que CandidatoDialog.tsx (formulario manual) — sin esto, importar por
+        // Excel era una vía para colar nombres/textos que el formulario nunca habría permitido.
+        const nombreCompleto = String(mapped.nombreCompleto || '').trim().slice(0, TEXT_LIMITS.nombreCorto);
+        const documentoRaw = String(mapped.documento ?? '').trim().slice(0, TEXT_LIMITS.identificador);
+        const email = String(mapped.email ?? '').trim().slice(0, EMAIL_MAX_LENGTH);
+        const telefono = String(mapped.telefono ?? '').trim().slice(0, CELULAR_MAX_LENGTH);
+        const experiencia = String(mapped.experiencia ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo);
+        const habilidadesTecnicas = String(mapped.habilidadesTecnicas ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo);
+        const disponibilidad = String(mapped.disponibilidad ?? '').trim().slice(0, TEXT_LIMITS.cargo);
+        const base = { rowNum, nombreCompleto, documento: documentoRaw, email, telefono, experiencia, habilidadesTecnicas, disponibilidad };
+
+        if (!nombreCompleto || !documentoRaw) {
+          return { ...base, status: 'invalid' as const, reason: 'Falta el nombre completo o el documento (ambos son obligatorios)' };
+        }
+        if (email && !isValidEmail(email)) {
+          return { ...base, status: 'invalid' as const, reason: 'El correo no tiene un formato válido' };
+        }
+        if (telefono && !isValidCelular(telefono)) {
+          return { ...base, status: 'invalid' as const, reason: 'El teléfono no es válido (7 a 20 caracteres)' };
+        }
+
+        const dedupeKey = normalizeDocumento(documentoRaw);
+        if (seenDocumentos.has(dedupeKey)) {
+          const match = seenDocumentos.get(dedupeKey)!;
+          const reason = match.source === 'db'
+            ? `Ya existe en el banco de talento: documento ${documentoRaw}, coincide con "${match.label}"`
+            : `Repetido dentro del archivo: documento ${documentoRaw}, igual a la fila ${match.label}`;
+          return { ...base, status: 'duplicate' as const, reason };
+        }
+        seenDocumentos.set(dedupeKey, { source: 'file', label: String(rowNum) });
+
+        return { ...base, status: 'ok' as const };
+      });
+
+      setPreviewFileName(file.name);
+      setPreviewRows(preview);
+      setPreviewOpen(true);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al leer el archivo', { description: message });
+    } finally {
+      setParsingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // Fase 2: el usuario confirmó en la vista previa; recién aquí se crean los registros.
+  const handleConfirmImport = async () => {
+    setConfirmingImport(true);
+    const errors: string[] = [];
+    let imported = 0;
+
+    try {
+      for (const row of previewRows) {
+        if (row.status !== 'ok') continue;
+        try {
+          await crearCandidatoTechLeap({
+            nombreCompleto: row.nombreCompleto,
+            documento: row.documento,
+            email: row.email || undefined,
+            telefono: row.telefono || undefined,
+            experiencia: row.experiencia,
+            habilidadesTecnicas: row.habilidadesTecnicas,
+            disponibilidad: row.disponibilidad,
+          }, responsable);
+          imported++;
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Error desconocido';
+          errors.push(`Fila ${row.rowNum}: Error inesperado — ${message}`);
+        }
+      }
+
+      if (imported > 0) {
+        toast.success('Importación completada', { description: `${imported} candidato${imported !== 1 ? 's' : ''} importado${imported !== 1 ? 's' : ''} exitosamente.` });
+      }
+      if (errors.length > 0) {
+        setImportErrors(errors);
+        toast.warning(`${errors.length} fila${errors.length !== 1 ? 's' : ''} con advertencias`, {
+          description: errors[0] + (errors.length > 1 ? ` (y ${errors.length - 1} más)` : ''),
+          action: { label: 'Ver todos', onClick: () => setImportErrorsOpen(true) },
+        });
+      }
+    } finally {
+      setConfirmingImport(false);
+      setPreviewOpen(false);
+      setPreviewRows([]);
+    }
+  };
+
+  const handleCancelImport = () => {
+    setPreviewOpen(false);
+    setPreviewRows([]);
+  };
 
   const postulacionesActivasPorCandidato = useMemo(() => {
     const map = new Map<string, number>();
@@ -121,10 +308,29 @@ export default function CandidatosTechLeapPage() {
           />
         </div>
 
-        <Button type="button" onClick={() => setCrearOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nuevo Candidato
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleFileSelected}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={parsingFile}
+            className="bg-card"
+          >
+            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+          </Button>
+          <Button type="button" onClick={() => setCrearOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Nuevo Candidato
+          </Button>
+        </div>
       </div>
 
       <div className="flex-1 min-h-0">
@@ -133,7 +339,7 @@ export default function CandidatosTechLeapPage() {
           columns={columns}
           onRowClick={(c) => setCandidatoEditar(c)}
           onEdit={(c) => setCandidatoEditar(c)}
-          onDelete={handleEliminarCandidato}
+          onDelete={puedeEliminar ? handleEliminarCandidato : undefined}
           deleteConfirmTitle="Eliminar candidato"
           deleteConfirmDescription={(c) => `¿Estás seguro de eliminar a "${c.nombreCompleto}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
@@ -143,6 +349,21 @@ export default function CandidatosTechLeapPage() {
 
       <CandidatoDialog open={crearOpen} onOpenChange={setCrearOpen} />
       <CandidatoDialog open={!!candidatoEditar} onOpenChange={(open) => { if (!open) setCandidatoEditar(null); }} candidato={candidatoEditar} />
+
+      <CandidatoImportPreviewDialog
+        open={previewOpen}
+        fileName={previewFileName}
+        rows={previewRows}
+        importing={confirmingImport}
+        onCancel={handleCancelImport}
+        onConfirm={handleConfirmImport}
+      />
+      <ImportErrorsDialog
+        open={importErrorsOpen}
+        onOpenChange={setImportErrorsOpen}
+        errors={importErrors}
+        fileNameHint={previewFileName}
+      />
     </div>
   );
 }

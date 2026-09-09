@@ -260,12 +260,75 @@ service cloud.firestore {
     // 'ia_academy_usuarios' (tampoco está en isIaAcademyCollection): una colección con permiso
     // MÁS FINO que el genérico necesita su propio match, nunca sumarse aquí — la regla genérica
     // de abajo es un OR, así que incluirla aquí anularía la restricción por completo.
+    //
+    // 'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos' y
+    // 'tech_leap_vinculaciones' TAMPOCO van aquí, por el mismo motivo — desde la verificación
+    // de requerimientos §4.4/§4.3 (decisión confirmada con el área): eliminar cualquiera de
+    // estos 4 queda restringido a la función Líderes, y Oportunidad/Vinculación además
+    // bloquean editar sus condiciones comerciales una vez cerradas. Ver sus propios `match` más
+    // abajo. 'tech_leap_postulaciones' SÍ se queda en la lista genérica — no se pidió
+    // restringirla.
     function isTechLeapCollection(collection) {
       return collection in [
-        'tech_leap_oportunidades', 'tech_leap_vacantes', 'tech_leap_candidatos', 'tech_leap_postulaciones',
-        'tech_leap_vinculaciones', 'tech_leap_historial', 'tech_leap_actividades',
+        'tech_leap_postulaciones', 'tech_leap_historial', 'tech_leap_actividades',
         'tech_leap_tareas', 'tech_leap_facturas', 'tech_leap_recaudos'
       ];
+    }
+
+    // Eliminar Oportunidad/Vacante/Candidato/Vinculación queda restringido a Líderes (o acceso
+    // total) — antes cualquiera con acceso a Tech Leap podía borrar cualquiera de los 4.
+    function puedeEliminarTechLeap() {
+      return hasFullAccess() || requesterFuncionTechLeap() == 'Líderes';
+    }
+
+    // Una Oportunidad Ganada o Perdida ya cerró su negociación: el valor estimado y la
+    // modalidad no deberían poder cambiar después — la ETAPA en sí sigue pudiéndose revertir
+    // libremente en cualquier momento (eso no cambia, ver §5 de la especificación), solo estos
+    // dos campos comerciales quedan bloqueados mientras esté en uno de esos dos estados.
+    function oportunidadEstaCerrada() {
+      return resource.data.etapa == 'Ganada' || resource.data.etapa == 'Perdida';
+    }
+
+    function esCambioDeCondicionesComercialesOportunidad() {
+      return request.resource.data.get('valorEstimado', null) != resource.data.get('valorEstimado', null)
+        || request.resource.data.get('modalidad', null) != resource.data.get('modalidad', null);
+    }
+
+    // Una Vinculación "Vinculado" o "Finalizado" ya generó su Factura (ver
+    // crearFacturaDesdeVinculacionTechLeap en facturasTechLeapStore.ts) — el valor acordado y
+    // la forma de facturación no deberían cambiar después desde aquí.
+    function vinculacionEstaCerrada() {
+      return resource.data.estado == 'Vinculado' || resource.data.estado == 'Finalizado';
+    }
+
+    function esCambioDeCondicionesFacturacionVinculacion() {
+      return request.resource.data.get('valorAcordado', null) != resource.data.get('valorAcordado', null)
+        || request.resource.data.get('periodicidadFacturacion', null) != resource.data.get('periodicidadFacturacion', null)
+        || request.resource.data.get('fechaInicioFacturacion', null) != resource.data.get('fechaInicioFacturacion', null);
+    }
+
+    match /tech_leap_oportunidades/{docId} {
+      allow read, create: if hasTechLeapAccess();
+      allow update: if hasTechLeapAccess()
+        && (!oportunidadEstaCerrada() || !esCambioDeCondicionesComercialesOportunidad());
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    match /tech_leap_vacantes/{docId} {
+      allow read, create, update: if hasTechLeapAccess();
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    match /tech_leap_candidatos/{docId} {
+      allow read, create, update: if hasTechLeapAccess();
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    match /tech_leap_vinculaciones/{docId} {
+      allow read, create: if hasTechLeapAccess();
+      allow update: if hasTechLeapAccess()
+        && (!vinculacionEstaCerrada() || !esCambioDeCondicionesFacturacionVinculacion());
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
     match /tech_leap_documentos_formalizacion/{docId} {

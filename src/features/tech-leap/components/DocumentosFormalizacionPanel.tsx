@@ -4,13 +4,15 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, ChevronUp } from 'lucide-react';
+import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, ChevronUp, HardDriveUpload } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeAprobarDocumentoTechLeap } from '@/lib/permissions';
+import { subirArchivoDrive } from '@/services/googleWorkspaceService';
+import { useGoogleWorkspaceAction } from '../hooks/useGoogleWorkspaceAction';
 import {
   DocumentoFormalizacion,
   EstadoDocumentoFormalizacion,
@@ -60,6 +62,7 @@ function validarArchivoFormalizacion(file: File): string | null {
 export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNombre }: DocumentosFormalizacionPanelProps) {
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
+  const { ejecutar } = useGoogleWorkspaceAction();
   const responsable = currentUser?.email || 'Sistema';
   const documentos = useDocumentosFormalizacion(entidadId);
   // Función asignada a quien está logueado (§9.1/§9.2) — determina qué tipos de documento
@@ -70,6 +73,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   const [nombre, setNombre] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [creando, setCreando] = useState(false);
+  const [subiendoADrive, setSubiendoADrive] = useState(false);
   const nuevoFileInputRef = useRef<HTMLInputElement>(null);
 
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
@@ -97,6 +101,26 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
       toast.error('Error al agregar el documento', { description: message });
     } finally {
       setCreando(false);
+    }
+  };
+
+  // Sube el mismo archivo YA seleccionado localmente a Google Drive del usuario (§7) — es una
+  // copia aparte, independiente de Firebase Storage: no reemplaza el flujo existente ni queda
+  // referenciada en el documento de Firestore, solo aparece en el Drive del usuario.
+  const handleSubirADrive = async () => {
+    if (!archivo) return;
+    setSubiendoADrive(true);
+    try {
+      const resultado = await ejecutar((token) => subirArchivoDrive(token, archivo, { nombre: nombre.trim() || archivo.name }));
+      if (!resultado) return; // token expirado — ya se mostró el toast de reconectar
+      toast.success('Copia subida a Google Drive', {
+        action: { label: 'Ver en Drive', onClick: () => window.open(resultado.webViewLink, '_blank', 'noopener,noreferrer') },
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo subir a Drive', { description: message });
+    } finally {
+      setSubiendoADrive(false);
     }
   };
 
@@ -179,6 +203,12 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
             <Upload className="h-3.5 w-3.5" />
             {archivo ? archivo.name : 'Adjuntar archivo'}
           </Button>
+          {archivo && (
+            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={subiendoADrive} onClick={handleSubirADrive} title="Sube una copia aparte a tu Google Drive, sin reemplazar el almacenamiento del CRM">
+              <HardDriveUpload className="h-3.5 w-3.5" />
+              {subiendoADrive ? 'Subiendo...' : 'Subir también a Drive'}
+            </Button>
+          )}
           <Button type="submit" size="sm" className="h-7 ml-auto text-xs" disabled={creando}>
             {creando ? 'Guardando...' : 'Agregar documento'}
           </Button>

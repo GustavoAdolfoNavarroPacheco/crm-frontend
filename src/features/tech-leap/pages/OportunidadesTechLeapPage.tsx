@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { puedeEliminarTechLeap, puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -30,8 +32,12 @@ type VistaOportunidades = 'kanban' | 'tabla';
 
 export default function OportunidadesTechLeapPage() {
   const oportunidades = useOportunidadesTechLeap();
-  const { currentUser } = useAuth();
+  const { currentUser, roles } = useAuth();
+  const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
+  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
 
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
   const vistaSwitchRef = useRef<HTMLDivElement>(null);
@@ -152,9 +158,20 @@ export default function OportunidadesTechLeapPage() {
       </div>
 
       {vista === 'kanban' ? (
-        <TechLeapPipelineKanban oportunidades={oportunidadesFiltradas} onSelectOportunidad={handleSelectOportunidad} onCambiarEtapa={handleCambiarEtapaKanban} />
+        <TechLeapPipelineKanban
+          oportunidades={oportunidadesFiltradas}
+          onSelectOportunidad={handleSelectOportunidad}
+          onCambiarEtapa={handleCambiarEtapaKanban}
+          puedeVerValores={puedeVerValores}
+        />
       ) : (
-        <TechLeapOportunidadesTable oportunidades={oportunidadesFiltradas} onSelectOportunidad={handleSelectOportunidad} onEliminarOportunidad={handleEliminarOportunidad} />
+        <TechLeapOportunidadesTable
+          oportunidades={oportunidadesFiltradas}
+          onSelectOportunidad={handleSelectOportunidad}
+          onEliminarOportunidad={handleEliminarOportunidad}
+          puedeEliminar={puedeEliminar}
+          puedeVerValores={puedeVerValores}
+        />
       )}
 
       <CrearOportunidadTechLeapDialog open={crearOpen} onOpenChange={setCrearOpen} />

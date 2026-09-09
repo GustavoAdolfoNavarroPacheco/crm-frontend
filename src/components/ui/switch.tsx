@@ -29,9 +29,12 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         )}
         {...props}
       >
+        {/* bg-white fijo (no bg-background): en modo claro --background e --input son el
+            mismo gris (0 0% 90%), así que la bolita quedaba invisible sobre el track cuando
+            el switch está apagado — blanco fijo + sombra sí contrasta en ambos temas. */}
         <span
           className={cn(
-            'pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform',
+            'pointer-events-none block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform',
             checked ? 'translate-x-4' : 'translate-x-0',
           )}
         />

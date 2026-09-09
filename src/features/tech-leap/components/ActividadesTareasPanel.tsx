@@ -2,18 +2,21 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Trash2, ListPlus } from 'lucide-react';
+import { Trash2, ListPlus, CalendarPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { CanalActividad, CANALES_ACTIVIDAD, EntidadActividadTechLeap } from '../data/actividadesData';
 import { useActividadesEntidad, registrarActividadTechLeap, eliminarActividadTechLeap } from '../data/actividadesStore';
 import { TareaDialog } from './TareaDialog';
+import { AgendarReunionDialog } from './AgendarReunionDialog';
 import { TEXT_LIMITS } from '@/lib/validation';
 
 interface ActividadesTareasPanelProps {
   entidadTipo: EntidadActividadTechLeap;
   entidadId: string;
   entidadNombre: string;
+  /** Correo a prellenar como invitado al agendar una reunión — opcional, ver AgendarReunionDialog. */
+  invitadoSugerido?: string;
 }
 
 /** Panel de Actividades — registro de lo que YA pasó (llamada, correo, reunión...), §5.8 de la
@@ -21,15 +24,19 @@ interface ActividadesTareasPanelProps {
  * (/tech-leap/tareas, ver TareasTechLeapPage.tsx) porque necesitan asignación a otra persona,
  * prioridad y un tablero propio — aquí solo se ofrece el atajo para crear una ya vinculada a
  * esta ficha, sin tener que ir a buscarla en el selector del apartado general. */
-export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }: ActividadesTareasPanelProps) {
+export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, invitadoSugerido }: ActividadesTareasPanelProps) {
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
   const items = useActividadesEntidad(entidadId);
+  // Agendar reunión (Google Calendar real, §7) solo tiene sentido para Oportunidad y
+  // Vinculación — Vacante/Candidato no lo pidieron y no tienen con quién reunirse todavía.
+  const puedeAgendarReunion = entidadTipo === 'Oportunidad' || entidadTipo === 'Vinculacion';
 
   const [canal, setCanal] = useState<CanalActividad>('Llamada');
   const [comentario, setComentario] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [crearTareaOpen, setCrearTareaOpen] = useState(false);
+  const [agendarReunionOpen, setAgendarReunionOpen] = useState(false);
 
   const handleAgregar = async () => {
     if (!comentario.trim()) return;
@@ -72,6 +79,11 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
           <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs" onClick={() => setCrearTareaOpen(true)}>
             <ListPlus className="h-3.5 w-3.5" /> Crear tarea
           </Button>
+          {puedeAgendarReunion && (
+            <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs" onClick={() => setAgendarReunionOpen(true)}>
+              <CalendarPlus className="h-3.5 w-3.5" /> Agendar reunión
+            </Button>
+          )}
         </div>
         <Textarea
           value={comentario}
@@ -112,6 +124,16 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre }
         onOpenChange={setCrearTareaOpen}
         entidadFija={{ tipo: entidadTipo, id: entidadId, nombre: entidadNombre }}
       />
+      {puedeAgendarReunion && (
+        <AgendarReunionDialog
+          open={agendarReunionOpen}
+          onOpenChange={setAgendarReunionOpen}
+          entidadTipo={entidadTipo}
+          entidadId={entidadId}
+          entidadNombre={entidadNombre}
+          invitadoSugerido={invitadoSugerido}
+        />
+      )}
     </div>
   );
 }

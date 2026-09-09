@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
-  Eye, TriangleAlert, Building2, Settings,
+  Settings, Check,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -20,6 +20,7 @@ import { CatalogManager } from '@/features/configuracion/components/CatalogManag
 import { CategoriasSectoresManager } from '@/features/configuracion/components/CategoriasSectoresManager';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,7 @@ import {
   DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
 import {
-  RoleSlug, ROLE_LABELS, ALL_ROLES, FULL_ACCESS_ROLES, RESTRICTED_VIEW_ROLES,
+  RoleSlug, ROLE_LABELS, ALL_ROLES,
   canEditUser, isCoordinadorOperacionesOnly
 } from '@/lib/permissions';
 
@@ -117,10 +118,18 @@ function describeUserActionError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-// Selector de varios roles a la vez (multi-rol). Cada fila muestra su propio nivel de
-// acceso (no hay que recordar en qué columna/grupo estaba) y al final se ve, en una sola
-// frase, qué va a poder hacer el usuario con la combinación elegida — así no hay que
-// adivinar el resultado de marcar varias casillas a la vez.
+/**
+ * Selector de rol — rediseño minimalista (feedback: la versión anterior tenía 3 secciones
+ * separadas con encabezados largos (una de ellas para un solo rol), una casilla + una insignia
+ * de texto + un ícono de color distinto por fila (llamaba la atención que "FullService" se
+ * viera distinto a las demás) repetidos en cada fila para lo que es, en el fondo, una sola
+ * lista de opciones. Ahora es una única lista de filas idénticas entre sí (mismo estilo, sin
+ * ícono ni insignia) donde toda la fila es el control: un clic la selecciona, sin casilla de
+ * verificación. Cada persona tiene un único rol (no varios a la vez): elegir uno reemplaza
+ * cualquier otro ya elegido — por eso `selected` nunca tiene más de un elemento, aunque siga
+ * siendo un arreglo para no tener que tocar el resto del sistema de permisos (que sigue
+ * modelando `roles` como lista, por si hace falta volver a permitir más de uno).
+ */
 function RolePicker({
   roles, selected, onChange,
 }: {
@@ -128,99 +137,34 @@ function RolePicker({
   selected: RoleSlug[];
   onChange: (roles: RoleSlug[]) => void;
 }) {
-  const toggle = (role: RoleSlug, checked: boolean) => {
-    onChange(checked ? [...selected, role] : selected.filter(r => r !== role));
+  const select = (role: RoleSlug) => {
+    onChange(selected[0] === role ? [] : [role]);
   };
-
-  const fullAccess = roles.filter(r => FULL_ACCESS_ROLES.includes(r));
-  // FullService es un área más (como IA Academy): acceso total a sus propios módulos
-  // (Proyectos, Facturación, Cartera, Proyección), no a todo el sistema — por eso no cae en
-  // ninguno de los otros dos grupos y necesita el suyo.
-  const fullServiceRoles = roles.filter(r => r === 'fullservice');
-  const restrictedView = roles.filter(r => RESTRICTED_VIEW_ROLES.includes(r) && r !== 'fullservice');
-
-  const renderRow = (role: RoleSlug) => {
-    const isFull = FULL_ACCESS_ROLES.includes(role);
-    const isFullService = role === 'fullservice';
-    const checked = selected.includes(role);
-    return (
-      <label
-        key={role}
-        htmlFor={`role-${role}`}
-        className={cn(
-          'flex items-center justify-between gap-3 rounded-md border px-2.5 py-2 cursor-pointer transition-colors',
-          checked ? 'border-primary/40 bg-primary/5' : 'border-transparent hover:bg-muted/50'
-        )}
-      >
-        <span className="flex items-center gap-2.5 min-w-0">
-          <Checkbox id={`role-${role}`} checked={checked} onCheckedChange={(c) => toggle(role, !!c)} />
-          <span className="text-sm truncate">{ROLE_LABELS[role]}</span>
-        </span>
-        <Badge
-          variant="outline"
-          className={cn(
-            'text-[9px] uppercase font-bold shrink-0 gap-1',
-            isFull && 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-            isFullService && 'border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-            !isFull && !isFullService && 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-          )}
-        >
-          {isFull && <ShieldCheck className="h-2.5 w-2.5" />}
-          {isFullService && <Building2 className="h-2.5 w-2.5" />}
-          {!isFull && !isFullService && <Eye className="h-2.5 w-2.5" />}
-          {isFull ? 'Acceso total' : isFullService ? 'Área: control total' : 'Solo lectura'}
-        </Badge>
-      </label>
-    );
-  };
-
-  const effectiveFullAccess = selected.some(r => FULL_ACCESS_ROLES.includes(r));
-  const effectiveFullService = !effectiveFullAccess && selected.includes('fullservice');
-  const effectiveRestrictedView = !effectiveFullAccess && !effectiveFullService && selected.some(r => RESTRICTED_VIEW_ROLES.includes(r));
 
   return (
-    <div className="space-y-2.5">
-      <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
-        {fullAccess.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Acceso total a todo el sistema</p>
-            <div className="space-y-1">{fullAccess.map(renderRow)}</div>
-          </div>
-        )}
-        {fullServiceRoles.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Área con control total de sus propios módulos</p>
-            <div className="space-y-1">{fullServiceRoles.map(renderRow)}</div>
-          </div>
-        )}
-        {restrictedView.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide px-0.5">Solo ver Empresas, Métricas Empresas y Usuarios</p>
-            <div className="space-y-1">{restrictedView.map(renderRow)}</div>
-          </div>
-        )}
-      </div>
-
-      {/* Resultado en una frase: evita tener que deducir qué gana la combinación elegida. */}
-      <div
-        className={cn(
-          'flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs',
-          effectiveFullAccess && 'border-amber-400/30 bg-amber-500/5 text-amber-700 dark:text-amber-300',
-          effectiveFullService && 'border-violet-400/30 bg-violet-500/5 text-violet-700 dark:text-violet-300',
-          effectiveRestrictedView && 'border-sky-400/30 bg-sky-500/5 text-sky-700 dark:text-sky-300',
-          !effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && 'border-destructive/30 bg-destructive/5 text-destructive'
-        )}
-      >
-        {effectiveFullAccess && <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-        {effectiveFullService && <Building2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-        {effectiveRestrictedView && <Eye className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-        {!effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && <TriangleAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-        <span>
-          {effectiveFullAccess && 'Con estos roles: acceso total a todas las secciones, incluida la gestión de usuarios.'}
-          {effectiveFullService && 'Con estos roles: control total de Proyectos, Facturación, Cartera y Proyección (su propia área), más Empresas y Métricas Empresas.'}
-          {effectiveRestrictedView && 'Con estos roles: solo puede ver Empresas, Métricas > Empresas y Usuarios (sin editar nada).'}
-          {!effectiveFullAccess && !effectiveFullService && !effectiveRestrictedView && 'Sin roles seleccionados: no tendrá acceso a ningún módulo del sistema.'}
-        </span>
+    <div className="rounded-lg border border-border overflow-hidden">
+      <div className="divide-y divide-border/60">
+        {roles.map((role) => {
+          const checked = selected.includes(role);
+          return (
+            <button
+              key={role}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              onClick={() => select(role)}
+              className={cn(
+                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors',
+                checked ? 'bg-primary/10' : 'hover:bg-muted/50'
+              )}
+            >
+              <span className={cn('flex-1 truncate', checked ? 'font-medium text-foreground' : 'text-foreground/90')}>
+                {ROLE_LABELS[role]}
+              </span>
+              {checked && <Check className="h-4 w-4 shrink-0 text-primary" />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -312,7 +256,7 @@ export default function ConfiguracionPage() {
   const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [userPage, setUserPage] = useState(1);
-  const USERS_PER_PAGE = 8;
+  const USERS_PER_PAGE = 10;
 
   const newUserEmailLocal = suggestEmailLocalPart(newUserNombre);
   const newUserEmail = newUserEmailLocal ? `${newUserEmailLocal}${EMAIL_DOMAIN}` : '';
@@ -834,7 +778,7 @@ export default function ConfiguracionPage() {
 
               {/* Modal de Nuevo Usuario */}
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogContent className="sm:max-w-[425px] min-w-0">
+                <DialogContent className="sm:max-w-[425px] min-w-0 max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>Agregar Usuario</DialogTitle>
                     <DialogDescription>Autoriza el acceso de un nuevo usuario al sistema.</DialogDescription>
@@ -869,25 +813,23 @@ export default function ConfiguracionPage() {
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Roles</Label>
+                      <Label className="text-xs">Rol</Label>
                       <RolePicker
                         roles={selectableRoles}
                         selected={newPermissions.roles}
                         onChange={(roles) => setNewPermissions({ ...newPermissions, roles })}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
+                        Cada usuario tiene un único rol asignado.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-4">
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id="perm-cot"
-                          checked={newPermissions.isCotizador}
-                          onCheckedChange={(checked) => setNewPermissions({...newPermissions, isCotizador: !!checked})}
-                        />
-                        <Label htmlFor="perm-cot" className="text-xs cursor-pointer">Acceso Cotizador</Label>
-                      </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id="perm-cot"
+                        checked={newPermissions.isCotizador}
+                        onCheckedChange={(checked) => setNewPermissions({...newPermissions, isCotizador: checked})}
+                      />
+                      <Label htmlFor="perm-cot" className="text-xs cursor-pointer">Acceso Cotizador</Label>
                     </div>
                   </div>
                   <DialogFooter>
@@ -954,29 +896,23 @@ export default function ConfiguracionPage() {
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Roles</Label>
+                        <Label className="text-xs">Rol</Label>
                         <RolePicker
                           roles={selectableRoles}
                           selected={editingUser.roles}
                           onChange={(roles) => setEditingUser({ ...editingUser, roles })}
                         />
                         <p className="text-xs text-muted-foreground">
-                          Un usuario puede tener varios roles a la vez; sus permisos son la unión de todos ellos.
+                          Cada usuario tiene un único rol asignado.
                         </p>
                       </div>
-                      {editingUser.roles.includes('tech-leap') && (
-                        <p className="text-xs text-muted-foreground">
-                          La función dentro de Tech Leap (Comercial, Operativo, Líderes, etc.) se asigna desde{' '}
-                          <span className="font-medium text-foreground">Tech Leap → Usuarios</span>, no desde aquí.
-                        </p>
-                      )}
                       <div className="flex items-center gap-2">
-                          <Checkbox
+                          <Switch
                               id="edit-perm-cot"
                               checked={editingUser.isCotizador}
-                              onCheckedChange={(checked) => setEditingUser({...editingUser, isCotizador: !!checked})}
+                              onCheckedChange={(checked) => setEditingUser({...editingUser, isCotizador: checked})}
                           />
-                          <Label htmlFor="edit-perm-cot" className="text-sm cursor-pointer">Acceso Cotizador</Label>
+                          <Label htmlFor="edit-perm-cot" className="text-xs cursor-pointer">Acceso Cotizador</Label>
                       </div>
                     </div>
                     <DialogFooter>

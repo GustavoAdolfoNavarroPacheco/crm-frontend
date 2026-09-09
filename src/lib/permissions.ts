@@ -291,6 +291,27 @@ export function puedeAprobarDocumentoTechLeap(roles: RoleSlug[], funcion: Funcio
   return funcion === funcionRequerida;
 }
 
+/** Puede eliminar una Oportunidad/Vacante/Candidato/Vinculación de Tech Leap — restringido a
+ * Líderes (decisión confirmada con el área, verificación de requerimientos §4.4) además de
+ * acceso total. Misma regla espejada en firestore.rules (puedeEliminarTechLeap) — esto es solo
+ * la UI (ocultar/deshabilitar el botón), no la barrera real. */
+export function puedeEliminarTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  if (hasFullAccess(roles)) return true;
+  return funcion === 'Líderes';
+}
+
+/** Ver los valores comerciales (valor estimado de una Oportunidad, valor acordado de una
+ * Vinculación) — restringido a Comercial y Líderes además de acceso total (decisión confirmada
+ * con el área, verificación de requerimientos §4.3: "información comercial sensible"). Para
+ * cualquier otra función, la UI debe mostrar el valor oculto (p. ej. "•••••") en vez del
+ * monto real — es una restricción solo de PRESENTACIÓN: Firestore sigue entregando el
+ * documento completo (no hay forma práctica de ocultar un campo puntual sin separar el dato en
+ * otra colección), así que no reemplaza una barrera real para quien inspeccione la red. */
+export function puedeVerValoresComercialesTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  if (hasFullAccess(roles)) return true;
+  return funcion === 'Comercial' || funcion === 'Líderes';
+}
+
 /** Normaliza cualquier valor leído de Firestore a un array de slugs válidos conocidos. */
 export function normalizeRoles(value: unknown): RoleSlug[] {
   if (!Array.isArray(value)) return [];

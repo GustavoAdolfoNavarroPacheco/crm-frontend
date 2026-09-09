@@ -13,9 +13,15 @@ interface TechLeapOportunidadesTableProps {
   oportunidades: OportunidadTechLeap[];
   onSelectOportunidad: (oportunidad: OportunidadTechLeap) => void;
   onEliminarOportunidad: (id: string, nombre: string) => void;
+  /** Restringido a Líderes/acceso total (§4.4) — si es false, la columna de acción de borrar
+   * ni siquiera se renderiza (ExcelTable la oculta por completo cuando `onDelete` es undefined). */
+  puedeEliminar: boolean;
+  /** Restringido a Comercial/Líderes/acceso total (§4.3: "información comercial sensible") —
+   * si es false, el valor estimado se muestra oculto en vez del monto real. */
+  puedeVerValores: boolean;
 }
 
-export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad, onEliminarOportunidad }: TechLeapOportunidadesTableProps) {
+export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad, onEliminarOportunidad, puedeEliminar, puedeVerValores }: TechLeapOportunidadesTableProps) {
   const columns: ColumnConfig<OportunidadTechLeap>[] = [
     {
       key: 'nombre',
@@ -57,7 +63,7 @@ export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad,
       key: 'valorEstimado',
       header: 'Valor Estimado',
       type: 'number',
-      render: (value) => formatMonedaCop(value),
+      render: (value) => (puedeVerValores ? formatMonedaCop(value) : '•••••'),
     },
     {
       key: 'etapa',
@@ -83,7 +89,7 @@ export function TechLeapOportunidadesTable({ oportunidades, onSelectOportunidad,
       data={oportunidades}
       columns={columns}
       onRowClick={onSelectOportunidad}
-      onDelete={(row) => onEliminarOportunidad(row.id, row.nombre)}
+      onDelete={puedeEliminar ? (row) => onEliminarOportunidad(row.id, row.nombre) : undefined}
       deleteConfirmTitle="Eliminar oportunidad"
       deleteConfirmDescription={(row) => `¿Estás seguro de eliminar la oportunidad "${row.nombre}"? Esta acción no se puede deshacer.`}
       headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"

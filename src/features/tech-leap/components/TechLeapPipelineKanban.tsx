@@ -26,6 +26,9 @@ interface TechLeapPipelineKanbanProps {
   oportunidades: OportunidadTechLeap[];
   onSelectOportunidad: (oportunidad: OportunidadTechLeap) => void;
   onCambiarEtapa: (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => void;
+  /** Restringido a Comercial/Líderes/acceso total (§4.3) — si es false, el valor estimado se
+   * muestra oculto en vez del monto real en cada tarjeta. */
+  puedeVerValores: boolean;
 }
 
 function KanbanColumn({ etapa, children }: { etapa: EtapaOportunidadTechLeap; children: React.ReactNode }) {
@@ -47,11 +50,13 @@ function OportunidadCard({
   op,
   onSelectOportunidad,
   onCambiarEtapa,
+  puedeVerValores,
   dragging,
 }: {
   op: OportunidadTechLeap;
   onSelectOportunidad: (oportunidad: OportunidadTechLeap) => void;
   onCambiarEtapa: (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => void;
+  puedeVerValores: boolean;
   dragging?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: op.id });
@@ -139,7 +144,7 @@ function OportunidadCard({
       </div>
 
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-        <span className="font-bold text-foreground">{formatMonedaCop(op.valorEstimado)}</span>
+        <span className="font-bold text-foreground">{puedeVerValores ? formatMonedaCop(op.valorEstimado) : '•••••'}</span>
         {!!op.cantidadPerfilesEstimada && (
           <span className="text-[10px] font-semibold text-muted-foreground">{op.cantidadPerfilesEstimada} perfil(es)</span>
         )}
@@ -229,7 +234,7 @@ function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElemen
   );
 }
 
-export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa }: TechLeapPipelineKanbanProps) {
+export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeVerValores }: TechLeapPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -275,7 +280,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
                   </div>
                 ) : (
                   opsEtapa.map((op) => (
-                    <OportunidadCard key={op.id} op={op} onSelectOportunidad={onSelectOportunidad} onCambiarEtapa={onCambiarEtapa} dragging={activeId === op.id} />
+                    <OportunidadCard key={op.id} op={op} onSelectOportunidad={onSelectOportunidad} onCambiarEtapa={onCambiarEtapa} puedeVerValores={puedeVerValores} dragging={activeId === op.id} />
                   ))
                 )}
               </KanbanColumn>
@@ -294,7 +299,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
               <DollarSign className="h-3 w-3 shrink-0 text-primary" />
-              {formatMonedaCop(activeOportunidad.valorEstimado)}
+              {puedeVerValores ? formatMonedaCop(activeOportunidad.valorEstimado) : '•••••'}
             </div>
           </div>
         )}

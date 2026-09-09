@@ -5,13 +5,14 @@ import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck } from 'lucide-react';
+import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
+import { EnviarCorreoDialog } from './EnviarCorreoDialog';
 import { registrarEventoHistorial } from '../data/historialStore';
 import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, EstadoTechLeap } from '@/types/techLeap';
 import {
@@ -39,6 +40,7 @@ import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
+import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
 
 interface DetalleOportunidadTechLeapDialogProps {
   open: boolean;
@@ -47,11 +49,16 @@ interface DetalleOportunidadTechLeapDialogProps {
 }
 
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
-  const { currentUser } = useAuth();
+  const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
   // Mismo criterio que TareaDialog.tsx / CrearOportunidadTechLeapDialog.tsx.
   const asignables = allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r)));
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
+  // Mismo criterio que firestore.rules (oportunidadEstaCerrada): una vez Ganada/Perdida, el
+  // valor estimado y la modalidad quedan bloqueados — la etapa en sí se puede seguir revirtiendo.
+  const estaCerrada = oportunidad?.etapa === 'Ganada' || oportunidad?.etapa === 'Perdida';
   const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial'>('info');
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -67,6 +74,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const vinculacionesDeEstaOportunidad = oportunidad ? vinculaciones.filter((v) => v.oportunidadId === oportunidad.id) : [];
   const [crearVacanteOpen, setCrearVacanteOpen] = useState(false);
   const [vacanteEditar, setVacanteEditar] = useState<Vacante | null>(null);
+  const [enviarCorreoOpen, setEnviarCorreoOpen] = useState(false);
 
   const [valorEstimado, setValorEstimado] = useState(oportunidad?.valorEstimado || 0);
   const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>(oportunidad?.etapa || 'Identificada');
@@ -167,7 +175,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </span>
               <span className="text-xs text-muted-foreground">• {oportunidad.empresaNombre}</span>
             </div>
-            <span className="text-base font-bold text-foreground">{formatMonedaCop(oportunidad.valorEstimado)}</span>
+            <span className="text-base font-bold text-foreground">{puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}</span>
           </div>
           <DialogTitle className="text-xl font-bold text-foreground mt-1">{oportunidad.nombre}</DialogTitle>
         </DialogHeader>
@@ -216,7 +224,17 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-muted-foreground">
                 <div><span className="block text-[10px] font-semibold text-foreground">Nombre</span><span>{oportunidad.contactoNombre}</span></div>
-                <div><span className="block text-[10px] font-semibold text-foreground">Correo</span><span>{oportunidad.contactoEmail}</span></div>
+                <div>
+                  <span className="block text-[10px] font-semibold text-foreground">Correo</span>
+                  <span className="flex items-center gap-1.5">
+                    {oportunidad.contactoEmail}
+                    {oportunidad.contactoEmail && (
+                      <button type="button" onClick={() => setEnviarCorreoOpen(true)} className="text-primary hover:text-primary/80 transition-colors" title="Enviar correo por Gmail">
+                        <Mail className="h-3 w-3" />
+                      </button>
+                    )}
+                  </span>
+                </div>
                 <div><span className="block text-[10px] font-semibold text-foreground">Teléfono</span><span>{oportunidad.contactoTelefono || '—'}</span></div>
               </div>
             </div>
@@ -233,8 +251,8 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </div>
               <div>
                 <label className="font-semibold text-foreground">Modalidad</label>
-                <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)}>
-                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+                <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)} disabled={estaCerrada}>
+                  <SelectTrigger className="mt-1 h-8 text-xs disabled:opacity-70"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                   </SelectContent>
@@ -261,11 +279,21 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </div>
               <div>
                 <label className="font-semibold text-foreground">Valor Estimado (COP)</label>
-                <CurrencyInput
-                  value={valorEstimado}
-                  onChange={setValorEstimado}
-                  className="mt-1 h-8 text-xs font-bold"
-                />
+                {puedeVerValores ? (
+                  <>
+                    <CurrencyInput
+                      value={valorEstimado}
+                      onChange={setValorEstimado}
+                      disabled={estaCerrada}
+                      className="mt-1 h-8 text-xs font-bold disabled:opacity-70"
+                    />
+                    {estaCerrada && (
+                      <p className="mt-1 text-[10px] text-muted-foreground">Bloqueado: la oportunidad ya está {oportunidad.etapa.toLowerCase()}.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted/40 px-3 text-xs font-bold text-muted-foreground">•••••</p>
+                )}
               </div>
               <div>
                 <label className="font-semibold text-foreground">Estado de la empresa con Tech Leap</label>
@@ -397,7 +425,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
         {tab === 'actividades' && (
           <div className="mt-3">
-            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
+            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} invitadoSugerido={oportunidad.contactoEmail} />
           </div>
         )}
 
@@ -423,6 +451,16 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
       <VacanteDialog open={crearVacanteOpen} onOpenChange={setCrearVacanteOpen} oportunidadFija={oportunidad} />
       <VacanteDialog open={!!vacanteEditar} onOpenChange={(o) => { if (!o) setVacanteEditar(null); }} vacante={vacanteEditar} />
+      {oportunidad.contactoEmail && (
+        <EnviarCorreoDialog
+          open={enviarCorreoOpen}
+          onOpenChange={setEnviarCorreoOpen}
+          entidadTipo="Oportunidad"
+          entidadId={oportunidad.id}
+          entidadNombre={oportunidad.nombre}
+          destinatario={oportunidad.contactoEmail}
+        />
+      )}
     </Dialog>
   );
 }

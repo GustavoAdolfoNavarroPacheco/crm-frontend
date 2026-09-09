@@ -8,6 +8,9 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { ColumnConfig } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { useVacantesTechLeap, eliminarVacanteTechLeap } from '../data/vacantesStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
@@ -18,6 +21,10 @@ import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDi
 export default function VacantesTechLeapPage() {
   const vacantes = useVacantesTechLeap();
   const postulaciones = usePostulacionesTechLeap();
+  const { currentUser, roles } = useAuth();
+  const { allowedUsers } = useData();
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === (currentUser?.email || '').toLowerCase())?.funcionTechLeap;
+  const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
 
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('all');
@@ -183,7 +190,7 @@ export default function VacantesTechLeapPage() {
           columns={columns}
           onRowClick={(v) => setVacanteEditar(v)}
           onEdit={(v) => setVacanteEditar(v)}
-          onDelete={handleEliminarVacante}
+          onDelete={puedeEliminar ? handleEliminarVacante : undefined}
           deleteConfirmTitle="Eliminar vacante"
           deleteConfirmDescription={(v) => `¿Está seguro de eliminar la vacante "${v.titulo}"? Esta acción no se puede deshacer.`}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"

@@ -5,6 +5,8 @@ import {
     onAuthStateChanged,
     signInWithPopup,
     linkWithCredential,
+    linkWithPopup,
+    reauthenticateWithPopup,
     GoogleAuthProvider,
     OAuthProvider,
     signOut
@@ -38,9 +40,28 @@ interface AuthContextType {
     /** Correo pendiente de vincular con Microsoft, si el login quedó a medias. */
     pendingLinkEmail: string | null;
     logout: () => Promise<void>;
+    /** Token de acceso de Google con permisos de Calendar/Gmail/Drive (§7 de la especificación
+     * de Tech Leap) — null si todavía no se conectó o si expiró (dura ~1 hora, Google no emite
+     * refresh token a una app sin backend). Usar connectGoogleWorkspace() para (re)obtenerlo. */
+    googleAccessToken: string | null;
+    /** Abre el popup de consentimiento de Google pidiendo los scopes de Calendar/Gmail/Drive
+     * además de la identidad — funciona tanto para reconectar como para la primera vez.
+     * Se llama de forma perezosa desde cada acción (agendar reunión, enviar correo, subir a
+     * Drive) en vez de forzarlo en el login general, para no pedirle estos permisos a usuarios
+     * que nunca usan estas funciones de Tech Leap. */
+    connectGoogleWorkspace: () => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Scopes mínimos para lo que Tech Leap necesita realmente (§7): crear/ver eventos (no acceso de
+// lectura a todo el Calendar), solo ENVIAR correo (no leer la bandeja) y solo los archivos que
+// esta app suba a Drive (no todo el Drive del usuario) — principio de menor privilegio.
+const GOOGLE_WORKSPACE_SCOPES = [
+    'https://www.googleapis.com/auth/calendar.events',
+    'https://www.googleapis.com/auth/gmail.send',
+    'https://www.googleapis.com/auth/drive.file',
+];
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -53,6 +74,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
         { email: string; credential: OAuthCredential } | null
     >(null);
+    // Vive solo en memoria — Firebase no lo persiste entre recargas (a diferencia de la sesión
+    // de currentUser), así que tras un refresh de página hay que reconectar. Se limpia también
+    // al cerrar sesión.
+    const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
 
     // Escucha en vivo (onSnapshot, no una lectura única) el documento de permisos del
     // usuario logueado. Antes se leía una sola vez con getDoc() al iniciar sesión: si tu
@@ -189,8 +214,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const logout = async () => {
         try {
             await signOut(auth);
+            setGoogleAccessToken(null);
         } catch (error) {
             console.error("Logout error:", error);
+            throw error;
+        }
+    };
+
+    // Pide (o renueva) el token de Google con los scopes de Calendar/Gmail/Drive. Si la cuenta
+    // ya inició sesión con Google, reautentica sobre esa misma cuenta (así el token siempre
+    // corresponde al mismo usuario); si entró con Microsoft, vincula una cuenta de Google
+    // aparte para estas funciones — ambos casos devuelven un accessToken fresco con los 3
+    // permisos. `prompt: 'consent'` fuerza el diálogo de Google incluso si ya los había
+    // otorgado antes, porque es la única forma de conseguir un accessToken nuevo (Google no
+    // expone un endpoint de refresh silencioso sin backend).
+    const connectGoogleWorkspace = async (): Promise<string> => {
+        if (!currentUser) {
+            throw new Error("No hay una sesión activa.");
+        }
+        const provider = new GoogleAuthProvider();
+        GOOGLE_WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+        provider.setCustomParameters({ prompt: "consent" });
+
+        const yaTieneGoogleVinculado = currentUser.providerData.some((p) => p.providerId === "google.com");
+        try {
+            const result = yaTieneGoogleVinculado
+                ? await reauthenticateWithPopup(currentUser, provider)
+                : await linkWithPopup(currentUser, provider);
+            const credential = GoogleAuthProvider.credentialFromResult(result);
+            if (!credential?.accessToken) {
+                throw new Error("Google no devolvió un token de acceso.");
+            }
+            setGoogleAccessToken(credential.accessToken);
+            return credential.accessToken;
+        } catch (error) {
+            // La cuenta de Google del usuario ya está asociada a OTRO usuario de Firebase (caso
+            // borde: alguien inició sesión alguna vez directo con esa cuenta de Google). No hay
+            // forma segura de resolverlo automáticamente — se necesita soporte para fusionar o
+            // desvincular manualmente.
+            if (error && typeof error === "object" && "code" in error && error.code === "auth/credential-already-in-use") {
+                throw new Error("Esa cuenta de Google ya está asociada a otro usuario del CRM. Contacta a soporte para vincularla.");
+            }
             throw error;
         }
     };
@@ -215,10 +279,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             hasRestrictedView: restrictedView,
             isCotizador: permissions.isCotizador,
             loading,
-            login, 
+            login,
             loginWithMicrosoft,
             pendingLinkEmail: pendingMicrosoftLink?.email ?? null,
-            logout
+            logout,
+            googleAccessToken,
+            connectGoogleWorkspace
         }}>
             {children}
         </AuthContext.Provider>

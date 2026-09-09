@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { formatMonedaCop } from '../data/oportunidadesData';
+import { puedeEliminarTechLeap, puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
 import {
   Vinculacion,
   EstadoVinculacion,
@@ -35,9 +35,12 @@ interface VinculacionDetalleDialogProps {
 }
 
 export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: VinculacionDetalleDialogProps) {
-  const { currentUser } = useAuth();
-  const { getClientesByEmpresa } = useData();
+  const { currentUser, roles } = useAuth();
+  const { getClientesByEmpresa, allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
+  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
 
   const [tab, setTab] = useState<'info' | 'facturacion' | 'actividades' | 'documentos' | 'historial'>('info');
   const [nuevoEstado, setNuevoEstado] = useState<EstadoVinculacion>('Pendiente de documentos');
@@ -68,6 +71,9 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   if (!vinculacion) return null;
 
   const esStaffing = vinculacion.modalidad === 'Staffing';
+  // Mismo criterio que firestore.rules (vinculacionEstaCerrada): una vez Vinculado/Finalizado,
+  // las condiciones de facturación quedan bloqueadas — el estado en sí se puede seguir cambiando.
+  const estaCerrada = vinculacion.estado === 'Vinculado' || vinculacion.estado === 'Finalizado';
   const estilo = ESTADO_VINCULACION_STYLES[vinculacion.estado];
   const cambioDeEstadoPendiente = nuevoEstado !== vinculacion.estado;
   // "Listo para vinculación" exige que la empresa ya tenga un Cliente formal (RUT / Cámara de
@@ -150,9 +156,11 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
               </span>
               <span className="text-xs text-muted-foreground">• {vinculacion.modalidad}</span>
             </div>
-            <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors" title="Eliminar proceso de vinculación">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            {puedeEliminar && (
+              <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors" title="Eliminar proceso de vinculación">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
           <DialogTitle className="text-xl font-bold text-foreground mt-1 flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-primary shrink-0" />
@@ -238,11 +246,21 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <Label className="font-semibold text-foreground">Valor acordado (COP)</Label>
-                    <CurrencyInput
-                      value={valorAcordado}
-                      onChange={setValorAcordado}
-                      className="mt-1 h-8 text-xs font-bold"
-                    />
+                    {puedeVerValores ? (
+                      <>
+                        <CurrencyInput
+                          value={valorAcordado}
+                          onChange={setValorAcordado}
+                          disabled={estaCerrada}
+                          className="mt-1 h-8 text-xs font-bold disabled:opacity-70"
+                        />
+                        {estaCerrada && (
+                          <p className="mt-1 text-[10px] text-muted-foreground">Bloqueado: el proceso ya está {vinculacion.estado.toLowerCase()}.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted/40 px-3 text-xs font-bold text-muted-foreground">•••••</p>
+                    )}
                   </div>
                   <div>
                     <Label className="font-semibold text-foreground">Fecha de inicio</Label>
@@ -251,13 +269,14 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                       value={fechaInicioFacturacion}
                       onChange={(e) => setFechaInicioFacturacion(e.target.value)}
                       max={dateInputMaxYearsFromNow(3)}
-                      className="mt-1 h-8 text-xs"
+                      disabled={estaCerrada}
+                      className="mt-1 h-8 text-xs disabled:opacity-70"
                     />
                   </div>
                   <div>
                     <Label className="font-semibold text-foreground">Periodicidad</Label>
-                    <Select value={periodicidad} onValueChange={(v) => setPeriodicidad(v as PeriodicidadFacturacion)}>
-                      <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+                    <Select value={periodicidad} onValueChange={(v) => setPeriodicidad(v as PeriodicidadFacturacion)} disabled={estaCerrada}>
+                      <SelectTrigger className="mt-1 h-8 text-xs disabled:opacity-70"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {PERIODICIDADES_FACTURACION.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
                       </SelectContent>

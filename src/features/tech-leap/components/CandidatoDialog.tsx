@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Paperclip, Upload, Trash2 } from 'lucide-react';
+import { Paperclip, Upload, Trash2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../data/candidatosStore';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
+import { EnviarCorreoDialog } from './EnviarCorreoDialog';
 
 interface CandidatoDialogProps {
   open: boolean;
@@ -62,6 +63,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   const [hojaVidaNombre, setHojaVidaNombre] = useState<string | undefined>();
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [enviarCorreoOpen, setEnviarCorreoOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Hoja de vida que tenía el candidato al abrir el diálogo — se usa para saber, después de
   // guardar con éxito, si hay que borrar el archivo anterior de Storage (fue quitado o
@@ -241,7 +243,14 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Correo</Label>
+                  <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    Correo
+                    {isEdit && candidato && form.email && !emailInvalido && (
+                      <button type="button" onClick={() => setEnviarCorreoOpen(true)} className="text-primary hover:text-primary/80 transition-colors" title="Enviar correo por Gmail">
+                        <Mail className="h-3 w-3" />
+                      </button>
+                    )}
+                  </Label>
                   <Input
                     type="email"
                     value={form.email}
@@ -398,6 +407,16 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
           </DialogFooter>
         </form>
       </DialogContent>
+      {isEdit && candidato && (
+        <EnviarCorreoDialog
+          open={enviarCorreoOpen}
+          onOpenChange={setEnviarCorreoOpen}
+          entidadTipo="Candidato"
+          entidadId={candidato.id}
+          entidadNombre={candidato.nombreCompleto}
+          destinatario={form.email}
+        />
+      )}
     </Dialog>
   );
 }
