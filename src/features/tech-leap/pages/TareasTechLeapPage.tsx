@@ -3,7 +3,7 @@ import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
-import { Plus, Calendar, User, Link2, AlertTriangle, Kanban, Table as TableIcon } from 'lucide-react';
+import { Plus, Calendar, User, Link2, AlertTriangle, Kanban, Table as TableIcon, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -90,39 +90,117 @@ function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; onClick
   );
 }
 
-function KanbanColumn({
-  estado, tareas, onSelectTarea, activeId,
-}: {
-  estado: EstadoTareaTechLeap; tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: estado });
-  // Masonry manual de 2 columnas (par/impar): cada mitad es su propio flex-col que apila con
-  // la altura real de sus tarjetas. El contenedor de las dos mitades es un `flex` (fila) en vez
-  // de un `grid` — con `items-start` en un flex row, cada hijo se dimensiona por su propio
-  // contenido en el eje cruzado (vertical) sin ambigüedad, así una mitad más corta que la otra
-  // nunca queda con relleno en blanco ni fuerza a sus tarjetas a estirarse.
+// Tarjetas visibles por columna antes de necesitar el botón "Mostrar todo" — 3 filas del
+// masonry de 2 columnas de abajo. Un número fijo (no medido por altura real disponible)
+// mantiene el corte predecible sin depender de ResizeObserver.
+const TAREAS_VISIBLES_POR_COLUMNA = 6;
+
+// Masonry manual de 2 columnas (par/impar): cada mitad es su propio flex-col que apila con la
+// altura real de sus tarjetas. El contenedor de las dos mitades es un `flex` (fila) en vez de
+// un `grid` — con `items-start` en un flex row, cada hijo se dimensiona por su propio contenido
+// en el eje cruzado (vertical) sin ambigüedad, así una mitad más corta que la otra nunca queda
+// con relleno en blanco ni fuerza a sus tarjetas a estirarse. Se reutiliza tanto para las
+// tarjetas siempre visibles como para el bloque adicional que revela "Mostrar todo".
+function TareasMasonry({ tareas, onSelectTarea, activeId }: { tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
   const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
   const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
+  return (
+    <div className="flex items-start gap-2 p-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {columnaIzquierda.map((t) => (
+          <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {columnaDerecha.map((t) => (
+          <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KanbanColumn({
+  estado, tareas, onSelectTarea, activeId, expandido, onToggleExpandido,
+}: {
+  estado: EstadoTareaTechLeap; tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null;
+  expandido: boolean; onToggleExpandido: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: estado });
+  const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
+
+  const hayMas = tareas.length > TAREAS_VISIBLES_POR_COLUMNA;
+  const tareasVisibles = hayMas ? tareas.slice(0, TAREAS_VISIBLES_POR_COLUMNA) : tareas;
+  const tareasRestantes = hayMas ? tareas.slice(TAREAS_VISIBLES_POR_COLUMNA) : [];
 
   return (
-    <div ref={setNodeRef} className={cn('flex items-start gap-2 p-2 min-h-[120px] rounded-b-lg transition-colors', isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30')}>
+    <div
+      ref={setNodeRef}
+      className={cn(
+        'flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-sm transition-colors',
+        // lg:min-h-0 SOLO mientras está colapsada: es lo que permite que la fila del grid la
+        // estire para llenar el alto de la página (ver needsBoundedHeight en MainLayout) cuando
+        // su contenido es más chico que ese alto. Si se deja puesto también al expandir, le
+        // quita a esta columna su aporte de tamaño natural al cálculo de alto de la fila del
+        // grid (así funciona `min-height: 0` en CSS Grid/Flexbox) y el grid la vuelve a
+        // encoger al alto "lleno" de sus hermanas — recortando las tarjetas reveladas en vez
+        // de crecer para mostrarlas. Al quitarlo, esta columna vuelve a su alto natural
+        // (mayor) y arrastra a la fila completa con ella, empujando el resto de la página
+        // hacia abajo — el scroll suave del layout se encarga de ahí en más.
+        !expandido && 'lg:min-h-0',
+        isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
+      )}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+          <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
+          {estado}
+        </span>
+        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-[10px] font-bold text-foreground">{tareas.length}</span>
+      </div>
+
       {tareas.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center rounded-md border border-dashed border-border/60 py-6 text-center text-xs text-muted-foreground/60">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 m-2 py-6 text-center text-xs text-muted-foreground/60">
           Sin tareas
         </div>
       ) : (
-        <>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {columnaIzquierda.map((t) => (
-              <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-            ))}
+        <div className={cn('flex flex-1 flex-col min-h-[120px]', !expandido && 'lg:min-h-0')}>
+          {/* flex-1: las tarjetas siempre visibles ocupan el espacio disponible de la columna
+              (que a su vez llena el alto de la página, ver needsBoundedHeight en MainLayout),
+              así el botón de abajo queda pegado al borde inferior real en vez de justo debajo
+              de la última tarjeta. */}
+          <div className="flex-1">
+            <TareasMasonry tareas={tareasVisibles} onSelectTarea={onSelectTarea} activeId={activeId} />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {columnaDerecha.map((t) => (
-              <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-            ))}
-          </div>
-        </>
+
+          {hayMas && (
+            <>
+              {/* Transición por max-height (con un tope generoso, nunca alcanzado por una
+                  columna real) en vez del truco grid-template-rows 0fr/1fr de los desplegables
+                  del sidebar (ver AppSidebar.tsx): ese truco depende de que el contenedor mida
+                  su alto real vía la unidad `fr`, y cuando el ancestro de esta columna TAMBIÉN
+                  cambia su propio `min-height` en el mismo render (para poder crecer y llenar
+                  la página, ver más abajo), el navegador no recalcula bien esa `fr` — queda
+                  "congelado" en 0px. `max-height` evita el problema por completo: es un alto
+                  fijo normal, sin ambigüedad de recálculo. */}
+              <div
+                className="overflow-hidden transition-[max-height] duration-300 ease-out"
+                style={{ maxHeight: expandido ? 2000 : 0 }}
+              >
+                <TareasMasonry tareas={tareasRestantes} onSelectTarea={onSelectTarea} activeId={activeId} />
+              </div>
+
+              <button
+                type="button"
+                onClick={onToggleExpandido}
+                className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg border-t border-border/60 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/5"
+              >
+                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
+                {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}
+              </button>
+            </>
+          )}
+        </div>
       )}
     </div>
   );
@@ -146,6 +224,22 @@ export default function TareasTechLeapPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
   const [eliminarTarget, setEliminarTarget] = useState<{ id: string; titulo: string } | null>(null);
+  // Qué columnas del Kanban tienen su "Mostrar todo" expandido — vive aquí (no dentro de
+  // KanbanColumn) porque el ancestro común (el grid de 3 columnas y la raíz de la página, ver
+  // más abajo) necesita saber si HAY alguna expandida para poder soltar su propio `lg:min-h-0`:
+  // con `min-height: 0` puesto, un contenedor no aporta el alto de su contenido al cálculo de
+  // alto de su padre (así es como CSS permite que flex/grid lo encojan) — así que si se deja
+  // puesto en el grid o en la raíz mientras una columna crece, ese crecimiento se recorta en
+  // vez de empujar la página hacia abajo.
+  const [columnasExpandidas, setColumnasExpandidas] = useState<Set<EstadoTareaTechLeap>>(new Set());
+  const hayColumnaExpandida = columnasExpandidas.size > 0;
+  const toggleColumnaExpandida = (estado: EstadoTareaTechLeap) => {
+    setColumnasExpandidas((prev) => {
+      const next = new Set(prev);
+      if (next.has(estado)) next.delete(estado); else next.add(estado);
+      return next;
+    });
+  };
 
   const asignables = useMemo(
     () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
@@ -253,7 +347,13 @@ export default function TareasTechLeapPage() {
   const filtrosActivos = responsableFiltro !== TODOS || prioridadFiltro !== 'todas' || soloVencidas;
 
   return (
-    <div className="flex flex-col gap-4">
+    // lg:min-h-full (no lg:h-full): un alto fijo (`height`) nunca crece más allá de su valor
+    // aunque el contenido lo necesite — el contenido excedente simplemente queda recortado o se
+    // desborda sin que la página lo cuente para su scroll. Un alto mínimo (`min-height`) en
+    // cambio garantiza el "llenar la página" cuando el contenido es más chico, pero SÍ permite
+    // crecer más allá cuando una columna del Kanban se expande (ver KanbanColumn), dejando que
+    // el resto de la página baje con ella y el scroll suave del layout se encargue de ahí.
+    <div className="flex flex-col gap-4 lg:min-h-full">
       {/* El título "Tareas" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
       <TareasSummaryKpis metricas={metricas} />
 
@@ -318,24 +418,23 @@ export default function TareasTechLeapPage() {
           {/* grid en vez de flex+overflow-x-auto: las 3 columnas se achican para caber siempre
               en el ancho disponible (sin scroll horizontal) en vez de forzarlo con un
               min-width fijo por columna. Dentro de cada columna, las tarjetas van de a 2 por
-              fila (KanbanColumn ahora es un grid-cols-2) para no desperdiciar alto vertical. */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {ESTADOS_TAREA_TECH_LEAP.map((estado) => {
-              const tareasEstado = tareasKanbanPorEstado[estado];
-              const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
-              return (
-                <div key={estado} className="flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-sm">
-                  <div className="flex items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                      <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
-                      {estado}
-                    </span>
-                    <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-[10px] font-bold text-foreground">{tareasEstado.length}</span>
-                  </div>
-                  <KanbanColumn estado={estado} tareas={tareasEstado} onSelectTarea={handleAbrirDetalle} activeId={activeId} />
-                </div>
-              );
-            })}
+              fila (KanbanColumn ahora es un grid-cols-2) para no desperdiciar alto vertical.
+              lg:flex-1 lg:min-h-0: la fila del tablero llena el alto restante de la página
+              (needsBoundedHeight en MainLayout, solo activo en esta ruta) — así cada columna
+              tiene contra qué "llenar" y el botón "Mostrar todo" de KanbanColumn queda pegado
+              abajo en vez de justo debajo de la última tarjeta visible. */}
+          <div className={cn('grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1', !hayColumnaExpandida && 'lg:min-h-0')}>
+            {ESTADOS_TAREA_TECH_LEAP.map((estado) => (
+              <KanbanColumn
+                key={estado}
+                estado={estado}
+                tareas={tareasKanbanPorEstado[estado]}
+                onSelectTarea={handleAbrirDetalle}
+                activeId={activeId}
+                expandido={columnasExpandidas.has(estado)}
+                onToggleExpandido={() => toggleColumnaExpandida(estado)}
+              />
+            ))}
           </div>
 
           <DragOverlay>

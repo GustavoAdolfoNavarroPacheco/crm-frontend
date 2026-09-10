@@ -29,14 +29,19 @@ export function MainLayout({ children }: MainLayoutProps) {
   // '/tech-leap/reportes' salió de esta lista: el rediseño de Reportes (KPIs más angostos,
   // gráficas más altas para mostrar las 9 etapas completas, tabla paginada) ya no está pensado
   // para caber en un solo alto de viewport — ahora fluye y hace scroll como el resto de
-  // páginas de Tech Leap (Oportunidades, Vacantes, Tareas), así que forzar lg:h-full aquí ya
-  // no aplica y solo dejaría un contenedor más alto de lo que su contenido necesita.
+  // páginas de Tech Leap (Oportunidades, Vacantes), así que forzar lg:h-full aquí ya no aplica
+  // y solo dejaría un contenedor más alto de lo que su contenido necesita.
+  // '/tech-leap/tareas' sí necesita el contenedor de altura acotada: el tablero Kanban limita
+  // las tarjetas visibles por columna a las que caben en la página (botón "Mostrar todo" para
+  // el resto, ver TareasTechLeapPage) — sin `lg:h-full` las columnas no tendrían contra qué
+  // "llenar" y el corte de tarjetas visibles perdería sentido.
   const needsBoundedHeight =
     isMetricas ||
     pathname.startsWith('/fullservice/proyeccion') ||
     pathname === '/ia-academy' ||
     pathname.startsWith('/ia-academy/calendario') ||
-    pathname.startsWith('/fullservice/chatbot');
+    pathname.startsWith('/fullservice/chatbot') ||
+    pathname === '/tech-leap/tareas';
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';
