@@ -4,6 +4,7 @@ import { TopNavbar } from '@/components/layout/TopNavbar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
+import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -12,6 +13,7 @@ interface MainLayoutProps {
 export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
+  const { wrapperRef, contentRef } = useSmoothScroll<HTMLDivElement, HTMLDivElement>();
   // Nota de prefijos: FullService e IA Academy viven bajo /fullservice/... e /ia-academy/...
   // (ver CLAUDE.md §7.1) — /metricas/empresas es la única ruta de "métricas" que NO lleva
   // prefijo de área (es general), por eso isMetricas revisa ambas formas.
@@ -64,8 +66,8 @@ export function MainLayout({ children }: MainLayoutProps) {
         <div className="flex-1 flex overflow-hidden min-h-0">
           <AppSidebar />
           <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-            <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-              <div className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:h-full lg:flex lg:flex-col')}>
+            <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+              <div ref={contentRef} className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:h-full lg:flex lg:flex-col')}>
                 {children}
               </div>
             </div>
