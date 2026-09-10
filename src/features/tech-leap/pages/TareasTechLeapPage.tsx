@@ -224,21 +224,20 @@ export default function TareasTechLeapPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
   const [eliminarTarget, setEliminarTarget] = useState<{ id: string; titulo: string } | null>(null);
-  // Qué columnas del Kanban tienen su "Mostrar todo" expandido — vive aquí (no dentro de
+  // Qué columna del Kanban tiene su "Mostrar todo" expandido — como máximo UNA a la vez
+  // (desplegar una cierra cualquier otra ya abierta): con dos columnas expandidas a alturas
+  // naturales distintas compitiendo por estirar la misma fila del grid, el resultado se veía
+  // roto (una de las dos terminaba con el botón fuera de lugar). Vive aquí (no dentro de
   // KanbanColumn) porque el ancestro común (el grid de 3 columnas y la raíz de la página, ver
   // más abajo) necesita saber si HAY alguna expandida para poder soltar su propio `lg:min-h-0`:
   // con `min-height: 0` puesto, un contenedor no aporta el alto de su contenido al cálculo de
   // alto de su padre (así es como CSS permite que flex/grid lo encojan) — así que si se deja
   // puesto en el grid o en la raíz mientras una columna crece, ese crecimiento se recorta en
   // vez de empujar la página hacia abajo.
-  const [columnasExpandidas, setColumnasExpandidas] = useState<Set<EstadoTareaTechLeap>>(new Set());
-  const hayColumnaExpandida = columnasExpandidas.size > 0;
+  const [columnaExpandida, setColumnaExpandida] = useState<EstadoTareaTechLeap | null>(null);
+  const hayColumnaExpandida = columnaExpandida !== null;
   const toggleColumnaExpandida = (estado: EstadoTareaTechLeap) => {
-    setColumnasExpandidas((prev) => {
-      const next = new Set(prev);
-      if (next.has(estado)) next.delete(estado); else next.add(estado);
-      return next;
-    });
+    setColumnaExpandida((prev) => (prev === estado ? null : estado));
   };
 
   const asignables = useMemo(
@@ -431,7 +430,7 @@ export default function TareasTechLeapPage() {
                 tareas={tareasKanbanPorEstado[estado]}
                 onSelectTarea={handleAbrirDetalle}
                 activeId={activeId}
-                expandido={columnasExpandidas.has(estado)}
+                expandido={columnaExpandida === estado}
                 onToggleExpandido={() => toggleColumnaExpandida(estado)}
               />
             ))}
