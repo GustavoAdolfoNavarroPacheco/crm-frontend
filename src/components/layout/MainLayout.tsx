@@ -72,7 +72,17 @@ export function MainLayout({ children }: MainLayoutProps) {
           <AppSidebar />
           <main className="flex-1 flex flex-col overflow-hidden min-w-0">
             <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-              <div ref={contentRef} className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:h-full lg:flex lg:flex-col')}>
+              {/* needsBoundedHeight usa min-h-full (ya en la clase base, para todos los
+                  tamaños) en vez de un h-full fijo aquí: un alto fijo nunca crece más allá de
+                  su valor aunque un hijo lo necesite (ver Tareas/Kanban, que sí puede
+                  desbordar al expandir "Mostrar todo"), y ese desborde nunca sería detectado
+                  por el ResizeObserver de Lenis (useSmoothScroll) porque el propio elemento
+                  nunca cambia de tamaño — el scroll se quedaría con límites desactualizados.
+                  min-height sigue llenando la página cuando el contenido es más chico (mismo
+                  resultado que h-full para Métricas/Proyección/Calendario/Chatbot, que nunca
+                  exceden ese alto), pero además permite crecer y dispara el ResizeObserver
+                  correctamente cuando sí excede. */}
+              <div ref={contentRef} className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:flex lg:flex-col')}>
                 {children}
               </div>
             </div>

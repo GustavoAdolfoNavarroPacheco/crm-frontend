@@ -193,7 +193,7 @@ function KanbanColumn({
               <button
                 type="button"
                 onClick={onToggleExpandido}
-                className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg border-t border-border/60 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/5"
+                className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
                 {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}
