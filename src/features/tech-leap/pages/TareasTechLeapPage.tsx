@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
   type DragEndEvent, type DragStartEvent,
@@ -95,27 +95,37 @@ function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; onClick
 // mantiene el corte predecible sin depender de ResizeObserver.
 const TAREAS_VISIBLES_POR_COLUMNA = 6;
 
-// Masonry manual de 2 columnas (par/impar): cada mitad es su propio flex-col que apila con la
-// altura real de sus tarjetas. El contenedor de las dos mitades es un `flex` (fila) en vez de
-// un `grid` — con `items-start` en un flex row, cada hijo se dimensiona por su propio contenido
-// en el eje cruzado (vertical) sin ambigüedad, así una mitad más corta que la otra nunca queda
-// con relleno en blanco ni fuerza a sus tarjetas a estirarse. Se reutiliza tanto para las
-// tarjetas siempre visibles como para el bloque adicional que revela "Mostrar todo".
-function TareasMasonry({ tareas, onSelectTarea, activeId }: { tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
-  const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
-  const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
+// Media columna del masonry (par/impar) — apila sus tarjetas con su altura real. Del total que
+// le toca, las primeras `visibles` quedan siempre a la vista y el resto (si hay) se revela con
+// "Mostrar todo" en su PROPIO colapsable, independiente de la otra mitad.
+//
+// Antes había un único colapsable COMPARTIDO por las dos mitades (cortando el arreglo completo
+// en "primeras 6 / resto" antes de repartir izquierda/derecha) — como las dos mitades casi nunca
+// miden lo mismo (el alto de cada tarjeta varía con su contenido), la mitad más corta terminaba
+// con un hueco en blanco entre su última tarjeta visible y la primera revelada: el bloque
+// revelado arranca en la misma línea para las dos mitades (la altura de la más alta), no
+// justo debajo de la tarjeta anterior de CADA mitad (reportado por el usuario). Dándole a cada
+// mitad su propio colapsable, la revelada sigue directo después de la visible de esa misma
+// mitad, sin importar cuánto mida la otra.
+function MediaColumnaTareas({
+  tareas, visibles, expandido, onSelectTarea, activeId,
+}: { tareas: TareaTechLeap[]; visibles: number; expandido: boolean; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
+  const siempreVisibles = tareas.slice(0, visibles);
+  const resto = tareas.slice(visibles);
   return (
-    <div className="flex items-start gap-2 p-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {columnaIzquierda.map((t) => (
-          <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {columnaDerecha.map((t) => (
-          <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-        ))}
-      </div>
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      {siempreVisibles.map((t) => (
+        <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
+      ))}
+      {resto.length > 0 && (
+        <div className="overflow-hidden transition-[max-height] duration-300 ease-out" style={{ maxHeight: expandido ? 2000 : 0 }}>
+          <div className="flex flex-col gap-2">
+            {resto.map((t) => (
+              <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -130,24 +140,26 @@ function KanbanColumn({
   const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
 
   const hayMas = tareas.length > TAREAS_VISIBLES_POR_COLUMNA;
-  const tareasVisibles = hayMas ? tareas.slice(0, TAREAS_VISIBLES_POR_COLUMNA) : tareas;
-  const tareasRestantes = hayMas ? tareas.slice(TAREAS_VISIBLES_POR_COLUMNA) : [];
+  // Repartida por índice global (par/impar) ANTES de decidir qué se ve siempre — cada mitad
+  // conserva sus propias tarjetas de principio a fin, así su propio colapsable (ver
+  // MediaColumnaTareas) sigue justo después de su propia última tarjeta visible.
+  const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
+  const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
+  const visiblesPorMitad = Math.ceil(TAREAS_VISIBLES_POR_COLUMNA / 2);
 
   return (
     <div
       ref={setNodeRef}
       className={cn(
         'flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-sm transition-colors',
-        // lg:min-h-0 SOLO mientras está colapsada: es lo que permite que la fila del grid la
-        // estire para llenar el alto de la página (ver needsBoundedHeight en MainLayout) cuando
-        // su contenido es más chico que ese alto. Si se deja puesto también al expandir, le
-        // quita a esta columna su aporte de tamaño natural al cálculo de alto de la fila del
-        // grid (así funciona `min-height: 0` en CSS Grid/Flexbox) y el grid la vuelve a
-        // encoger al alto "lleno" de sus hermanas — recortando las tarjetas reveladas en vez
-        // de crecer para mostrarlas. Al quitarlo, esta columna vuelve a su alto natural
-        // (mayor) y arrastra a la fila completa con ella, empujando el resto de la página
-        // hacia abajo — el scroll suave del layout se encarga de ahí en más.
-        !expandido && 'lg:min-h-0',
+        // Alto mínimo INDEPENDIENTE por columna (--kanban-baseline, medido una vez con todas
+        // colapsadas — ver gridRef/baselineHeight más abajo) en vez de depender de que el grid
+        // las estire a todas por igual: con `align-items: stretch` (el default), al crecer una
+        // columna el grid also estiraba a sus hermanas a esa misma altura mayor — se veían
+        // "abrirse" aunque seguían colapsadas (bug reportado). Con un `min-height` propio, cada
+        // columna llena la página cuando está colapsada, pero solo la que se expande crece más
+        // allá de eso — las demás se quedan exactamente en su alto de siempre.
+        'lg:min-h-[var(--kanban-baseline)]',
         isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
       )}
     >
@@ -164,41 +176,28 @@ function KanbanColumn({
           Sin tareas
         </div>
       ) : (
-        <div className={cn('flex flex-1 flex-col min-h-[120px]', !expandido && 'lg:min-h-0')}>
-          {/* flex-1: las tarjetas siempre visibles ocupan el espacio disponible de la columna
-              (que a su vez llena el alto de la página, ver needsBoundedHeight en MainLayout),
-              así el botón de abajo queda pegado al borde inferior real en vez de justo debajo
-              de la última tarjeta. */}
-          <div className="flex-1">
-            <TareasMasonry tareas={tareasVisibles} onSelectTarea={onSelectTarea} activeId={activeId} />
+        <div className="flex flex-1 flex-col min-h-[120px]">
+          {/* flex-1 SOLO mientras está colapsada: así las dos mitades ocupan el espacio
+              disponible de la columna (que a su vez llena el alto de la página, ver
+              needsBoundedHeight en MainLayout) y el botón de abajo queda pegado al borde
+              inferior real. Si se deja puesto también al expandir, sigue intentando "llenar"
+              el espacio disponible dentro de una columna cuyo alto ahora lo define su propio
+              contenido (ya no un límite fijo) — dejaba un hueco en blanco antes del botón
+              (reportado por el usuario). */}
+          <div className={cn('flex items-start gap-2 p-2', !expandido && 'flex-1')}>
+            <MediaColumnaTareas tareas={columnaIzquierda} visibles={visiblesPorMitad} expandido={expandido} onSelectTarea={onSelectTarea} activeId={activeId} />
+            <MediaColumnaTareas tareas={columnaDerecha} visibles={visiblesPorMitad} expandido={expandido} onSelectTarea={onSelectTarea} activeId={activeId} />
           </div>
 
           {hayMas && (
-            <>
-              {/* Transición por max-height (con un tope generoso, nunca alcanzado por una
-                  columna real) en vez del truco grid-template-rows 0fr/1fr de los desplegables
-                  del sidebar (ver AppSidebar.tsx): ese truco depende de que el contenedor mida
-                  su alto real vía la unidad `fr`, y cuando el ancestro de esta columna TAMBIÉN
-                  cambia su propio `min-height` en el mismo render (para poder crecer y llenar
-                  la página, ver más abajo), el navegador no recalcula bien esa `fr` — queda
-                  "congelado" en 0px. `max-height` evita el problema por completo: es un alto
-                  fijo normal, sin ambigüedad de recálculo. */}
-              <div
-                className="overflow-hidden transition-[max-height] duration-300 ease-out"
-                style={{ maxHeight: expandido ? 2000 : 0 }}
-              >
-                <TareasMasonry tareas={tareasRestantes} onSelectTarea={onSelectTarea} activeId={activeId} />
-              </div>
-
-              <button
-                type="button"
-                onClick={onToggleExpandido}
-                className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
-                {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onToggleExpandido}
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
+              {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}
+            </button>
           )}
         </div>
       )}
@@ -227,18 +226,54 @@ export default function TareasTechLeapPage() {
   // Qué columna del Kanban tiene su "Mostrar todo" expandido — como máximo UNA a la vez
   // (desplegar una cierra cualquier otra ya abierta): con dos columnas expandidas a alturas
   // naturales distintas compitiendo por estirar la misma fila del grid, el resultado se veía
-  // roto (una de las dos terminaba con el botón fuera de lugar). Vive aquí (no dentro de
-  // KanbanColumn) porque el ancestro común (el grid de 3 columnas y la raíz de la página, ver
-  // más abajo) necesita saber si HAY alguna expandida para poder soltar su propio `lg:min-h-0`:
-  // con `min-height: 0` puesto, un contenedor no aporta el alto de su contenido al cálculo de
-  // alto de su padre (así es como CSS permite que flex/grid lo encojan) — así que si se deja
-  // puesto en el grid o en la raíz mientras una columna crece, ese crecimiento se recorta en
-  // vez de empujar la página hacia abajo.
+  // roto (una de las dos terminaba con el botón fuera de lugar).
   const [columnaExpandida, setColumnaExpandida] = useState<EstadoTareaTechLeap | null>(null);
-  const hayColumnaExpandida = columnaExpandida !== null;
   const toggleColumnaExpandida = (estado: EstadoTareaTechLeap) => {
     setColumnaExpandida((prev) => (prev === estado ? null : estado));
   };
+
+  // Alto de las 3 columnas cuando TODAS están colapsadas ("llenar la página", ver
+  // needsBoundedHeight en MainLayout) — medido con ResizeObserver y congelado mientras alguna
+  // columna esté expandida (o cerrándose, ver más abajo). Se aplica como `min-height`
+  // INDEPENDIENTE a cada columna (ver KanbanColumn) en vez de usar `align-items: stretch` del
+  // grid: stretch iguala la altura de las 3 columnas a la de la más alta, así que al expandir
+  // una, el grid también "inflaba" a sus hermanas colapsadas — se veían abrirse aunque decían
+  // "Mostrar todo" (bug reportado).
+  //
+  // El observer queda conectado TODO el tiempo (nunca se desconecta/reconecta al expandir o
+  // colapsar) y el filtro se aplica DENTRO del callback vía `mediçionCongeladaRef` (no como
+  // guard de efecto ni closure del `useEffect`): sus callbacks son asíncronos.
+  //
+  // Al EXPANDIR se congela de inmediato (durante el render, antes de cualquier pintado) — igual
+  // que antes. Al CERRAR, en cambio, `columnaExpandida` vuelve a `null` en el mismo instante en
+  // que arranca la transición de `max-height` (300ms) de esa columna — si se descongelara ahí
+  // mismo, el observer capturaría alturas INTERMEDIAS de esa propia animación como si fueran el
+  // nuevo alto "lleno", y como ese valor se aplica de vuelta como `min-height` a las 3 columnas
+  // (incluida la que se está cerrando), se retroalimenta con su propia transición — quedando
+  // "pegada" en un alto intermedio en vez de volver a la línea base (bug reportado: "se rompe al
+  // cerrar la misma que se abrió"). Por eso descongela recién 320ms después (la transición dura
+  // 300ms), cuando la columna ya terminó de encogerse.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [baselineHeight, setBaselineHeight] = useState<number | null>(null);
+  const medicionCongeladaRef = useRef(false);
+  if (columnaExpandida !== null) medicionCongeladaRef.current = true;
+  useEffect(() => {
+    if (columnaExpandida !== null) return;
+    const timeout = setTimeout(() => {
+      medicionCongeladaRef.current = false;
+    }, 320);
+    return () => clearTimeout(timeout);
+  }, [columnaExpandida]);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (medicionCongeladaRef.current) return;
+      setBaselineHeight(entry.contentRect.height);
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
 
   const asignables = useMemo(
     () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
@@ -418,11 +453,16 @@ export default function TareasTechLeapPage() {
               en el ancho disponible (sin scroll horizontal) en vez de forzarlo con un
               min-width fijo por columna. Dentro de cada columna, las tarjetas van de a 2 por
               fila (KanbanColumn ahora es un grid-cols-2) para no desperdiciar alto vertical.
-              lg:flex-1 lg:min-h-0: la fila del tablero llena el alto restante de la página
-              (needsBoundedHeight en MainLayout, solo activo en esta ruta) — así cada columna
-              tiene contra qué "llenar" y el botón "Mostrar todo" de KanbanColumn queda pegado
-              abajo en vez de justo debajo de la última tarjeta visible. */}
-          <div className={cn('grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1', !hayColumnaExpandida && 'lg:min-h-0')}>
+              lg:flex-1: la fila del tablero llena el alto restante de la página
+              (needsBoundedHeight en MainLayout, solo activo en esta ruta). lg:items-start
+              apaga el `align-items: stretch` por defecto del grid — cada columna define su
+              propio alto vía `min-height` (ver --kanban-baseline y KanbanColumn) en vez de que
+              el grid las iguale todas a la más alta. */}
+          <div
+            ref={gridRef}
+            className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1 lg:items-start"
+            style={baselineHeight ? ({ '--kanban-baseline': `${baselineHeight}px` } as CSSProperties) : undefined}
+          >
             {ESTADOS_TAREA_TECH_LEAP.map((estado) => (
               <KanbanColumn
                 key={estado}
