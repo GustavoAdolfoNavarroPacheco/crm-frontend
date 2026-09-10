@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin, isTechLeapUsuariosAdmin } from '@/lib/permissions';
 
 interface NavItem {
@@ -560,6 +561,8 @@ export function AppSidebar() {
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
+  const { wrapperRef: sidebarContentRef } = useSmoothScroll<HTMLDivElement>();
+  const { wrapperRef: sidebarFooterRef } = useSmoothScroll<HTMLDivElement>();
   const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, fullServiceMetricasOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
@@ -584,7 +587,7 @@ export function AppSidebar() {
             clipTop={indicator.clipTop}
             clipBottom={indicator.clipBottom}
           />
-          <SidebarContent className="pt-4 flex-1">
+          <SidebarContent ref={sidebarContentRef} className="pt-4 flex-1">
             {!hasAnyAccess ? null : (
               // Contenedor propio (en vez del <SidebarContent> gap-2 de siempre) para poder
               // igualar, solo en modo colapsado, el espacio entre secciones al gap-1 (4px) que
@@ -876,7 +879,7 @@ export function AppSidebar() {
           {/* min-h-0 + overflow-y-auto: con el acordeón de Configuración abierto el
               footer crece; en pantallas muy bajas se desplaza internamente en vez
               de desbordar el sidebar o cortar opciones. */}
-          <SidebarFooter className="border-t border-sidebar-border gap-2 min-h-0 overflow-y-auto overflow-x-hidden shrink-0">
+          <SidebarFooter ref={sidebarFooterRef} className="border-t border-sidebar-border gap-2 min-h-0 overflow-y-auto overflow-x-hidden shrink-0">
             {currentUser && (
               <div className={cn('flex items-center gap-2 px-2 py-1.5', collapsed && 'justify-center px-0')}>
                 <div className="h-7 w-7 shrink-0 rounded-full bg-sidebar-primary/15 text-sidebar-primary flex items-center justify-center text-xs font-bold uppercase">
