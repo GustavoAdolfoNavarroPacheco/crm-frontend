@@ -50,15 +50,24 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
           para que la transición tenga algo que medir desde el primer clic. */}
       <div
         className={cn(
+          // minmax(0, Nfr), no solo `Nfr`: con un contenedor de alto automático (como este,
+          // sin alto propio fijo), la especificación resuelve un track `<flex>` "suelto" como
+          // minmax(auto, <flex>) — y ese "auto" vuelve a colar el alto mínimo de contenido del
+          // panel (el padding, ~24px) aunque el panel ya tenga min-h-0. Fijar el mínimo del
+          // track en 0 explícitamente evita esa sustitución y sí colapsa a 0 real.
           'grid transition-[grid-template-rows] duration-300 ease-in-out',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          open ? '[grid-template-rows:minmax(0,1fr)]' : '[grid-template-rows:minmax(0,0fr)]',
         )}
       >
         <div
           id={panelId}
           aria-hidden={!open}
           className={cn(
-            'flex flex-col gap-3 overflow-hidden bg-muted/20 px-3 py-3',
+            // min-h-0 es necesario: un hijo de grid con `min-height: auto` (el default) nunca
+            // baja de su "automatic minimum size" (el alto mínimo de su contenido), así que sin
+            // esto la fila `grid-rows-[0fr]` no llegaba a 0 real — se veía una rendija con el
+            // borde del panel asomando debajo de cada fila colapsada.
+            'flex min-h-0 flex-col gap-3 overflow-hidden bg-muted/20 px-3 py-3',
             open && 'border-t border-border/60',
           )}
         >

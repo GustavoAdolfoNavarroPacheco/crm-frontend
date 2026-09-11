@@ -64,7 +64,7 @@ export const CATEGORIA_DESCRIPCION: Record<CategoriaIaTool, string> = {
 };
 
 function logo(slug: string): string {
-  return `/logos/ia-tools/${slug}.webp`;
+  return `/logos/ia-tools/${slug}.png`;
 }
 
 export const IA_TOOLS_CATALOG: IaTool[] = [
