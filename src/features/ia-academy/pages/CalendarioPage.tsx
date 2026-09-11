@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,8 +19,6 @@ import {
   MES_ABREV,
   START_HOUR,
   HOURS,
-  GRID_HEIGHT,
-  ROW_HEIGHT,
   getMondayOfWeek,
 } from '../data/calendarioData';
 import { useBloquesCalendario } from '../data/calendarioStore';
@@ -48,6 +46,35 @@ function mergeHours(hours: number[]): { horaInicio: string; horaFin: string }[] 
     horaInicio: `${String(g.start).padStart(2, '0')}:00`,
     horaFin: `${String(g.end).padStart(2, '0')}:00`,
   }));
+}
+
+/** Alto de fila calculado para que las HOURS.length filas quepan exactas en el alto
+ * disponible del contenedor (contenedor menos la fila de encabezado sticky) — así la semana
+ * completa (6am-9pm) siempre se ve sin scroll vertical, sin importar el alto de la ventana.
+ * Un mínimo de 28px evita filas ilegibles si la ventana es muy baja (ahí sí puede tocar
+ * scrollear, pero es el único caso). Se recalcula con ResizeObserver porque el alto disponible
+ * cambia con el tamaño de ventana y con que la fila de filtros de arriba envuelva o no. */
+function useRowHeight(containerRef: RefObject<HTMLDivElement>, headerRef: RefObject<HTMLDivElement>, rowCount: number) {
+  const [rowHeight, setRowHeight] = useState(48);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const recompute = () => {
+      const headerHeight = headerRef.current?.offsetHeight ?? 0;
+      const available = container.clientHeight - headerHeight;
+      setRowHeight(Math.max(28, Math.floor(available / rowCount)));
+    };
+
+    recompute();
+    const observer = new ResizeObserver(recompute);
+    observer.observe(container);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowCount]);
+
+  return rowHeight;
 }
 
 /** Minutos desde medianoche de "ahora", actualizado cada 30s — mueve la línea de hora
@@ -86,26 +113,17 @@ export default function CalendarioPage() {
   const dias = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const diasISO = useMemo(() => dias.map(toISO), [dias]);
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const headerRowRef = useRef<HTMLDivElement>(null);
+  const rowHeight = useRowHeight(scrollContainerRef, headerRowRef, HOURS.length);
+  const gridHeight = HOURS.length * rowHeight;
+
   // Línea de "ahora": solo tiene sentido si la semana visible incluye el día de hoy (si es
   // domingo, o si se navegó a otra semana, simplemente no se muestra).
   const nowMinutes = useNowMinutes();
   const todayISO = toISO(new Date());
   const showNowLine = diasISO.includes(todayISO);
-  const nowTop = ((nowMinutes - START_HOUR * 60) / 60) * ROW_HEIGHT;
-
-  // Auto-scroll: la grilla cubre 24h (arranca en medianoche) y antes se aterrizaba siempre
-  // ahí. Al entrar o cambiar de semana, centra la hora actual (si la semana visible incluye
-  // hoy) o arranca en horario laboral (8:00) — nunca en medianoche. No depende de nowMinutes
-  // (que cambia cada 30s) para no arrebatarle el scroll al usuario mientras navega.
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    const targetMinutes = showNowLine ? nowMinutes : 8 * 60;
-    const targetTop = ((targetMinutes - START_HOUR * 60) / 60) * ROW_HEIGHT;
-    container.scrollTop = Math.max(0, targetTop - container.clientHeight / 2);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStart, showNowLine]);
+  const nowTop = ((nowMinutes - START_HOUR * 60) / 60) * rowHeight;
 
   const rangeLabel = useMemo(() => {
     const start = dias[0];
@@ -113,15 +131,17 @@ export default function CalendarioPage() {
     return `${start.getDate()} ${MES_ABREV[start.getMonth()]} - ${end.getDate()} ${MES_ABREV[end.getMonth()]} ${end.getFullYear()}`;
   }, [dias]);
 
-  const toggleHour = (iso: string, hour: number) => {
-    const key = `${iso}|${hour}`;
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  // Auto-scroll (solo relevante si la ventana es tan baja que rowHeight tocó su mínimo y la
+  // semana no cupo entera): centra la hora actual al entrar o cambiar de semana, o arranca en
+  // horario laboral (8:00) si hoy no está en la semana visible.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const targetMinutes = showNowLine ? nowMinutes : 8 * 60;
+    const targetTop = ((targetMinutes - START_HOUR * 60) / 60) * rowHeight;
+    container.scrollTop = Math.max(0, targetTop - container.clientHeight / 2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStart, showNowLine]);
 
   // Sin filtrar por trainer: se usa para saber qué horas ya están ocupadas (no se puede
   // seleccionar una hora ocupada por OTRO trainer solo porque el filtro esté puesto en uno).
@@ -185,6 +205,53 @@ export default function CalendarioPage() {
     return bloques.some((b) => overlaps(b.horaInicio, b.horaFin)) || permisos.some((p) => overlaps(p.horaInicio, p.horaFin));
   };
 
+  // Selección de bloques estilo Excel: mousedown en una celda libre arranca el arrastre y deja
+  // seleccionada solo esa celda (reemplaza cualquier selección previa); mouseenter sobre otra
+  // celda mientras se arrastra recalcula el rectángulo completo (todos los días entre el ancla
+  // y la celda actual, todas las horas entre ambas) y lo aplica como nueva selección — las
+  // celdas ocupadas dentro del rectángulo simplemente no tienen botón propio, así que quedan
+  // afuera sin esfuerzo extra. Al soltar el click (mouseup, escuchado en window porque el
+  // cursor puede soltarse fuera de una celda) se abre el formulario de creación con lo que haya
+  // quedado seleccionado — un click simple sin arrastre selecciona una sola celda y abre igual.
+  const [dragAnchor, setDragAnchor] = useState<{ dayIdx: number; hour: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const startDrag = (dayIdx: number, hour: number) => {
+    setDragAnchor({ dayIdx, hour });
+    setIsDragging(true);
+    setSelected(new Set([`${diasISO[dayIdx]}|${hour}`]));
+  };
+
+  const extendDrag = (dayIdx: number, hour: number) => {
+    if (!isDragging || !dragAnchor) return;
+    const dayLo = Math.min(dragAnchor.dayIdx, dayIdx);
+    const dayHi = Math.max(dragAnchor.dayIdx, dayIdx);
+    const hourLo = Math.min(dragAnchor.hour, hour);
+    const hourHi = Math.max(dragAnchor.hour, hour);
+    const next = new Set<string>();
+    for (let d = dayLo; d <= dayHi; d++) {
+      const iso = diasISO[d];
+      for (let h = hourLo; h <= hourHi; h++) {
+        if (!isHourOccupied(iso, h)) next.add(`${iso}|${h}`);
+      }
+    }
+    setSelected(next);
+  };
+
+  useEffect(() => {
+    if (!isDragging) return;
+    const endDrag = () => {
+      setIsDragging(false);
+      setDragAnchor(null);
+      setSelected((current) => {
+        if (current.size > 0) setDialogOpen(true);
+        return current;
+      });
+    };
+    window.addEventListener('mouseup', endDrag);
+    return () => window.removeEventListener('mouseup', endDrag);
+  }, [isDragging]);
+
   const rangosSeleccionados: RangoSeleccionado[] = useMemo(() => {
     const porDia = new Map<string, number[]>();
     selected.forEach((key) => {
@@ -204,100 +271,104 @@ export default function CalendarioPage() {
     <div className="flex h-full flex-col gap-3 overflow-hidden">
       {/* El título "Calendario administrativo" ya no se repite aquí: lo muestra la barra
           superior (TopNavbar). */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-1.5 shadow-sm">
+      {/* Una sola fila: filtros de semana/trainer a la izquierda, acciones (bloques
+          seleccionados, Integraciones, Nueva Sesión) a la derecha — antes las acciones vivían
+          en una segunda fila aparte. Misma altura h-10 en los 6 controles. */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setWeekStart((d) => addDays(d, -7))}
+              aria-label="Semana anterior"
+              title="Semana anterior"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="whitespace-nowrap px-1.5 text-sm font-semibold text-foreground">{rangeLabel}</span>
+            <button
+              type="button"
+              onClick={() => setWeekStart((d) => addDays(d, 7))}
+              aria-label="Semana siguiente"
+              title="Semana siguiente"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setWeekStart((d) => addDays(d, -7))}
-            aria-label="Semana anterior"
-            title="Semana anterior"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            onClick={() => setWeekStart(getMondayOfWeek())}
+            aria-label="Ir a la semana actual"
+            title="Ir a la semana actual"
+            className="h-10 px-3 text-sm font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
           >
-            <ChevronLeft className="h-4 w-4" />
+            Hoy
           </button>
-          <span className="whitespace-nowrap px-1.5 text-sm font-semibold text-foreground">{rangeLabel}</span>
-          <button
-            type="button"
-            onClick={() => setWeekStart((d) => addDays(d, 7))}
-            aria-label="Semana siguiente"
-            title="Semana siguiente"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+
+          {scope.isRestrictedTrainer && scope.trainerName ? (
+            <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
+              <UserCheck className="h-4 w-4" />
+              <span>Agenda de: {scope.trainerName}</span>
+            </div>
+          ) : (
+            <Select value={trainerFilter} onValueChange={setTrainerFilter}>
+              <SelectTrigger className="w-[195px] gap-1.5 border-border bg-card shadow-sm">
+                <SelectValue placeholder="Trainer" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los trainers</SelectItem>
+                {TRAINERS_FORMACION.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+                <SelectItem value="sin-trainer">Sin trainer</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setWeekStart(getMondayOfWeek())}
-          aria-label="Ir a la semana actual"
-          title="Ir a la semana actual"
-          className="h-10 px-3 text-sm font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
-        >
-          Hoy
-        </button>
-
-        {scope.isRestrictedTrainer && scope.trainerName ? (
-          <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
-            <UserCheck className="h-4 w-4" />
-            <span>Agenda de: {scope.trainerName}</span>
-          </div>
-        ) : (
-          <Select value={trainerFilter} onValueChange={setTrainerFilter}>
-            <SelectTrigger className="w-[195px] gap-1.5 border-border bg-card shadow-sm">
-              <SelectValue placeholder="Trainer" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los trainers</SelectItem>
-              {TRAINERS_FORMACION.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-              <SelectItem value="sin-trainer">Sin trainer</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-      </div>
-
-      {/* Botones primero, leyenda de colores/trainers debajo (antes iban en la misma fila,
-          uno a cada extremo) — misma altura h-10 para los tres controles de la derecha, y el
-          botón de Integraciones dejó de ser un círculo de solo ícono para tomar la misma forma
-          (rounded-lg, borde, texto) que "Hoy" y el resto de botones secundarios de esta página. */}
-      <div className="flex shrink-0 items-center justify-end gap-2">
-        <span className="inline-flex h-10 items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-          {rangosSeleccionados.length} bloques de sesión
-        </span>
-        <button
-          type="button"
-          onClick={() => navigate('/ia-academy/calendario/integraciones')}
-          title="Integraciones"
-          aria-label="Integraciones"
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-accent"
-        >
-          <Plug className="h-4 w-4" />
-          Integraciones
-        </button>
-        <Button
-          type="button"
-          onClick={() => setDialogOpen(true)}
-          className="gap-1.5 shadow-sm"
-        >
-          <CalendarPlus className="h-4 w-4" />
-          Nueva Sesión
-        </Button>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
-        {LEYENDA_CALENDARIO.map((l) => (
-          <span key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className={cn('h-2 w-2 rounded-full', getTrainerColor(l.trainer).dot)} />
-            {l.label}
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-10 items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            {rangosSeleccionados.length} bloques de sesión
           </span>
-        ))}
+          <button
+            type="button"
+            onClick={() => navigate('/ia-academy/calendario/integraciones')}
+            title="Integraciones"
+            aria-label="Integraciones"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-accent"
+          >
+            <Plug className="h-4 w-4" />
+            Integraciones
+          </button>
+          <Button
+            type="button"
+            onClick={() => setDialogOpen(true)}
+            className="gap-1.5 shadow-sm"
+          >
+            <CalendarPlus className="h-4 w-4" />
+            Nueva Sesión
+          </Button>
+        </div>
       </div>
 
-      <h2 className="shrink-0 text-base font-bold text-foreground">Selección de bloques</h2>
+      {/* "Selección de bloques" a la izquierda, leyenda de colores por trainer esquinada a la
+          derecha, misma fila (antes la leyenda iba suelta en su propia fila). */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <h2 className="shrink-0 text-base font-bold text-foreground">Selección de bloques</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          {LEYENDA_CALENDARIO.map((l) => (
+            <span key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className={cn('h-2 w-2 rounded-full', getTrainerColor(l.trainer).dot)} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+      </div>
 
       <div
         ref={scrollContainerRef}
@@ -308,7 +379,7 @@ export default function CalendarioPage() {
               z-20 aquí empataban y, al ir esta fila después en el DOM, ganaba el empate y
               quedaba sin oscurecer al abrir el sidebar. z-15 la deja por debajo del overlay
               pero por encima del contenido con scroll (z-10: línea de "ahora", columna de horas). */}
-          <div className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
+          <div ref={headerRowRef} className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
             <div
               className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-muted px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
               style={{ width: HORA_COL_WIDTH }}
@@ -329,7 +400,7 @@ export default function CalendarioPage() {
               {HOURS.map((h) => (
                 <div
                   key={h}
-                  style={{ height: ROW_HEIGHT }}
+                  style={{ height: rowHeight }}
                   className="flex items-center justify-center border-b border-border/60 text-[11px] text-muted-foreground"
                 >
                   {formatHora(h)}
@@ -364,13 +435,13 @@ export default function CalendarioPage() {
                     // que sí resalta como tinte visible sobre un fondo oscuro.
                     esHoy && 'bg-sky-50 dark:bg-sky-400/10',
                   )}
-                  style={{ height: GRID_HEIGHT }}
+                  style={{ height: gridHeight }}
                 >
                   {HOURS.map((h, idx) => (
                     <div
                       key={h}
                       className="absolute left-0 right-0 border-b border-border/60"
-                      style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
+                      style={{ top: idx * rowHeight, height: rowHeight }}
                     />
                   ))}
 
@@ -382,22 +453,23 @@ export default function CalendarioPage() {
                       <button
                         key={`empty-${h}`}
                         type="button"
-                        onClick={() => toggleHour(iso, h)}
+                        onMouseDown={(e) => { e.preventDefault(); startDrag(i, h); }}
+                        onMouseEnter={() => extendDrag(i, h)}
                         title={`Seleccionar ${formatHora(h)}`}
                         aria-pressed={isSelected}
                         className={cn(
-                          'absolute left-0 right-0 transition-colors',
+                          'absolute left-0 right-0 select-none transition-colors',
                           isSelected ? 'bg-primary/20 ring-1 ring-inset ring-primary' : 'hover:bg-accent/40',
                         )}
-                        style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
+                        style={{ top: idx * rowHeight, height: rowHeight }}
                       />
                     );
                   })}
 
                   {bloques.map((b) => {
                     const color = getTrainerColor(b.trainer);
-                    const top = ((toMinutes(b.horaInicio) - START_HOUR * 60) / 60) * ROW_HEIGHT;
-                    const height = ((toMinutes(b.horaFin) - toMinutes(b.horaInicio)) / 60) * ROW_HEIGHT;
+                    const top = ((toMinutes(b.horaInicio) - START_HOUR * 60) / 60) * rowHeight;
+                    const height = ((toMinutes(b.horaFin) - toMinutes(b.horaInicio)) / 60) * rowHeight;
                     return (
                       <div
                         key={b.id}
@@ -415,8 +487,8 @@ export default function CalendarioPage() {
                   })}
 
                   {permisos.map((p) => {
-                    const top = ((toMinutes(p.horaInicio) - START_HOUR * 60) / 60) * ROW_HEIGHT;
-                    const height = ((toMinutes(p.horaFin) - toMinutes(p.horaInicio)) / 60) * ROW_HEIGHT;
+                    const top = ((toMinutes(p.horaInicio) - START_HOUR * 60) / 60) * rowHeight;
+                    const height = ((toMinutes(p.horaFin) - toMinutes(p.horaInicio)) / 60) * rowHeight;
                     return (
                       <div
                         key={p.id}
@@ -439,7 +511,10 @@ export default function CalendarioPage() {
 
       <CrearSesionDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) setSelected(new Set());
+        }}
         rangosSeleccionados={rangosSeleccionados}
         onCreated={() => setSelected(new Set())}
       />

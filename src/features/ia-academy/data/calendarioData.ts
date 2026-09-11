@@ -57,8 +57,12 @@ export const LEYENDA_CALENDARIO: { label: string; trainer: string | null }[] = [
 // verdad para el rango de horas de la grilla y el formato de fecha corta.
 // ---------------------------------------------------------------------------
 
-export const START_HOUR = 0;
-export const END_HOUR = 23;
+// Antes 0-23 (24h, obligaba a hacer scroll para ver la semana completa) — el horario real de
+// formaciones nunca empieza antes de las 6am ni sigue pasadas las 9pm, así que acotar el rango
+// deja las 16 horas visibles caber siempre en el alto disponible (ver rowHeight dinámico en
+// CalendarioPage, calculado para que GRID_HEIGHT nunca exceda el contenedor).
+export const START_HOUR = 6;
+export const END_HOUR = 21;
 export const ROW_HEIGHT = 48;
 export const HOURS = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
 export const GRID_HEIGHT = HOURS.length * ROW_HEIGHT;
