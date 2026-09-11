@@ -322,7 +322,7 @@ export default function ProyectosPage() {
           Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador a la
           izquierda (blanco, alto por defecto h-10), acciones a la derecha. */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="relative max-w-sm">
+        <div className="relative w-80 max-w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={searchTerm}

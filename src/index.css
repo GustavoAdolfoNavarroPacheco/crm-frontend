@@ -345,17 +345,24 @@
   }
 
   input[type="date"]::-webkit-calendar-picker-indicator {
-    /* Chrome no deja mover este pseudo-elemento con margin/position (se probó margin-left:
-       auto, margin-left en px, y position:absolute — ninguno cambia dónde se pinta; solo
-       width/height/background/mask sí responden). Como su caja SIEMPRE arranca justo después
-       del texto y nunca se superpone a él, ensancharla con `width` y alinear el ícono con
-       `mask-position: right` lo desplaza hasta el borde derecho sin tapar "dd/mm/aaaa".
-       190px es el ancho real de estos inputs en toda la app — el hueco que sobra a la derecha
-       del texto es de sobra para que la caja llegue hasta el padding derecho sin recortarse. */
+    /* La caja de este pseudo-elemento vive DENTRO del content-box del input, justo después del
+       texto "dd/mm/aaaa" — si el input no tiene suficiente ancho libre para texto + caja, el
+       propio input recorta lo que no quepa (los inputs, a diferencia de un div, siempre clipean
+       su contenido). Antes esta caja medía 4.5rem (72px) para poder alinear el ícono a la
+       derecha con `mask-position: right`, pero ese ancho competía por espacio con el texto y
+       cualquier variación mínima de fuente/renderizado entre entornos volvía a recortar el
+       ícono (reportado varias veces pese a que el padding del input ya era simétrico). Al
+       reducir la caja a su tamaño real (el del ícono, ~1rem) el presupuesto de ancho necesario
+       baja drásticamente y deja de depender de un cálculo tan ajustado.
+       `margin-left: auto` SÍ funciona en Chromium actual para empujar este pseudo-elemento al
+       borde derecho del input (un comentario previo decía que no respondía a margin, pero era
+       con la caja de 4.5rem — con la caja chica sí se mueve), logrando el mismo padding
+       izquierda/derecha simétrico que pide el input de texto sin repetir el riesgo de recorte
+       del ancho grande. */
     cursor: pointer;
-    width: 4.5rem;
+    width: 1rem;
     height: 1rem;
-    margin-left: 0;
+    margin-left: auto;
     padding: 0;
     background-color: hsl(var(--muted-foreground));
     background-image: none;
