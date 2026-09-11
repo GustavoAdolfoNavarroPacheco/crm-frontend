@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { MetricsHeader } from '@/components/shared/MetricsHeader';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { useData } from '@/contexts/DataContext';
@@ -14,6 +14,8 @@ import * as XLSX from 'xlsx';
 import {
   Building2,
   CalendarCheck,
+  CalendarDays,
+  ChevronDown,
   Target,
   DollarSign,
   CheckCircle2,
@@ -21,6 +23,7 @@ import {
   Download,
   Activity,
   ClipboardList,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   BarChart,
@@ -184,93 +187,122 @@ export default function MetricasComercialPage() {
 
   return (
     <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      {/* ──────────────────── HEADER ──────────────────── */}
-      <MetricsHeader
-        icon={<TrendingUp className="h-5 w-5 text-primary" />}
-        title="Dashboard Comercial"
-        description="Gestión y análisis del pipeline comercial, alimentado en tiempo real desde el módulo de Empresas."
-        filters={
-          <>
-            <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-              <SelectTrigger className="w-[180px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Empresa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las Empresas</SelectItem>
-                {empresasUnicas.map(e => (
-                  <SelectItem key={e} value={e}>{e}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={sectorFilter} onValueChange={setSectorFilter}>
-              <SelectTrigger className="w-[170px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Sector" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos los Sectores</SelectItem>
-                {sectoresUnicos.map(s => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-              <SelectTrigger className="w-[160px] h-8 gap-1.5 px-2.5 text-xs shadow-sm border-muted-foreground/20">
-                <SelectValue placeholder="Etapa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las Etapas</SelectItem>
-                {SEGUIMIENTO_ETAPAS_ORDER.map(e => (
-                  <SelectItem key={e} value={e}>{e}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={e => setFechaDesde(e.target.value)}
-              className="w-[150px] h-8 px-2.5 text-xs md:text-xs shadow-sm border-muted-foreground/20"
-            />
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={e => setFechaHasta(e.target.value)}
-              className="w-[150px] h-8 px-2.5 text-xs md:text-xs shadow-sm border-muted-foreground/20"
-            />
-
-            {filtersActive && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs"
-                onClick={() => {
-                  setEmpresaFilter('all');
-                  setSectorFilter('all');
-                  setEtapaFilter('all');
-                  setFechaDesde('');
-                  setFechaHasta('');
-                }}
-              >
-                Limpiar
+      {/* ──────────────────── TOOLBAR ──────────────────── */}
+      {/* El título "Dashboard Comercial" ya no se repite aquí: lo muestra la barra superior
+          (TopNavbar). Antes había 7 controles sueltos (3 selects + 2 fechas + Limpiar +
+          Exportar) en una sola fila — se agrupan en dos botones "Fecha" y "Filtros" (cada uno
+          un Popover con su contenido), mismo patrón ya validado en Reportes de Tech Leap para
+          el mismo problema ("muy alto" con demasiados controles sueltos). Un punto en el botón
+          indica cuándo ese grupo tiene un filtro activo, ya que su contenido queda oculto por
+          defecto. Filtros a la izquierda, Exportar a la derecha, mismo patrón que Empresas. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-card gap-2">
+                <CalendarDays className="h-4 w-4" />
+                Fecha
+                {(fechaDesde || fechaHasta) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
               </Button>
-            )}
-          </>
-        }
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            disabled={filteredData.length === 0}
-            className="h-8 text-xs gap-1.5"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Exportar
-          </Button>
-        }
-      />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-3">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Input
+                  type="date"
+                  value={fechaDesde}
+                  onChange={e => setFechaDesde(e.target.value)}
+                  max={fechaHasta || undefined}
+                  className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+                />
+                <span className="shrink-0">—</span>
+                <Input
+                  type="date"
+                  value={fechaHasta}
+                  onChange={e => setFechaHasta(e.target.value)}
+                  min={fechaDesde || undefined}
+                  className="w-[190px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
+                />
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="bg-card gap-2">
+                <SlidersHorizontal className="h-4 w-4" />
+                Filtros
+                {(empresaFilter !== 'all' || sectorFilter !== 'all' || etapaFilter !== 'all') && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                )}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[220px] p-3 flex flex-col gap-2">
+              <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Empresa" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las Empresas</SelectItem>
+                  {empresasUnicas.map(e => (
+                    <SelectItem key={e} value={e}>{e}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={sectorFilter} onValueChange={setSectorFilter}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Sector" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los Sectores</SelectItem>
+                  {sectoresUnicos.map(s => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={etapaFilter} onValueChange={setEtapaFilter}>
+                <SelectTrigger className="w-full shrink-0 text-xs bg-card">
+                  <SelectValue placeholder="Etapa" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las Etapas</SelectItem>
+                  {SEGUIMIENTO_ETAPAS_ORDER.map(e => (
+                    <SelectItem key={e} value={e}>{e}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </PopoverContent>
+          </Popover>
+
+          {filtersActive && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEmpresaFilter('all');
+                setSectorFilter('all');
+                setEtapaFilter('all');
+                setFechaDesde('');
+                setFechaHasta('');
+              }}
+            >
+              Limpiar
+            </Button>
+          )}
+        </div>
+
+        <Button
+          variant="outline"
+          onClick={handleExportExcel}
+          disabled={filteredData.length === 0}
+          className="bg-card gap-1.5"
+        >
+          <Download className="h-4 w-4" />
+          Exportar
+        </Button>
+      </div>
 
       {datos.length === 0 ? (
         <Card className="min-h-[320px] lg:flex-1 lg:min-h-0 border-dashed flex flex-col items-center justify-center bg-muted/5">
@@ -342,7 +374,7 @@ export default function MetricasComercialPage() {
                 title="Actividad Semanal"
                 icon={<Activity className="h-4 w-4 text-cyan-500 shrink-0" />}
                 description="Contactos registrados por día de la semana"
-                className="h-[280px] lg:h-full"
+                className="h-[340px]"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weeklyActivity} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
@@ -382,7 +414,7 @@ export default function MetricasComercialPage() {
                 title="Embudo de Seguimiento"
                 icon={<Target className="h-4 w-4 text-cyan-500 shrink-0" />}
                 description="Distribución de empresas por etapa"
-                className="h-[280px] lg:h-full"
+                className="h-[340px]"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={pipelineData} layout="vertical" margin={{ top: 0, right: 20, left: 8, bottom: 0 }}>
@@ -424,7 +456,7 @@ export default function MetricasComercialPage() {
                 <ChartPanel
                   title="Distribución por Sector"
                   description="Proporción de empresas por industria"
-                  className="h-[280px] lg:h-full"
+                  className="h-[340px]"
                 >
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -461,7 +493,7 @@ export default function MetricasComercialPage() {
                 <ChartPanel
                   title="Resumen de Empresas"
                   description={`${filteredData.length} empresas ${filteredData.length !== datos.length ? `(filtradas de ${datos.length})` : 'en total'}`}
-                  className="h-[280px] lg:h-full md:col-span-2"
+                  className="h-[340px] md:col-span-2"
                   contentClassName="p-0"
                 >
                   <div className="h-full overflow-y-auto custom-scrollbar">

@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react';
 import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, DollarSign, X } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
@@ -189,27 +188,12 @@ export default function FacturacionPage() {
     setSelectedDate('');
   };
 
-  const totalFacturado = filteredFacturas.reduce((sum, f) => sum + f.valorTotal, 0);
-
   return (
     <div className="flex flex-col h-full gap-3 md:gap-4 overflow-hidden">
       {/* El título "Facturación" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas: filtros a
           la izquierda (blancos, alto por defecto h-10), acciones a la derecha. Se quitó el
           recuadro que envolvía los filtros. */}
-      <div className="shrink-0">
-        <Card className="border shadow-sm border-border bg-card w-full sm:w-56">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Total Facturado
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-primary">{formatCurrency(totalFacturado)}</p>
-          </CardContent>
-        </Card>
-      </div>
-
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
@@ -250,10 +234,12 @@ export default function FacturacionPage() {
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className={cn(
                   // Ancho e text-xs calibrados junto con el ícono nativo de calendario (ver
-                  // comentario en index.css) — si el texto crece de tamaño sin dar más ancho,
-                  // el ícono queda cortado (mismo bug ya corregido en Reportes de Tech Leap).
+                  // comentario en index.css) — si el padding derecho baja de px-2.5 (10px, el
+                  // mismo valor que el padding izquierdo) el ícono queda cortado contra el borde
+                  // del input. pr-7 solo aplica cuando hay fecha, para dejarle espacio al botón
+                  // de limpiar sin tapar el ícono.
                   'w-[190px] text-xs bg-card px-2.5 py-1',
-                  selectedDate ? 'pr-7' : 'pr-2',
+                  selectedDate && 'pr-7',
                 )}
               />
               {selectedDate && (

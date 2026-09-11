@@ -22,61 +22,60 @@ export function ProbabilityLegend({ className, selectedValue, onSelect }: Probab
     const interactive = !!onSelect;
 
     return (
-        <div className={cn("flex flex-wrap items-center gap-1.5 md:gap-2", className)}>
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mr-1 shrink-0">
-                Probabilidad:
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-                {interactive && (
-                    <button
-                        type="button"
-                        onClick={() => onSelect?.('all')}
-                        aria-pressed={selectedValue === 'all'}
-                        className={cn(
-                            "px-2 py-0.5 rounded-md border shadow-xs text-[10px] font-semibold transition-colors",
-                            selectedValue === 'all'
-                                ? "border-primary bg-primary/15 text-primary"
-                                : "border-border/70 bg-background/80 text-foreground/90 hover:bg-muted/60"
-                        )}
-                    >
-                        Todas
-                    </button>
-                )}
-                {PROBABILITIES.map((p) => {
-                    const value = String(p.value);
-                    const isActive = interactive && selectedValue === value;
-                    const sharedClassName = cn(
-                        "flex items-center gap-1.5 px-2 py-0.5 rounded-md border shadow-xs text-[10px] font-medium transition-colors",
-                        isActive
+        // Versión compacta: solo punto de color + "%", con el rótulo completo (p.ej. "100% -
+        // Seguro") como tooltip. La lista con el texto completo de cada nivel sobrecargaba la
+        // fila de filtros; el color ya es reconocible desde la tabla, así que aquí basta el dato.
+        <div className={cn("flex flex-wrap items-center gap-1", className)}>
+            {interactive && (
+                <button
+                    type="button"
+                    onClick={() => onSelect?.('all')}
+                    aria-pressed={selectedValue === 'all'}
+                    title="Todas las probabilidades"
+                    className={cn(
+                        "px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors",
+                        selectedValue === 'all'
                             ? "border-primary bg-primary/15 text-primary"
-                            : "border-border/70 bg-background/80 text-foreground/90",
-                        interactive && !isActive && "hover:bg-muted/60"
-                    );
-                    const dotAndLabel = (
-                        <>
-                            <div className={cn("w-2 h-2 rounded-full shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/10", p.color)} />
-                            <span className="whitespace-nowrap">{p.label}</span>
-                        </>
-                    );
+                            : "border-border/70 bg-card text-foreground/90 hover:bg-muted/60"
+                    )}
+                >
+                    Todas
+                </button>
+            )}
+            {PROBABILITIES.map((p) => {
+                const value = String(p.value);
+                const isActive = interactive && selectedValue === value;
+                const sharedClassName = cn(
+                    "flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-md border text-[10px] font-semibold transition-colors",
+                    isActive
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/70 bg-card text-foreground/90",
+                    interactive && !isActive && "hover:bg-muted/60"
+                );
+                const dotAndLabel = (
+                    <>
+                        <div className={cn("w-2 h-2 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/10", p.color)} />
+                        <span>{p.value}%</span>
+                    </>
+                );
 
-                    return interactive ? (
-                        <button
-                            key={p.value}
-                            type="button"
-                            title={p.label}
-                            aria-pressed={isActive}
-                            onClick={() => onSelect?.(value)}
-                            className={sharedClassName}
-                        >
-                            {dotAndLabel}
-                        </button>
-                    ) : (
-                        <div key={p.value} className={sharedClassName} title={p.label}>
-                            {dotAndLabel}
-                        </div>
-                    );
-                })}
-            </div>
+                return interactive ? (
+                    <button
+                        key={p.value}
+                        type="button"
+                        title={p.label}
+                        aria-pressed={isActive}
+                        onClick={() => onSelect?.(value)}
+                        className={sharedClassName}
+                    >
+                        {dotAndLabel}
+                    </button>
+                ) : (
+                    <div key={p.value} className={sharedClassName} title={p.label}>
+                        {dotAndLabel}
+                    </div>
+                );
+            })}
         </div>
     );
 }

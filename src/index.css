@@ -61,7 +61,7 @@
   /*   Nivel 2: Tarjetas / Paneles (#18181b / 240 5% 10%)           */
   /*   Nivel 3: Flotantes / Popover (#202024 / 240 5% 14%)          */
   /*   Nivel 4: Muted / Hover (#27272c / 240 5% 16%)                */
-  /*   Nivel 5: Indicador activo (#38383e / 240 5% 22%)             */
+  /*   Indicador activo: azul de marca (#29abfb), igual que en claro */
   /* ============================================================== */
   :root[data-theme="dark"],
   .dark {
@@ -85,7 +85,7 @@
     --popover-foreground: 0 0% 98%;    /* #fafafa */
 
     /* 2. Estados de Interacción (Botones y Marca) */
-    --primary: 217 91% 60%;            /* #3b82f6 — Azul de acción/marca Campuslands (solo para interacción/CTA) */
+    --primary: 203 96% 57%;            /* #29abfb — mismo azul que el indicador de la barra lateral y que --primary en modo claro (antes 217 91% 60% / #3b82f6) */
     --primary-foreground: 0 0% 100%;   /* #ffffff — Contraste nítido */
 
     --secondary: 240 5% 18%;           /* #2c2c31 — botón secundario neutro */
@@ -102,19 +102,19 @@
 
     --border: 240 5% 18%;              /* #2c2c31 — bordes sutiles y definidos */
     --input: 240 5% 18%;               /* #2c2c31 */
-    --ring: 217 91% 60%;               /* #3b82f6 — anillo de foco accesible */
+    --ring: 203 96% 57%;               /* #29abfb — anillo de foco accesible, mismo azul que --primary */
 
-    --module: 217 91% 60%;             /* #3b82f6 — acento de cifras y métricas */
+    --module: 203 96% 57%;             /* #29abfb — acento de cifras y métricas, mismo azul que --primary */
     --module-foreground: 0 0% 100%;
 
     --sidebar-background: 240 5% 7%;   /* #111114 — barra lateral neutra oscura */
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 240 5% 22%;     /* #38383e — indicador deslizante neutro elevado */
+    --sidebar-primary: 203 96% 57%;    /* #29abfb — mismo azul del indicador en modo claro (antes 240 5% 22% / #38383e, neutro elevado) */
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 240 5% 14%;      /* #202024 — hover en barra lateral */
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 240 5% 14%;      /* #202024 */
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-ring: 203 96% 57%;       /* #29abfb — mismo azul que --primary */
 
     /* Sombras neutras sin tinte azul */
     --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
@@ -122,7 +122,7 @@
     /* Variables de texto y acentos directos */
     --text-main: #fafafa;
     --text-secondary: #a1a1aa;
-    --chart-accent: #3b82f6;
+    --chart-accent: #29abfb;
   }
 
   /* Alias por módulo */
@@ -161,7 +161,7 @@
   .dark .theme-indigo,
   .dark .theme-slate,
   .dark .theme-amber {
-    --module: 217 91% 60%;
+    --module: 203 96% 57%;             /* #29abfb — mismo azul que --primary */
     --module-foreground: 0 0% 100%;
     --surface-accent: 240 6% 4%;
   }

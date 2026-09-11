@@ -1,12 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import {
     Download,
     Layers,
@@ -16,8 +15,6 @@ import {
     ChevronDown,
     Settings2,
     LayoutGrid,
-    Calendar,
-    SlidersHorizontal,
     Sparkles,
     RotateCcw,
 } from 'lucide-react';
@@ -100,6 +97,11 @@ export default function ProyeccionPage() {
         handleExportExcel,
         setHiddenColumns
     } = useProyeccion();
+
+    // Mismo patrón de switch con indicador deslizante que "Tablero/Lista" en Tareas (Tech Leap):
+    // un fondo animado que se desliza al ítem activo en vez del estilo estático de ToggleGroup.
+    const viewModeSwitchRef = useRef<HTMLDivElement>(null);
+    const viewModeIndicator = useHorizontalSlidingIndicator(viewModeSwitchRef, viewMode);
 
     const columns: ColumnConfig<ProyeccionRow>[] = useMemo(() => {
         const all = [
@@ -391,49 +393,48 @@ export default function ProyeccionPage() {
     return (
         <div className="flex flex-col h-full gap-3.5 overflow-hidden">
             {/* El título "Proyección Anual" ya no se repite aquí: lo muestra la barra superior
-                (TopNavbar). Todo lo que antes vivía en el PageHeader (modo de vista, Agregar
-                Producto, Exportar Excel) se fusionó con la barra de filtros que ya existía,
-                mismo patrón que Empresas: controles blancos, alto por defecto h-10. */}
+                (TopNavbar). Toolbar minimizada y estandarizada al mismo patrón que Empresas/
+                Facturación: controles blancos (bg-card), alto por defecto h-10, sin badges
+                redundantes ni etiquetas decorativas ("Filtros:") — antes duplicaban el estado
+                del ToggleGroup y sobrecargaban la fila. */}
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 {/* Modo de vista + Filtros */}
                 <div className="flex items-center gap-2 flex-wrap">
-                    <ToggleGroup
-                        type="single"
-                        value={viewMode}
-                        onValueChange={(v) => v && setViewMode(v as any)}
-                        className="h-10 bg-muted/70 p-0.5 rounded-lg border border-border/60 shrink-0"
-                    >
-                        <ToggleGroupItem
-                            value="project"
-                            aria-label="Por Proyecto"
-                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                    <div ref={viewModeSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+                        <span
+                            aria-hidden="true"
+                            className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+                            style={{ left: viewModeIndicator.style.left, width: viewModeIndicator.style.width, opacity: viewModeIndicator.style.opacity }}
+                        />
+                        <button
+                            type="button"
+                            ref={(el) => viewModeIndicator.registerItem('project', el)}
+                            onClick={() => setViewMode('project')}
+                            className={cn(
+                                'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+                                viewMode === 'project' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                            )}
                         >
-                            <Layers className="h-4 w-4 mr-2" />
+                            <Layers className="h-3.5 w-3.5" />
                             Proyectos
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                            value="product"
-                            aria-label="Por Producto"
-                            className="text-sm h-full px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs font-medium"
+                        </button>
+                        <button
+                            type="button"
+                            ref={(el) => viewModeIndicator.registerItem('product', el)}
+                            onClick={() => setViewMode('product')}
+                            className={cn(
+                                'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+                                viewMode === 'product' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                            )}
                         >
-                            <Package className="h-4 w-4 mr-2" />
+                            <Package className="h-3.5 w-3.5" />
                             Productos
-                        </ToggleGroupItem>
-                    </ToggleGroup>
-
-                    <Badge variant="outline" className="h-10 items-center text-[11px] font-medium bg-card border-border/80 px-2.5 py-0.5">
-                        {viewMode === 'project' ? 'Por Proyectos' : 'Por Productos'}
-                    </Badge>
-
-                    <div className="flex items-center gap-1.5 text-muted-foreground mx-1">
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider">Filtros:</span>
+                        </button>
                     </div>
 
                     {/* Selector de Año */}
                     <Select value={selectedYear} onValueChange={setSelectedYear}>
                         <SelectTrigger className="w-[100px] bg-card shadow-xs">
-                            <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
                             <SelectValue placeholder="Año" />
                         </SelectTrigger>
                         <SelectContent>

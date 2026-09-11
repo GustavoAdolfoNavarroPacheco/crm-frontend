@@ -175,55 +175,65 @@ export default function MetricasEmpresasPage() {
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-3 lg:min-h-0 lg:max-h-[480px]">
+      {/* Alto, ancho (relación de columnas 4:2 de un grid de 6) y colores tomados de
+          "Pipeline de Oportunidades" / "Vinculaciones por Modalidad" en tech-leap/reportes
+          (ver ReportesTechLeapPage.tsx) — el usuario pidió reutilizar ese estilo aquí porque
+          son gráficas equivalentes (barra + anillo) y allá se ven mejor. */}
+      <div className="grid grid-cols-1 lg:grid-cols-6 gap-3 items-start">
         <ChartPanel
           title="Distribución por Ciudad"
           icon={<Globe className="h-4 w-4 text-primary shrink-0" />}
           description="Presencia geográfica de las empresas"
-          className="h-[340px] lg:h-[480px] bg-white dark:bg-card/50"
-          contentClassName="p-3.5 lg:p-4"
+          className="lg:col-span-4 h-[460px] bg-white dark:bg-card/50"
         >
           {metricas.porCiudad.length > 0 ? (
-            <div className="flex h-full w-full items-center justify-center min-h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={metricas.porCiudad} margin={{ top: 12, left: -8, right: 12, bottom: 52 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
-                  <XAxis
-                    dataKey="name"
-                    type="category"
-                    axisLine={{ stroke: 'hsl(var(--border))' }}
-                    tickLine={false}
-                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
-                    interval={0}
-                    angle={-25}
-                    textAnchor="end"
-                    height={54}
-                    tickFormatter={(val: string) => (val.length > 16 ? `${val.slice(0, 14)}...` : val)}
-                  />
-                  <YAxis
-                    type="number"
-                    allowDecimals={false}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                    width={32}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
-                    contentStyle={{
-                      background: 'hsl(var(--popover))',
-                      color: 'hsl(var(--popover-foreground))',
-                      borderRadius: '12px',
-                      border: 'none',
-                      boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                    }}
-                    formatter={(value: number) => [`${value} empresa(s)`, 'Empresas']}
-                    labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
-                  />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={38} fill="hsl(var(--primary))" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={metricas.porCiudad} margin={{ top: 12, left: -8, right: 12, bottom: 52 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
+                <XAxis
+                  dataKey="name"
+                  type="category"
+                  axisLine={{ stroke: 'hsl(var(--border))' }}
+                  tickLine={false}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
+                  interval={0}
+                  angle={-25}
+                  textAnchor="end"
+                  height={54}
+                  tickFormatter={(val: string) => (val.length > 16 ? `${val.slice(0, 14)}...` : val)}
+                />
+                <YAxis
+                  type="number"
+                  allowDecimals={false}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                  width={32}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
+                  contentStyle={{
+                    background: 'hsl(var(--popover))',
+                    color: 'hsl(var(--popover-foreground))',
+                    borderRadius: '12px',
+                    border: 'none',
+                    boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                  }}
+                  formatter={(value: number) => [`${value} empresa(s)`, 'Empresas']}
+                  labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
+                  // Mismo fix que Pipeline de Oportunidades: sin esto, Recharts pinta esta
+                  // línea con su negro fijo por defecto (no hay `fill` en el propio <Bar>,
+                  // solo en las <Cell> de abajo, así que nunca encuentra un color de serie) —
+                  // ilegible en modo oscuro.
+                  itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={38}>
+                  {metricas.porCiudad.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           ) : (
             <EmptyState
               icon={<Globe />}
@@ -237,16 +247,15 @@ export default function MetricasEmpresasPage() {
           title="Sectores Económicos"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Segmentación por tipo de industria"
-          className="h-[340px] lg:h-[480px] bg-white dark:bg-card/50"
-          contentClassName="p-3.5 lg:p-4"
+          className="lg:col-span-2 h-[460px] bg-white dark:bg-card/50"
         >
           {metricas.porSector.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={metricas.porSector}
-                  innerRadius={58}
-                  outerRadius={90}
+                  innerRadius="55%"
+                  outerRadius="80%"
                   paddingAngle={4}
                   dataKey="value"
                   stroke="none"

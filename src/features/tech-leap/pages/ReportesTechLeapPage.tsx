@@ -554,6 +554,13 @@ export default function ReportesTechLeapPage() {
                     }}
                     formatter={(value: number) => [`${value} oportunidades`, 'Total']}
                     labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
+                    // Recharts pinta cada línea del tooltip con el color de la SERIE (item.color)
+                    // y, si no hay uno explícito, con su propio negro fijo (#000) por defecto —
+                    // esta barra colorea por Cell (no por `fill` en el propio <Bar>), así que
+                    // Recharts nunca encuentra ese color y siempre cae al negro por defecto,
+                    // ilegible en modo oscuro (reportado por el usuario). itemStyle fuerza el
+                    // mismo color de texto que ya usa el resto del tooltip.
+                    itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
                   />
                   <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={48}>
                     {pipelineChartData.map((entry, index) => (

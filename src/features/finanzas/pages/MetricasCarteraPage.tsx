@@ -196,7 +196,7 @@ export default function MetricasCarteraPage() {
           title="Tendencia de Facturación vs Metas"
           icon={<BarChart3 className="h-4 w-4 text-blue-500 shrink-0" />}
           description="Historial de ventas mensuales comparadas con objetivos"
-          className="h-[340px] lg:h-full lg:max-h-[480px] lg:col-span-2 bg-white dark:bg-card/50"
+          className="h-[340px] lg:col-span-2 bg-white dark:bg-card/50"
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={metricas.chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
@@ -247,7 +247,7 @@ export default function MetricasCarteraPage() {
           </ResponsiveContainer>
         </ChartPanel>
 
-        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] lg:h-full lg:max-h-[480px] bg-white dark:bg-card/50">
+        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] bg-white dark:bg-card/50">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={metricas.porAnio} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
               <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />

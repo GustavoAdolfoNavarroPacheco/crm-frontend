@@ -165,7 +165,7 @@ export default function MetricasProyectosPage() {
           title="Distribución por Fase"
           icon={<TrendingUp className="h-4 w-4 text-primary shrink-0" />}
           description="Cantidad de proyectos en cada etapa operativa"
-          className="h-[340px] lg:h-full lg:max-h-[500px] lg:col-span-2 bg-white dark:bg-card/50"
+          className="h-[340px] lg:col-span-2 bg-white dark:bg-card/50"
           headerExtra={
             stats.porEtapa.length > 0 && (
               <div className="flex flex-wrap justify-end gap-1">
@@ -215,7 +215,7 @@ export default function MetricasProyectosPage() {
           title="Estado del Portafolio"
           icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
           description="Resumen porcentual de estados"
-          className="h-[340px] lg:h-full lg:max-h-[500px] bg-white dark:bg-card/50"
+          className="h-[340px] bg-white dark:bg-card/50"
         >
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
