@@ -110,7 +110,12 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" className="relative shrink-0" title="Notificaciones">
+        <Button
+          variant="outline"
+          size="icon"
+          className="relative shrink-0 border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+          title="Notificaciones"
+        >
           <Bell className="h-5 w-5" />
           {noLeidasCount > 0 && (
             <span

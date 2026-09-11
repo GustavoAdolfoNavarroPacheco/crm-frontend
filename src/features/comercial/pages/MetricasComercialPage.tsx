@@ -145,6 +145,9 @@ export default function MetricasComercialPage() {
   }, [filteredData]);
 
   // Sector distribution for pie chart
+  // Top 5 sectores con más empresas (mismo límite que "Sectores Económicos" en Métricas ·
+  // Empresas) — mostrar los ~25 sectores posibles sin recortar volvía el anillo y su leyenda
+  // ilegibles.
   const sectorDistribution = useMemo(() => {
     const countBySector: Record<string, number> = {};
     filteredData.forEach(d => {
@@ -152,12 +155,13 @@ export default function MetricasComercialPage() {
     });
 
     return Object.entries(countBySector)
-      .map(([name, value], i) => ({
-        name,
-        value,
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5)
+      .map((entry, i) => ({
+        ...entry,
         fill: CHART_COLORS[i % CHART_COLORS.length],
-      }))
-      .sort((a, b) => b.value - a.value);
+      }));
   }, [filteredData]);
 
   const formatCurrency = (value: number) =>
@@ -374,7 +378,7 @@ export default function MetricasComercialPage() {
                 title="Actividad Semanal"
                 icon={<Activity className="h-4 w-4 text-cyan-500 shrink-0" />}
                 description="Contactos registrados por día de la semana"
-                className="h-[340px]"
+                className="h-[340px] bg-white dark:bg-card/50"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weeklyActivity} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
@@ -414,7 +418,7 @@ export default function MetricasComercialPage() {
                 title="Embudo de Seguimiento"
                 icon={<Target className="h-4 w-4 text-cyan-500 shrink-0" />}
                 description="Distribución de empresas por etapa"
-                className="h-[340px]"
+                className="h-[340px] bg-white dark:bg-card/50"
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={pipelineData} layout="vertical" margin={{ top: 0, right: 20, left: 8, bottom: 0 }}>
@@ -455,8 +459,8 @@ export default function MetricasComercialPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
                 <ChartPanel
                   title="Distribución por Sector"
-                  description="Proporción de empresas por industria"
-                  className="h-[340px]"
+                  description="Top 5 sectores con más empresas"
+                  className="h-[340px] bg-white dark:bg-card/50"
                 >
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -493,7 +497,7 @@ export default function MetricasComercialPage() {
                 <ChartPanel
                   title="Resumen de Empresas"
                   description={`${filteredData.length} empresas ${filteredData.length !== datos.length ? `(filtradas de ${datos.length})` : 'en total'}`}
-                  className="h-[340px] md:col-span-2"
+                  className="h-[340px] md:col-span-2 bg-white dark:bg-card/50"
                   contentClassName="p-0"
                 >
                   <div className="h-full overflow-y-auto custom-scrollbar">

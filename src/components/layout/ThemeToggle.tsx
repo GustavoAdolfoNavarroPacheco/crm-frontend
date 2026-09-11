@@ -39,7 +39,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       className={cn(
-        'group relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-border/80 bg-background text-foreground shadow-2xs transition-all duration-300 hover:border-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 active:scale-95 shrink-0',
+        'group relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent bg-primary text-primary-foreground shadow-2xs transition-all duration-300 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 active:scale-95 shrink-0',
         className
       )}
     >
@@ -52,7 +52,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         className={cn(
-          'h-5 w-5 transition-transform duration-500 ease-in-out group-hover:rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none text-foreground'
+          'h-5 w-5 transition-transform duration-500 ease-in-out group-hover:rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none'
         )}
         aria-hidden="true"
       >

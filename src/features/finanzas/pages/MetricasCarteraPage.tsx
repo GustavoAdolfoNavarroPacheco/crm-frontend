@@ -160,7 +160,7 @@ export default function MetricasCarteraPage() {
 
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-          <SelectTrigger className="w-[180px] bg-card shadow-sm">
+          <SelectTrigger className="w-[220px] bg-card shadow-sm">
             <SelectValue placeholder="Empresa" />
           </SelectTrigger>
           <SelectContent>
