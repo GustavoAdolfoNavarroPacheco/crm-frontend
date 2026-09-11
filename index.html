@@ -4,7 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/png" href="/logo.png" />
+  <!-- SVG primero: nítido en cualquier tamaño de pestaña (16px/32px no se ven pixelados como
+       con el PNG). El PNG queda como fallback para navegadores sin soporte de favicon SVG
+       (Safari en algunas versiones). -->
+  <link rel="icon" type="image/svg+xml" href="/campuslands-icon-vertical.svg" />
+  <link rel="alternate icon" type="image/png" href="/logo.png" />
 
   <title>Seguimiento de Proyectos</title>
   <meta name="description" content="Sistema de seguimiento y gestión de proyectos" />

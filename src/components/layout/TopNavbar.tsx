@@ -21,17 +21,36 @@ export function TopNavbar() {
         <div className="flex items-center gap-3 min-w-0">
           {/* En móvil no hay hover, así que aquí se abre el sidebar por botón */}
           <SidebarTrigger className="h-8 w-8 md:hidden" />
+          {/* Logo con reveal de wordmark al hover: el ícono (casco) queda fijo y a su derecha
+              se "abre" un cajón (width 0 → ancho del texto, con overflow-hidden) que deja ver
+              progresivamente, de izquierda a derecha, el wordmark "campuslands" — el mismo
+              SVG del lockup horizontal oficial (campuslands-logo-horizontal.svg) pero recortado
+              solo al texto (campuslands-wordmark.svg) y desplazado con translateX para que el
+              punto donde arranca la "c" quede justo en el borde izquierdo del cajón. Solo
+              `width` anima (necesario para que el título de al lado se recorra), pero al ser un
+              elemento tan chico y aislado el reflow es inapreciable — el mismo patrón que un
+              sidebar que expande sus labels al hover. */}
           <NavLink
             to="/"
-            className="flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity hover:opacity-90"
+            className="group flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title="Campuslands"
             aria-label="Campuslands"
           >
             <img
               src="/campuslands-icon-vertical.svg"
-              alt="Campuslands"
-              className="h-8 w-auto object-contain sm:h-9 md:h-10"
+              alt=""
+              className="h-7 w-auto shrink-0 object-contain mr-0 transition-[margin] duration-500 ease-out group-hover:mr-2 sm:h-8"
             />
+            <span
+              className="block h-11 w-0 overflow-hidden transition-[width] duration-500 ease-out will-change-[width] group-hover:w-[81px] sm:h-12 sm:group-hover:w-[88px]"
+            >
+              <img
+                src="/campuslands-wordmark.svg"
+                alt="Campuslands"
+                className="h-11 w-auto max-w-none sm:h-12"
+                style={{ transform: 'translateX(-42.73%)' }}
+              />
+            </span>
           </NavLink>
 
           {sectionTitle && (
