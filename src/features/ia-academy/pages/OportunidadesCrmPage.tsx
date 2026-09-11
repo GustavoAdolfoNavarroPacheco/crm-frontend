@@ -150,7 +150,7 @@ export default function OportunidadesCrmPage() {
         {/* Switcher de Vistas */}
         <div
           ref={vistaSwitchRef}
-          className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+          className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
         >
           <span
             aria-hidden="true"
@@ -162,11 +162,11 @@ export default function OportunidadesCrmPage() {
             ref={(el) => vistaIndicator.registerItem('kanban', el)}
             onClick={() => setVista('kanban')}
             className={cn(
-              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
               vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <Kanban className="h-3.5 w-3.5" />
+            <Kanban className="h-4 w-4" />
             Pipeline (Kanban)
           </button>
           <button
@@ -174,11 +174,11 @@ export default function OportunidadesCrmPage() {
             ref={(el) => vistaIndicator.registerItem('tabla', el)}
             onClick={() => setVista('tabla')}
             className={cn(
-              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
               vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <TableIcon className="h-3.5 w-3.5" />
+            <TableIcon className="h-4 w-4" />
             Lista ({oportunidadesFiltradas.length})
           </button>
           <button
@@ -186,11 +186,11 @@ export default function OportunidadesCrmPage() {
             ref={(el) => vistaIndicator.registerItem('contactos', el)}
             onClick={() => setVista('contactos')}
             className={cn(
-              'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+              'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
               vista === 'contactos' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <Users className="h-3.5 w-3.5" />
+            <Users className="h-4 w-4" />
             Contactos ({contactos.length})
           </button>
         </div>
@@ -200,7 +200,7 @@ export default function OportunidadesCrmPage() {
           {vista !== 'contactos' && (
             <>
               <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
-                <SelectTrigger className="h-9 w-[160px] text-xs bg-card border-border shadow-sm">
+                <SelectTrigger className="w-[180px] bg-card border-border shadow-sm">
                   <SelectValue placeholder="Etapa" />
                 </SelectTrigger>
                 <SelectContent>
@@ -214,7 +214,7 @@ export default function OportunidadesCrmPage() {
               </Select>
 
               <Select value={filtroProbabilidad} onValueChange={setFiltroProbabilidad}>
-                <SelectTrigger className="h-9 w-[150px] text-xs bg-card border-border shadow-sm">
+                <SelectTrigger className="w-[170px] bg-card border-border shadow-sm">
                   <SelectValue placeholder="Probabilidad" />
                 </SelectTrigger>
                 <SelectContent>
@@ -235,7 +235,7 @@ export default function OportunidadesCrmPage() {
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder={vista === 'contactos' ? 'Buscar contacto o empresa...' : 'Buscar oportunidad o empresa...'}
-              className="h-9 pl-9 text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
+              className="pl-9 bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
             />
           </div>
 
@@ -243,7 +243,7 @@ export default function OportunidadesCrmPage() {
             type="button"
             variant="outline"
             onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
-            className="h-9 gap-1.5 text-xs shadow-sm bg-card"
+            className="gap-1.5 shadow-sm bg-card"
           >
             <Download className="h-4 w-4" />
             Exportar CSV
@@ -256,7 +256,7 @@ export default function OportunidadesCrmPage() {
               setContactoParaEditar(null);
               setCrearContactoOpen(true);
             }}
-            className="h-9 gap-1.5 text-xs shadow-sm bg-card"
+            className="gap-1.5 shadow-sm bg-card"
           >
             <Users className="h-4 w-4" />
             Nuevo Contacto
@@ -265,7 +265,7 @@ export default function OportunidadesCrmPage() {
           <Button
             type="button"
             onClick={() => setCrearOportunidadOpen(true)}
-            className="h-9 gap-1.5 text-xs shadow-sm"
+            className="gap-1.5 shadow-sm"
           >
             <Plus className="h-4 w-4" />
             Nueva Oportunidad

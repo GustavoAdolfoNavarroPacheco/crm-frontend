@@ -65,7 +65,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: 'nueva-sesion', nombre: 'Nueva Sesión', descripcion: 'Añade una sesión a una formación', color: CHART_COLORS[3] }, // morado
   { key: 'calendario', nombre: 'Calendario', descripcion: 'Organiza tu agenda', color: CHART_COLORS[6] }, // naranja
   { key: 'nuevo-estudiante', nombre: 'Nuevo Estudiante', descripcion: 'Crea un nuevo estudiante', color: CHART_COLORS[1] }, // verde
-  { key: 'nueva-empresa', nombre: 'Nueva Empresa', descripcion: 'Crea una nueva empresa', color: CHART_COLORS[5] }, // rosa
+  { key: 'nueva-empresa', nombreNueva Empresa: '', descripcion: 'Crea una nueva empresa', color: CHART_COLORS[5] }, // rosa
 ];
 
 export interface IngresoPeriodo {

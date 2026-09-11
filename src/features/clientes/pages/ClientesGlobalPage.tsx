@@ -324,7 +324,7 @@ export default function ClientesGlobalPage() {
                     onDelete={handleDelete}
                     deleteConfirmTitle="Eliminar cliente"
                     deleteConfirmDescription={(cliente) => `¿Está seguro de eliminar al cliente "${cliente.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
-                    headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                    headerClassName="bg-primary text-primary-foreground hover:bg-primary/90 [&_th]:min-h-[72px]"
                     headerInverted
                 />
             </div>

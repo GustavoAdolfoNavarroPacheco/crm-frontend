@@ -37,7 +37,7 @@ function VistaSwitch({ vista, onVistaChange }: Pick<FormacionesToolbarProps, 'vi
   return (
     <div
       ref={switchRef}
-      className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+      className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
     >
       <span
         aria-hidden="true"
@@ -52,11 +52,11 @@ function VistaSwitch({ vista, onVistaChange }: Pick<FormacionesToolbarProps, 'vi
           onClick={() => onVistaChange(opt.key)}
           aria-pressed={vista === opt.key}
           className={cn(
-            'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+            'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
             vista === opt.key ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          <opt.icon className="h-3.5 w-3.5" />
+          <opt.icon className="h-4 w-4" />
           {opt.label}
         </button>
       ))}
@@ -84,7 +84,7 @@ export function FormacionesToolbar({
       <VistaSwitch vista={vista} onVistaChange={onVistaChange} />
 
       <Select value={estado} onValueChange={onEstadoChange}>
-        <SelectTrigger className="h-9 w-[170px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border">
+        <SelectTrigger className="w-[190px] gap-1.5 shadow-sm bg-card border-border">
           <SelectValue placeholder="Estado" />
         </SelectTrigger>
         <SelectContent>
@@ -98,7 +98,7 @@ export function FormacionesToolbar({
       </Select>
 
       <Select value={categoria} onValueChange={onCategoriaChange}>
-        <SelectTrigger className="h-9 w-[200px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border [&>span]:text-left">
+        <SelectTrigger className="w-[215px] gap-1.5 shadow-sm bg-card border-border [&>span]:text-left">
           <SelectValue placeholder="Categoría" />
         </SelectTrigger>
         <SelectContent>
@@ -112,13 +112,13 @@ export function FormacionesToolbar({
       </Select>
 
       {scope?.isRestrictedTrainer && scope.trainerName ? (
-        <div className="flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          <UserCheck className="h-3.5 w-3.5" />
+        <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          <UserCheck className="h-4 w-4" />
           <span>Trainer: {scope.trainerName}</span>
         </div>
       ) : (
         <Select value={trainer} onValueChange={onTrainerChange}>
-          <SelectTrigger className="h-9 w-[180px] gap-1.5 px-3 text-xs shadow-sm bg-card border-border">
+          <SelectTrigger className="w-[195px] gap-1.5 shadow-sm bg-card border-border">
             <SelectValue placeholder="Trainer" />
           </SelectTrigger>
           <SelectContent>
@@ -138,7 +138,7 @@ export function FormacionesToolbar({
           value={busqueda}
           onChange={(e) => onBusquedaChange(e.target.value)}
           placeholder="Buscar formación, empresa o trainer..."
-          className="h-9 pl-9 text-xs shadow-sm bg-card border-border placeholder:text-muted-foreground focus-visible:ring-primary/20"
+          className="pl-9 shadow-sm bg-card border-border placeholder:text-muted-foreground focus-visible:ring-primary/20"
         />
       </div>
     </div>

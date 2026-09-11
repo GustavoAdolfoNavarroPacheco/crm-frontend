@@ -32,9 +32,9 @@ export function MonthYearFilter({ month, year, onChange }: MonthYearFilterProps)
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs md:text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/20 shadow-sm"
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/20 shadow-sm"
         >
-          <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+          <CalendarDays className="h-4 w-4 shrink-0" />
           {MESES_LARGO[month]} {year}
         </button>
       </PopoverTrigger>

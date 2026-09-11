@@ -205,23 +205,23 @@ export default function CalendarioPage() {
       {/* El título "Calendario administrativo" ya no se repite aquí: lo muestra la barra
           superior (TopNavbar). */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1 shadow-sm">
+        <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-1.5 shadow-sm">
           <button
             type="button"
             onClick={() => setWeekStart((d) => addDays(d, -7))}
             aria-label="Semana anterior"
             title="Semana anterior"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="whitespace-nowrap px-1.5 text-xs font-semibold text-foreground">{rangeLabel}</span>
+          <span className="whitespace-nowrap px-1.5 text-sm font-semibold text-foreground">{rangeLabel}</span>
           <button
             type="button"
             onClick={() => setWeekStart((d) => addDays(d, 7))}
             aria-label="Semana siguiente"
             title="Semana siguiente"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -232,19 +232,19 @@ export default function CalendarioPage() {
           onClick={() => setWeekStart(getMondayOfWeek())}
           aria-label="Ir a la semana actual"
           title="Ir a la semana actual"
-          className="h-9 px-3 text-xs font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
+          className="h-10 px-3 text-sm font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
         >
           Hoy
         </button>
 
         {scope.isRestrictedTrainer && scope.trainerName ? (
-          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
-            <UserCheck className="h-3.5 w-3.5" />
+          <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
+            <UserCheck className="h-4 w-4" />
             <span>Agenda de: {scope.trainerName}</span>
           </div>
         ) : (
           <Select value={trainerFilter} onValueChange={setTrainerFilter}>
-            <SelectTrigger className="h-9 w-[180px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+            <SelectTrigger className="w-[195px] gap-1.5 border-border bg-card shadow-sm">
               <SelectValue placeholder="Trainer" />
             </SelectTrigger>
             <SelectContent>
@@ -260,39 +260,41 @@ export default function CalendarioPage() {
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {LEYENDA_CALENDARIO.map((l) => (
-            <span key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={cn('h-2 w-2 rounded-full', getTrainerColor(l.trainer).dot)} />
-              {l.label}
-            </span>
-          ))}
-        </div>
+      {/* Botones primero, leyenda de colores/trainers debajo (antes iban en la misma fila,
+          uno a cada extremo) — misma altura h-10 para los tres controles de la derecha, y el
+          botón de Integraciones dejó de ser un círculo de solo ícono para tomar la misma forma
+          (rounded-lg, borde, texto) que "Hoy" y el resto de botones secundarios de esta página. */}
+      <div className="flex shrink-0 items-center justify-end gap-2">
+        <span className="inline-flex h-10 items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          {rangosSeleccionados.length} bloques de sesión
+        </span>
+        <button
+          type="button"
+          onClick={() => navigate('/ia-academy/calendario/integraciones')}
+          title="Integraciones"
+          aria-label="Integraciones"
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-accent"
+        >
+          <Plug className="h-4 w-4" />
+          Integraciones
+        </button>
+        <Button
+          type="button"
+          onClick={() => setDialogOpen(true)}
+          className="gap-1.5 shadow-sm"
+        >
+          <CalendarPlus className="h-4 w-4" />
+          Nueva Sesión
+        </Button>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            {rangosSeleccionados.length} bloques de sesión
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        {LEYENDA_CALENDARIO.map((l) => (
+          <span key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className={cn('h-2 w-2 rounded-full', getTrainerColor(l.trainer).dot)} />
+            {l.label}
           </span>
-          <button
-            type="button"
-            onClick={() => navigate('/ia-academy/calendario/integraciones')}
-            title="Integraciones"
-            aria-label="Integraciones"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Plug className="h-3.5 w-3.5" />
-          </button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setDialogOpen(true)}
-            className="h-9 gap-1.5 text-xs shadow-sm"
-          >
-            <CalendarPlus className="h-4 w-4" />
-            Nueva Sesión
-          </Button>
-        </div>
+        ))}
       </div>
 
       <h2 className="shrink-0 text-base font-bold text-foreground">Selección de bloques</h2>

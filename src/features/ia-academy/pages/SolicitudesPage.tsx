@@ -68,12 +68,12 @@ export default function SolicitudesPage() {
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar por nombre o teléfono"
-            className="h-9 pl-9 text-xs shadow-sm bg-card border-border"
+            className="pl-9 shadow-sm bg-card border-border"
           />
         </div>
 
         <Select value={formacionFiltro} onValueChange={setFormacionFiltro}>
-          <SelectTrigger className="h-9 w-[190px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+          <SelectTrigger className="w-[200px] gap-1.5 border-border bg-card shadow-sm">
             <SelectValue placeholder="Formaciones" />
           </SelectTrigger>
           <SelectContent>
@@ -87,7 +87,7 @@ export default function SolicitudesPage() {
         </Select>
 
         <Select value={horarioFiltro} onValueChange={setHorarioFiltro}>
-          <SelectTrigger className="h-9 w-[140px] gap-1.5 border-border bg-card px-3 text-xs shadow-sm">
+          <SelectTrigger className="w-[150px] gap-1.5 border-border bg-card shadow-sm">
             <SelectValue placeholder="Horario" />
           </SelectTrigger>
           <SelectContent>
@@ -102,7 +102,7 @@ export default function SolicitudesPage() {
 
         <div
           ref={estadoSwitchRef}
-          className="relative flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+          className="relative flex h-10 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
         >
           <span
             aria-hidden="true"
@@ -120,7 +120,7 @@ export default function SolicitudesPage() {
               onClick={() => setEstadoFiltro(estado)}
               aria-pressed={estadoFiltro === estado}
               className={cn(
-                'relative z-10 rounded-md border border-transparent px-3 py-1 text-xs font-semibold transition-colors',
+                'relative z-10 flex h-full items-center rounded-md border border-transparent px-3 text-sm font-semibold transition-colors',
                 estadoFiltro === estado ? ESTADO_TAB_TEXT_CLASS[estado] : 'text-muted-foreground hover:text-foreground',
               )}
             >

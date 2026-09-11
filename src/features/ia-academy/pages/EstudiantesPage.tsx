@@ -222,7 +222,7 @@ export default function EstudiantesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="w-[120px] bg-card">
+            <SelectTrigger className="w-[140px] bg-card">
               <SelectValue placeholder="Plan" />
             </SelectTrigger>
             <SelectContent>

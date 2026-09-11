@@ -109,9 +109,8 @@ export default function FormacionesPage() {
         actions={
           <Button
             type="button"
-            size="sm"
             onClick={() => navigate('/ia-academy/formaciones/nueva')}
-            className="h-9 gap-1.5 text-xs shadow-sm"
+            className="gap-1.5 shadow-sm"
           >
             <Plus className="h-4 w-4" />
             Nueva Formación
