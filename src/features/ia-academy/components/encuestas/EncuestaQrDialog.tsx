@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QrCode, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import QRCode from 'qrcode';
@@ -28,7 +28,10 @@ export function EncuestaQrDialog({
   sesionId,
   sesionNombre,
 }: EncuestaQrDialogProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Ref como callback (no useRef): ver la nota equivalente en AsistenciaQrDialog.tsx — en
+  // producción el <canvas> de DialogContent (portal de Radix) puede montarse después de que
+  // este efecto ya corrió con `open:true`, dejando el QR en blanco sin ningún error visible.
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const [copied, setCopied] = useState(false);
 
   const surveyUrl = `${window.location.origin}/encuesta/${formacionId}${
@@ -36,10 +39,10 @@ export function EncuestaQrDialog({
   }`;
 
   useEffect(() => {
-    if (!open || !canvasRef.current) return;
+    if (!open || !canvasEl) return;
 
     QRCode.toCanvas(
-      canvasRef.current,
+      canvasEl,
       surveyUrl,
       {
         width: 240,
@@ -53,7 +56,7 @@ export function EncuestaQrDialog({
         if (err) console.error('Error generando QR de encuesta:', err);
       },
     );
-  }, [open, surveyUrl]);
+  }, [open, canvasEl, surveyUrl]);
 
   const handleCopyLink = async () => {
     try {
@@ -83,7 +86,7 @@ export function EncuestaQrDialog({
 
         {/* Contenedor del QR con borde institucional */}
         <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-sm">
-          <canvas ref={canvasRef} className="rounded-lg shadow-inner block" />
+          <canvas ref={setCanvasEl} className="rounded-lg shadow-inner block" />
           <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1">
             <Sparkles className="h-3 w-3 text-primary" />
             Los estudiantes pueden escanear este código con su celular para calificar
