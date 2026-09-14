@@ -99,15 +99,15 @@ export default function OportunidadesCrmPage() {
     setDetalleOportunidadOpen(true);
   };
 
+  // La confirmación ya la muestra ExcelTable (ConfirmDialog integrado) antes de llamar esto —
+  // por eso ya no envuelve la eliminación en un confirm() nativo del navegador.
   const handleEliminarOportunidad = async (id: string, nombre: string) => {
-    if (confirm(`¿Estás seguro de eliminar la oportunidad "${nombre}"?`)) {
-      try {
-        await eliminarOportunidad(id);
-        toast.success('Oportunidad eliminada');
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error desconocido';
-        toast.error('Error al eliminar la oportunidad', { description: message });
-      }
+    try {
+      await eliminarOportunidad(id);
+      toast.success('Oportunidad eliminada');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al eliminar la oportunidad', { description: message });
     }
   };
 
@@ -127,22 +127,22 @@ export default function OportunidadesCrmPage() {
   };
 
   const handleEliminarContacto = async (id: string, nombre: string) => {
-    if (confirm(`¿Estás seguro de eliminar al contacto "${nombre}"?`)) {
-      try {
-        await eliminarContacto(id);
-        toast.success('Contacto comercial eliminado');
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error desconocido';
-        toast.error('Error al eliminar contacto', { description: message });
-      }
+    try {
+      await eliminarContacto(id);
+      toast.success('Contacto comercial eliminado');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('Error al eliminar contacto', { description: message });
     }
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col h-full gap-4">
       {/* El título "CRM de Oportunidades" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). Switch, filtros y acciones (antes en un PageHeader aparte) quedan en una
-          sola fila, mismo patrón que Oportunidades de Tech Leap. */}
+          sola fila, mismo patrón que Oportunidades de Tech Leap. h-full (igual que Empresas):
+          las vistas "tabla"/"contactos" usan ExcelTable, que necesita un alto acotado para su
+          scroll interno y paginación fija abajo. */}
       <CrmSummaryKpis metricas={metricas} />
 
       {/* Barra de Herramientas */}

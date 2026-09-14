@@ -1,210 +1,131 @@
-import { useState } from 'react';
-import { ArrowUp, ArrowDown, ArrowUpDown, MoreVertical } from 'lucide-react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { ExcelTable } from '@/components/shared/ExcelTable';
+import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
-import { Formacion, ESTADO_FORMACION_COLOR, formatDinero } from '../../data/formacionesData';
+import { Formacion, EstadoFormacion, ESTADO_FORMACION_COLOR, formatDinero } from '../../data/formacionesData';
 import { deleteFormacion } from '../../data/formacionesStore';
 
-export type FormacionSortKey = 'nombre' | 'dinero' | 'fechaInicio';
-export type SortDirection = 'asc' | 'desc';
-
-interface SortableHeadProps {
-  sortKey: FormacionSortKey;
-  activeSort: FormacionSortKey | null;
-  direction: SortDirection;
-  onSort: (key: FormacionSortKey) => void;
-  className?: string;
-  children: React.ReactNode;
+/** "dd/mm/yyyy" -> Date, para poder ordenar cronológicamente (una comparación de texto plano
+ * ordena "31/12/2025" después de "01/01/2026" porque el año, lo más significativo para el
+ * orden, es lo último en el string). El texto mostrado en la celda sigue siendo el original. */
+function parseFechaDDMMYYYY(fecha: string | null): Date | null {
+  if (!fecha) return null;
+  const [dia, mes, anio] = fecha.split('/').map(Number);
+  if (!dia || !mes || !anio) return null;
+  return new Date(anio, mes - 1, dia);
 }
 
-function SortableHead({ sortKey, activeSort, direction, onSort, className, children }: SortableHeadProps) {
-  const isActive = activeSort === sortKey;
-  const Icon = isActive ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
-
-  return (
-    <TableHead className={cn('whitespace-nowrap', className)}>
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
-      >
-        {children}
-        <Icon className={cn('h-3 w-3', isActive ? 'text-primary' : 'opacity-40')} />
-      </button>
-    </TableHead>
-  );
-}
+type FormacionRow = Formacion & { fechaInicioDate: Date | null; fechaFinDate: Date | null };
 
 interface FormacionesTableProps {
   formaciones: Formacion[];
-  sortKey: FormacionSortKey | null;
-  sortDirection: SortDirection;
-  onSort: (key: FormacionSortKey) => void;
 }
 
-export function FormacionesTable({ formaciones, sortKey, sortDirection, onSort }: FormacionesTableProps) {
+export function FormacionesTable({ formaciones }: FormacionesTableProps) {
   const navigate = useNavigate();
-  const [deletingFormacion, setDeletingFormacion] = useState<Formacion | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleEliminar = async () => {
-    if (!deletingFormacion) return;
+  const rows: FormacionRow[] = useMemo(
+    () =>
+      formaciones.map((f) => ({
+        ...f,
+        fechaInicioDate: parseFechaDDMMYYYY(f.fechaInicio),
+        fechaFinDate: parseFechaDDMMYYYY(f.fechaFin),
+      })),
+    [formaciones],
+  );
 
+  const handleEliminar = async (formacion: Formacion) => {
     try {
-      setIsDeleting(true);
-      await deleteFormacion(deletingFormacion.id, {
-        propuestaUrl: deletingFormacion.propuestaUrl,
+      await deleteFormacion(formacion.id, {
+        propuestaUrl: formacion.propuestaUrl,
         deleteAssociatedSesiones: true,
       });
       toast.success('Formación eliminada', {
-        description: `"${deletingFormacion.nombre}" fue eliminada correctamente junto con sus sesiones asociadas.`,
+        description: `"${formacion.nombre}" fue eliminada correctamente junto con sus sesiones asociadas.`,
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al eliminar formación:', err);
-      toast.error('Error al eliminar', {
-        description: err?.message || 'No se pudo eliminar la formación.',
-      });
-    } finally {
-      setIsDeleting(false);
-      setDeletingFormacion(null);
+      const message = err instanceof Error ? err.message : 'No se pudo eliminar la formación.';
+      toast.error('Error al eliminar', { description: message });
     }
   };
 
-  return (
-    <>
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <Table>
-          <TableHeader className="bg-popover/80">
-            <TableRow>
-              <SortableHead sortKey="nombre" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
-                Formación
-              </SortableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Estado
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Empresa
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Plan
-              </TableHead>
-              <SortableHead sortKey="dinero" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
-                Dinero
-              </SortableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Trainer
-              </TableHead>
-              <SortableHead sortKey="fechaInicio" activeSort={sortKey} direction={sortDirection} onSort={onSort}>
-                Inicio
-              </SortableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Fin
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
-                Horas
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
-                Sesiones
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-muted-foreground text-center">
-                Personas
-              </TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {formaciones.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={12} className="py-10 text-center text-sm text-muted-foreground">
-                  No se encontraron formaciones con estos filtros.
-                </TableCell>
-              </TableRow>
-            )}
-            {formaciones.map((f) => (
-              <TableRow
-                key={f.id}
-                tabIndex={0}
-                onClick={() => navigate(`/ia-academy/formaciones/${f.id}`)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    navigate(`/ia-academy/formaciones/${f.id}`);
-                  }
-                }}
-                className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              >
-                <TableCell className="min-w-[220px]">
-                  <p className="text-sm font-semibold text-foreground truncate">{f.nombre}</p>
-                  <p className="text-xs text-muted-foreground truncate">{f.descripcion}</p>
-                </TableCell>
-                <TableCell>
-                  <span
-                    className={cn(
-                      'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                      ESTADO_FORMACION_COLOR[f.estado],
-                    )}
-                  >
-                    {f.estado}
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{f.empresa ?? '-'}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{f.plan}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{formatDinero(f.dinero)}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{f.trainer ?? 'Sin trainer'}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{f.fechaInicio ?? '-'}</TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-foreground">{f.fechaFin ?? '-'}</TableCell>
-                <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
-                  {f.horasRealizadas}/{f.horasTotales}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
-                  {f.sesionesRealizadas}/{f.sesionesTotales}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-center text-sm text-foreground">
-                  {f.personasActuales}/{f.personasCapacidad}
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="Acciones de la formación"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenuItem onSelect={() => navigate(`/ia-academy/formaciones/${f.id}`)}>Ver detalle</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => navigate(`/ia-academy/formaciones/${f.id}/editar`)}>Editar</DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => setDeletingFormacion(f)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        Eliminar
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+  const columns: ColumnConfig<FormacionRow>[] = [
+    {
+      key: 'nombre',
+      header: 'Formación',
+      render: (_value, row) => (
+        <div className="min-w-[180px]">
+          <p className="font-semibold text-foreground truncate">{row.nombre}</p>
+          <p className="text-xs text-muted-foreground truncate">{row.descripcion}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      render: (value: EstadoFormacion) => (
+        <span
+          className={cn(
+            'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold',
+            ESTADO_FORMACION_COLOR[value],
+          )}
+        >
+          {value}
+        </span>
+      ),
+    },
+    { key: 'empresa', header: 'Empresa', render: (value) => value ?? '-' },
+    { key: 'plan', header: 'Plan' },
+    { key: 'dinero', header: 'Dinero', render: (value) => formatDinero(value), type: 'number' },
+    { key: 'trainer', header: 'Trainer', render: (value) => value ?? 'Sin trainer' },
+    {
+      key: 'fechaInicioDate',
+      header: 'Inicio',
+      render: (_value, row) => row.fechaInicio ?? '-',
+    },
+    {
+      key: 'fechaFinDate',
+      header: 'Fin',
+      render: (_value, row) => row.fechaFin ?? '-',
+    },
+    {
+      key: 'horasRealizadas',
+      header: 'Horas',
+      className: 'text-center',
+      render: (_value, row) => `${row.horasRealizadas}/${row.horasTotales}`,
+    },
+    {
+      key: 'sesionesRealizadas',
+      header: 'Sesiones',
+      className: 'text-center',
+      render: (_value, row) => `${row.sesionesRealizadas}/${row.sesionesTotales}`,
+    },
+    {
+      key: 'personasActuales',
+      header: 'Personas',
+      className: 'text-center',
+      render: (_value, row) => `${row.personasActuales}/${row.personasCapacidad}`,
+    },
+  ];
 
-      <ConfirmDialog
-        open={Boolean(deletingFormacion)}
-        onOpenChange={(open) => !open && setDeletingFormacion(null)}
-        title="Eliminar formación"
-        description={`¿Está seguro de eliminar la formación "${deletingFormacion?.nombre}"? Esta acción eliminará permanentemente la formación, su propuesta comercial y sus sesiones programadas.`}
-        confirmLabel={isDeleting ? 'Eliminando...' : 'Eliminar'}
-        onConfirm={handleEliminar}
+  return (
+    <div className="flex-1 min-h-0">
+      <ExcelTable
+        data={rows}
+        columns={columns}
+        onRowClick={(row) => navigate(`/ia-academy/formaciones/${row.id}`)}
+        onEdit={(row) => navigate(`/ia-academy/formaciones/${row.id}/editar`)}
+        onDelete={handleEliminar}
+        deleteConfirmTitle="Eliminar formación"
+        deleteConfirmDescription={(row) =>
+          `¿Está seguro de eliminar la formación "${row.nombre}"? Esta acción eliminará permanentemente la formación, su propuesta comercial y sus sesiones programadas.`
+        }
+        headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+        headerInverted
       />
-    </>
+    </div>
   );
 }
-

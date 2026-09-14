@@ -379,17 +379,19 @@ export default function CalendarioPage() {
               z-20 aquí empataban y, al ir esta fila después en el DOM, ganaba el empate y
               quedaba sin oscurecer al abrir el sidebar. z-15 la deja por debajo del overlay
               pero por encima del contenido con scroll (z-10: línea de "ahora", columna de horas). */}
-          <div ref={headerRowRef} className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-muted/90 backdrop-blur">
+          {/* Mismo color que la fila de encabezado de las tablas estilo Empresas
+              (bg-primary + text-primary-foreground vía ExcelTable headerClassName). */}
+          <div ref={headerRowRef} className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-primary">
             <div
-              className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-muted px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+              className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-primary px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground"
               style={{ width: HORA_COL_WIDTH }}
             >
               Hora
             </div>
             {dias.map((d, i) => (
               <div key={diasISO[i]} className="border-l border-border px-2 py-2 text-center">
-                <p className="text-xs font-bold text-foreground">
-                  {DIA_NOMBRES[i]} <span className="font-normal text-muted-foreground">{d.getDate()} {MES_ABREV[d.getMonth()]}</span>
+                <p className="text-xs font-bold text-primary-foreground">
+                  {DIA_NOMBRES[i]} <span className="font-normal text-primary-foreground/70">{d.getDate()} {MES_ABREV[d.getMonth()]}</span>
                 </p>
               </div>
             ))}

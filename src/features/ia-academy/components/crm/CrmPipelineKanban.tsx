@@ -221,7 +221,13 @@ export function CrmPipelineKanban({ oportunidades, onSelectOportunidad, onCambia
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-      <div className="flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
+      {/* El scroll horizontal nativo siempre se dibuja pegado al borde inferior de SU PROPIO
+          contenedor — con una sola fila de columnas de alto variable, eso lo deja al fondo de
+          la columna más alta, lejos de la barra de herramientas. Truco CSS: rotar 180° en X el
+          contenedor de scroll (mueve su barra al borde superior) y volver a rotar 180° el
+          contenido interno para que se vea normal — el doble flip cancela visualmente. */}
+      <div className="overflow-x-auto [scrollbar-gutter:stable] [transform:rotateX(180deg)]">
+        <div className="flex gap-3 pb-4 pt-1 [transform:rotateX(180deg)]">
         {ETAPAS_OPORTUNIDAD.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valorEstimado || 0), 0);
@@ -264,6 +270,7 @@ export function CrmPipelineKanban({ oportunidades, onSelectOportunidad, onCambia
             </div>
           );
         })}
+        </div>
       </div>
 
       <DragOverlay>

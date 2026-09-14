@@ -195,12 +195,21 @@ export default function PermisosPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* El título "Revisión de permisos" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). Filtros al alto por defecto (h-10), mismo patrón que Empresas. */}
-      <div className="flex shrink-0 divide-x divide-border self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
-        <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
-        <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
-        <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
+          (TopNavbar). Filtros al alto por defecto (h-10), mismo patrón que Empresas. Título +
+          descripción de la sección y las 4 estadísticas comparten una sola fila (antes las
+          estadísticas iban arriba del todo y el título/descripción quedaban aparte, justo
+          encima de las tarjetas). */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-foreground">Solicitudes</h2>
+          <p className="text-xs text-muted-foreground">Gestiona las solicitudes pendientes.</p>
+        </div>
+        <div className="flex shrink-0 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
+          <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
+          <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
+          <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -264,11 +273,6 @@ export default function PermisosPage() {
           }}
           className="bg-card text-xs"
         />
-      </div>
-
-      <div>
-        <h2 className="text-base font-bold text-foreground">Solicitudes</h2>
-        <p className="text-xs text-muted-foreground">Gestiona las solicitudes pendientes.</p>
       </div>
 
       {pageItems.length === 0 ? (

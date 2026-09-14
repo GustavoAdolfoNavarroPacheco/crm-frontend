@@ -62,6 +62,12 @@ interface ExcelTableProps<T extends { id: string }> {
    * el nombre de la acción como tooltip nativo al pasar el mouse (`title`). Por defecto (false)
    * mantiene el menú vertical con ícono + texto siempre visible. */
   iconOnlyActions?: boolean;
+  /** Ítems adicionales del menú de acciones (tres puntos), entre Editar y Eliminar — para
+   * acciones por-fila que no encajan en el molde binario editar/eliminar (p. ej. "Activar/
+   * Desactivar" en Usuarios). Se renderizan como `DropdownMenuItem` propios: el emisor decide
+   * ícono, texto y `onClick` (recuerda hacer `e.stopPropagation()` si la fila también es
+   * clickeable). No aparece con `iconOnlyActions` salvo que el propio contenido lo maneje. */
+  renderExtraActions?: (row: T) => React.ReactNode;
 }
 
 type SortDirection = 'asc' | 'desc' | null;
@@ -91,6 +97,7 @@ export function ExcelTable<T extends { id: string }>({
   compact = false,
   isSummaryRow,
   iconOnlyActions = false,
+  renderExtraActions,
 }: ExcelTableProps<T>) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: null });
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
@@ -506,7 +513,7 @@ export function ExcelTable<T extends { id: string }>({
           </TableCell>
         );
       })}
-      {(onEdit || onDelete) && (
+      {(onEdit || onDelete || renderExtraActions) && (
         <TableCell
           className={cn(
             "text-center w-12",
@@ -547,6 +554,7 @@ export function ExcelTable<T extends { id: string }>({
                       {!iconOnlyActions && <span>Editar</span>}
                     </DropdownMenuItem>
                   )}
+                  {renderExtraActions?.(row)}
                   {onDelete && (
                     <DropdownMenuItem
                       className={cn(
@@ -641,7 +649,7 @@ export function ExcelTable<T extends { id: string }>({
               );
             })}
 
-            {(onEdit || onDelete) && (
+            {(onEdit || onDelete || renderExtraActions) && (
               <TableHead
                 className={cn(
                   "w-12 text-center font-semibold sticky top-0",
@@ -661,7 +669,7 @@ export function ExcelTable<T extends { id: string }>({
           {paginatedData.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={columns.length + (onEdit || onDelete ? 1 : 0)}
+                colSpan={columns.length + (onEdit || onDelete || renderExtraActions ? 1 : 0)}
                 className="text-center text-muted-foreground py-8"
               >
                 No hay datos disponibles
