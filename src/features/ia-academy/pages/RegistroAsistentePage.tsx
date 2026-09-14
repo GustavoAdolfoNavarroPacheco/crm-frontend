@@ -342,7 +342,7 @@ export default function RegistroAsistentePage() {
   return (
     <div className="relative min-h-screen w-full bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm" />
+        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
       </div>
 
       <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-2xl items-center justify-center">

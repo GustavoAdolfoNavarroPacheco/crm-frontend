@@ -1,34 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import {
-  Star,
-  Sparkles,
-  CheckCircle2,
-  Send,
-  Loader2,
-  GraduationCap,
-  HeartHandshake,
-  MessageSquare,
-} from 'lucide-react';
+import { CheckCircle2, Send, Loader2, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { subscribeToDoc } from '@/services/firebaseService';
 import type { Formacion, Sesion } from '../data/formacionesData';
-import { PREGUNTAS_ENCUESTA } from '../data/encuestasData';
 import { enviarRespuestaEncuesta } from '../data/encuestasStore';
-import { cn } from '@/lib/utils';
-
-const STAR_LABELS: Record<number, string> = {
-  1: 'Pésimo',
-  2: 'Regular',
-  3: 'Aceptable',
-  4: 'Bueno',
-  5: 'Excelente',
-};
+import { EncuestaFormFields } from '../components/encuestas/EncuestaFormFields';
 
 /** Clave de localStorage usada para recordar, en este navegador, que ya se envió la encuesta
  * de una formación/sesión — evita envíos repetidos desde el mismo enlace/dispositivo. No es
@@ -147,7 +128,7 @@ export default function EncuestaPublicaPage() {
     return (
       <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-muted/30 p-4">
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-          <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm" />
+          <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
         </div>
 
         <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-xl space-y-4 animate-in zoom-in-95">
@@ -186,7 +167,7 @@ export default function EncuestaPublicaPage() {
   return (
     <div className="relative min-h-screen bg-gradient-to-b from-background via-muted/20 to-background py-8 px-4 sm:px-6">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm" />
+        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
       </div>
 
       <div className="mx-auto max-w-2xl space-y-6">
@@ -225,189 +206,20 @@ export default function EncuestaPublicaPage() {
 
         {/* Formulario */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Pregunta 1: Satisfacción General */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-amber-500" />
-                {PREGUNTAS_ENCUESTA[0].titulo}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{PREGUNTAS_ENCUESTA[0].descripcion}</p>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 sm:gap-4 pt-1">
-              {[1, 2, 3, 4, 5].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setQ1(val)}
-                  className="flex flex-col items-center gap-1 group transition-transform active:scale-95"
-                >
-                  <Star
-                    className={cn(
-                      'h-8 w-8 transition-colors',
-                      val <= q1
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-muted-foreground/30 group-hover:text-amber-300',
-                    )}
-                  />
-                  <span className="text-[10px] text-muted-foreground group-hover:text-foreground font-medium">
-                    {STAR_LABELS[val]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Pregunta 2: Contenido */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-primary" />
-                {PREGUNTAS_ENCUESTA[1].titulo}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{PREGUNTAS_ENCUESTA[1].descripcion}</p>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 sm:gap-4 pt-1">
-              {[1, 2, 3, 4, 5].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setQ2(val)}
-                  className="flex flex-col items-center gap-1 group transition-transform active:scale-95"
-                >
-                  <Star
-                    className={cn(
-                      'h-8 w-8 transition-colors',
-                      val <= q2
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-muted-foreground/30 group-hover:text-amber-300',
-                    )}
-                  />
-                  <span className="text-[10px] text-muted-foreground group-hover:text-foreground font-medium">
-                    {STAR_LABELS[val]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Pregunta 3: Pedagogía / Trainer */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-primary" />
-                {PREGUNTAS_ENCUESTA[2].titulo}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{PREGUNTAS_ENCUESTA[2].descripcion}</p>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 sm:gap-4 pt-1">
-              {[1, 2, 3, 4, 5].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setQ3(val)}
-                  className="flex flex-col items-center gap-1 group transition-transform active:scale-95"
-                >
-                  <Star
-                    className={cn(
-                      'h-8 w-8 transition-colors',
-                      val <= q3
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-muted-foreground/30 group-hover:text-amber-300',
-                    )}
-                  />
-                  <span className="text-[10px] text-muted-foreground group-hover:text-foreground font-medium">
-                    {STAR_LABELS[val]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Pregunta 4: Aplicabilidad */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-primary" />
-                {PREGUNTAS_ENCUESTA[3].titulo}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{PREGUNTAS_ENCUESTA[3].descripcion}</p>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 sm:gap-4 pt-1">
-              {[1, 2, 3, 4, 5].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setQ4(val)}
-                  className="flex flex-col items-center gap-1 group transition-transform active:scale-95"
-                >
-                  <Star
-                    className={cn(
-                      'h-8 w-8 transition-colors',
-                      val <= q4
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-muted-foreground/30 group-hover:text-amber-300',
-                    )}
-                  />
-                  <span className="text-[10px] text-muted-foreground group-hover:text-foreground font-medium">
-                    {STAR_LABELS[val]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Pregunta 5: Recomendación NPS (1 a 10) */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
-            <div>
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <HeartHandshake className="h-4 w-4 text-emerald-600" />
-                {PREGUNTAS_ENCUESTA[4].titulo}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{PREGUNTAS_ENCUESTA[4].descripcion}</p>
-            </div>
-
-            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 pt-1">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setQ5(val)}
-                  className={cn(
-                    'h-10 rounded-lg text-xs font-bold transition-all border',
-                    q5 === val
-                      ? 'bg-primary text-primary-foreground border-primary shadow-sm scale-105'
-                      : 'bg-muted/40 border-border text-foreground hover:bg-accent',
-                  )}
-                >
-                  {val}
-                </button>
-              ))}
-            </div>
-            <div className="flex justify-between text-[10px] text-muted-foreground px-1">
-              <span>1 = Nada probable</span>
-              <span>10 = Muy probable</span>
-            </div>
-          </div>
-
-          {/* Comentarios abiertos */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-2">
-            <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5 text-primary" />
-              Comentarios y sugerencias (Opcional)
-            </Label>
-            <Textarea
-              value={comentarios}
-              onChange={(e) => setComentarios(e.target.value)}
-              placeholder="¿Qué fue lo que más te gustó? ¿Qué podemos mejorar?"
-              rows={3}
-              className="text-xs bg-background resize-none"
-            />
-          </div>
+          <EncuestaFormFields
+            q1={q1}
+            q2={q2}
+            q3={q3}
+            q4={q4}
+            q5={q5}
+            onChangeQ1={setQ1}
+            onChangeQ2={setQ2}
+            onChangeQ3={setQ3}
+            onChangeQ4={setQ4}
+            onChangeQ5={setQ5}
+            comentarios={comentarios}
+            onChangeComentarios={setComentarios}
+          />
 
           {/* Datos Opcionales del Estudiante */}
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">

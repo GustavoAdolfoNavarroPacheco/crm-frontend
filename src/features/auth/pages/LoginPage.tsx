@@ -86,7 +86,7 @@ const LoginPage: React.FC = () => {
             {/* BOTÓN THEME TOGGLE (ESQUINA SUPERIOR DERECHA) */}
             {/* ========================================== */}
             <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-                <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm" />
+                <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
             </div>
 
             <div className="w-full max-w-md space-y-6">
