@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Wallet,
   Briefcase,
   GraduationCap,
+  ChevronsUpDown,
   X,
   Check,
   Loader2,
@@ -20,6 +21,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import { useData } from '@/contexts/DataContext';
 import { useFormaciones } from '../data/formacionesStore';
 import { addEstudiante, normalizeCedula, useEstudiantes } from '../data/estudiantesStore';
 import {
@@ -30,25 +35,25 @@ import {
   ROLES_ESTUDIANTE,
 } from '../data/estudiantesData';
 
-const EMPRESAS_SUGERIDAS = [
-  'Soliplast',
-  'Cajasan',
-  'Campuslands',
-  'Fenalco',
-  'Alafecha',
-  'Megamall',
-  'FullService',
-  'Comfenalco',
-];
-
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{children}</p>;
+}
+
+/** "300000000" -> "$300.000.000" (separador de miles con punto, formato colombiano). */
+function formatValorPago(digits: string): string {
+  if (!digits) return '';
+  return `$${Number(digits).toLocaleString('es-CO')}`;
 }
 
 export default function NuevoEstudiantePage() {
   const navigate = useNavigate();
   const formaciones = useFormaciones();
   const estudiantes = useEstudiantes();
+  const { empresas } = useData();
+  const empresasOrdenadas = useMemo(
+    () => [...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [empresas],
+  );
 
   const [nombre, setNombre] = useState('');
   const [cedula, setCedula] = useState('');
@@ -57,17 +62,28 @@ export default function NuevoEstudiantePage() {
 
   const [referenciaPago, setReferenciaPago] = useState('');
   const [valorPago, setValorPago] = useState('');
+  const valorPagoRef = useRef<HTMLInputElement>(null);
   const [estadoPago, setEstadoPago] = useState<EstadoPagoEstudiante>('Pendiente');
   const [metodoPago, setMetodoPago] = useState<MetodoPagoEstudiante>('Transferencia');
 
   const [cargo, setCargo] = useState('');
   const [rol, setRol] = useState('');
-  const [empresa, setEmpresa] = useState('Soliplast');
+  const [empresa, setEmpresa] = useState('');
+  const [empresaOpen, setEmpresaOpen] = useState(false);
   const [empresaPersonalizada, setEmpresaPersonalizada] = useState('');
   const [subCompania, setSubCompania] = useState('No aplica');
 
   const [formacionId, setFormacionId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // El valor formateado ("$300.000.000") cambia de longitud en cada tecla, así que el navegador
+  // no puede adivinar dónde va el cursor — sin esto, el cursor salta al reformatearse y los
+  // dígitos se insertan fuera de orden. Como este campo es un monto total (se escribe de
+  // izquierda a derecha, no se edita en medio), fijar el cursor al final tras cada cambio es
+  // suficiente y evita traer una librería de máscaras solo para este input.
+  useEffect(() => {
+    valorPagoRef.current?.setSelectionRange(valorPagoRef.current.value.length, valorPagoRef.current.value.length);
+  }, [valorPago]);
 
   const handleFormacionChange = (id: string) => {
     setFormacionId(id);
@@ -137,7 +153,7 @@ export default function NuevoEstudiantePage() {
 
   return (
     <div className="flex flex-col items-center">
-      <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border flex flex-col">
+      <Card className="w-full max-w-6xl shadow-sm overflow-hidden border border-border flex flex-col">
         <form onSubmit={handleSubmit} className="flex flex-col">
           <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
             <button
@@ -162,7 +178,7 @@ export default function NuevoEstudiantePage() {
           <div className="flex flex-col gap-6 p-5 md:p-8">
             <div className="space-y-3">
               <SectionTitle>Información Personal</SectionTitle>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="nombre" className="text-xs font-semibold">
                     Nombre completo <span className="text-destructive">*</span>
@@ -174,7 +190,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Laura Victoria Jaimes Carrillo"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
-                      className="pl-9 text-xs"
+                      className="pl-9 text-xs md:text-xs"
                       required
                     />
                   </div>
@@ -191,7 +207,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. 1098753837"
                       value={cedula}
                       onChange={(e) => setCedula(e.target.value)}
-                      className="pl-9 text-xs"
+                      className="pl-9 text-xs md:text-xs"
                       required
                     />
                   </div>
@@ -208,7 +224,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. 3008078854"
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
-                      className="pl-9 text-xs"
+                      className="pl-9 text-xs md:text-xs"
                       required
                     />
                   </div>
@@ -226,7 +242,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. usuario@empresa.com.co"
                       value={correo}
                       onChange={(e) => setCorreo(e.target.value)}
-                      className="pl-9 text-xs"
+                      className="pl-9 text-xs md:text-xs"
                       required
                     />
                   </div>
@@ -236,7 +252,7 @@ export default function NuevoEstudiantePage() {
 
             <div className="space-y-3">
               <SectionTitle>Información de Pago</SectionTitle>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="referenciaPago" className="text-xs font-semibold">
                     Referencia de pago
@@ -246,7 +262,7 @@ export default function NuevoEstudiantePage() {
                     placeholder="Ej. REF-00123"
                     value={referenciaPago}
                     onChange={(e) => setReferenciaPago(e.target.value)}
-                    className="text-xs"
+                    className="text-xs md:text-xs"
                   />
                 </div>
 
@@ -257,13 +273,14 @@ export default function NuevoEstudiantePage() {
                   <div className="relative">
                     <Wallet className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
+                      ref={valorPagoRef}
                       id="valorPago"
-                      type="number"
-                      min={0}
-                      placeholder="0"
-                      value={valorPago}
-                      onChange={(e) => setValorPago(e.target.value)}
-                      className="pl-9 text-xs"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="$0"
+                      value={formatValorPago(valorPago)}
+                      onChange={(e) => setValorPago(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))}
+                      className="pl-9 text-xs md:text-xs"
                     />
                   </div>
                   <p className="text-[11px] text-muted-foreground">
@@ -307,7 +324,7 @@ export default function NuevoEstudiantePage() {
 
             <div className="space-y-3">
               <SectionTitle>Información Profesional</SectionTitle>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="cargo" className="text-xs font-semibold">
                     Profesión/Cargo
@@ -319,7 +336,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Analista de Datos"
                       value={cargo}
                       onChange={(e) => setCargo(e.target.value)}
-                      className="pl-9 text-xs"
+                      className="pl-9 text-xs md:text-xs"
                     />
                   </div>
                 </div>
@@ -342,21 +359,68 @@ export default function NuevoEstudiantePage() {
 
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Empresa</Label>
-                  <Select value={empresa} onValueChange={setEmpresa}>
-                    <SelectTrigger className="text-xs">
-                      <SelectValue placeholder="Seleccionar empresa" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {EMPRESAS_SUGERIDAS.map((emp) => (
-                        <SelectItem key={emp} value={emp} className="text-xs">
-                          {emp}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="otra" className="text-xs">
-                        Otra empresa...
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Popover open={empresaOpen} onOpenChange={setEmpresaOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={empresaOpen}
+                        className="w-full min-w-0 justify-between font-normal text-xs"
+                      >
+                        <span className="truncate">
+                          {empresa === 'otra' ? 'Otra empresa...' : empresa || 'Seleccionar empresa'}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Buscar empresa..." className="text-xs" />
+                        <CommandList>
+                          <CommandEmpty className="py-6 text-center text-xs">
+                            No se encontraron empresas.
+                          </CommandEmpty>
+                          <CommandGroup>
+                            {empresasOrdenadas.map((emp) => (
+                              <CommandItem
+                                key={emp.id}
+                                value={emp.nombre}
+                                onSelect={() => {
+                                  setEmpresa(emp.nombre);
+                                  setEmpresaOpen(false);
+                                }}
+                                className="text-xs"
+                              >
+                                <Check
+                                  className={cn(
+                                    'mr-2 h-4 w-4 shrink-0',
+                                    empresa === emp.nombre ? 'opacity-100' : 'opacity-0',
+                                  )}
+                                />
+                                {emp.nombre}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                          <CommandGroup>
+                            <CommandItem
+                              value="otra"
+                              onSelect={() => {
+                                setEmpresa('otra');
+                                setEmpresaOpen(false);
+                              }}
+                              className="text-xs"
+                            >
+                              <Check
+                                className={cn('mr-2 h-4 w-4 shrink-0', empresa === 'otra' ? 'opacity-100' : 'opacity-0')}
+                              />
+                              Otra empresa...
+                            </CommandItem>
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 {empresa === 'otra' ? (
@@ -371,7 +435,7 @@ export default function NuevoEstudiantePage() {
                         placeholder="Ingresa el nombre de la empresa"
                         value={empresaPersonalizada}
                         onChange={(e) => setEmpresaPersonalizada(e.target.value)}
-                        className="pl-9 text-xs"
+                        className="pl-9 text-xs md:text-xs"
                       />
                     </div>
                   </div>
@@ -385,7 +449,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Soliplast / No aplica"
                       value={subCompania}
                       onChange={(e) => setSubCompania(e.target.value)}
-                      className="text-xs"
+                      className="text-xs md:text-xs"
                     />
                   </div>
                 )}
