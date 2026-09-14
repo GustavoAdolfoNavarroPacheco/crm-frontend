@@ -1,40 +1,19 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Download,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  User,
-  MoreVertical,
-  X,
-  Award,
-  Phone,
-  Mail,
-  Building2,
-  GraduationCap,
-} from 'lucide-react';
+import { Award, Download, Plus, Search, SlidersHorizontal, User, Mail, Phone, Building2, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
-import { PaginationBar } from '@/components/ui/pagination-bar';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { ExcelTable } from '@/components/shared/ExcelTable';
+import { ColumnConfig } from '@/types';
 import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
-import { useEstudiantes } from '../data/estudiantesStore';
+import { useEstudiantes, deleteEstudiante } from '../data/estudiantesStore';
 import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
-import { DetalleEstudianteDialog } from '../components/estudiantes/DetalleEstudianteDialog';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
-
-const ITEMS_PER_PAGE = 15;
+import { SeleccionarEstudianteCertificadoDialog } from '../components/certificados/SeleccionarEstudianteCertificadoDialog';
 
 export default function EstudiantesPage() {
   const navigate = useNavigate();
@@ -48,13 +27,10 @@ export default function EstudiantesPage() {
   const [planFilter, setPlanFilter] = useState<string>('all');
   const [formacionFilter, setFormacionFilter] = useState<string>('all');
 
-  // Paginación
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Modales
-  const [detalleOpen, setDetalleOpen] = useState(false);
+  // Modales de certificado: primero se elige el estudiante (sin fila de origen, se dispara
+  // desde la barra de herramientas), luego se abre la previsualización con ese estudiante.
+  const [seleccionarCertOpen, setSeleccionarCertOpen] = useState(false);
   const [certPreviewOpen, setCertPreviewOpen] = useState(false);
-  const [estudianteSeleccionado, setEstudianteSeleccionado] = useState<Estudiante | null>(null);
   const [certEstudiante, setCertEstudiante] = useState<Estudiante | null>(null);
 
   const certFormacion = useMemo(() => {
@@ -92,19 +68,11 @@ export default function EstudiantesPage() {
     });
   }, [estudiantesVisibles, searchTerm, estadoFilter, planFilter, formacionFilter]);
 
-  // Paginación calculada
-  const totalPages = Math.max(1, Math.ceil(filteredEstudiantes.length / ITEMS_PER_PAGE));
-  const paginatedEstudiantes = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredEstudiantes.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredEstudiantes, currentPage]);
-
   const resetFilters = () => {
     setSearchTerm('');
     setEstadoFilter('all');
     setPlanFilter('all');
     setFormacionFilter('all');
-    setCurrentPage(1);
     toast.info('Filtros reiniciados');
   };
 
@@ -142,7 +110,7 @@ export default function EstudiantesPage() {
       `"${e.formacionesCount}"`,
     ]);
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent = '﻿' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -157,50 +125,139 @@ export default function EstudiantesPage() {
     });
   };
 
-  const handleOpenDetalle = (estudiante: Estudiante) => {
-    setEstudianteSeleccionado(estudiante);
-    setDetalleOpen(true);
+  const handleDelete = async (estudiante: Estudiante) => {
+    try {
+      await deleteEstudiante(estudiante.id);
+      toast.success('Estudiante eliminado', { description: `${estudiante.nombre} fue removido del listado.` });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo eliminar', { description: message });
+    }
   };
 
+  const handleSeleccionarEstudianteCertificado = (estudiante: Estudiante) => {
+    setCertEstudiante(estudiante);
+    setCertPreviewOpen(true);
+  };
+
+  const columns: ColumnConfig<Estudiante>[] = [
+    {
+      key: 'estado',
+      header: 'Estado',
+      render: (value: Estudiante['estado']) => {
+        const style = ESTADO_ESTUDIANTE_STYLES[value] ?? { badge: 'border-border bg-muted text-muted-foreground' };
+        return (
+          <span
+            className={cn(
+              'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+              style.badge,
+            )}
+          >
+            {value}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'nombre',
+      header: (
+        <span className="flex items-center gap-2">
+          <User className="h-3.5 w-3.5 opacity-70" />
+          Usuario
+        </span>
+      ),
+      headerLabel: 'Usuario',
+    },
+    {
+      key: 'cedula',
+      header: 'Cédula',
+    },
+    {
+      key: 'telefono',
+      header: (
+        <span className="flex items-center gap-2">
+          <Phone className="h-3.5 w-3.5 opacity-70" />
+          Teléfono
+        </span>
+      ),
+      headerLabel: 'Teléfono',
+    },
+    {
+      key: 'correo',
+      header: (
+        <span className="flex items-center gap-2">
+          <Mail className="h-3.5 w-3.5 opacity-70" />
+          Correo
+        </span>
+      ),
+      headerLabel: 'Correo',
+    },
+    {
+      key: 'empresa',
+      header: (
+        <span className="flex items-center gap-2">
+          <Building2 className="h-3.5 w-3.5 opacity-70" />
+          Empresa
+        </span>
+      ),
+      headerLabel: 'Empresa',
+    },
+    {
+      key: 'subCompania',
+      header: 'Sub Compañía',
+    },
+    {
+      key: 'inscritoDesde',
+      header: 'Inscrito Desde',
+    },
+    {
+      key: 'fechaFinalizacion',
+      header: 'Fecha Finalización',
+      render: (value) => value ?? '—',
+    },
+    {
+      key: 'plan',
+      header: 'Plan',
+    },
+    {
+      key: 'formacionesCount',
+      header: (
+        <span className="flex items-center gap-2">
+          <GraduationCap className="h-3.5 w-3.5 opacity-70" />
+          Formaciones
+        </span>
+      ),
+      headerLabel: 'Formaciones',
+      type: 'number',
+      // El <span> por defecto de ExcelTable es "block": vertical-align: middle del <td> no
+      // tiene efecto sobre contenido de bloque, así que el número quedaba pegado arriba en
+      // filas más altas que una línea. flex + items-center sí lo centra verticalmente.
+      render: (value) => (
+        <div className="flex h-full items-center justify-center gap-1 text-muted-foreground">
+          {value}
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* El título "Estudiantes" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas:
-          buscador/filtros a la izquierda (blancos, alto por defecto h-10), acciones a la
-          derecha. Se quitó el recuadro (bg-card/60) que envolvía los filtros. */}
+    <div className="flex flex-col h-full gap-3.5">
+      {/* Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador/filtros a la
+          izquierda, acciones a la derecha. El título "Estudiantes" ya no se repite aquí: lo
+          muestra la barra superior (TopNavbar). */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-1 flex-wrap items-center gap-2 min-w-[260px]">
-          {/* Input Buscador */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar estudiante"
               value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="pl-9 pr-8 bg-card"
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 bg-card"
             />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
 
-          {/* Filtro Estado */}
-          <Select
-            value={estadoFilter}
-            onValueChange={(val) => {
-              setEstadoFilter(val);
-              setCurrentPage(1);
-            }}
-          >
+          <Select value={estadoFilter} onValueChange={setEstadoFilter}>
             <SelectTrigger className="w-[140px] bg-card">
               <SelectValue placeholder="Estado" />
             </SelectTrigger>
@@ -214,14 +271,7 @@ export default function EstudiantesPage() {
             </SelectContent>
           </Select>
 
-          {/* Filtro Plan */}
-          <Select
-            value={planFilter}
-            onValueChange={(val) => {
-              setPlanFilter(val);
-              setCurrentPage(1);
-            }}
-          >
+          <Select value={planFilter} onValueChange={setPlanFilter}>
             <SelectTrigger className="w-[140px] bg-card">
               <SelectValue placeholder="Plan" />
             </SelectTrigger>
@@ -232,14 +282,7 @@ export default function EstudiantesPage() {
             </SelectContent>
           </Select>
 
-          {/* Filtro Formación */}
-          <Select
-            value={formacionFilter}
-            onValueChange={(val) => {
-              setFormacionFilter(val);
-              setCurrentPage(1);
-            }}
-          >
+          <Select value={formacionFilter} onValueChange={setFormacionFilter}>
             <SelectTrigger className="w-[180px] bg-card truncate">
               <SelectValue placeholder="Formacion" />
             </SelectTrigger>
@@ -253,7 +296,6 @@ export default function EstudiantesPage() {
             </SelectContent>
           </Select>
 
-          {/* Botón de Restablecer Filtros */}
           <button
             type="button"
             onClick={resetFilters}
@@ -265,6 +307,16 @@ export default function EstudiantesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSeleccionarCertOpen(true)}
+            className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+          >
+            <Award className="h-4 w-4" />
+            Generar Certificado
+          </Button>
+
           <Button
             type="button"
             variant="outline"
@@ -282,303 +334,28 @@ export default function EstudiantesPage() {
         </div>
       </div>
 
-      {/* Vista de tarjetas en móvil — la tabla de 12 columnas es usable con scroll horizontal,
-          pero incómoda a 375px; esta es la alternativa sin scroll lateral. */}
-      <div className="rounded-lg border border-border bg-card shadow-sm md:hidden">
-        {paginatedEstudiantes.length === 0 ? (
-          <div className="py-12 text-center text-xs text-muted-foreground">
-            No se encontraron estudiantes que coincidan con los filtros aplicados.
-          </div>
-        ) : (
-          <div className="divide-y divide-border/60">
-            {paginatedEstudiantes.map((est) => {
-              const style = ESTADO_ESTUDIANTE_STYLES[est.estado] ?? {
-                badge: 'border-border bg-muted text-muted-foreground',
-              };
-
-              return (
-                <div key={est.id} className="flex flex-col gap-2 p-3 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-1.5 font-medium text-foreground min-w-0">
-                      <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="truncate">{est.nombre}</span>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          aria-label={`Acciones para ${est.nombre}`}
-                        >
-                          <MoreVertical className="h-3.5 w-3.5" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="text-xs">
-                        <DropdownMenuItem onClick={() => handleOpenDetalle(est)}>
-                          Ver detalle / Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setCertEstudiante(est);
-                            setCertPreviewOpen(true);
-                          }}
-                        >
-                          <Award className="h-3.5 w-3.5 text-primary mr-1.5" />
-                          Emitir Certificado (PDF)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            navigator.clipboard.writeText(est.correo);
-                            toast.success('Correo copiado', { description: est.correo });
-                          }}
-                        >
-                          Copiar correo
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={cn(
-                        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
-                        style.badge,
-                      )}
-                    >
-                      {est.estado}
-                    </span>
-                    <span className="text-[11px] font-medium text-foreground">{est.plan}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{est.cedula}</span>
-                  </div>
-
-                  <div className="flex flex-col gap-1 text-muted-foreground">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Mail className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{est.correo}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Phone className="h-3 w-3 shrink-0" />
-                      <span className="font-mono">{est.telefono}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Building2 className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{est.empresa}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                    <span>Inscrito: {est.inscritoDesde}</span>
-                    <span className="inline-flex items-center gap-1">
-                      <GraduationCap className="h-3 w-3" />
-                      {est.formacionesCount} formación(es)
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+      <div className="flex-1 min-h-0">
+        <ExcelTable
+          data={filteredEstudiantes}
+          columns={columns}
+          onEdit={(estudiante) => navigate(`/ia-academy/estudiantes/${estudiante.id}/editar`)}
+          onDelete={handleDelete}
+          deleteConfirmTitle="Eliminar estudiante"
+          deleteConfirmDescription={(estudiante) =>
+            `¿Está seguro de eliminar a "${estudiante.nombre}"? Esta acción no se puede deshacer.`
+          }
+          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+          headerInverted
+          iconOnlyActions
+        />
       </div>
 
-      {/* Tabla de Estudiantes con scroll acotado — solo desde tablet en adelante */}
-      <div className="hidden md:block overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
-        <Table>
-          <TableHeader className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
-            <TableRow className="border-b border-border/80">
-              <TableHead className="w-[120px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Estado
-              </TableHead>
-              <TableHead className="min-w-[200px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Usuario
-              </TableHead>
-              <TableHead className="w-[110px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Cedula
-              </TableHead>
-              <TableHead className="w-[110px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Telefono
-              </TableHead>
-              <TableHead className="min-w-[210px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Correo
-              </TableHead>
-              <TableHead className="w-[120px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Empresa
-              </TableHead>
-              <TableHead className="min-w-[150px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Sub compania
-              </TableHead>
-              <TableHead className="w-[110px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Inscrito desde
-              </TableHead>
-              <TableHead className="w-[125px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Fecha finalizacion
-              </TableHead>
-              <TableHead className="w-[90px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Plan
-              </TableHead>
-              <TableHead className="w-[95px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide text-center">
-                Formaciones
-              </TableHead>
-              <TableHead className="w-[70px] text-[11px] font-semibold text-muted-foreground uppercase tracking-wide text-center">
-                Acciones
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {paginatedEstudiantes.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={12} className="py-12 text-center text-xs text-muted-foreground">
-                  No se encontraron estudiantes que coincidan con los filtros aplicados.
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedEstudiantes.map((est) => {
-                const style = ESTADO_ESTUDIANTE_STYLES[est.estado] ?? {
-                  badge: 'border-border bg-muted text-muted-foreground',
-                };
-
-                return (
-                  <TableRow
-                    key={est.id}
-                    className="border-b border-border/40 hover:bg-accent/40 transition-colors text-xs"
-                  >
-                    {/* Estado */}
-                    <TableCell className="py-2.5">
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
-                          style.badge
-                        )}
-                      >
-                        {est.estado}
-                      </span>
-                    </TableCell>
-
-                    {/* Usuario */}
-                    <TableCell className="py-2.5">
-                      <div className="flex items-center gap-1.5 font-medium text-foreground">
-                        <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className="truncate" title={est.nombre}>
-                          {est.nombre}
-                        </span>
-                      </div>
-                    </TableCell>
-
-                    {/* Cédula */}
-                    <TableCell className="py-2.5 text-muted-foreground font-mono text-[11px]">
-                      {est.cedula}
-                    </TableCell>
-
-                    {/* Teléfono */}
-                    <TableCell className="py-2.5 text-muted-foreground font-mono text-[11px]">
-                      {est.telefono}
-                    </TableCell>
-
-                    {/* Correo */}
-                    <TableCell className="py-2.5 text-muted-foreground">
-                      <span className="truncate max-w-[200px] block" title={est.correo}>
-                        {est.correo}
-                      </span>
-                    </TableCell>
-
-                    {/* Empresa */}
-                    <TableCell className="py-2.5 text-foreground font-medium">
-                      {est.empresa}
-                    </TableCell>
-
-                    {/* Sub compañía */}
-                    <TableCell className="py-2.5 text-muted-foreground">
-                      <span className="truncate max-w-[140px] block" title={est.subCompania}>
-                        {est.subCompania}
-                      </span>
-                    </TableCell>
-
-                    {/* Inscrito desde */}
-                    <TableCell className="py-2.5 text-muted-foreground whitespace-nowrap">
-                      {est.inscritoDesde}
-                    </TableCell>
-
-                    {/* Fecha finalización */}
-                    <TableCell className="py-2.5 text-muted-foreground whitespace-nowrap">
-                      {est.fechaFinalizacion ?? '—'}
-                    </TableCell>
-
-                    {/* Plan */}
-                    <TableCell className="py-2.5 text-foreground font-medium">
-                      {est.plan}
-                    </TableCell>
-
-                    {/* Formaciones */}
-                    <TableCell className="py-2.5 text-center">
-                      <span className="inline-flex items-center justify-center gap-1 text-muted-foreground text-xs">
-                        <User className="h-3 w-3" />
-                        {est.formacionesCount}
-                      </span>
-                    </TableCell>
-
-                    {/* Acciones */}
-                    <TableCell className="py-2.5 text-center">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button
-                            type="button"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                            aria-label={`Acciones para ${est.nombre}`}
-                          >
-                            <MoreVertical className="h-3.5 w-3.5" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="text-xs">
-                          <DropdownMenuItem onClick={() => handleOpenDetalle(est)}>
-                            Ver detalle / Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setCertEstudiante(est);
-                              setCertPreviewOpen(true);
-                            }}
-                          >
-                            <Award className="h-3.5 w-3.5 text-primary mr-1.5" />
-                            Emitir Certificado (PDF)
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              navigator.clipboard.writeText(est.correo);
-                              toast.success('Correo copiado', { description: est.correo });
-                            }}
-                          >
-                            Copiar correo
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Paginación Inferior — mismo componente compartido que Solicitudes, con conteo de
-          registros y "..." cuando hay muchas páginas, en vez de listar todos los números. */}
-      <PaginationBar
-        page={currentPage}
-        totalPages={totalPages}
-        totalItems={filteredEstudiantes.length}
-        startIndex={filteredEstudiantes.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE}
-        endIndex={Math.min(currentPage * ITEMS_PER_PAGE, filteredEstudiantes.length)}
-        onPageChange={setCurrentPage}
-        itemLabel="estudiantes"
-        compact
-        className="rounded-lg border border-border shadow-sm"
-      />
-
-      {/* Diálogos */}
-      <DetalleEstudianteDialog
-        estudiante={estudianteSeleccionado}
-        open={detalleOpen}
-        onOpenChange={setDetalleOpen}
+      {/* Diálogos de certificado */}
+      <SeleccionarEstudianteCertificadoDialog
+        open={seleccionarCertOpen}
+        onOpenChange={setSeleccionarCertOpen}
+        estudiantes={filteredEstudiantes}
+        onSelect={handleSeleccionarEstudianteCertificado}
       />
       <CertificatePreviewDialog
         open={certPreviewOpen}

@@ -55,6 +55,7 @@ import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
 import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
 import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
 import NuevoEstudiantePage from "@/features/ia-academy/pages/NuevoEstudiantePage";
+import EditarEstudiantePage from "@/features/ia-academy/pages/EditarEstudiantePage";
 import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
 import SolicitudesPage from "@/features/ia-academy/pages/SolicitudesPage";
 import OportunidadesCrmPage from "@/features/ia-academy/pages/OportunidadesCrmPage";
@@ -168,6 +169,7 @@ const App = () => {
                         <Route path="/ia-academy/calendario/integraciones" element={<RequireModuleAccess module="calendario-ia-academy"><IntegracionesPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/estudiantes" element={<RequireModuleAccess module="estudiantes-ia-academy"><EstudiantesPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/estudiantes/nuevo" element={<RequireModuleAccess module="estudiantes-ia-academy"><NuevoEstudiantePage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/estudiantes/:id/editar" element={<RequireModuleAccess module="estudiantes-ia-academy"><EditarEstudiantePage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/solicitudes" element={<RequireModuleAccess module="solicitudes-ia-academy"><SolicitudesPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />
@@ -214,6 +216,7 @@ const App = () => {
                         <Route path="/integraciones" element={<LegacyRedirect to="/ia-academy/calendario/integraciones" />} />
                         <Route path="/estudiantes" element={<LegacyRedirect to="/ia-academy/estudiantes" />} />
                         <Route path="/estudiantes/nuevo" element={<LegacyRedirect to="/ia-academy/estudiantes/nuevo" />} />
+                        <Route path="/estudiantes/:id/editar" element={<LegacyRedirect to="/ia-academy/estudiantes/:id/editar" />} />
                         <Route path="/solicitudes" element={<LegacyRedirect to="/ia-academy/solicitudes" />} />
                         <Route path="/oportunidades" element={<LegacyRedirect to="/ia-academy/oportunidades" />} />
                         <Route path="/herramientas-ia" element={<LegacyRedirect to="/ia-academy/herramientas-ia" />} />

@@ -5,7 +5,7 @@ export type MetodoPagoEstudiante = 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'P
 
 export const ESTADOS_PAGO_ESTUDIANTE: EstadoPagoEstudiante[] = ['Pendiente', 'Pagado', 'Parcial', 'Vencido'];
 export const METODOS_PAGO_ESTUDIANTE: MetodoPagoEstudiante[] = ['Transferencia', 'Efectivo', 'Tarjeta', 'PSE', 'Otro'];
-export const ROLES_ESTUDIANTE = ['Desarrollador', 'Diseñador', 'Gerente / Líder', 'Recursos Humanos', 'Estudiante', 'Otro'];
+export const ROLES_ESTUDIANTE = ['Estratégico', 'Táctico', 'Supervisión', 'Operativo', 'Soporte'];
 
 export interface Estudiante {
   id: string;

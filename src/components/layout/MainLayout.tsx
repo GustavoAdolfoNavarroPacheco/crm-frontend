@@ -24,11 +24,12 @@ export function MainLayout({ children }: MainLayoutProps) {
   // Los formularios de Nueva/Editar Formación siguen sin manejar scroll interno: el
   // contenido fluye naturalmente y es la página completa la que hace scroll — por eso el
   // chequeo de IA Academy es específico a Dashboard ('/ia-academy' exacto), Calendario y
-  // Nuevo Estudiante, no un `startsWith('/ia-academy')` genérico que capturaría también
-  // Formaciones. '/ia-academy/estudiantes/nuevo' sí se agregó a la lista: a diferencia de
+  // Nuevo/Editar Estudiante, no un `startsWith('/ia-academy')` genérico que capturaría
+  // también Formaciones. Nuevo/Editar Estudiante sí se agregaron a la lista: a diferencia de
   // Formaciones, este formulario cabe siempre en un solo alto de viewport, así que se le
   // pidió centrarlo verticalmente (mismo espacio arriba y abajo) en vez de dejarlo pegado
-  // arriba con espacio suelto abajo.
+  // arriba con espacio suelto abajo. Editar reusa el mismo formulario que Nuevo (mismos
+  // campos, mismo alto), por eso comparte el mismo tratamiento.
   // '/tech-leap/reportes' salió de esta lista: el rediseño de Reportes (KPIs más angostos,
   // gráficas más altas para mostrar las 9 etapas completas, tabla paginada) ya no está pensado
   // para caber en un solo alto de viewport — ahora fluye y hace scroll como el resto de
@@ -44,6 +45,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname === '/ia-academy' ||
     pathname.startsWith('/ia-academy/calendario') ||
     pathname === '/ia-academy/estudiantes/nuevo' ||
+    /^\/ia-academy\/estudiantes\/[^/]+\/editar$/.test(pathname) ||
     pathname.startsWith('/fullservice/chatbot') ||
     pathname === '/tech-leap/tareas';
 

@@ -58,6 +58,10 @@ interface ExcelTableProps<T extends { id: string }> {
   /** Filas que representan un resumen (p. ej. "TOTAL GENERAL"): se excluyen del conteo/paginación
    *  y se renderizan siempre visibles, fijas al fondo del área de scroll de la tabla. */
   isSummaryRow?: (row: T) => boolean;
+  /** Menú de acciones (tres puntos) sin texto: solo los íconos de Editar/Eliminar, en fila, con
+   * el nombre de la acción como tooltip nativo al pasar el mouse (`title`). Por defecto (false)
+   * mantiene el menú vertical con ícono + texto siempre visible. */
+  iconOnlyActions?: boolean;
 }
 
 type SortDirection = 'asc' | 'desc' | null;
@@ -86,6 +90,7 @@ export function ExcelTable<T extends { id: string }>({
   stickyColumnCount = 1,
   compact = false,
   isSummaryRow,
+  iconOnlyActions = false,
 }: ExcelTableProps<T>) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: null });
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
@@ -525,29 +530,37 @@ export function ExcelTable<T extends { id: string }>({
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuContent
+                  align="end"
+                  className={iconOnlyActions ? "flex w-auto min-w-0 items-center gap-1 p-1" : "w-36"}
+                >
                   {onEdit && (
                     <DropdownMenuItem
-                      className="cursor-pointer gap-2"
+                      className={iconOnlyActions ? "cursor-pointer justify-center p-2" : "cursor-pointer gap-2"}
+                      title={iconOnlyActions ? "Editar" : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
                         onEdit(row);
                       }}
                     >
                       <Pencil className="h-4 w-4 text-primary" />
-                      <span>Editar</span>
+                      {!iconOnlyActions && <span>Editar</span>}
                     </DropdownMenuItem>
                   )}
                   {onDelete && (
                     <DropdownMenuItem
-                      className="cursor-pointer gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+                      className={cn(
+                        iconOnlyActions ? "cursor-pointer justify-center p-2" : "cursor-pointer gap-2",
+                        "text-destructive focus:text-destructive focus:bg-destructive/10",
+                      )}
+                      title={iconOnlyActions ? "Eliminar" : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
                         setDeleteTarget(row);
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
-                      <span>Eliminar</span>
+                      {!iconOnlyActions && <span>Eliminar</span>}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>

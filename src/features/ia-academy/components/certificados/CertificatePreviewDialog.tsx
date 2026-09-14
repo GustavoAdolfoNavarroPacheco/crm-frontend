@@ -75,7 +75,10 @@ export function CertificatePreviewDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-6">
         <DialogHeader>
-          <div className="flex items-center justify-between gap-2">
+          {/* pr-8: dejar espacio libre para la "X" de cerrar del Dialog (absolute right-4
+              top-6 dentro de DialogContent) — sin este margen, "Personalizar" se extendía
+              hasta el borde y quedaba tapado por la "X". */}
+          <div className="flex items-center justify-between gap-2 pr-8">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Award className="h-5 w-5" />
