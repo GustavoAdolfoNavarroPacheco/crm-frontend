@@ -152,7 +152,7 @@ export default function NuevoEstudiantePage() {
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center justify-center lg:flex-1 lg:min-h-0">
       <Card className="w-full max-w-6xl shadow-sm overflow-hidden border border-border flex flex-col">
         <form onSubmit={handleSubmit} className="flex flex-col">
           <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
@@ -180,7 +180,7 @@ export default function NuevoEstudiantePage() {
               <SectionTitle>Información Personal</SectionTitle>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="nombre" className="text-xs font-semibold">
+                  <Label htmlFor="nombre">
                     Nombre completo <span className="text-destructive">*</span>
                   </Label>
                   <div className="relative">
@@ -190,14 +190,14 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Laura Victoria Jaimes Carrillo"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                       required
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="cedula" className="text-xs font-semibold">
+                  <Label htmlFor="cedula">
                     Documento de identidad <span className="text-destructive">*</span>
                   </Label>
                   <div className="relative">
@@ -207,14 +207,14 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. 1098753837"
                       value={cedula}
                       onChange={(e) => setCedula(e.target.value)}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                       required
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="telefono" className="text-xs font-semibold">
+                  <Label htmlFor="telefono">
                     Teléfono <span className="text-destructive">*</span>
                   </Label>
                   <div className="relative">
@@ -224,14 +224,14 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. 3008078854"
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                       required
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="correo" className="text-xs font-semibold">
+                  <Label htmlFor="correo">
                     Email <span className="text-destructive">*</span>
                   </Label>
                   <div className="relative">
@@ -242,7 +242,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. usuario@empresa.com.co"
                       value={correo}
                       onChange={(e) => setCorreo(e.target.value)}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                       required
                     />
                   </div>
@@ -254,7 +254,7 @@ export default function NuevoEstudiantePage() {
               <SectionTitle>Información de Pago</SectionTitle>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="referenciaPago" className="text-xs font-semibold">
+                  <Label htmlFor="referenciaPago">
                     Referencia de pago
                   </Label>
                   <Input
@@ -262,12 +262,11 @@ export default function NuevoEstudiantePage() {
                     placeholder="Ej. REF-00123"
                     value={referenciaPago}
                     onChange={(e) => setReferenciaPago(e.target.value)}
-                    className="text-xs md:text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="valorPago" className="text-xs font-semibold">
+                  <Label htmlFor="valorPago">
                     Valor total del pago
                   </Label>
                   <div className="relative">
@@ -280,7 +279,7 @@ export default function NuevoEstudiantePage() {
                       placeholder="$0"
                       value={formatValorPago(valorPago)}
                       onChange={(e) => setValorPago(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                     />
                   </div>
                   <p className="text-[11px] text-muted-foreground">
@@ -289,14 +288,14 @@ export default function NuevoEstudiantePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Estado</Label>
+                  <Label>Estado</Label>
                   <Select value={estadoPago} onValueChange={(val) => setEstadoPago(val as EstadoPagoEstudiante)}>
-                    <SelectTrigger className="text-xs">
+                    <SelectTrigger>
                       <SelectValue placeholder="Selecciona estado" />
                     </SelectTrigger>
                     <SelectContent>
                       {ESTADOS_PAGO_ESTUDIANTE.map((e) => (
-                        <SelectItem key={e} value={e} className="text-xs">
+                        <SelectItem key={e} value={e}>
                           {e}
                         </SelectItem>
                       ))}
@@ -305,14 +304,14 @@ export default function NuevoEstudiantePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Método</Label>
+                  <Label>Método</Label>
                   <Select value={metodoPago} onValueChange={(val) => setMetodoPago(val as MetodoPagoEstudiante)}>
-                    <SelectTrigger className="text-xs">
+                    <SelectTrigger>
                       <SelectValue placeholder="Selecciona método" />
                     </SelectTrigger>
                     <SelectContent>
                       {METODOS_PAGO_ESTUDIANTE.map((m) => (
-                        <SelectItem key={m} value={m} className="text-xs">
+                        <SelectItem key={m} value={m}>
                           {m}
                         </SelectItem>
                       ))}
@@ -326,7 +325,7 @@ export default function NuevoEstudiantePage() {
               <SectionTitle>Información Profesional</SectionTitle>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="cargo" className="text-xs font-semibold">
+                  <Label htmlFor="cargo">
                     Profesión/Cargo
                   </Label>
                   <div className="relative">
@@ -336,20 +335,20 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Analista de Datos"
                       value={cargo}
                       onChange={(e) => setCargo(e.target.value)}
-                      className="pl-9 text-xs md:text-xs"
+                      className="pl-9"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Rol</Label>
+                  <Label>Rol</Label>
                   <Select value={rol} onValueChange={setRol}>
-                    <SelectTrigger className="text-xs">
+                    <SelectTrigger>
                       <SelectValue placeholder="Selecciona un rol" />
                     </SelectTrigger>
                     <SelectContent>
                       {ROLES_ESTUDIANTE.map((r) => (
-                        <SelectItem key={r} value={r} className="text-xs">
+                        <SelectItem key={r} value={r}>
                           {r}
                         </SelectItem>
                       ))}
@@ -358,7 +357,7 @@ export default function NuevoEstudiantePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Empresa</Label>
+                  <Label>Empresa</Label>
                   <Popover open={empresaOpen} onOpenChange={setEmpresaOpen}>
                     <PopoverTrigger asChild>
                       <Button
@@ -366,7 +365,7 @@ export default function NuevoEstudiantePage() {
                         variant="outline"
                         role="combobox"
                         aria-expanded={empresaOpen}
-                        className="w-full min-w-0 justify-between font-normal text-xs"
+                        className="w-full min-w-0 justify-between font-normal"
                       >
                         <span className="truncate">
                           {empresa === 'otra' ? 'Otra empresa...' : empresa || 'Seleccionar empresa'}
@@ -376,9 +375,9 @@ export default function NuevoEstudiantePage() {
                     </PopoverTrigger>
                     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
                       <Command>
-                        <CommandInput placeholder="Buscar empresa..." className="text-xs" />
+                        <CommandInput placeholder="Buscar empresa..." />
                         <CommandList>
-                          <CommandEmpty className="py-6 text-center text-xs">
+                          <CommandEmpty>
                             No se encontraron empresas.
                           </CommandEmpty>
                           <CommandGroup>
@@ -390,7 +389,6 @@ export default function NuevoEstudiantePage() {
                                   setEmpresa(emp.nombre);
                                   setEmpresaOpen(false);
                                 }}
-                                className="text-xs"
                               >
                                 <Check
                                   className={cn(
@@ -409,7 +407,6 @@ export default function NuevoEstudiantePage() {
                                 setEmpresa('otra');
                                 setEmpresaOpen(false);
                               }}
-                              className="text-xs"
                             >
                               <Check
                                 className={cn('mr-2 h-4 w-4 shrink-0', empresa === 'otra' ? 'opacity-100' : 'opacity-0')}
@@ -425,7 +422,7 @@ export default function NuevoEstudiantePage() {
 
                 {empresa === 'otra' ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="empresaPersonalizada" className="text-xs font-semibold">
+                    <Label htmlFor="empresaPersonalizada">
                       Nombre de la empresa
                     </Label>
                     <div className="relative">
@@ -435,13 +432,13 @@ export default function NuevoEstudiantePage() {
                         placeholder="Ingresa el nombre de la empresa"
                         value={empresaPersonalizada}
                         onChange={(e) => setEmpresaPersonalizada(e.target.value)}
-                        className="pl-9 text-xs md:text-xs"
+                        className="pl-9"
                       />
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <Label htmlFor="subCompania" className="text-xs font-semibold">
+                    <Label htmlFor="subCompania">
                       Sub-Compañía
                     </Label>
                     <Input
@@ -449,7 +446,6 @@ export default function NuevoEstudiantePage() {
                       placeholder="Ej. Soliplast / No aplica"
                       value={subCompania}
                       onChange={(e) => setSubCompania(e.target.value)}
-                      className="text-xs md:text-xs"
                     />
                   </div>
                 )}
@@ -461,12 +457,12 @@ export default function NuevoEstudiantePage() {
               <div className="relative">
                 <GraduationCap className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Select value={formacionId} onValueChange={handleFormacionChange}>
-                  <SelectTrigger className="pl-9 text-xs">
+                  <SelectTrigger className="pl-9">
                     <SelectValue placeholder="Selecciona una formación" />
                   </SelectTrigger>
                   <SelectContent>
                     {formaciones.map((f) => (
-                      <SelectItem key={f.id} value={f.id} className="text-xs">
+                      <SelectItem key={f.id} value={f.id}>
                         {f.nombre}
                       </SelectItem>
                     ))}

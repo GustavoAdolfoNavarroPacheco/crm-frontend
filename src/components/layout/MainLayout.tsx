@@ -21,11 +21,14 @@ export function MainLayout({ children }: MainLayoutProps) {
   // La tabla de Proyección Anual gestiona su propio scroll interno (encabezado y
   // fila de totales "sticky"); necesita el mismo contenedor de altura acotada que
   // Métricas para que ese scroll ocurra dentro de la tabla y no en este ancestro.
-  // Los formularios de Nueva/Editar Formación y de Nuevo Estudiante ya no manejan
-  // scroll interno: el contenido fluye naturalmente y es la página completa la que
-  // hace scroll, así que ya no requieren el contenedor de altura acotada — por eso el
-  // chequeo de IA Academy es específico a Dashboard ('/ia-academy' exacto) y Calendario,
-  // no un `startsWith('/ia-academy')` genérico que capturaría también Formaciones/Estudiantes.
+  // Los formularios de Nueva/Editar Formación siguen sin manejar scroll interno: el
+  // contenido fluye naturalmente y es la página completa la que hace scroll — por eso el
+  // chequeo de IA Academy es específico a Dashboard ('/ia-academy' exacto), Calendario y
+  // Nuevo Estudiante, no un `startsWith('/ia-academy')` genérico que capturaría también
+  // Formaciones. '/ia-academy/estudiantes/nuevo' sí se agregó a la lista: a diferencia de
+  // Formaciones, este formulario cabe siempre en un solo alto de viewport, así que se le
+  // pidió centrarlo verticalmente (mismo espacio arriba y abajo) en vez de dejarlo pegado
+  // arriba con espacio suelto abajo.
   // '/tech-leap/reportes' salió de esta lista: el rediseño de Reportes (KPIs más angostos,
   // gráficas más altas para mostrar las 9 etapas completas, tabla paginada) ya no está pensado
   // para caber en un solo alto de viewport — ahora fluye y hace scroll como el resto de
@@ -40,6 +43,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname.startsWith('/fullservice/proyeccion') ||
     pathname === '/ia-academy' ||
     pathname.startsWith('/ia-academy/calendario') ||
+    pathname === '/ia-academy/estudiantes/nuevo' ||
     pathname.startsWith('/fullservice/chatbot') ||
     pathname === '/tech-leap/tareas';
 

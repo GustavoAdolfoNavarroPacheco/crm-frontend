@@ -49,6 +49,12 @@ interface FormErrors {
   archivo?: string;
 }
 
+/** "300000000" -> "$300.000.000" (separador de miles con punto, formato colombiano). */
+function formatPrecio(digits: string): string {
+  if (!digits) return '';
+  return `$${Number(digits).toLocaleString('es-CO')}`;
+}
+
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
@@ -105,6 +111,7 @@ export function FormacionForm({
   const [estado, setEstado] = useState<EstadoFormacion>(initialData?.estado ?? 'Pendiente');
   const [trainer, setTrainer] = useState<string>(initialData?.trainer ?? 'none');
   const [precio, setPrecio] = useState(initialData?.dinero ? String(initialData.dinero) : '');
+  const precioRef = useRef<HTMLInputElement>(null);
   const [capacidad, setCapacidad] = useState(initialData?.personasCapacidad ? String(initialData.personasCapacidad) : '');
   const [horasTotales, setHorasTotales] = useState(initialData?.horasTotales ?? 8);
   const [sesionesTotales, setSesionesTotales] = useState(initialData?.sesionesTotales ?? 4);
@@ -115,6 +122,15 @@ export function FormacionForm({
   const [errors, setErrors] = useState<FormErrors>({});
 
   const empresaSeleccionada = empresas.find((e) => e.id === empresaId);
+
+  // El valor formateado ("$300.000.000") cambia de longitud en cada tecla, así que el navegador
+  // no puede adivinar dónde va el cursor — sin esto, el cursor salta al reformatearse y los
+  // dígitos se insertan fuera de orden. Como este campo es un monto total (se escribe de
+  // izquierda a derecha, no se edita en medio), fijar el cursor al final tras cada cambio es
+  // suficiente y evita traer una librería de máscaras solo para este input.
+  useEffect(() => {
+    precioRef.current?.setSelectionRange(precioRef.current.value.length, precioRef.current.value.length);
+  }, [precio]);
 
   useEffect(() => {
     if (initialData) {
@@ -482,13 +498,13 @@ export function FormacionForm({
                 $ Precio (COP) <span className="text-destructive">*</span>
               </Label>
               <Input
+                ref={precioRef}
                 id="precio"
-                type="number"
-                min="0"
+                type="text"
                 inputMode="numeric"
-                value={precio}
-                onChange={(e) => setPrecio(e.target.value)}
-                placeholder="0"
+                value={formatPrecio(precio)}
+                onChange={(e) => setPrecio(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))}
+                placeholder="$0"
                 disabled={isSubmitting}
                 className={errors.precio ? 'border-destructive focus-visible:ring-destructive' : undefined}
               />
