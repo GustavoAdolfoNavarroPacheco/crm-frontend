@@ -7,6 +7,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -124,7 +125,7 @@ export function CrearOportunidadDialog({
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej: Taller IA Generativa para Líderes"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -134,7 +135,7 @@ export function CrearOportunidadDialog({
                 value={empresa}
                 onChange={(e) => setEmpresa(e.target.value)}
                 placeholder="Ej: Ecopetrol / Cajasan"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
           </div>
@@ -144,12 +145,12 @@ export function CrearOportunidadDialog({
             <div>
               <label className="text-xs font-medium text-muted-foreground">O seleccionar de contactos existentes</label>
               <Select onValueChange={handleSeleccionarContactoExistente}>
-                <SelectTrigger className="mt-1 h-8 text-xs">
+                <SelectTrigger className="mt-1 h-9 text-xs">
                   <SelectValue placeholder="Buscar en directorio de contactos..." />
                 </SelectTrigger>
                 <SelectContent>
                   {contactosExistentes.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
+                    <SelectItem key={c.id} value={c.id} className="text-xs">
                       {c.nombre} ({c.empresa})
                     </SelectItem>
                   ))}
@@ -167,7 +168,7 @@ export function CrearOportunidadDialog({
                 value={contactoNombre}
                 onChange={(e) => setContactoNombre(e.target.value)}
                 placeholder="Ej: Carlos Gómez"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -178,7 +179,7 @@ export function CrearOportunidadDialog({
                 value={contactoEmail}
                 onChange={(e) => setContactoEmail(e.target.value)}
                 placeholder="carlos@empresa.com"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -187,7 +188,7 @@ export function CrearOportunidadDialog({
                 value={contactoTelefono}
                 onChange={(e) => setContactoTelefono(e.target.value)}
                 placeholder="+57 300..."
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
           </div>
@@ -196,14 +197,12 @@ export function CrearOportunidadDialog({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">Valor Estimado (COP) *</label>
-              <Input
+              <CurrencyInput
                 required
-                type="number"
-                min={0}
-                step={100000}
                 value={valorEstimado}
-                onChange={(e) => setValorEstimado(Number(e.target.value))}
-                className="mt-1 h-9 text-xs font-semibold"
+                onChange={setValorEstimado}
+                placeholder="$ 300.000.000"
+                className="mt-1 h-9 text-xs md:text-xs font-semibold"
               />
             </div>
             <div>
@@ -214,7 +213,7 @@ export function CrearOportunidadDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {ETAPAS_OPORTUNIDAD.map((et) => (
-                    <SelectItem key={et} value={et}>
+                    <SelectItem key={et} value={et} className="text-xs">
                       {et}
                     </SelectItem>
                   ))}
@@ -229,7 +228,7 @@ export function CrearOportunidadDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {PROBABILIDADES_OPORTUNIDAD.map((p) => (
-                    <SelectItem key={p} value={p}>
+                    <SelectItem key={p} value={p} className="text-xs">
                       {p}
                     </SelectItem>
                   ))}
@@ -246,7 +245,7 @@ export function CrearOportunidadDialog({
                 value={plan}
                 onChange={(e) => setPlan(e.target.value)}
                 placeholder="In-Company"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -256,7 +255,7 @@ export function CrearOportunidadDialog({
                 min={1}
                 value={horasEstimadas}
                 onChange={(e) => setHorasEstimadas(Number(e.target.value))}
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -266,7 +265,7 @@ export function CrearOportunidadDialog({
                 min={1}
                 value={personasCount}
                 onChange={(e) => setPersonasCount(Number(e.target.value))}
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
             <div>
@@ -275,7 +274,7 @@ export function CrearOportunidadDialog({
                 value={fechaEstimadaCierre}
                 onChange={(e) => setFechaEstimadaCierre(e.target.value)}
                 placeholder="DD/MM/YYYY"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 text-xs md:text-xs"
               />
             </div>
           </div>
