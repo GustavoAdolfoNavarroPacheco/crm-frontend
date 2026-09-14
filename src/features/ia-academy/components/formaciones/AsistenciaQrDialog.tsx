@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QrCode, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
+import { QrCode, Copy, Check, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import QRCode from 'qrcode';
 import {
@@ -73,20 +73,19 @@ export function AsistenciaQrDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md p-6 text-center">
-        <DialogHeader>
-          <div className="flex justify-center mb-1">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <QrCode className="h-6 w-6" />
-            </div>
+        <DialogHeader className="flex-row items-center gap-3 space-y-0 text-left">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <QrCode className="h-6 w-6" />
           </div>
-          <DialogTitle className="text-lg font-bold">Código QR de Asistencia</DialogTitle>
-          <DialogDescription className="text-xs">{sesionNombre}</DialogDescription>
+          <div className="flex flex-col gap-0.5">
+            <DialogTitle className="text-lg font-bold">Código QR de Asistencia</DialogTitle>
+            <DialogDescription className="text-xs">{sesionNombre}</DialogDescription>
+          </div>
         </DialogHeader>
 
         <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-sm">
           <canvas ref={setCanvasEl} className="rounded-lg shadow-inner block" />
-          <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1">
-            <Sparkles className="h-3 w-3 text-primary" />
+          <p className="text-[11px] text-muted-foreground mt-3">
             Los estudiantes pueden escanear este código con su celular para confirmar asistencia
           </p>
         </div>

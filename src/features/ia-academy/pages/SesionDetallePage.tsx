@@ -40,7 +40,6 @@ import { calcularMetricasSatisfaccion } from '../data/encuestasData';
 import { EstadoSesion, ESTADOS_SESION_LIST } from '../data/formacionesData';
 import { TomarAsistenciaDialog } from '../components/formaciones/TomarAsistenciaDialog';
 import { AsistenciaQrDialog } from '../components/formaciones/AsistenciaQrDialog';
-import { EncuestaQrDialog } from '../components/encuestas/EncuestaQrDialog';
 
 function formatDuracion(horaInicio: string, horaFin: string): string {
   const toMin = (h: string) => {
@@ -86,7 +85,6 @@ export default function SesionDetallePage() {
   const [busqueda, setBusqueda] = useState('');
   const [asistenciaOpen, setAsistenciaOpen] = useState(false);
   const [asistenciaQrOpen, setAsistenciaQrOpen] = useState(false);
-  const [qrEncuestaOpen, setQrEncuestaOpen] = useState(false);
   const [archivoSeleccionado, setArchivoSeleccionado] = useState<File | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [isDeletingDoc, setIsDeletingDoc] = useState(false);
@@ -524,35 +522,6 @@ export default function SesionDetallePage() {
           </div>
 
           <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-                <QrCode className="h-4 w-4 text-primary" />
-                Encuesta de Satisfacción
-              </p>
-              {metricasEncuesta.totalRespuestas > 0 && (
-                <span className="text-[10px] font-bold text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                  {metricasEncuesta.promedioGeneral.toFixed(1)} ★
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              {metricasEncuesta.totalRespuestas} evaluaciones recibidas
-            </p>
-            <div className="mt-2.5 flex justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setQrEncuestaOpen(true)}
-                className="w-full gap-1.5 text-xs h-8"
-              >
-                <QrCode className="h-3.5 w-3.5 text-primary" />
-                Proyectar Código QR
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
             <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
               <Flag className="h-4 w-4 text-primary" />
               Estado de la Sesión
@@ -586,15 +555,6 @@ export default function SesionDetallePage() {
       <AsistenciaQrDialog
         open={asistenciaQrOpen}
         onOpenChange={setAsistenciaQrOpen}
-        sesionId={sesion.id}
-        sesionNombre={sesion.nombre}
-      />
-
-      <EncuestaQrDialog
-        open={qrEncuestaOpen}
-        onOpenChange={setQrEncuestaOpen}
-        formacionId={formacion.id}
-        formacionNombre={formacion.nombre}
         sesionId={sesion.id}
         sesionNombre={sesion.nombre}
       />
