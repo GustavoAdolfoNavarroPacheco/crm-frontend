@@ -39,6 +39,7 @@ import { useEncuestas } from '../data/encuestasStore';
 import { calcularMetricasSatisfaccion } from '../data/encuestasData';
 import { EstadoSesion, ESTADOS_SESION_LIST } from '../data/formacionesData';
 import { TomarAsistenciaDialog } from '../components/formaciones/TomarAsistenciaDialog';
+import { AsistenciaQrDialog } from '../components/formaciones/AsistenciaQrDialog';
 import { EncuestaQrDialog } from '../components/encuestas/EncuestaQrDialog';
 
 function formatDuracion(horaInicio: string, horaFin: string): string {
@@ -84,6 +85,7 @@ export default function SesionDetallePage() {
 
   const [busqueda, setBusqueda] = useState('');
   const [asistenciaOpen, setAsistenciaOpen] = useState(false);
+  const [asistenciaQrOpen, setAsistenciaQrOpen] = useState(false);
   const [qrEncuestaOpen, setQrEncuestaOpen] = useState(false);
   const [archivoSeleccionado, setArchivoSeleccionado] = useState<File | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
@@ -375,17 +377,29 @@ export default function SesionDetallePage() {
               <ClipboardCheck className="h-4 w-4 text-primary" />
               Tomar Asistencia
             </p>
-            <div className="mt-2.5 flex justify-center">
+            <div className="mt-2.5 flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setAsistenciaOpen(true)}
-                aria-label="Tomar asistencia"
-                title="Tomar asistencia"
+                aria-label="Tomar asistencia manualmente"
+                title="Tomar asistencia manualmente"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
               >
                 <ClipboardCheck className="h-4 w-4" />
               </button>
+              <button
+                type="button"
+                onClick={() => setAsistenciaQrOpen(true)}
+                aria-label="Generar código QR de asistencia"
+                title="Generar código QR de asistencia"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-primary bg-card text-primary shadow-sm transition-colors hover:bg-primary/10"
+              >
+                <QrCode className="h-4 w-4" />
+              </button>
             </div>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              Marca manualmente o genera un QR para que los estudiantes confirmen su propia asistencia.
+            </p>
           </div>
 
           <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
@@ -567,6 +581,13 @@ export default function SesionDetallePage() {
         sesionId={sesion.id}
         sesionNombre={sesion.nombre}
         estudiantesVinculados={estudiantesVinculados}
+      />
+
+      <AsistenciaQrDialog
+        open={asistenciaQrOpen}
+        onOpenChange={setAsistenciaQrOpen}
+        sesionId={sesion.id}
+        sesionNombre={sesion.nombre}
       />
 
       <EncuestaQrDialog

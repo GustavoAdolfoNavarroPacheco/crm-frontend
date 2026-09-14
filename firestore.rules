@@ -411,6 +411,39 @@ service cloud.firestore {
         && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0;
     }
 
+    // Mismo criterio de "¿este estudiante pertenece a esta formación?" que
+    // estudiantesVinculados en SesionDetallePage.tsx (frontend): si el estudiante tiene
+    // formacionId, compara por id; si no (estudiantes viejos/semilla que solo tienen el
+    // nombre de la formación como texto), compara formacionNombre contra el nombre real de
+    // la formación de la sesión. get() no expone datos al cliente: solo decide si la regla
+    // pasa o no.
+    function estudianteVinculadoASesion(estudianteId, sesionId) {
+      let estudiante = get(/databases/$(database)/documents/ia_academy_estudiantes/$(estudianteId)).data;
+      let sesion = get(/databases/$(database)/documents/ia_academy_sesiones/$(sesionId)).data;
+      return ('formacionId' in estudiante && estudiante.formacionId != null)
+        ? estudiante.formacionId == sesion.formacionId
+        : estudiante.formacionNombre ==
+            get(/databases/$(database)/documents/ia_academy_formaciones/$(sesion.formacionId)).data.nombre;
+    }
+
+    // Confirmación pública de asistencia por QR (/asistencia/:sesionId, sin login — ver
+    // frontend/src/features/ia-academy/pages/AsistenciaPublicaPage.tsx): un visitante anónimo
+    // puede marcar SU PROPIA asistencia como presente, nunca como ausente (así nadie puede
+    // "desmarcar" a otra persona), y solo en el documento cuyo id coincide exactamente con
+    // sesionId_estudianteId (no puede tocar el registro de otro estudiante). "get" también se
+    // abre para poder mostrar "ya estabas registrado" sin duplicar el aviso; "list" y
+    // desmarcar asistencia (presente:false) siguen exigiendo hasIaAcademyAccess() vía la
+    // regla genérica de abajo (usada por TomarAsistenciaDialog.tsx).
+    match /ia_academy_asistencia/{docId} {
+      allow get: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['sesionId', 'estudianteId', 'presente'])
+        && request.resource.data.sesionId is string && request.resource.data.sesionId.size() > 0
+        && request.resource.data.estudianteId is string && request.resource.data.estudianteId.size() > 0
+        && docId == request.resource.data.sesionId + '_' + request.resource.data.estudianteId
+        && request.resource.data.presente == true
+        && estudianteVinculadoASesion(request.resource.data.estudianteId, request.resource.data.sesionId);
+    }
+
     match /{collection}/{docId} {
       allow read: if isBusinessCollection(collection) && isAuthorizedUser();
       allow write: if collection == 'notificaciones' && isAuthorizedUser();

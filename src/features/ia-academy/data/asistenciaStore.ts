@@ -7,9 +7,25 @@ import { db } from '@/firebase';
 import { subscribeToCollection, setItem } from '@/services/firebaseService';
 import { RegistroAsistencia, MetricasAsistenciaEstudiante, MetricasAsistenciaFormacion } from './asistenciaData';
 import { Estudiante } from './estudiantesData';
+import { normalizeCedula } from './estudiantesStore';
 import { Sesion } from './formacionesData';
 
 const COLLECTION = 'ia_academy_asistencia';
+
+/** Autoconfirmación pública de asistencia (escaneo de QR, sin login — ver
+ * AsistenciaPublicaPage.tsx). El estudiante nunca se identifica por su id de documento (no
+ * lo conoce): entra su cédula, que es exactamente el id de documento normalizado en
+ * `ia_academy_estudiantes` (ver normalizeCedula() en estudiantesStore.ts) — por eso alcanza
+ * con normalizarla aquí para construir el mismo id compuesto que usa marcarAsistencia().
+ * Quién puede escribir esto, y qué le exige, vive en firestore.rules (no aquí): valida por
+ * lectura cruzada que el estudiante pertenece a la formación de la sesión escaneada, y solo
+ * permite presente:true (nunca desmarcar). Si la cédula no existe o no pertenece a esa
+ * formación, Firestore rechaza la escritura con "permission-denied". */
+export async function confirmarAsistenciaPublica(sesionId: string, cedula: string): Promise<void> {
+  const estudianteId = normalizeCedula(cedula);
+  if (!estudianteId) throw new Error('Ingresa tu número de documento.');
+  await setItem(COLLECTION, `${sesionId}_${estudianteId}`, { sesionId, estudianteId, presente: true });
+}
 
 export function useAsistencia(): RegistroAsistencia[] {
   const [registros, setRegistros] = useState<RegistroAsistencia[]>([]);

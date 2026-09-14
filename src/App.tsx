@@ -62,6 +62,7 @@ import OportunidadesCrmPage from "@/features/ia-academy/pages/OportunidadesCrmPa
 import HerramientasIaPage from "@/features/ia-academy/pages/HerramientasIaPage";
 import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
 import EncuestaPublicaPage from "@/features/ia-academy/pages/EncuestaPublicaPage";
+import AsistenciaPublicaPage from "@/features/ia-academy/pages/AsistenciaPublicaPage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
 import NotFound from "@/features/core/pages/NotFound";
@@ -132,6 +133,7 @@ const App = () => {
               <Route path="/registro/:id" element={<RegistroAsistentePage />} />
               <Route path="/encuesta/:formacionId" element={<EncuestaPublicaPage />} />
               <Route path="/encuesta/:formacionId/:sesionId" element={<EncuestaPublicaPage />} />
+              <Route path="/asistencia/:sesionId" element={<AsistenciaPublicaPage />} />
 
               <Route
                 path="/*"
