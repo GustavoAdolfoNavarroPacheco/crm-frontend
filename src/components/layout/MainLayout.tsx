@@ -79,7 +79,15 @@ export function MainLayout({ children }: MainLayoutProps) {
           <AppSidebar />
           <main className="relative flex-1 flex flex-col overflow-hidden min-w-0">
             <PageTransitionLoader />
-            <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+            {/* `isolate`: páginas individuales usan z-index altos y variados para sus propios
+                encabezados/columnas sticky y barras flotantes (tablas con z-20/z-30, docks
+                `fixed` como el de Reportes Tech Leap con z-40, toasts puntuales con z-50...). Sin
+                esto, cualquiera de esos z-index —incluso los de elementos `fixed`, que igual
+                quedan anidados en el árbol de stacking de su ancestro DOM— podía terminar por
+                encima del z-10 de PageTransitionLoader y asomar sobre el blur de la transición.
+                `isolation: isolate` contiene TODO ese desorden de z-index como una sola unidad,
+                sin tener que perseguir cada valor nuevo que aparezca en cada página. */}
+            <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable] isolate">
               {/* needsBoundedHeight usa min-h-full (ya en la clase base, para todos los
                   tamaños) en vez de un h-full fijo aquí: un alto fijo nunca crece más allá de
                   su valor aunque un hijo lo necesite (ver Tareas/Kanban, que sí puede
