@@ -12,10 +12,16 @@ export const ESTADOS_TAREA_TECH_LEAP: EstadoTareaTechLeap[] = ['Pendiente', 'En 
 // Puntos/barras suavizados con opacidad (feedback: "los colores se sienten muy fuertes") —
 // excepto el rojo/rosa (Urgente en PRIORIDAD_TAREA_TECH_LEAP_STYLES más abajo), que se deja a
 // plena saturación a propósito: es la única señal de alerta y debe seguir destacando.
-export const ESTADO_TAREA_TECH_LEAP_STYLES: Record<EstadoTareaTechLeap, { badge: string; dot: string }> = {
-  Pendiente: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300', dot: 'bg-slate-400/60' },
-  'En progreso': { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400', dot: 'bg-sky-500/60' },
-  Completada: { badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500/60' },
+// `header`: para la barra superior de cada columna del Kanban (ver KanbanColumn en
+// TareasTechLeapPage.tsx) — Pendiente gris suave, En progreso azul pastel, Completada verde
+// pastel. Más marcado que `badge` (bg-color-500/10, pensado para texto encima, no para leerse
+// como el color de fondo de toda una barra) en modo claro; en oscuro se queda en ese mismo tono
+// tenue de `badge` porque un pastel-100 sólido ahí se ve lavado/demasiado brillante sobre la
+// tarjeta oscura.
+export const ESTADO_TAREA_TECH_LEAP_STYLES: Record<EstadoTareaTechLeap, { badge: string; dot: string; header: string }> = {
+  Pendiente: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300', dot: 'bg-slate-400/60', header: 'bg-slate-200/70 dark:bg-slate-500/10' },
+  'En progreso': { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400', dot: 'bg-sky-500/60', header: 'bg-sky-100 dark:bg-sky-500/10' },
+  Completada: { badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500/60', header: 'bg-emerald-100 dark:bg-emerald-500/10' },
 };
 
 export type PrioridadTareaTechLeap = 'Baja' | 'Media' | 'Alta' | 'Urgente';

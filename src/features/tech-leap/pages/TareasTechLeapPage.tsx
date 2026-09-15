@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
   type DragEndEvent, type DragStartEvent,
@@ -90,62 +90,110 @@ function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; onClick
   );
 }
 
-// Tarjetas visibles por columna antes de necesitar el botón "Mostrar todo" — 3 filas del
-// masonry de 2 columnas de abajo. Un número fijo (no medido por altura real disponible)
-// mantiene el corte predecible sin depender de ResizeObserver.
-const TAREAS_VISIBLES_POR_COLUMNA = 6;
-
-// Media columna del masonry (par/impar) — apila sus tarjetas con su altura real. Del total que
-// le toca, las primeras `visibles` quedan siempre a la vista y el resto (si hay) se revela con
-// "Mostrar todo" en su PROPIO colapsable, independiente de la otra mitad.
-//
-// Antes había un único colapsable COMPARTIDO por las dos mitades (cortando el arreglo completo
-// en "primeras 6 / resto" antes de repartir izquierda/derecha) — como las dos mitades casi nunca
-// miden lo mismo (el alto de cada tarjeta varía con su contenido), la mitad más corta terminaba
-// con un hueco en blanco entre su última tarjeta visible y la primera revelada: el bloque
-// revelado arranca en la misma línea para las dos mitades (la altura de la más alta), no
-// justo debajo de la tarjeta anterior de CADA mitad (reportado por el usuario). Dándole a cada
-// mitad su propio colapsable, la revelada sigue directo después de la visible de esa misma
-// mitad, sin importar cuánto mida la otra.
+// Media columna del masonry (par/impar) — solo apila sus tarjetas, sin decidir por sí misma
+// cuántas mostrar: el corte "cabe / no cabe" es del contenedor de la fila completa en
+// KanbanColumn (mide las DOS mitades juntas contra el alto disponible real), no un número fijo
+// de tarjetas por mitad.
 function MediaColumnaTareas({
-  tareas, visibles, expandido, onSelectTarea, activeId,
-}: { tareas: TareaTechLeap[]; visibles: number; expandido: boolean; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
-  const siempreVisibles = tareas.slice(0, visibles);
-  const resto = tareas.slice(visibles);
+  tareas, onSelectTarea, activeId,
+}: { tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
-      {siempreVisibles.map((t) => (
+      {tareas.map((t) => (
         <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
       ))}
-      {resto.length > 0 && (
-        <div className="overflow-hidden transition-[max-height] duration-300 ease-out" style={{ maxHeight: expandido ? 2000 : 0 }}>
-          <div className="flex flex-col gap-2">
-            {resto.map((t) => (
-              <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
 function KanbanColumn({
-  estado, tareas, onSelectTarea, activeId, expandido, onToggleExpandido,
+  estado, tareas, onSelectTarea, activeId, expandido, onToggleExpandido, baselineHeight,
 }: {
   estado: EstadoTareaTechLeap; tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null;
-  expandido: boolean; onToggleExpandido: () => void;
+  expandido: boolean; onToggleExpandido: () => void; baselineHeight: number | null;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: estado });
   const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
 
-  const hayMas = tareas.length > TAREAS_VISIBLES_POR_COLUMNA;
-  // Repartida por índice global (par/impar) ANTES de decidir qué se ve siempre — cada mitad
-  // conserva sus propias tarjetas de principio a fin, así su propio colapsable (ver
-  // MediaColumnaTareas) sigue justo después de su propia última tarjeta visible.
+  // Repartida por índice global (par/impar) — cada mitad conserva sus propias tarjetas de
+  // principio a fin (ver MediaColumnaTareas).
   const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
   const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
-  const visiblesPorMitad = Math.ceil(TAREAS_VISIBLES_POR_COLUMNA / 2);
+
+  // "¿Cabe todo sin necesitar 'Mostrar todo'?" se decide midiendo el alto REAL de la fila de
+  // tarjetas (las dos mitades juntas, sin recortar) contra el espacio que le queda a esa fila
+  // dentro de --kanban-baseline (el alto del encabezado se resta aparte, ver abajo) — nunca
+  // contando tarjetas: dos tarjetas cortas pueden caber donde una sola tarjeta larga no cabría.
+  // `innerRef` apunta al contenido SIN recortar (nunca lleva max-height/overflow), así que su
+  // altura siempre es la altura natural completa, exista o no recorte visual aplicado por fuera.
+  // `headerRef` mide el encabezado (fijo, nunca se recorta) para poder restar SU alto de
+  // --kanban-baseline y comparar manzanas con manzanas.
+  //
+  // Se lee con `getBoundingClientRect()` (alto de caja completa, con padding) en vez de
+  // `entry.contentRect` del propio ResizeObserver (que excluye el padding — con `px-3 py-2.5` en
+  // el encabezado, contentRect subestimaba su alto real en esos mismos ~20px del padding, y la
+  // fila de tarjetas terminaba comparándose contra un "espacio disponible" más generoso del que
+  // en realidad hay). Y se lee de entrada en un `useLayoutEffect` sincrónico (no solo esperando
+  // el primer callback asíncrono del observer) para tener ya un valor correcto en el primer
+  // pintado, en vez de depender de cuándo decida dispararse esa primera notificación.
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const medir = () => setHeaderHeight(el.getBoundingClientRect().height);
+    medir();
+    const observer = new ResizeObserver(medir);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // `useTareasTechLeap()` arranca con `tareas: []` (el useState inicial del hook, antes de que
+  // Firestore responda) — en ESE primer render la columna cae en la rama "Sin tareas" y el div de
+  // `innerRef` ni existe todavía. El efecto de abajo, con dependencias vacías, corría UNA vez en
+  // ese momento, encontraba `innerRef.current == null` y se rendía para siempre: cuando los datos
+  // reales llegaban un instante después y la rama con tarjetas por fin se montaba, el efecto ya no
+  // volvía a correr (sus dependencias no habían cambiado) y el observer nunca llegó a conectarse
+  // (bug real, confirmado con logs: la columna se quedaba con `naturalHeight` en null para
+  // siempre, así que "hayMas" nunca se activaba y las columnas jamás mostraban "Mostrar todo").
+  // Con `hayTareas` en las dependencias, el efecto se vuelve a ejecutar justo cuando la rama con
+  // tarjetas aparece por primera vez.
+  const hayTareas = tareas.length > 0;
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [naturalHeight, setNaturalHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const medir = () => setNaturalHeight(el.getBoundingClientRect().height);
+    medir();
+    const observer = new ResizeObserver(medir);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hayTareas]);
+
+  const espacioDisponibleParaFila = baselineHeight !== null ? baselineHeight - headerHeight : null;
+  // Un par de píxeles de tolerancia: evita que un empate casi exacto (redondeos de subpíxel)
+  // haga parpadear el botón de "Mostrar todo" entre aparecer y desaparecer.
+  const hayMas = naturalHeight !== null && espacioDisponibleParaFila !== null && naturalHeight > espacioDisponibleParaFila + 2;
+
+  // El botón "Mostrar todo" solo existe en el DOM cuando `hayMas` ya es true (si no, no hay nada
+  // que medir) — por eso este ref se mide aparte del encabezado: su alto no se conoce de
+  // antemano. Se resta SOLO del alto colapsado (nunca del expandido, que ya no lo necesita): sin
+  // esto, la columna colapsada terminaba unos px más alta que --kanban-baseline (el espacio que
+  // ocupa el propio botón, que --kanban-baseline no había podido prever).
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [buttonHeight, setButtonHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const medir = () => setButtonHeight(el.getBoundingClientRect().height);
+    medir();
+    const observer = new ResizeObserver(medir);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hayMas]);
+
+  const alturaColapsada = espacioDisponibleParaFila !== null ? espacioDisponibleParaFila - buttonHeight : null;
 
   return (
     <div
@@ -163,7 +211,7 @@ function KanbanColumn({
         isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg">
+      <div ref={headerRef} className={cn('flex shrink-0 items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg', estilo.header)}>
         <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
           <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
           {estado}
@@ -177,20 +225,29 @@ function KanbanColumn({
         </div>
       ) : (
         <div className="flex flex-1 flex-col min-h-[120px]">
-          {/* flex-1 SOLO mientras está colapsada: así las dos mitades ocupan el espacio
-              disponible de la columna (que a su vez llena el alto de la página, ver
-              needsBoundedHeight en MainLayout) y el botón de abajo queda pegado al borde
-              inferior real. Si se deja puesto también al expandir, sigue intentando "llenar"
-              el espacio disponible dentro de una columna cuyo alto ahora lo define su propio
-              contenido (ya no un límite fijo) — dejaba un hueco en blanco antes del botón
-              (reportado por el usuario). */}
-          <div className={cn('flex items-start gap-2 p-2', !expandido && 'flex-1')}>
-            <MediaColumnaTareas tareas={columnaIzquierda} visibles={visiblesPorMitad} expandido={expandido} onSelectTarea={onSelectTarea} activeId={activeId} />
-            <MediaColumnaTareas tareas={columnaDerecha} visibles={visiblesPorMitad} expandido={expandido} onSelectTarea={onSelectTarea} activeId={activeId} />
+          {/* Sin recorte (`!hayMas`): la fila fluye libre y `flex-1` la deja llenar el resto de
+              la columna (que a su vez llena la página, ver needsBoundedHeight en MainLayout) —
+              todas las tarjetas caben, no hace falta botón. Con recorte (`hayMas`): el alto real
+              se fija por `style.maxHeight` (baseline colapsada / natural expandida, ambos medidos
+              — nunca un techo arbitrario) y la transición interpola entre esos dos valores reales,
+              así la revelada avanza al mismo ritmo que se ve crecer el contenido en vez de
+              "aparecer" de golpe. */}
+          <div
+            style={hayMas ? { maxHeight: (expandido ? naturalHeight : alturaColapsada) ?? undefined } : undefined}
+            className={cn(
+              !hayMas && 'flex-1',
+              hayMas && 'overflow-hidden transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none',
+            )}
+          >
+            <div ref={innerRef} className="flex items-start gap-2 p-2">
+              <MediaColumnaTareas tareas={columnaIzquierda} onSelectTarea={onSelectTarea} activeId={activeId} />
+              <MediaColumnaTareas tareas={columnaDerecha} onSelectTarea={onSelectTarea} activeId={activeId} />
+            </div>
           </div>
 
           {hayMas && (
             <button
+              ref={buttonRef}
               type="button"
               onClick={onToggleExpandido}
               className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
@@ -223,57 +280,74 @@ export default function TareasTechLeapPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
   const [eliminarTarget, setEliminarTarget] = useState<{ id: string; titulo: string } | null>(null);
-  // Qué columna del Kanban tiene su "Mostrar todo" expandido — como máximo UNA a la vez
-  // (desplegar una cierra cualquier otra ya abierta): con dos columnas expandidas a alturas
-  // naturales distintas compitiendo por estirar la misma fila del grid, el resultado se veía
-  // roto (una de las dos terminaba con el botón fuera de lugar).
-  const [columnaExpandida, setColumnaExpandida] = useState<EstadoTareaTechLeap | null>(null);
+  // Qué columnas del Kanban tienen su "Mostrar todo" expandido — independientes entre sí:
+  // expandir una NO debe afectar el funcionamiento de las otras (reportado). Cada columna define
+  // su propio alto vía `min-height` (--kanban-baseline, ver más abajo) y solo la(s) expandida(s)
+  // crecen más allá de eso, así que pueden convivir varias abiertas a la vez sin pisarse.
+  const [columnasExpandidas, setColumnasExpandidas] = useState<Set<EstadoTareaTechLeap>>(new Set());
+  const hayColumnaExpandida = columnasExpandidas.size > 0;
   const toggleColumnaExpandida = (estado: EstadoTareaTechLeap) => {
-    setColumnaExpandida((prev) => (prev === estado ? null : estado));
+    setColumnasExpandidas((prev) => {
+      const next = new Set(prev);
+      if (next.has(estado)) next.delete(estado); else next.add(estado);
+      return next;
+    });
   };
 
-  // Alto de las 3 columnas cuando TODAS están colapsadas ("llenar la página", ver
-  // needsBoundedHeight en MainLayout) — medido con ResizeObserver y congelado mientras alguna
-  // columna esté expandida (o cerrándose, ver más abajo). Se aplica como `min-height`
-  // INDEPENDIENTE a cada columna (ver KanbanColumn) en vez de usar `align-items: stretch` del
-  // grid: stretch iguala la altura de las 3 columnas a la de la más alta, así que al expandir
-  // una, el grid también "inflaba" a sus hermanas colapsadas — se veían abrirse aunque decían
-  // "Mostrar todo" (bug reportado).
+  // Alto de las 3 columnas cuando TODAS están colapsadas ("llenar la página hasta abajo", ver
+  // needsBoundedHeight en MainLayout) — se aplica como `min-height` INDEPENDIENTE a cada columna
+  // (ver KanbanColumn) en vez de usar `align-items: stretch` del grid: stretch iguala la altura
+  // de las 3 columnas a la de la más alta, así que al expandir una, el grid también "inflaba" a
+  // sus hermanas colapsadas — se veían abrirse aunque decían "Mostrar todo" (bug reportado).
   //
-  // El observer queda conectado TODO el tiempo (nunca se desconecta/reconecta al expandir o
-  // colapsar) y el filtro se aplica DENTRO del callback vía `mediçionCongeladaRef` (no como
-  // guard de efecto ni closure del `useEffect`): sus callbacks son asíncronos.
+  // Se mide por POSICIÓN (dónde está el grid respecto al contenedor con scroll de MainLayout),
+  // nunca por el alto renderizado del propio grid: ese alto depende de cuánto midan las columnas
+  // SIN recortar todavía — antes de que --kanban-baseline exista (la primerísima medición) o
+  // durante una animación, cualquier columna con mucho contenido inflaría el grid entero, y como
+  // ese valor se reparte de vuelta como `min-height` a las 3 columnas, el "piso" de UNA columna
+  // terminaba dependiendo del contenido de OTRA (reportado: "el borde de cada columna debe ser
+  // independiente, no debe ser afectado por otros").
   //
-  // Al EXPANDIR se congela de inmediato (durante el render, antes de cualquier pintado) — igual
-  // que antes. Al CERRAR, en cambio, `columnaExpandida` vuelve a `null` en el mismo instante en
-  // que arranca la transición de `max-height` (300ms) de esa columna — si se descongelara ahí
-  // mismo, el observer capturaría alturas INTERMEDIAS de esa propia animación como si fueran el
-  // nuevo alto "lleno", y como ese valor se aplica de vuelta como `min-height` a las 3 columnas
-  // (incluida la que se está cerrando), se retroalimenta con su propia transición — quedando
-  // "pegada" en un alto intermedio en vez de volver a la línea base (bug reportado: "se rompe al
-  // cerrar la misma que se abrió"). Por eso descongela recién 320ms después (la transición dura
-  // 300ms), cuando la columna ya terminó de encogerse.
+  // OJO: la posición no puede leerse con `grid.getBoundingClientRect().top` a secas — ese valor
+  // es relativo al VIEWPORT actual, así que cambia con el scroll (bug real encontrado: al
+  // colapsar una columna que había quedado con la página desplazada hacia abajo, el recálculo de
+  // los 320ms después leía el grid ya con ese scroll pendiente, y el resultado se inflaba muy por
+  // encima del espacio real — 1178px en vez de 666px — hasta el punto de esconder el botón
+  // "Mostrar todo" que sí hacía falta). Restando el propio `scrollTop` del contenedor con scroll
+  // (`.overflow-y-auto` de MainLayout) se obtiene la posición del grid relativa al CONTENIDO de
+  // ese contenedor, no al viewport — un valor estable sin importar cuánto se haya scrolleado.
   const gridRef = useRef<HTMLDivElement>(null);
   const [baselineHeight, setBaselineHeight] = useState<number | null>(null);
   const medicionCongeladaRef = useRef(false);
-  if (columnaExpandida !== null) medicionCongeladaRef.current = true;
+  if (hayColumnaExpandida) medicionCongeladaRef.current = true;
+
+  const recomputeBaseline = useCallback(() => {
+    if (medicionCongeladaRef.current) return;
+    const grid = gridRef.current;
+    const scrollContainer = grid?.closest<HTMLElement>('.overflow-y-auto');
+    if (!grid || !scrollContainer) return;
+    const gridRect = grid.getBoundingClientRect();
+    const containerRect = scrollContainer.getBoundingClientRect();
+    const gridTopEnElContenido = gridRect.top - containerRect.top + scrollContainer.scrollTop;
+    // 16px: el padding inferior del contenedor de página en MainLayout (p-2 md:p-4) — sin
+    // restarlo, la columna terminaría pegada al borde exacto del contenedor, sin ese respiro.
+    setBaselineHeight(Math.max(scrollContainer.clientHeight - gridTopEnElContenido - 16, 0));
+  }, []);
+
   useEffect(() => {
-    if (columnaExpandida !== null) return;
+    if (hayColumnaExpandida) return;
     const timeout = setTimeout(() => {
       medicionCongeladaRef.current = false;
+      recomputeBaseline();
     }, 320);
     return () => clearTimeout(timeout);
-  }, [columnaExpandida]);
+  }, [hayColumnaExpandida, recomputeBaseline]);
+
   useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (medicionCongeladaRef.current) return;
-      setBaselineHeight(entry.contentRect.height);
-    });
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
+    recomputeBaseline();
+    window.addEventListener('resize', recomputeBaseline);
+    return () => window.removeEventListener('resize', recomputeBaseline);
+  }, [recomputeBaseline]);
 
   const asignables = useMemo(
     () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
@@ -381,13 +455,16 @@ export default function TareasTechLeapPage() {
   const filtrosActivos = responsableFiltro !== TODOS || prioridadFiltro !== 'todas' || soloVencidas;
 
   return (
-    // lg:min-h-full (no lg:h-full): un alto fijo (`height`) nunca crece más allá de su valor
-    // aunque el contenido lo necesite — el contenido excedente simplemente queda recortado o se
-    // desborda sin que la página lo cuente para su scroll. Un alto mínimo (`min-height`) en
-    // cambio garantiza el "llenar la página" cuando el contenido es más chico, pero SÍ permite
-    // crecer más allá cuando una columna del Kanban se expande (ver KanbanColumn), dejando que
-    // el resto de la página baje con ella y el scroll suave del layout se encargue de ahí.
-    <div className="flex flex-col gap-4 lg:min-h-full">
+    // lg:flex-1 (no lg:min-h-full ni lg:h-full): MainLayout vuelve flex-col a su contenedor de
+    // contenido en esta ruta (needsBoundedHeight), pero ese contenedor solo tiene min-height, no
+    // height — un hijo con alto en % (h-full) o min-height:100% no puede referenciar un ancestro
+    // cuyo propio alto viene de min-height (no cuenta como "definido"), así que se quedaba en su
+    // alto de contenido con un hueco vacío debajo (bug reportado, mismo caso que el Dashboard de
+    // IA Academy). `flex-1` sí crece correctamente para llenar ese sobrante, y sigue permitiendo
+    // crecer MÁS ALLÁ cuando una columna del Kanban se expande (ver KanbanColumn) — flex-grow no
+    // recorta el contenido a su porción "justa", así que la página baja con ella y el scroll
+    // suave del layout se encarga de ahí.
+    <div className="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
       {/* El título "Tareas" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
       <TareasSummaryKpis metricas={metricas} />
 
@@ -470,8 +547,9 @@ export default function TareasTechLeapPage() {
                 tareas={tareasKanbanPorEstado[estado]}
                 onSelectTarea={handleAbrirDetalle}
                 activeId={activeId}
-                expandido={columnaExpandida === estado}
+                expandido={columnasExpandidas.has(estado)}
                 onToggleExpandido={() => toggleColumnaExpandida(estado)}
+                baselineHeight={baselineHeight}
               />
             ))}
           </div>
