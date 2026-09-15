@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
+import { PageTransitionLoader } from '@/components/layout/PageTransitionLoader';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
@@ -76,7 +77,8 @@ export function MainLayout({ children }: MainLayoutProps) {
         <TopNavbar />
         <div className="flex-1 flex overflow-hidden min-h-0">
           <AppSidebar />
-          <main className="flex-1 flex flex-col overflow-hidden min-w-0">
+          <main className="relative flex-1 flex flex-col overflow-hidden min-w-0">
+            <PageTransitionLoader />
             <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
               {/* needsBoundedHeight usa min-h-full (ya en la clase base, para todos los
                   tamaños) en vez de un h-full fijo aquí: un alto fijo nunca crece más allá de
