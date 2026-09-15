@@ -65,6 +65,7 @@ const ROLE_BADGE_CLASSES: Record<RoleSlug, string> = {
   'area-ti': 'border-blue-400/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
   'area-cartera': 'border-teal-400/40 bg-teal-500/10 text-teal-700 dark:text-teal-300',
   'area-gerencia': 'border-lime-400/40 bg-lime-500/10 text-lime-700 dark:text-lime-300',
+  hubux: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 };
 
 const EMAIL_DOMAIN = '@campuslands.com';

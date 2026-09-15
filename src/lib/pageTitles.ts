@@ -42,6 +42,8 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/tech-leap/usuarios', title: 'Usuarios' },
   { path: '/tech-leap', title: 'Dashboard' },
 
+  { path: '/hubux/oportunidades', title: 'Oportunidades' },
+
   { path: '/configuracion/permisos', title: 'Permisos' },
   { path: '/configuracion/categorias', title: 'Categorías y Sectores' },
   { path: '/configuracion/comerciales', title: 'Comerciales' },

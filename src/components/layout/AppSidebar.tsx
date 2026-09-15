@@ -87,6 +87,16 @@ const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunida
 // que iaAcademyAdminItems incluye iaAcademyUsuariosItem.
 const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuariosItem];
 
+// Hubux (Comercial · espacios del ecosistema): 4ª duplicación del mismo bloque de acordeón (ver
+// la nota de Tech Leap arriba) — arranca con un solo ítem (Oportunidades); Agendamiento,
+// Facturación, Reportes y Dashboard se van agregando a este mismo array en iteraciones
+// siguientes, sin tocar de nuevo la estructura del acordeón.
+const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
+const hubuxAdminItems: NavItem[] = [hubuxOportunidadesItem];
+// Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
+// de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
+const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];
+
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
 // que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
@@ -117,6 +127,7 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
     iaAcademyHerramientasItem,
   ],
   'tech-leap': techLeapAdminItems,
+  hubux: hubuxAdminItems,
 };
 
 // Módulos propios del rol FullService (sin Clientes: ahora vive en "Apartados Generales",
@@ -406,6 +417,8 @@ export function AppSidebar() {
     isAdminSupervisor && iaAcademyAdminItems.some((i) => location.pathname.startsWith(i.url));
   const isTechLeapAdminRoute =
     isAdminSupervisor && techLeapSupervisorItems.some((i) => location.pathname.startsWith(i.url));
+  const isHubuxAdminRoute =
+    isAdminSupervisor && hubuxSupervisorItems.some((i) => location.pathname.startsWith(i.url));
 
   // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
@@ -428,6 +441,11 @@ export function AppSidebar() {
   useEffect(() => {
     if (isTechLeapAdminRoute) setTechLeapOpen(true);
   }, [isTechLeapAdminRoute]);
+
+  const [hubuxOpen, setHubuxOpen] = useState(isHubuxAdminRoute);
+  useEffect(() => {
+    if (isHubuxAdminRoute) setHubuxOpen(true);
+  }, [isHubuxAdminRoute]);
 
   const [fullServiceMetricasOpen, setFullServiceMetricasOpen] = useState(isFullServiceOwnView && isFullServiceMetricsRoute);
   useEffect(() => {
@@ -524,6 +542,11 @@ export function AppSidebar() {
       const sub = mostSpecificMatch(techLeapSupervisorItems);
       return sub ? sub.key : 'tech-leap-admin';
     }
+    if (isHubuxAdminRoute) {
+      if (collapsed || !hubuxOpen) return 'hubux-admin';
+      const sub = mostSpecificMatch(hubuxSupervisorItems);
+      return sub ? sub.key : 'hubux-admin';
+    }
     // Configuración vive en el footer y es la misma para todos los roles — se
     // revisa primero, antes de la rama de roles de área, para que el indicador
     // también baje ahí (p. ej. a "Usuarios") igual que ya hace con DEV/CEO/etc.
@@ -556,14 +579,14 @@ export function AppSidebar() {
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, fullServiceMetricasOpen]);
+  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, hubuxOpen, fullServiceMetricasOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
   const { wrapperRef: sidebarContentRef } = useSmoothScroll<HTMLDivElement>();
   const { wrapperRef: sidebarFooterRef } = useSmoothScroll<HTMLDivElement>();
-  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, fullServiceMetricasOpen, collapsed]);
+  const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, hubuxOpen, fullServiceMetricasOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
   const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
@@ -617,7 +640,7 @@ export function AppSidebar() {
                 {isAdminSupervisor ? (
                   // Áreas: un desplegable por área, solo para quien la supervisa sin ser el
                   // rol mismo (DEV, CEO, Coordinador de Operaciones).
-                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapSupervisorItems.length > 0) && (
+                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapSupervisorItems.length > 0 || hubuxSupervisorItems.length > 0) && (
                     <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                       <SidebarGroupLabel>Áreas</SidebarGroupLabel>
                       <SidebarGroupContent>
@@ -759,6 +782,58 @@ export function AppSidebar() {
                               >
                                 <div className="overflow-hidden">
                                   {techLeapSupervisorItems.map((item) => (
+                                    <SidebarMenuItem key={item.key}>
+                                      <SidebarMenuButton
+                                        asChild
+                                        size="sm"
+                                        isActive={activeKey === item.key}
+                                        className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
+                                        ref={registerRef(item.key)}
+                                      >
+                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                          <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+                                        </NavLink>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
+                                </div>
+                              </div>
+                            </>
+                          )}
+
+                          {hubuxSupervisorItems.length > 0 && (
+                            <>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={activeKey === 'hubux-admin'}
+                                  tooltip="Hubux"
+                                  onClick={() => setHubuxOpen((v) => !v)}
+                                  className={cn('relative z-10 transition-colors duration-300 justify-between group-data-[collapsible=icon]:justify-center', activeBg)}
+                                  ref={registerRef('hubux-admin')}
+                                >
+                                  <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
+                                    <Building2 className="h-5 w-5 shrink-0" />
+                                    <span className="group-data-[collapsible=icon]:hidden">Hubux</span>
+                                  </span>
+                                  {!collapsed && (
+                                    <ChevronRight
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', hubuxOpen && 'rotate-90')}
+                                    />
+                                  )}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              <div
+                                className={cn(
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  collapsed && 'hidden'
+                                )}
+                                style={{ gridTemplateRows: hubuxOpen ? '1fr' : '0fr' }}
+                                onTransitionEnd={(e) => {
+                                  if (e.target === e.currentTarget) indicator.measure();
+                                }}
+                              >
+                                <div className="overflow-hidden">
+                                  {hubuxSupervisorItems.map((item) => (
                                     <SidebarMenuItem key={item.key}>
                                       <SidebarMenuButton
                                         asChild

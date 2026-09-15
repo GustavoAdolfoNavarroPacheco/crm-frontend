@@ -66,6 +66,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     // al prefijo /ia-academy/... — antes había un chequeo repetido por cada subruta.
     if (path.startsWith('/ia-academy')) return 'theme-forest';
     if (path.startsWith('/tech-leap')) return 'theme-amber';
+    if (path.startsWith('/hubux')) return 'theme-hubux';
     return '';
   };
 

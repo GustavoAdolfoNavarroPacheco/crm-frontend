@@ -16,7 +16,8 @@ export type RoleSlug =
   | 'formacion'
   | 'area-ti'
   | 'area-cartera'
-  | 'area-gerencia';
+  | 'area-gerencia'
+  | 'hubux';
 
 export const ROLE_LABELS: Record<RoleSlug, string> = {
   dev: 'DEV',
@@ -30,6 +31,7 @@ export const ROLE_LABELS: Record<RoleSlug, string> = {
   'area-ti': 'Área TI',
   'area-cartera': 'Área Cartera',
   'area-gerencia': 'Área Gerencia',
+  hubux: 'Hubux',
 };
 
 /** Lista de todos los slugs válidos, en el orden en que se muestran en los selectores. */
@@ -45,6 +47,7 @@ export const ALL_ROLES: RoleSlug[] = [
   'area-ti',
   'area-cartera',
   'area-gerencia',
+  'hubux',
 ];
 
 /** Roles con acceso total real: ven y gestionan TODO, incluida la supervisión de todas las
@@ -62,6 +65,7 @@ export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
   'area-ti',
   'area-cartera',
   'area-gerencia',
+  'hubux',
 ];
 
 /** Roles que pueden gestionar `allowed_users` (crear/editar/revocar usuarios). */
@@ -141,7 +145,8 @@ export type ModuleKey =
   | 'vinculaciones-tech-leap'
   | 'reportes-tech-leap'
   | 'tareas-tech-leap'
-  | 'usuarios-tech-leap';
+  | 'usuarios-tech-leap'
+  | 'oportunidades-hubux';
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -254,6 +259,11 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
     module === 'tareas-tech-leap'
   ) {
     return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
+  }
+  // Módulo propio de Hubux (Comercial · espacios del ecosistema): mismo criterio que el bloque
+  // de Tech Leap justo arriba — exclusivo del rol 'hubux' o de quien supervisa todas las áreas.
+  if (module === 'oportunidades-hubux') {
+    return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las
   // áreas (DEV/CEO/Coordinador de Operaciones) — mismo criterio que hasFullServiceAccess().

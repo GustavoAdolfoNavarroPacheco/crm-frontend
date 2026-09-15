@@ -135,7 +135,8 @@
   .theme-wine,
   .theme-indigo,
   .theme-slate,
-  .theme-amber {
+  .theme-amber,
+  .theme-hubux {
     --module: 207 71% 42%;       /* blue-700 */
     --module-foreground: 0 0% 100%;
     --surface-accent: 206 100% 96%; /* #ebf6ff (blue-50) */
@@ -151,6 +152,7 @@
   :root[data-theme="dark"] .theme-indigo,
   :root[data-theme="dark"] .theme-slate,
   :root[data-theme="dark"] .theme-amber,
+  :root[data-theme="dark"] .theme-hubux,
   .dark .theme-royal,
   .dark .theme-midnight,
   .dark .theme-obsidian,
@@ -160,7 +162,8 @@
   .dark .theme-wine,
   .dark .theme-indigo,
   .dark .theme-slate,
-  .dark .theme-amber {
+  .dark .theme-amber,
+  .dark .theme-hubux {
     --module: 203 96% 57%;             /* #29abfb — mismo azul que --primary */
     --module-foreground: 0 0% 100%;
     --surface-accent: 240 6% 4%;

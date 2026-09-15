@@ -206,6 +206,14 @@ service cloud.firestore {
       return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['tech-leap']));
     }
 
+    // Mismo criterio que hasTechLeapAccess(), para las colecciones propias de Hubux (Comercial ·
+    // espacios del ecosistema) — ver canAccessModule() en permissions.ts para
+    // 'oportunidades-hubux'. Igual que la nota de arriba: esta función y la lista de colecciones
+    // (isHubuxCollection, más abajo) se agregan en el MISMO cambio que crea la colección.
+    function hasHubuxAccess() {
+      return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['hubux']));
+    }
+
     // "Función dentro del área" (§9.1/§9.2 de la especificación, decisión abierta §13.2 ya
     // resuelta): un campo adicional en allowed_users, solo relevante para quien tiene el rol
     // 'tech-leap', que determina qué tipos de documento de formalización puede aprobar/
@@ -273,6 +281,14 @@ service cloud.firestore {
         'tech_leap_postulaciones', 'tech_leap_historial', 'tech_leap_actividades',
         'tech_leap_tareas', 'tech_leap_facturas', 'tech_leap_recaudos'
       ];
+    }
+
+    // Colecciones propias de Hubux — sin restricciones de campo (a diferencia de Tech Leap):
+    // Paola es la única usuaria del área (rol de acceso total a sus propios módulos, sin
+    // aprobaciones ni bloqueos por etapa), así que lectura/escritura/eliminación quedan
+    // gobernadas únicamente por hasHubuxAccess().
+    function isHubuxCollection(collection) {
+      return collection in ['hubux_oportunidades'];
     }
 
     // Eliminar Oportunidad/Vacante/Candidato/Vinculación queda restringido a Líderes (o acceso
@@ -451,6 +467,7 @@ service cloud.firestore {
       allow write: if isFullAccessOnlyCollection(collection) && isAuthorizedUser() && hasFullServiceAccess();
       allow read, write: if isIaAcademyCollection(collection) && hasIaAcademyAccess();
       allow read, write: if isTechLeapCollection(collection) && hasTechLeapAccess();
+      allow read, write: if isHubuxCollection(collection) && hasHubuxAccess();
     }
 
     // Todo lo demás: denegado por defecto.
