@@ -15,7 +15,14 @@ import { DashboardPeriodProvider } from '../data/dashboardPeriod';
 export default function IaAcademyDashboardPage() {
   return (
     <DashboardPeriodProvider>
-      <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
+      {/* MainLayout vuelve flex-col al contenedor padre ("content") cuando la ruta pide altura
+          acotada (needsBoundedHeight, incluye esta). Con un solo hijo y sin flex-grow, ese hijo
+          se queda en su alto de contenido y el resto del padre queda vacío debajo — el hueco en
+          blanco reportado. `h-full` (porcentaje) no lo resuelve: el alto de "content" viene de
+          min-height, no de height, y un alto en % no cuenta a un ancestro con min-height como
+          "definido". Por eso este div crece con flexbox (`lg:flex-1 lg:min-h-0`) para ocupar
+          exactamente el espacio sobrante, y el grid de abajo reparte ese alto entre sus 2 filas. */}
+      <div className="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
         <DashboardHeader />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-2 gap-3 md:gap-4 lg:flex-1 lg:min-h-0">
