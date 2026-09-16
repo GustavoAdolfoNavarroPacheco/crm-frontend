@@ -47,6 +47,7 @@ import ReportesTechLeapPage from "@/features/tech-leap/pages/ReportesTechLeapPag
 import TareasTechLeapPage from "@/features/tech-leap/pages/TareasTechLeapPage";
 import TechLeapUsuariosPage from "@/features/tech-leap/pages/TechLeapUsuariosPage";
 import OportunidadesHubuxPage from "@/features/hubux/pages/OportunidadesHubuxPage";
+import AgendamientoHubuxPage from "@/features/hubux/pages/AgendamientoHubuxPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
@@ -189,9 +190,10 @@ const App = () => {
                         <Route path="/tech-leap/usuarios" element={<RequireModuleAccess module="usuarios-tech-leap"><TechLeapUsuariosPage /></RequireModuleAccess>} />
 
                         {/* Hubux (Comercial · espacios del ecosistema): nace, igual que Tech Leap, con su propio
-                            prefijo /hubux/... — por ahora solo Oportunidades; Agendamiento, Facturación, Reportes y
-                            Dashboard se agregan en iteraciones siguientes (ver entregas/Hubux_Plan_Desarrollo.html). */}
+                            prefijo /hubux/... — Facturación, Reportes y Dashboard se agregan en iteraciones
+                            siguientes (ver entregas/Hubux_Plan_Desarrollo.html). */}
                         <Route path="/hubux/oportunidades" element={<RequireModuleAccess module="oportunidades-hubux"><OportunidadesHubuxPage /></RequireModuleAccess>} />
+                        <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />

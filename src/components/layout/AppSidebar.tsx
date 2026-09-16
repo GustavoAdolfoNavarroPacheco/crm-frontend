@@ -89,11 +89,11 @@ const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunida
 const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuariosItem];
 
 // Hubux (Comercial · espacios del ecosistema): 4ª duplicación del mismo bloque de acordeón (ver
-// la nota de Tech Leap arriba) — arranca con un solo ítem (Oportunidades); Agendamiento,
-// Facturación, Reportes y Dashboard se van agregando a este mismo array en iteraciones
-// siguientes, sin tocar de nuevo la estructura del acordeón.
+// la nota de Tech Leap arriba) — Facturación, Reportes y Dashboard se van agregando a este mismo
+// array en iteraciones siguientes, sin tocar de nuevo la estructura del acordeón.
 const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
-const hubuxAdminItems: NavItem[] = [hubuxOportunidadesItem];
+const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agendamiento', url: '/hubux/agendamiento', icon: CalendarDays };
+const hubuxAdminItems: NavItem[] = [hubuxOportunidadesItem, hubuxAgendamientoItem];
 // Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
 // de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
 const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];

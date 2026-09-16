@@ -299,7 +299,7 @@ service cloud.firestore {
     // aprobaciones ni bloqueos por etapa), así que lectura/escritura/eliminación quedan
     // gobernadas únicamente por hasHubuxAccess().
     function isHubuxCollection(collection) {
-      return collection in ['hubux_oportunidades'];
+      return collection in ['hubux_oportunidades', 'hubux_espacios', 'hubux_agendamientos'];
     }
 
     // Eliminar Oportunidad/Vacante/Candidato/Vinculación queda restringido a Líderes (o acceso

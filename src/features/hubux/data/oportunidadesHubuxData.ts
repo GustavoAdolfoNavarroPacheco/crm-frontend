@@ -4,9 +4,13 @@
 // al cerrar — la encuesta de requerimientos confirmó "rol principal únicamente" y "todo lo
 // manejo yo". Ver entregas/Hubux_Plan_Desarrollo.html para el diseño completo del módulo.
 
+// Etapas confirmadas por Paola en entregas/Hubux_Explicacion_y_Peticion.docx (16 sep 2026):
+// agregó "Disponibilidad" entre Cotizado y Reservado respecto a la propuesta original — el resto
+// del flujo (incluida la reversión Cerrado ⇄ Facturado) se mantiene igual.
 export type EtapaOportunidadHubux =
   | 'Prospecto'
   | 'Cotizado'
+  | 'Disponibilidad'
   | 'Reservado'
   | 'Cerrado'
   | 'Facturado'
@@ -16,6 +20,7 @@ export type EtapaOportunidadHubux =
 export const ETAPAS_OPORTUNIDAD_HUBUX: EtapaOportunidadHubux[] = [
   'Prospecto',
   'Cotizado',
+  'Disponibilidad',
   'Reservado',
   'Cerrado',
   'Facturado',
@@ -30,9 +35,13 @@ export const ETAPAS_OPORTUNIDAD_HUBUX: EtapaOportunidadHubux[] = [
  * tratan como estado final. */
 export const ETAPAS_OPORTUNIDAD_HUBUX_FINALES = new Set<EtapaOportunidadHubux>(['Facturado', 'Perdido', 'Cancelado']);
 
-export type TipoEspacioHubux = 'Salón' | 'Puesto';
+// Categorías reales del catálogo de espacios que Paola envió en
+// entregas/Hubux_Explicacion_y_Peticion.docx (16 sep 2026) — reemplaza el par genérico
+// Salón/Puesto asumido en la primera iteración. Se define aquí (no en espaciosHubuxData.ts)
+// porque Oportunidades ya la consumía primero; espaciosHubuxData.ts la reutiliza.
+export type TipoEspacioHubux = 'Salón' | 'Auditorio' | 'Sala' | 'Pizza';
 
-export const TIPOS_ESPACIO_HUBUX: TipoEspacioHubux[] = ['Salón', 'Puesto'];
+export const TIPOS_ESPACIO_HUBUX: TipoEspacioHubux[] = ['Salón', 'Auditorio', 'Sala', 'Pizza'];
 
 export interface NotaBitacoraHubux {
   id: string;
@@ -70,6 +79,12 @@ export const ETAPA_HUBUX_COLOR: Record<EtapaOportunidadHubux, { badge: string; b
     border: 'border-amber-300 dark:border-amber-700',
     bg: 'bg-amber-500/5',
     text: 'text-amber-700 dark:text-amber-300',
+  },
+  Disponibilidad: {
+    badge: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+    border: 'border-cyan-300 dark:border-cyan-700',
+    bg: 'bg-cyan-500/5',
+    text: 'text-cyan-700 dark:text-cyan-300',
   },
   Reservado: {
     badge: 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
