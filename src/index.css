@@ -170,6 +170,18 @@
   }
 }
 
+/* Azul celeste SOLO para las 3 etiquetas de grupo del sidebar ("Aportados Generales", "Áreas",
+ * "Métricas Generales") — pedido explícito y acotado: el resto del texto/íconos del sidebar
+ * usa el negro/blanco normal del tema (--sidebar-foreground, arriba, sin tocar). Los íconos de
+ * FullService/IA Academy/Tech Leap/Hubux/Configuración también van en azul, pero esos se
+ * resuelven con `text-sidebar-primary` directo en AppSidebar.tsx (necesitan apagarse cuando el
+ * ítem está activo, algo que esta regla CSS plana no puede condicionar). Mismo valor en ambos
+ * temas (--sidebar-primary ya es igual en claro/oscuro), así que no hace falta un bloque `.dark`
+ * aparte. */
+[data-sidebar='group-label'] {
+  color: hsl(var(--sidebar-primary));
+}
+
 /* Duración del crossfade "fade-in-out" al cambiar de tema (ThemeToggle / ThemeAppearancePicker,
  * ver src/lib/viewTransition.ts) — fuera de cualquier @layer porque los pseudo-elementos de la
  * View Transition API no viven dentro del árbol normal de Tailwind. Sin animation-name propio:

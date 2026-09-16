@@ -368,7 +368,7 @@ function NavMenuItem({
         ref={itemRef}
       >
         <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
-          <item.icon className="h-5 w-5 shrink-0" />
+          <item.icon className={cn('h-5 w-5 shrink-0', !isActive && 'text-sidebar-primary')} />
           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
         </NavLink>
       </SidebarMenuButton>
@@ -658,12 +658,12 @@ export function AppSidebar() {
                                   ref={registerRef('fullservice')}
                                 >
                                   <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                                    <FolderKanban className="h-5 w-5 shrink-0" />
+                                    <FolderKanban className={cn('h-5 w-5 shrink-0', activeKey !== 'fullservice' && 'text-sidebar-primary')} />
                                     <span className="group-data-[collapsible=icon]:hidden">FullService</span>
                                   </span>
                                   {!collapsed && (
                                     <ChevronRight
-                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', fullServiceOpen && 'rotate-90')}
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'fullservice' && 'text-sidebar-primary', fullServiceOpen && 'rotate-90')}
                                     />
                                   )}
                                 </SidebarMenuButton>
@@ -710,12 +710,12 @@ export function AppSidebar() {
                                   ref={registerRef('ia-academy-admin')}
                                 >
                                   <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                                    <GraduationCap className="h-5 w-5 shrink-0" />
+                                    <GraduationCap className={cn('h-5 w-5 shrink-0', activeKey !== 'ia-academy-admin' && 'text-sidebar-primary')} />
                                     <span className="group-data-[collapsible=icon]:hidden">IA Academy</span>
                                   </span>
                                   {!collapsed && (
                                     <ChevronRight
-                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', iaAcademyOpen && 'rotate-90')}
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'ia-academy-admin' && 'text-sidebar-primary', iaAcademyOpen && 'rotate-90')}
                                     />
                                   )}
                                 </SidebarMenuButton>
@@ -762,12 +762,12 @@ export function AppSidebar() {
                                   ref={registerRef('tech-leap-admin')}
                                 >
                                   <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                                    <Briefcase className="h-5 w-5 shrink-0" />
+                                    <Briefcase className={cn('h-5 w-5 shrink-0', activeKey !== 'tech-leap-admin' && 'text-sidebar-primary')} />
                                     <span className="group-data-[collapsible=icon]:hidden">Tech Leap</span>
                                   </span>
                                   {!collapsed && (
                                     <ChevronRight
-                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', techLeapOpen && 'rotate-90')}
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'tech-leap-admin' && 'text-sidebar-primary', techLeapOpen && 'rotate-90')}
                                     />
                                   )}
                                 </SidebarMenuButton>
@@ -814,12 +814,12 @@ export function AppSidebar() {
                                   ref={registerRef('hubux-admin')}
                                 >
                                   <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                                    <Building2 className="h-5 w-5 shrink-0" />
+                                    <Building2 className={cn('h-5 w-5 shrink-0', activeKey !== 'hubux-admin' && 'text-sidebar-primary')} />
                                     <span className="group-data-[collapsible=icon]:hidden">Hubux</span>
                                   </span>
                                   {!collapsed && (
                                     <ChevronRight
-                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', hubuxOpen && 'rotate-90')}
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'hubux-admin' && 'text-sidebar-primary', hubuxOpen && 'rotate-90')}
                                     />
                                   )}
                                 </SidebarMenuButton>
@@ -984,10 +984,14 @@ export function AppSidebar() {
                   </div>
                   {!collapsed && (
                     <div className="min-w-0 flex-1 text-left">
-                      <p className="text-xs font-bold text-sidebar-foreground truncate" title={nombre}>
+                      {/* text-foreground/text-muted-foreground (no text-sidebar-foreground):
+                          el resto del sidebar usa azul celeste por defecto, pero este bloque de
+                          perfil debe seguir el negro/blanco normal del tema (pedido explícito),
+                          con el nombre en negrita. */}
+                      <p className="text-xs font-bold text-foreground truncate" title={nombre}>
                         {nombre}
                       </p>
-                      <p className="text-[11px] text-sidebar-foreground/70 truncate" title={email}>
+                      <p className="text-[11px] text-muted-foreground truncate" title={email}>
                         {email}
                       </p>
                     </div>
@@ -1039,12 +1043,12 @@ export function AppSidebar() {
                       ref={registerRef('configuracion')}
                     >
                       <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                        <Settings className="h-5 w-5 shrink-0" />
+                        <Settings className={cn('h-5 w-5 shrink-0', activeKey !== 'configuracion' && 'text-sidebar-primary')} />
                         <span className="group-data-[collapsible=icon]:hidden">Configuración</span>
                       </span>
                       {!collapsed && (
                         <ChevronRight
-                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', configOpen && '-rotate-90')}
+                          className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'configuracion' && 'text-sidebar-primary', configOpen && '-rotate-90')}
                         />
                       )}
                     </SidebarMenuButton>

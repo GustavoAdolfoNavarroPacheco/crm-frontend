@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import { Camera, Loader2, Pencil } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,9 +15,9 @@ function iniciales(texto: string): string {
 }
 
 /** Perfil personal — disponible para CUALQUIER usuario autenticado (no depende de rol/módulo,
- * ver App.tsx: sin RequireModuleAccess, mismo criterio que Documentación). Solo el propio
- * nombre y foto son editables aquí: el resto de campos de referencia (rol, correo) vienen del
- * login OAuth y de allowed_users, y no se pueden tocar desde este apartado. */
+ * ver App.tsx: sin RequireModuleAccess, mismo criterio que Documentación). Solo la foto es
+ * editable aquí: nombre y correo vienen del login OAuth y de allowed_users, y no se pueden
+ * tocar desde este apartado. */
 export default function PerfilPage() {
   const { currentUser } = useAuth();
   const { allowedUsers } = useData();
@@ -28,35 +27,8 @@ export default function PerfilPage() {
   const nombreActual = miRegistro?.nombre || currentUser?.displayName || email;
   const avatarUrl = miRegistro?.fotoUrl || currentUser?.photoURL || null;
 
-  const [editando, setEditando] = useState(false);
-  const [nombreDraft, setNombreDraft] = useState(nombreActual);
-  const [guardando, setGuardando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleAbrirEdicion = () => {
-    setNombreDraft(nombreActual);
-    setEditando(true);
-  };
-
-  const handleGuardar = async () => {
-    if (!email) return;
-    if (!nombreDraft.trim()) {
-      toast.error('El nombre no puede quedar vacío.');
-      return;
-    }
-    try {
-      setGuardando(true);
-      await actualizarMiPerfil(email, { nombre: nombreDraft.trim() });
-      toast.success('Perfil actualizado');
-      setEditando(false);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
-      toast.error('No se pudo guardar el cambio', { description: message });
-    } finally {
-      setGuardando(false);
-    }
-  };
 
   const handleSeleccionarFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -132,33 +104,16 @@ export default function PerfilPage() {
                 <p className="text-sm text-muted-foreground">{email}</p>
               </div>
             </div>
-
-            {!editando && (
-              <Button type="button" variant="outline" size="sm" onClick={handleAbrirEdicion} className="gap-1.5 self-start sm:self-auto">
-                <Pencil className="h-3.5 w-3.5" />
-                Editar
-              </Button>
-            )}
           </div>
 
-          {/* Nombre y Correo son dos inputs separados e independientes: Nombre se habilita
-              solo en modo edición (es el único campo real, ver decisión del alcance); Correo
-              siempre está deshabilitado — viene del login OAuth (Google/Microsoft) y no se
-              puede cambiar desde este apartado. */}
+          {/* Nombre y Correo siempre deshabilitados: ambos vienen del login OAuth (Google/
+              Microsoft) y de allowed_users — lo único editable en este apartado es la foto. */}
           <div className="mt-6 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="nombre-perfil" className="text-xs font-semibold text-foreground">
                 Nombre completo
               </Label>
-              <Input
-                id="nombre-perfil"
-                value={editando ? nombreDraft : nombreActual}
-                onChange={(e) => setNombreDraft(e.target.value)}
-                placeholder="Tu nombre completo"
-                disabled={!editando}
-                autoFocus={editando}
-                className="h-10 text-sm"
-              />
+              <Input id="nombre-perfil" value={nombreActual} disabled className="h-10 text-sm" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="correo-perfil" className="text-xs font-semibold text-foreground">
@@ -167,18 +122,6 @@ export default function PerfilPage() {
               <Input id="correo-perfil" value={email} disabled className="h-10 text-sm" />
             </div>
           </div>
-
-          {editando && (
-            <div className="mt-4 flex max-w-2xl justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditando(false)} disabled={guardando}>
-                Cancelar
-              </Button>
-              <Button type="button" size="sm" onClick={handleGuardar} disabled={guardando} className="gap-1.5">
-                {guardando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {guardando ? 'Guardando...' : 'Guardar cambios'}
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 
