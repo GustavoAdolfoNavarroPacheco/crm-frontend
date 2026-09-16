@@ -17,11 +17,15 @@ interface NuevoAgendamientoHubuxDialogProps {
   espacio: EspacioHubux | null;
   fecha: string;
   horaInicio: string;
+  /** Hora de fin ya resuelta por la selección en la grilla (un clic simple = 1 hora; un
+   * arrastre horizontal sobre varias franjas = el rango completo) — el Select de abajo sigue
+   * siendo editable por si Paola quiere ajustarlo manualmente después de seleccionar. */
+  horaFinInicial: string;
 }
 
 const SIN_OPORTUNIDAD = 'none';
 
-export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fecha, horaInicio }: NuevoAgendamientoHubuxDialogProps) {
+export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fecha, horaInicio, horaFinInicial }: NuevoAgendamientoHubuxDialogProps) {
   const oportunidades = useOportunidadesHubux();
   const [horaFin, setHoraFin] = useState('');
   const [estado, setEstado] = useState<EstadoAgendamientoHubux>('Reservado');
@@ -39,14 +43,14 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
 
   useEffect(() => {
     if (open) {
-      setHoraFin(opcionesHoraFin[0] || '');
+      setHoraFin(horaFinInicial || opcionesHoraFin[0] || '');
       setEstado('Reservado');
       setOportunidadId(SIN_OPORTUNIDAD);
       setCliente('');
       setObservaciones('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, horaInicio]);
+  }, [open, horaInicio, horaFinInicial]);
 
   if (!espacio) return null;
 

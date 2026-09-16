@@ -50,7 +50,7 @@ export default function AgendamientoHubuxPage() {
   const [crearInfo, setCrearInfo] = useState<{ espacio: EspacioHubux; horaInicio: string; horaFin: string } | null>(null);
   const [detalleAgendamiento, setDetalleAgendamiento] = useState<AgendamientoHubux | null>(null);
 
-  const handleCeldaVacia = (espacio: EspacioHubux, horaInicio: string, horaFin: string) => {
+  const handleSeleccionCompleta = (espacio: EspacioHubux, horaInicio: string, horaFin: string) => {
     setCrearInfo({ espacio, horaInicio, horaFin });
   };
 
@@ -98,7 +98,7 @@ export default function AgendamientoHubuxPage() {
         espacios={espacios}
         agendamientos={agendamientos}
         fecha={fecha}
-        onCeldaVacia={handleCeldaVacia}
+        onSeleccionCompleta={handleSeleccionCompleta}
         onCeldaOcupada={setDetalleAgendamiento}
       />
 
@@ -121,6 +121,7 @@ export default function AgendamientoHubuxPage() {
         espacio={crearInfo?.espacio ?? null}
         fecha={fecha}
         horaInicio={crearInfo?.horaInicio ?? ''}
+        horaFinInicial={crearInfo?.horaFin ?? ''}
       />
 
       <DetalleAgendamientoHubuxDialog

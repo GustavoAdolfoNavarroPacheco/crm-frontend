@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { DoorOpen, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EspacioHubux } from '../data/espaciosHubuxData';
@@ -13,11 +14,59 @@ interface AgendamientoGridHubuxProps {
   espacios: EspacioHubux[];
   agendamientos: AgendamientoHubux[];
   fecha: string;
-  onCeldaVacia: (espacio: EspacioHubux, horaInicio: string, horaFin: string) => void;
+  onSeleccionCompleta: (espacio: EspacioHubux, horaInicio: string, horaFin: string) => void;
   onCeldaOcupada: (agendamiento: AgendamientoHubux) => void;
 }
 
-export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onCeldaVacia, onCeldaOcupada }: AgendamientoGridHubuxProps) {
+interface Arrastre {
+  espacioId: string;
+  ancla: string;
+  horas: Set<string>;
+}
+
+/** Franjas libres entre el ancla y `horaHover`, caminando en esa dirección y deteniéndose en la
+ * primera franja ya ocupada — así el arrastre siempre resulta en un rango contiguo válido para UN
+ * solo agendamiento, igual que el "estilo Excel" de ia-academy/Calendario pero en horizontal (acá
+ * las horas son columnas, no filas) y sin permitir huecos ocupados en medio de la selección. */
+function calcularRangoArrastre(espacioId: string, ancla: string, horaHover: string, agendamientos: AgendamientoHubux[], fecha: string): Set<string> {
+  const idxAncla = FRANJAS_HORA_HUBUX.findIndex((f) => f.horaInicio === ancla);
+  const idxHover = FRANJAS_HORA_HUBUX.findIndex((f) => f.horaInicio === horaHover);
+  if (idxAncla === -1 || idxHover === -1) return new Set([ancla]);
+  const direccion = idxHover >= idxAncla ? 1 : -1;
+  const horas = new Set<string>();
+  let i = idxAncla;
+  while (i >= 0 && i < FRANJAS_HORA_HUBUX.length) {
+    const franja = FRANJAS_HORA_HUBUX[i];
+    if (buscarAgendamiento(agendamientos, espacioId, fecha, franja.horaInicio)) break;
+    horas.add(franja.horaInicio);
+    if (i === idxHover) break;
+    i += direccion;
+  }
+  return horas;
+}
+
+export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSeleccionCompleta, onCeldaOcupada }: AgendamientoGridHubuxProps) {
+  const [arrastre, setArrastre] = useState<Arrastre | null>(null);
+
+  // mouseup se escucha en window (no en la celda) porque el cursor puede soltarse fuera de la
+  // grilla — mismo motivo que endDrag en ia-academy/CalendarioPage.
+  useEffect(() => {
+    if (!arrastre) return;
+    const finalizar = () => {
+      setArrastre((actual) => {
+        if (actual && actual.horas.size > 0) {
+          const espacio = espacios.find((e) => e.id === actual.espacioId);
+          const horasOrdenadas = [...actual.horas].sort();
+          const ultimaFranja = FRANJAS_HORA_HUBUX.find((f) => f.horaInicio === horasOrdenadas[horasOrdenadas.length - 1]);
+          if (espacio && ultimaFranja) onSeleccionCompleta(espacio, horasOrdenadas[0], ultimaFranja.horaFin);
+        }
+        return null;
+      });
+    };
+    window.addEventListener('mouseup', finalizar);
+    return () => window.removeEventListener('mouseup', finalizar);
+  }, [arrastre, espacios, onSeleccionCompleta]);
+
   if (espacios.length === 0) {
     return (
       <div className="flex items-center justify-center rounded-lg border border-dashed border-border py-16 text-center text-sm text-muted-foreground">
@@ -54,9 +103,34 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onCeldaV
         <tbody>
           {espacios.map((espacio) => {
             const ocupacion = calcularOcupacionEspacio(agendamientos, espacio.id, fecha);
+
+            // Agrupa franjas consecutivas del mismo agendamiento en un solo <td colSpan> — así un
+            // agendamiento de varias horas se dibuja como una sola barra continua, sin costuras
+            // entre celdas, en vez de N botones sueltos uno junto al otro. Las franjas libres se
+            // mantienen una por <td> (colSpan 1) para que el arrastre siga detectando cada hora
+            // individualmente con onMouseEnter.
+            const segmentos: { horaInicio: string; colSpan: number; agendamiento?: AgendamientoHubux }[] = [];
+            for (let i = 0; i < FRANJAS_HORA_HUBUX.length;) {
+              const franja = FRANJAS_HORA_HUBUX[i];
+              const agendamiento = buscarAgendamiento(agendamientos, espacio.id, fecha, franja.horaInicio);
+              if (agendamiento) {
+                let j = i;
+                while (j + 1 < FRANJAS_HORA_HUBUX.length) {
+                  const siguiente = buscarAgendamiento(agendamientos, espacio.id, fecha, FRANJAS_HORA_HUBUX[j + 1].horaInicio);
+                  if (siguiente?.id === agendamiento.id) j++;
+                  else break;
+                }
+                segmentos.push({ horaInicio: franja.horaInicio, colSpan: j - i + 1, agendamiento });
+                i = j + 1;
+              } else {
+                segmentos.push({ horaInicio: franja.horaInicio, colSpan: 1 });
+                i++;
+              }
+            }
+
             return (
               <tr key={espacio.id} className="group">
-                <td className="sticky left-0 z-10 border-b border-r border-border bg-card px-3 py-2 group-hover:bg-accent/40">
+                <td className="sticky left-0 z-10 border-b border-r border-border bg-card px-3 py-2 group-hover:bg-muted">
                   <div className="flex items-center gap-1.5 font-semibold text-foreground">
                     <DoorOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     {espacio.nombre}
@@ -68,25 +142,45 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onCeldaV
                     <p className="mt-0.5 text-[10px] italic text-amber-600 dark:text-amber-400">{espacio.observaciones}</p>
                   )}
                 </td>
-                {FRANJAS_HORA_HUBUX.map((f) => {
-                  const agendamiento = buscarAgendamiento(agendamientos, espacio.id, fecha, f.horaInicio);
-                  const estilo = agendamiento ? ESTADO_AGENDAMIENTO_HUBUX_COLOR[agendamiento.estado] : null;
+                {segmentos.map((seg) => {
+                  const franja = FRANJAS_HORA_HUBUX.find((f) => f.horaInicio === seg.horaInicio)!;
+                  const estilo = seg.agendamiento ? ESTADO_AGENDAMIENTO_HUBUX_COLOR[seg.agendamiento.estado] : null;
+                  const enArrastre = !seg.agendamiento && arrastre?.espacioId === espacio.id && arrastre.horas.has(seg.horaInicio);
+
                   return (
-                    <td key={f.horaInicio} className="border-b border-border p-0.5 text-center">
+                    <td key={seg.horaInicio} colSpan={seg.colSpan} className="border-b border-border p-0.5 text-center">
                       <button
                         type="button"
-                        title={agendamiento ? `${agendamiento.estado} · ${agendamiento.cliente || 'Sin cliente'}` : `Agendar ${espacio.nombre} · ${f.label}`}
-                        onClick={() =>
-                          agendamiento ? onCeldaOcupada(agendamiento) : onCeldaVacia(espacio, f.horaInicio, f.horaFin)
+                        title={
+                          seg.agendamiento
+                            ? `${seg.agendamiento.estado} · ${seg.agendamiento.cliente || 'Sin cliente'}`
+                            : `Agendar ${espacio.nombre} · desde ${seg.horaInicio}`
                         }
+                        onMouseDown={(e) => {
+                          if (seg.agendamiento) return;
+                          e.preventDefault();
+                          setArrastre({ espacioId: espacio.id, ancla: seg.horaInicio, horas: new Set([seg.horaInicio]) });
+                        }}
+                        onMouseEnter={() => {
+                          if (seg.agendamiento || !arrastre || arrastre.espacioId !== espacio.id) return;
+                          setArrastre({
+                            ...arrastre,
+                            horas: calcularRangoArrastre(espacio.id, arrastre.ancla, seg.horaInicio, agendamientos, fecha),
+                          });
+                        }}
+                        onClick={() => {
+                          if (seg.agendamiento) onCeldaOcupada(seg.agendamiento);
+                        }}
                         className={cn(
-                          'h-9 w-full rounded-md border text-[9px] font-semibold transition-colors',
-                          agendamiento
-                            ? cn(estilo!.fill, estilo!.border, 'text-foreground')
-                            : 'border-dashed border-border/70 text-transparent hover:border-primary/50 hover:bg-primary/5',
+                          'h-9 w-full select-none truncate rounded-md border px-1.5 text-[11px] font-semibold transition-colors',
+                          seg.agendamiento
+                            ? cn(estilo!.fill, estilo!.border, 'text-foreground text-left')
+                            : enArrastre
+                              ? 'border-primary bg-primary/15 text-primary'
+                              : 'border-dashed border-border/70 text-transparent hover:border-muted-foreground/40 hover:bg-muted hover:text-muted-foreground',
                         )}
                       >
-                        {agendamiento ? (agendamiento.cliente || agendamiento.estado).slice(0, 8) : '+'}
+                        {seg.agendamiento ? (seg.agendamiento.cliente || seg.agendamiento.estado) : enArrastre ? '···' : '+'}
                       </button>
                     </td>
                   );
