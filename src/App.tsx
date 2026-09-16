@@ -48,6 +48,7 @@ import TareasTechLeapPage from "@/features/tech-leap/pages/TareasTechLeapPage";
 import TechLeapUsuariosPage from "@/features/tech-leap/pages/TechLeapUsuariosPage";
 import OportunidadesHubuxPage from "@/features/hubux/pages/OportunidadesHubuxPage";
 import AgendamientoHubuxPage from "@/features/hubux/pages/AgendamientoHubuxPage";
+import FacturacionHubuxPage from "@/features/hubux/pages/FacturacionHubuxPage";
 import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
 import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
 import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
@@ -190,10 +191,13 @@ const App = () => {
                         <Route path="/tech-leap/usuarios" element={<RequireModuleAccess module="usuarios-tech-leap"><TechLeapUsuariosPage /></RequireModuleAccess>} />
 
                         {/* Hubux (Comercial · espacios del ecosistema): nace, igual que Tech Leap, con su propio
-                            prefijo /hubux/... — Facturación, Reportes y Dashboard se agregan en iteraciones
-                            siguientes (ver entregas/Hubux_Plan_Desarrollo.html). */}
+                            prefijo /hubux/... — Reportes y Dashboard se agregan en iteraciones siguientes
+                            (ver entregas/Hubux_Plan_Desarrollo.html). Facturación aquí NO tiene relación con
+                            la de FullService (features/finanzas, colección "facturas"): es una vista propia
+                            sobre hubux_oportunidades, sin datos ni colección compartidos. */}
                         <Route path="/hubux/oportunidades" element={<RequireModuleAccess module="oportunidades-hubux"><OportunidadesHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
+                        <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
                         <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />

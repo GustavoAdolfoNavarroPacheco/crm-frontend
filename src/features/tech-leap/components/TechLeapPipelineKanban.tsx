@@ -10,8 +10,9 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Building2, Calendar, CheckCircle2, User, DollarSign, MoveRight, Briefcase } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Building2, Calendar, CheckCircle2, User, DollarSign, MoveRight, Briefcase, Trash2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -29,6 +30,11 @@ interface TechLeapPipelineKanbanProps {
   /** Restringido a Comercial/Líderes/acceso total (§4.3) — si es false, el valor estimado se
    * muestra oculto en vez del monto real en cada tarjeta. */
   puedeVerValores: boolean;
+  /** Restringido a Líderes/acceso total (§4.4, puedeEliminarTechLeap) — mismo criterio que ya
+   * usa la vista de Tabla (TechLeapOportunidadesTable). Si es false, la tarjeta no muestra la
+   * opción "Eliminar" en absoluto (no solo deshabilitada). */
+  puedeEliminar: boolean;
+  onEliminarOportunidad: (id: string, nombre: string) => void;
 }
 
 function KanbanColumn({ etapa, children }: { etapa: EtapaOportunidadTechLeap; children: React.ReactNode }) {
@@ -51,12 +57,16 @@ function OportunidadCard({
   onSelectOportunidad,
   onCambiarEtapa,
   puedeVerValores,
+  puedeEliminar,
+  onRequestDelete,
   dragging,
 }: {
   op: OportunidadTechLeap;
   onSelectOportunidad: (oportunidad: OportunidadTechLeap) => void;
   onCambiarEtapa: (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => void;
   puedeVerValores: boolean;
+  puedeEliminar: boolean;
+  onRequestDelete: (op: OportunidadTechLeap) => void;
   dragging?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: op.id });
@@ -108,6 +118,18 @@ function OportunidadCard({
                   Mover a {e}
                 </DropdownMenuItem>
               ))}
+              {puedeEliminar && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => onRequestDelete(op)}
+                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Eliminar
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <button
@@ -234,8 +256,9 @@ function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElemen
   );
 }
 
-export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeVerValores }: TechLeapPipelineKanbanProps) {
+export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeVerValores, puedeEliminar, onEliminarOportunidad }: TechLeapPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<OportunidadTechLeap | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -253,6 +276,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
   };
 
   return (
+    <>
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
       <TopScrollSync targetRef={boardRef} />
       <div ref={boardRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
@@ -280,7 +304,16 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
                   </div>
                 ) : (
                   opsEtapa.map((op) => (
-                    <OportunidadCard key={op.id} op={op} onSelectOportunidad={onSelectOportunidad} onCambiarEtapa={onCambiarEtapa} puedeVerValores={puedeVerValores} dragging={activeId === op.id} />
+                    <OportunidadCard
+                      key={op.id}
+                      op={op}
+                      onSelectOportunidad={onSelectOportunidad}
+                      onCambiarEtapa={onCambiarEtapa}
+                      puedeVerValores={puedeVerValores}
+                      puedeEliminar={puedeEliminar}
+                      onRequestDelete={setPendingDelete}
+                      dragging={activeId === op.id}
+                    />
                   ))
                 )}
               </KanbanColumn>
@@ -305,5 +338,15 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
         )}
       </DragOverlay>
     </DndContext>
+    <ConfirmDialog
+      open={!!pendingDelete}
+      onOpenChange={(open) => !open && setPendingDelete(null)}
+      title="Eliminar oportunidad"
+      description={`¿Estás seguro de eliminar la oportunidad "${pendingDelete?.nombre}"? Esta acción no se puede deshacer.`}
+      onConfirm={() => {
+        if (pendingDelete) onEliminarOportunidad(pendingDelete.id, pendingDelete.nombre);
+      }}
+    />
+    </>
   );
 }

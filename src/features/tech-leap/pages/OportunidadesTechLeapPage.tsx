@@ -163,6 +163,8 @@ export default function OportunidadesTechLeapPage() {
           onSelectOportunidad={handleSelectOportunidad}
           onCambiarEtapa={handleCambiarEtapaKanban}
           puedeVerValores={puedeVerValores}
+          puedeEliminar={puedeEliminar}
+          onEliminarOportunidad={handleEliminarOportunidad}
         />
       ) : (
         <TechLeapOportunidadesTable

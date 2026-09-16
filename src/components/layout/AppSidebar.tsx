@@ -93,7 +93,10 @@ const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuar
 // array en iteraciones siguientes, sin tocar de nuevo la estructura del acordeón.
 const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
 const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agendamiento', url: '/hubux/agendamiento', icon: CalendarDays };
-const hubuxAdminItems: NavItem[] = [hubuxOportunidadesItem, hubuxAgendamientoItem];
+// NO tiene relación con la Facturación de FullService (colección Firestore "facturas", bot de
+// backend): esta es propia de Hubux, vista sobre hubux_oportunidades — ver FacturacionHubuxPage.tsx.
+const hubuxFacturacionItem: NavItem = { key: 'facturacion-hubux', title: 'Facturación', url: '/hubux/facturacion', icon: Receipt };
+const hubuxAdminItems: NavItem[] = [hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem];
 // Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
 // de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
 const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];

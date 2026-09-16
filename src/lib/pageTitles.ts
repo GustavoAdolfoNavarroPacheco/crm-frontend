@@ -44,6 +44,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
 
   { path: '/hubux/oportunidades', title: 'Oportunidades' },
   { path: '/hubux/agendamiento', title: 'Agendamiento' },
+  { path: '/hubux/facturacion', title: 'Facturación' },
 
   { path: '/configuracion/permisos', title: 'Permisos' },
   { path: '/configuracion/categorias', title: 'Categorías y Sectores' },
