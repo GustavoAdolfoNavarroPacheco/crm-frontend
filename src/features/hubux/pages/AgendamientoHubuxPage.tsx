@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Settings2, CalendarClock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEspaciosHubux } from '../data/espaciosHubuxStore';
@@ -22,15 +22,6 @@ function sumarDias(fechaISO: string, dias: number): string {
   const fecha = new Date(y, m - 1, d);
   fecha.setDate(fecha.getDate() + dias);
   return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
-}
-
-/** Próximo sábado desde hoy (o hoy mismo si hoy ya es sábado) — atajo directo al proceso que
- * Paola describió como su actividad crítica semanal. */
-function proximoSabadoISO(): string {
-  const d = new Date();
-  const diasHastaSabado = (6 - d.getDay() + 7) % 7;
-  d.setDate(d.getDate() + diasHastaSabado);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function formatFechaLarga(fechaISO: string): string {
@@ -80,10 +71,6 @@ export default function AgendamientoHubuxPage() {
           <Button type="button" variant="outline" className="bg-card" onClick={() => setFecha(hoyISO())}>
             Hoy
           </Button>
-          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setFecha(proximoSabadoISO())}>
-            <CalendarClock className="h-3.5 w-3.5" />
-            Próximo sábado
-          </Button>
         </div>
 
         <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
@@ -104,7 +91,7 @@ export default function AgendamientoHubuxPage() {
 
       <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-dashed border-border/70" />
+          <span className="h-3 w-3 rounded border border-dashed border-muted-foreground/50 bg-muted/40" />
           Disponible
         </span>
         {(['Reservado', 'Confirmado', 'Bloqueado'] as const).map((estado) => (

@@ -45,6 +45,16 @@ function pad(h: number): string {
   return String(h).padStart(2, '0');
 }
 
+/** "07:00" -> "7:00 AM", "13:00" -> "1:00 PM" — solo para mostrar en el encabezado de la grilla;
+ * `horaInicio`/`horaFin` siguen en formato 24h ("HH:00") como clave interna de datos. */
+export function formatHora12h(hora: string): string {
+  const [hStr, mStr] = hora.split(':');
+  const h = Number(hStr);
+  const periodo = h < 12 ? 'AM' : 'PM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${periodo}`;
+}
+
 export const FRANJAS_HORA_HUBUX: FranjaHoraHubux[] = Array.from(
   { length: HORA_FIN_GRID_HUBUX - HORA_INICIO_GRID_HUBUX },
   (_, i) => {
@@ -71,6 +81,16 @@ export const ESTADO_AGENDAMIENTO_HUBUX_COLOR: Record<EstadoAgendamientoHubux, { 
     border: 'border-rose-500/50',
   },
 };
+
+/** Color del badge de "Ocup." según qué tan lleno está el espacio — mismo patrón semántico
+ * (border/40 · bg/10 · text-700/dark:text-300) que ESTADO_AGENDAMIENTO_HUBUX_COLOR, en vez del
+ * número plano en azul primario que no distinguía a simple vista un espacio vacío de uno lleno. */
+export function colorPorOcupacionHubux(ocupacion: number): string {
+  if (ocupacion === 0) return 'border-slate-400/30 bg-slate-500/10 text-slate-600 dark:text-slate-400';
+  if (ocupacion < 40) return 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+  if (ocupacion < 70) return 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+  return 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+}
 
 /** Devuelve, para un espacio y fecha dados, el agendamiento (si existe) cuyo rango
  * [horaInicio, horaFin) cubre la franja indicada — un agendamiento puede abarcar varias franjas

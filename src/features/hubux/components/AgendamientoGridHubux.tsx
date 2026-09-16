@@ -8,6 +8,8 @@ import {
   ESTADO_AGENDAMIENTO_HUBUX_COLOR,
   buscarAgendamiento,
   calcularOcupacionEspacio,
+  colorPorOcupacionHubux,
+  formatHora12h,
 } from '../data/agendamientosHubuxData';
 
 interface AgendamientoGridHubuxProps {
@@ -76,8 +78,8 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
   }
 
   return (
-    <div className="custom-scrollbar overflow-x-auto rounded-lg border border-border">
-      <table className="w-full border-collapse text-xs">
+    <div className="custom-scrollbar overflow-x-auto rounded-lg border border-border bg-card">
+      <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           {/* Encabezado teñido de azul de marca (bg-primary/text-primary-foreground, mismo patrón
               que ExcelTable con headerInverted) — cada columna muestra la hora exacta de inicio
@@ -88,10 +90,10 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
               Espacio
             </th>
             {FRANJAS_HORA_HUBUX.map((f) => (
-              <th key={f.horaInicio} className="min-w-[52px] border-b border-primary-foreground/20 bg-primary px-1 py-2 text-center font-medium text-primary-foreground">
-                <span className="flex flex-col items-center gap-0.5">
+              <th key={f.horaInicio} className="min-w-[68px] border-b border-primary-foreground/20 bg-primary px-1 py-2 text-center font-medium text-primary-foreground">
+                <span className="flex flex-col items-center gap-0.5 whitespace-nowrap">
                   <Clock className="h-3 w-3 opacity-70" />
-                  {f.horaInicio}
+                  {formatHora12h(f.horaInicio)}
                 </span>
               </th>
             ))}
@@ -172,12 +174,12 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                           if (seg.agendamiento) onCeldaOcupada(seg.agendamiento);
                         }}
                         className={cn(
-                          'h-9 w-full select-none truncate rounded-md border px-1.5 text-[11px] font-semibold transition-colors',
+                          'flex h-9 w-full select-none items-center justify-center truncate rounded-md border px-1.5 text-center text-[11px] font-semibold transition-colors',
                           seg.agendamiento
-                            ? cn(estilo!.fill, estilo!.border, 'text-foreground text-left')
+                            ? cn(estilo!.fill, estilo!.border, 'text-foreground')
                             : enArrastre
                               ? 'border-primary bg-primary/15 text-primary'
-                              : 'border-dashed border-border/70 text-transparent hover:border-muted-foreground/40 hover:bg-muted hover:text-muted-foreground',
+                              : 'border-dashed border-muted-foreground/50 bg-muted/40 text-transparent hover:border-muted-foreground/80 hover:bg-muted hover:text-muted-foreground',
                         )}
                       >
                         {seg.agendamiento ? (seg.agendamiento.cliente || seg.agendamiento.estado) : enArrastre ? '···' : '+'}
@@ -185,13 +187,20 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                     </td>
                   );
                 })}
-                {/* Sin font-mono: esa clase cae a la pila monoespaciada del sistema (Arial y
-                    similares), no a Poppins — el resto del CRM alinea dígitos con tabular-nums
-                    sobre la tipografía normal (ver KPIs de Oportunidades), no con una fuente
-                    aparte. Columna angosta y número grande a propósito: es el dato que más
-                    rápido necesita leerse de un vistazo en esta grilla. */}
-                <td className="w-14 border-b border-l border-border bg-muted/30 px-1 py-2 text-center">
-                  <span className="text-base font-bold tabular-nums text-primary">{ocupacion}%</span>
+                {/* Badge con color semántico según qué tan ocupado está el espacio (mismo patrón
+                    border/40·bg/10·text-700 que los estados de agendamiento) en vez de un número
+                    plano en azul primario — así 0% y 100% se distinguen a simple vista, no solo
+                    leyendo el dígito. Sin font-mono: el resto del CRM alinea dígitos con
+                    tabular-nums sobre la tipografía normal (ver KPIs de Oportunidades). */}
+                <td className="w-14 border-b border-l border-border bg-muted/10 px-1 py-2 text-center">
+                  <span
+                    className={cn(
+                      'inline-flex min-w-[2.75rem] items-center justify-center rounded-full border px-1.5 py-0.5 text-xs font-bold tabular-nums',
+                      colorPorOcupacionHubux(ocupacion),
+                    )}
+                  >
+                    {ocupacion}%
+                  </span>
                 </td>
               </tr>
             );
