@@ -6,7 +6,9 @@ rules_version = '2';
 // al SDK de Firestore directamente, esto es lo que decide qué puede leer/escribir.
 //
 // Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
-//   { email, roles: string[], isCotizador: boolean, nombre, createdAt }
+//   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl? }
+// (fotoUrl: URL de Storage de la foto de perfil subida desde el apartado "Perfil" —
+// autoservicio, ver esCambioSoloPerfilPropio() más abajo)
 // (multi-rol: un usuario puede tener varios roles a la vez; sus permisos son la
 // unión de todos ellos — ver frontend/src/lib/permissions.ts, misma lógica espejada aquí)
 //
@@ -123,6 +125,14 @@ service cloud.firestore {
         && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
     }
 
+    // Apartado "Perfil" (para CUALQUIER usuario autenticado, ver features/perfil): solo permite
+    // tocar `nombre` y/o `fotoUrl` de SU PROPIO documento — nunca roles, isCotizador,
+    // funcionTechLeap, email ni createdAt. Mismo criterio que esCambioSoloFuncionTechLeap(), pero
+    // sin exigir ningún rol de gestión: es autoservicio, no administración de usuarios.
+    function esCambioSoloPerfilPropio() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'fotoUrl']);
+    }
+
     // --- Gestión de usuarios ---
     // Lectura: quien gestiona usuarios, quien tiene solo-vista (ve la pestaña Usuarios en
     // modo lectura), o cualquiera leyendo su propio documento (para que AuthContext
@@ -144,6 +154,7 @@ service cloud.firestore {
         && !selfLosingUserManagement(email);
       allow update: if request.auth != null && requesterRoles().hasAny(['tech-leap']) && isTechLeapUsuariosAdmin()
         && esCambioSoloFuncionTechLeap();
+      allow update: if request.auth != null && requesterEmail() == email && esCambioSoloPerfilPropio();
       allow delete: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
         && requesterEmail() != email;

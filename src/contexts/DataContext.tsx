@@ -25,6 +25,8 @@ interface UserPermission {
     /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
     funcionTechLeap?: FuncionTechLeap;
     createdAt?: Date;
+    /** URL de Storage de la foto de perfil, subida por el propio usuario desde /perfil. */
+    fotoUrl?: string;
 }
 
 interface DataContextType {

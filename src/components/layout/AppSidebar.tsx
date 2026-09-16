@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin, isTechLeapUsuariosAdmin } from '@/lib/permissions';
 
@@ -378,6 +379,7 @@ function NavMenuItem({
 export function AppSidebar() {
   const { state, setOpen, isMobile } = useSidebar();
   const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles } = useAuth();
+  const { allowedUsers } = useData();
   const collapsed = state === 'collapsed';
   const location = useLocation();
 
@@ -955,18 +957,44 @@ export function AppSidebar() {
               footer crece; en pantallas muy bajas se desplaza internamente en vez
               de desbordar el sidebar o cortar opciones. */}
           <SidebarFooter ref={sidebarFooterRef} className="border-t border-sidebar-border gap-2 min-h-0 overflow-y-auto overflow-x-hidden shrink-0">
-            {currentUser && (
-              <div className={cn('flex items-center gap-2 px-2 py-1.5', collapsed && 'justify-center px-0')}>
-                <div className="h-7 w-7 shrink-0 rounded-full bg-sidebar-primary/15 text-sidebar-primary flex items-center justify-center text-xs font-bold uppercase">
-                  {currentUser.email?.charAt(0) || 'U'}
-                </div>
-                {!collapsed && (
-                  <p className="text-xs text-sidebar-foreground/80 truncate" title={currentUser.email || ''}>
-                    {currentUser.email}
-                  </p>
-                )}
-              </div>
-            )}
+            {currentUser && (() => {
+              const email = currentUser.email || '';
+              const miRegistro = allowedUsers.find((u) => u.id === email.toLowerCase());
+              const nombre = miRegistro?.nombre || currentUser.displayName || email;
+              const avatarUrl = miRegistro?.fotoUrl || currentUser.photoURL || null;
+
+              return (
+                <NavLink
+                  to="/perfil"
+                  title="Ver mi perfil"
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-sidebar-accent',
+                      collapsed && 'justify-center px-0',
+                      isActive && 'bg-sidebar-accent',
+                    )
+                  }
+                >
+                  <div className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-sidebar-primary/15 text-sidebar-primary flex items-center justify-center text-xs font-bold uppercase">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt={nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      nombre.charAt(0) || 'U'
+                    )}
+                  </div>
+                  {!collapsed && (
+                    <div className="min-w-0 flex-1 text-left">
+                      <p className="text-xs font-bold text-sidebar-foreground truncate" title={nombre}>
+                        {nombre}
+                      </p>
+                      <p className="text-[11px] text-sidebar-foreground/70 truncate" title={email}>
+                        {email}
+                      </p>
+                    </div>
+                  )}
+                </NavLink>
+              );
+            })()}
             <SidebarMenu>
               {/* Configuración: acordeón abriendo hacia arriba */}
               {filteredConfiguracionItems.length > 0 && (

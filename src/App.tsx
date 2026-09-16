@@ -66,6 +66,7 @@ import EncuestaPublicaPage from "@/features/ia-academy/pages/EncuestaPublicaPage
 import AsistenciaPublicaPage from "@/features/ia-academy/pages/AsistenciaPublicaPage";
 import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
 import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
+import PerfilPage from "@/features/perfil/pages/PerfilPage";
 import NotFound from "@/features/core/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -199,6 +200,7 @@ const App = () => {
                             catálogos, incluido FullService, o solo-vista de Usuarios). */}
                         <Route path="/configuracion/:tab" element={<RequireModuleAccess module="config-shell"><ConfiguracionPage /></RequireModuleAccess>} />
                         <Route path="/documentacion" element={<DocumentacionPage />} />
+                        <Route path="/perfil" element={<PerfilPage />} />
 
                         {/* Redirecciones de compatibilidad: rutas de FullService/IA Academy previas al
                             prefijo por área (ver CLAUDE.md §7.1) — evitan romper marcadores de navegador
