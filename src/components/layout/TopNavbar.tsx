@@ -1,6 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { getSectionTitle } from '@/lib/pageTitles';
 
@@ -63,12 +62,12 @@ export function TopNavbar() {
           )}
         </div>
 
-        {/* Esquina superior derecha: Selector de Tema (Modo Oscuro / Claro) */}
+        {/* El selector de tema se movió al pie del sidebar (ThemeAppearancePicker, debajo de
+            "Perfil") como una vista previa seleccionable, no un botón que alterna en un solo
+            click — ver AppSidebar.tsx. ThemeToggle sigue existiendo tal cual para las páginas
+            públicas sin sidebar (login, encuesta, asistencia, registro). */}
         <div className="flex items-center gap-3">
           <NotificationBell />
-
-          {/* Reemplazo completo de 'Modo Escritura' por el componente selector de tema */}
-          <ThemeToggle />
         </div>
       </div>
     </header>

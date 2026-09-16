@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { ThemeAppearancePicker } from '@/components/layout/ThemeAppearancePicker';
 import { actualizarMiPerfil, subirFotoPerfil } from '../data/perfilStore';
 
 const TAMANO_MAXIMO_FOTO = 5 * 1024 * 1024; // 5MB
@@ -179,6 +180,16 @@ export default function PerfilPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* w-1/2 (no un ancho fijo en rem): la tarjeta de arriba (banner + Nombre/Correo) ocupa
+          el 100% del mismo contenedor padre — la mitad relativa de ESE ancho real siempre
+          coincide con el 50% pedido, sea cual sea el ancho de pantalla, en vez de un valor fijo
+          que en pantallas anchas termina viéndose mucho más angosto que la mitad real. */}
+      <div className="w-1/2 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+        <p className="mb-1 text-lg font-bold text-foreground">Apariencia</p>
+        <p className="mb-4 text-xs text-muted-foreground">Elige cómo se ve el CRM en este dispositivo.</p>
+        <ThemeAppearancePicker />
       </div>
     </div>
   );

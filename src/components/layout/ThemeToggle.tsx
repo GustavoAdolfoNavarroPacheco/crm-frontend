@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { withFadeTransition } from '@/lib/viewTransition';
 
 export function ThemeToggle({ className }: { className?: string }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -14,7 +15,11 @@ export function ThemeToggle({ className }: { className?: string }) {
     return 'dark';
   });
 
-  useEffect(() => {
+  // useLayoutEffect (no useEffect): withFadeTransition necesita que esta mutación del DOM
+  // ocurra de forma SÍNCRONA dentro de su `flushSync` — un efecto pasivo normal se dispara
+  // después de que la View Transition API ya tomó la "foto" del estado nuevo, y la animación
+  // correría sobre dos fotos idénticas (ver src/lib/viewTransition.ts).
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
       root.setAttribute('data-theme', 'dark');
@@ -27,7 +32,9 @@ export function ThemeToggle({ className }: { className?: string }) {
   }, [theme]);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    withFadeTransition(() => {
+      setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    });
   };
 
   const isDark = theme === 'dark';

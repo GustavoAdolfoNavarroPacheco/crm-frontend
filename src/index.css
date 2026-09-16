@@ -170,6 +170,18 @@
   }
 }
 
+/* Duración del crossfade "fade-in-out" al cambiar de tema (ThemeToggle / ThemeAppearancePicker,
+ * ver src/lib/viewTransition.ts) — fuera de cualquier @layer porque los pseudo-elementos de la
+ * View Transition API no viven dentro del árbol normal de Tailwind. Sin animation-name propio:
+ * el crossfade old→new es el comportamiento POR DEFECTO del navegador para la raíz, que es
+ * exactamente "fade-in-out" — solo hace falta fijar la duración (250ms es el default nativo).
+ * Los navegadores sin soporte (ver el fallback en withFadeTransition) ignoran esta regla sin
+ * ningún efecto. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 400ms;
+}
+
 @layer base {
   * {
     @apply border-border;

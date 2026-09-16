@@ -53,6 +53,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/configuracion', title: 'Configuración' },
 
   { path: '/documentacion', title: 'Documentación' },
+  { path: '/perfil', title: 'Perfil' },
 ];
 
 /**
