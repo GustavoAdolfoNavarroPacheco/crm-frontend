@@ -60,31 +60,33 @@ export default function AgendamientoHubuxPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* El título "Agendamiento" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="icon" onClick={() => setFecha((f) => sumarDias(f, -1))}>
+      {/* El título "Agendamiento" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
+          Toolbar estandarizada al patrón de Empresas: mismo alto por defecto (h-10, sin overrides
+          h-8/h-9/text-xs) y fondo blanco (bg-card) en inputs y botones outline. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="icon" className="bg-card" onClick={() => setFecha((f) => sumarDias(f, -1))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Input
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            className="h-9 w-[160px] text-xs"
+            className="w-[160px] bg-card"
           />
-          <Button type="button" variant="outline" size="icon" onClick={() => setFecha((f) => sumarDias(f, 1))}>
+          <Button type="button" variant="outline" size="icon" className="bg-card" onClick={() => setFecha((f) => sumarDias(f, 1))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" className="h-9 text-xs" onClick={() => setFecha(hoyISO())}>
+          <Button type="button" variant="outline" className="bg-card" onClick={() => setFecha(hoyISO())}>
             Hoy
           </Button>
-          <Button type="button" variant="outline" className="h-9 gap-1.5 text-xs" onClick={() => setFecha(proximoSabadoISO())}>
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setFecha(proximoSabadoISO())}>
             <CalendarClock className="h-3.5 w-3.5" />
             Próximo sábado
           </Button>
         </div>
 
-        <Button type="button" variant="outline" className="h-9 gap-1.5 text-xs" onClick={() => setGestionarOpen(true)}>
+        <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
           <Settings2 className="h-3.5 w-3.5" />
           Gestionar Espacios
         </Button>
