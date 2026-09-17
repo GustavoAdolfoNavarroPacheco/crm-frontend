@@ -454,22 +454,7 @@ const SidebarMenu = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul"
 SidebarMenu.displayName = "SidebarMenu";
 
 const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li">>(({ className, ...props }, ref) => (
-  <li
-    ref={ref}
-    data-sidebar="menu-item"
-    className={cn(
-      "group/menu-item relative",
-      // Colapsada, SidebarMenuButton se fuerza a un tamaño fijo (!size-10, ver
-      // sidebarMenuButtonVariants) que no calza exacto con el ancho disponible
-      // dentro del padding de SidebarGroup (p-2) — sin centrar este <li>, el
-      // botón (y el ícono dentro) queda pegado al borde izquierdo, desbordando
-      // el padding derecho en vez de quedar simétrico (bug real: el ícono se
-      // veía descentrado aunque el indicador de selección ya estaba centrado).
-      "group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center",
-      className,
-    )}
-    {...props}
-  />
+  <li ref={ref} data-sidebar="menu-item" className={cn("group/menu-item relative", className)} {...props} />
 ));
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
