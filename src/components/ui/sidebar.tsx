@@ -215,7 +215,12 @@ const Sidebar = React.forwardRef<
           onClick={() => setOpen(false)}
           style={headerOffset ? { top: headerOffset, height: `calc(100svh - ${headerOffset})` } : undefined}
           className={cn(
-            "fixed inset-x-0 z-20 bg-black/40 transition-opacity duration-200 ease-linear",
+            // z-[55]: entre los overlays compartidos (Popover/Select/Dialog/Sheet/DropdownMenu,
+            // z-50) y el flyout de la barra (z-[60]) — antes quedaba por DEBAJO de esos overlays
+            // (z-20), así que un Popover abierto (p. ej. "Fecha"/"Filtros") se veía intacto y sin
+            // oscurecer junto al flyout en vez de quedar marcado como "inactivo" igual que el
+            // resto de la página.
+            "fixed inset-x-0 z-[55] bg-black/40 transition-opacity duration-200 ease-linear",
             headerOffset ? "" : "inset-y-0",
             state === "expanded" ? "opacity-100" : "opacity-0 pointer-events-none",
           )}
@@ -224,7 +229,16 @@ const Sidebar = React.forwardRef<
       <div
         style={headerOffset ? { top: headerOffset, height: `calc(100svh - ${headerOffset})` } : undefined}
         className={cn(
-          "fixed z-30 hidden w-[--sidebar-width] transition-[left,right,width] duration-200 ease-linear md:flex",
+          // z-index condicional según el estado: z-30 (por defecto, igual que antes) mientras
+          // está colapsada — así un Dialog/Sheet modal (z-50) sigue tapándola y oscureciéndola
+          // normalmente, como debe verse detrás de un modal. Solo al expandirse por hover pasa a
+          // z-[60], por encima de los overlays NO modales (Popover/Select/DropdownMenu, z-50) —
+          // sin esto, un Popover abierto (p. ej. el filtro "Fecha") quedaba encima del flyout al
+          // expandirlo con hover, cortando su contenido a la mitad. Un Dialog abierto ya bloquea
+          // el hover sobre la barra con su propio overlay (z-50 > z-30), así que nunca llega a
+          // "expanded" mientras hay un modal encima — las dos correcciones no chocan entre sí.
+          "fixed hidden w-[--sidebar-width] transition-[left,right,width] duration-200 ease-linear md:flex",
+          state === "expanded" ? "z-[60]" : "z-30",
           headerOffset ? "" : "inset-y-0 h-svh",
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
@@ -440,7 +454,22 @@ const SidebarMenu = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul"
 SidebarMenu.displayName = "SidebarMenu";
 
 const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li">>(({ className, ...props }, ref) => (
-  <li ref={ref} data-sidebar="menu-item" className={cn("group/menu-item relative", className)} {...props} />
+  <li
+    ref={ref}
+    data-sidebar="menu-item"
+    className={cn(
+      "group/menu-item relative",
+      // Colapsada, SidebarMenuButton se fuerza a un tamaño fijo (!size-10, ver
+      // sidebarMenuButtonVariants) que no calza exacto con el ancho disponible
+      // dentro del padding de SidebarGroup (p-2) — sin centrar este <li>, el
+      // botón (y el ícono dentro) queda pegado al borde izquierdo, desbordando
+      // el padding derecho en vez de quedar simétrico (bug real: el ícono se
+      // veía descentrado aunque el indicador de selección ya estaba centrado).
+      "group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center",
+      className,
+    )}
+    {...props}
+  />
 ));
 SidebarMenuItem.displayName = "SidebarMenuItem";
 

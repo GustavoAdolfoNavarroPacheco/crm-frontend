@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, ChevronsUpDown, MapPin, Save, ListTree, AlertCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronsUpDown, MapPin, Save, ListTree, AlertCircle, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { TRAINERS_FORMACION, MODALIDADES_FORMACION, ModalidadFormacion } from '../../data/formacionesData';
 import { useFormaciones } from '../../data/formacionesStore';
 import { addSesion } from '../../data/sesionesStore';
@@ -78,6 +79,8 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
   const [tipoCreacion, setTipoCreacion] = useState<'unica' | 'recurrente'>('unica');
   const [semanasRecurrencia, setSemanasRecurrencia] = useState(4);
   const [error, setError] = useState('');
+  const tipoCreacionRef = useRef<HTMLDivElement>(null);
+  const tipoCreacionIndicator = useHorizontalSlidingIndicator(tipoCreacionRef, tipoCreacion);
 
   // Al abrir, si hay bloques seleccionados, precarga fecha/horario manual con el primero
   // (referencia visual — al guardar, si hay bloques seleccionados, esos mandan sobre estos campos).
@@ -301,13 +304,23 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
               <Label htmlFor="fecha-sesion">
                 Fecha <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="fecha-sesion"
-                type="date"
-                value={fechaManual}
-                onChange={(e) => setFechaManual(e.target.value)}
-                disabled={rangosSeleccionados.length > 0}
-              />
+              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
+                  queda pegado al borde derecho — depende del render del navegador/SO. Se hace
+                  invisible y del tamaño completo del input (sigue abriendo el selector al hacer
+                  click en cualquier parte) y se dibuja un ícono propio, con position:absolute,
+                  que sí queda esquinado a la derecha siempre (ver .date-input-icon-right en
+                  index.css). */}
+              <div className="relative">
+                <Input
+                  id="fecha-sesion"
+                  type="date"
+                  value={fechaManual}
+                  onChange={(e) => setFechaManual(e.target.value)}
+                  disabled={rangosSeleccionados.length > 0}
+                  className="date-input-icon-right pr-9"
+                />
+                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
               {fechaManual && esDomingo(fechaManual) && (
                 <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
                   <AlertCircle className="h-3 w-3" />
@@ -467,26 +480,44 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
           <div className="flex flex-col gap-4 overflow-y-auto p-5">
             <div>
               <p className="mb-1.5 text-sm font-semibold text-foreground">Tipo de creación</p>
-              <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1">
+              <div
+                ref={tipoCreacionRef}
+                className="relative flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+                  style={{
+                    left: tipoCreacionIndicator.style.left,
+                    width: tipoCreacionIndicator.style.width,
+                    opacity: tipoCreacionIndicator.style.opacity,
+                  }}
+                />
                 <button
                   type="button"
+                  ref={(el) => tipoCreacionIndicator.registerItem('unica', el)}
                   onClick={() => setTipoCreacion('unica')}
                   className={cn(
-                    'flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
-                    tipoCreacion === 'unica' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    'relative z-10 flex-1 rounded-md px-2 py-1.5 text-xs font-semibold leading-tight transition-colors',
+                    tipoCreacion === 'unica' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Sesión única
+                  Sesión
+                  <br />
+                  única
                 </button>
                 <button
                   type="button"
+                  ref={(el) => tipoCreacionIndicator.registerItem('recurrente', el)}
                   onClick={() => setTipoCreacion('recurrente')}
                   className={cn(
-                    'flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
-                    tipoCreacion === 'recurrente' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    'relative z-10 flex-1 rounded-md px-2 py-1.5 text-xs font-semibold leading-tight transition-colors',
+                    tipoCreacion === 'recurrente' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Evento recurrente
+                  Evento
+                  <br />
+                  recurrente
                 </button>
               </div>
 

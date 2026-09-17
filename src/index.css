@@ -412,4 +412,23 @@
     cursor: not-allowed;
     background-color: hsl(var(--muted-foreground) / 0.5);
   }
+
+  /* Variante de uso puntual: el hack de arriba (margin-left: auto) deja el ícono nativo pegado
+     al texto en vez del borde derecho en algunos renders de Chromium/Windows. Aquí el indicador
+     nativo se vuelve invisible y ocupa todo el input (sigue abriendo el selector al hacer click
+     en cualquier parte), y un ícono propio —posicionado con position:absolute en el componente
+     que use esta clase— es el que se ve, siempre esquinado a la derecha sin depender del layout
+     interno del navegador. Solo afecta a los inputs que llevan esta clase explícitamente. */
+  input[type="date"].date-input-icon-right::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    background: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }

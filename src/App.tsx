@@ -182,6 +182,10 @@ const App = () => {
                         <Route path="/ia-academy/oportunidades" element={<RequireModuleAccess module="oportunidades-ia-academy"><OportunidadesCrmPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/herramientas-ia" element={<RequireModuleAccess module="herramientas-ia"><HerramientasIaPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/usuarios" element={<RequireModuleAccess module="usuarios-ia-academy"><UsuariosIaAcademyPage /></RequireModuleAccess>} />
+                        {/* Permisos (revisión de solicitudes de trainers) es una función propia de IA
+                            Academy — vivía bajo /configuracion/permisos por herencia histórica, sin
+                            relación real con Configuración. Se corrige al prefijo /ia-academy/... */}
+                        <Route path="/ia-academy/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
 
                         <Route path="/tech-leap" element={<RequireModuleAccess module="dashboard-tech-leap"><TechLeapDashboardPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/oportunidades" element={<RequireModuleAccess module="oportunidades-tech-leap"><OportunidadesTechLeapPage /></RequireModuleAccess>} />
@@ -204,7 +208,6 @@ const App = () => {
                         <Route path="/hubux/reportes" element={<RequireModuleAccess module="reportes-hubux"><ReportesHubuxPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
-                        <Route path="/configuracion/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
                             aquí solo se exige poder entrar a la sección (acceso a sus propios
                             catálogos, incluido FullService, o solo-vista de Usuarios). */}
@@ -241,6 +244,7 @@ const App = () => {
                         <Route path="/oportunidades" element={<LegacyRedirect to="/ia-academy/oportunidades" />} />
                         <Route path="/herramientas-ia" element={<LegacyRedirect to="/ia-academy/herramientas-ia" />} />
                         <Route path="/usuarios" element={<LegacyRedirect to="/ia-academy/usuarios" />} />
+                        <Route path="/configuracion/permisos" element={<LegacyRedirect to="/ia-academy/permisos" />} />
 
                         <Route path="*" element={<NotFound />} />
                       </Routes>

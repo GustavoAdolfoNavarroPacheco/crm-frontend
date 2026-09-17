@@ -228,24 +228,26 @@ export default function FacturacionPage() {
           <div className="space-y-1">
             <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Fecha</label>
             <div className="relative">
+              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
+                  queda pegado al borde derecho — depende del render del navegador/SO. Se hace
+                  invisible y del tamaño completo del input (sigue abriendo el selector al hacer
+                  click en cualquier parte) y se dibuja un ícono propio, con position:absolute,
+                  que sí queda esquinado a la derecha siempre (ver .date-input-icon-right en
+                  index.css). */}
               <Input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className={cn(
-                  // Ancho e text-xs calibrados junto con el ícono nativo de calendario (ver
-                  // comentario en index.css) — si el padding derecho baja de px-2.5 (10px, el
-                  // mismo valor que el padding izquierdo) el ícono queda cortado contra el borde
-                  // del input. pr-7 solo aplica cuando hay fecha, para dejarle espacio al botón
-                  // de limpiar sin tapar el ícono.
-                  'w-[190px] text-xs bg-card px-2.5 py-1',
-                  selectedDate && 'pr-7',
+                  'date-input-icon-right w-[190px] text-xs bg-card px-2.5 py-1',
+                  selectedDate ? 'pr-14' : 'pr-7',
                 )}
               />
+              <Calendar className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               {selectedDate && (
                 <button
                   onClick={() => setSelectedDate('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-8 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   title="Limpiar fecha"
                   aria-label="Limpiar fecha"
                 >

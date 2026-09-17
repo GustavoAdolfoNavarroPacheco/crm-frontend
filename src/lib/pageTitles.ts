@@ -31,6 +31,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/ia-academy/oportunidades', title: 'Oportunidades' },
   { path: '/ia-academy/herramientas-ia', title: 'Herramientas IA' },
   { path: '/ia-academy/usuarios', title: 'Usuarios' },
+  { path: '/ia-academy/permisos', title: 'Permisos' },
   { path: '/ia-academy', title: 'Dashboard' },
 
   { path: '/tech-leap/oportunidades', title: 'Oportunidades' },
@@ -48,7 +49,6 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/hubux/facturacion', title: 'Facturación' },
   { path: '/hubux/reportes', title: 'Reportes' },
 
-  { path: '/configuracion/permisos', title: 'Permisos' },
   { path: '/configuracion/categorias', title: 'Categorías y Sectores' },
   { path: '/configuracion/comerciales', title: 'Comerciales' },
   { path: '/configuracion/lineas', title: 'Líneas' },

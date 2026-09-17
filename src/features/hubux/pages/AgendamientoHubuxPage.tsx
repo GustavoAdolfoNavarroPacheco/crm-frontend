@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEspaciosHubux } from '../data/espaciosHubuxStore';
@@ -9,6 +9,7 @@ import { EspacioHubux } from '../data/espaciosHubuxData';
 import { AgendamientoHubux } from '../data/agendamientosHubuxData';
 import { AgendamientoGridHubux } from '../components/AgendamientoGridHubux';
 import { NuevoAgendamientoHubuxDialog } from '../components/NuevoAgendamientoHubuxDialog';
+import { NuevoAgendamientoManualHubuxDialog } from '../components/NuevoAgendamientoManualHubuxDialog';
 import { DetalleAgendamientoHubuxDialog } from '../components/DetalleAgendamientoHubuxDialog';
 import { GestionarEspaciosHubuxSheet } from '../components/GestionarEspaciosHubuxSheet';
 
@@ -37,6 +38,7 @@ export default function AgendamientoHubuxPage() {
 
   const [fecha, setFecha] = useState(hoyISO());
   const [gestionarOpen, setGestionarOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const [crearInfo, setCrearInfo] = useState<{ espacio: EspacioHubux; horaInicio: string; horaFin: string } | null>(null);
   const [detalleAgendamiento, setDetalleAgendamiento] = useState<AgendamientoHubux | null>(null);
@@ -73,10 +75,16 @@ export default function AgendamientoHubuxPage() {
           </Button>
         </div>
 
-        <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
-          <Settings2 className="h-3.5 w-3.5" />
-          Gestionar Espacios
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
+            <Settings2 className="h-3.5 w-3.5" />
+            Gestionar Espacios
+          </Button>
+          <Button type="button" className="gap-1.5" onClick={() => setManualOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            Nuevo Agendamiento
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,6 +118,14 @@ export default function AgendamientoHubuxPage() {
         fecha={fecha}
         horaInicio={crearInfo?.horaInicio ?? ''}
         horaFinInicial={crearInfo?.horaFin ?? ''}
+      />
+
+      <NuevoAgendamientoManualHubuxDialog
+        open={manualOpen}
+        onOpenChange={setManualOpen}
+        espacios={espacios}
+        agendamientos={agendamientos}
+        fechaInicial={fecha}
       />
 
       <DetalleAgendamientoHubuxDialog

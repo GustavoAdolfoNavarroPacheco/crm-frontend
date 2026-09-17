@@ -212,67 +212,101 @@ export default function PermisosPage() {
         </div>
       </div>
 
+      {/* Cada control lleva su propia etiqueta (antes ninguno tenía label visible: los Select se
+          entendían por su placeholder, pero "Desde"/"Hasta" en dos inputs de fecha idénticos, uno
+          junto al otro, no decía nada sin leer el aria-label — había que adivinar cuál filtraba
+          desde y cuál hasta). */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <Select
-          value={trainer}
-          onValueChange={(v) => {
-            setTrainer(v);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger className="bg-card">
-            <SelectValue placeholder="Trainer" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los trainers</SelectItem>
-            {TRAINERS_FORMACION.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Trainer</label>
+          <Select
+            value={trainer}
+            onValueChange={(v) => {
+              setTrainer(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="bg-card">
+              <SelectValue placeholder="Todos los trainers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los trainers</SelectItem>
+              {TRAINERS_FORMACION.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select
-          value={estado}
-          onValueChange={(v) => {
-            setEstado(v);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger className="bg-card">
-            <SelectValue placeholder="Estado" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los estados</SelectItem>
-            {ESTADOS_PERMISO.map((e) => (
-              <SelectItem key={e} value={e}>
-                {e}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Estado</label>
+          <Select
+            value={estado}
+            onValueChange={(v) => {
+              setEstado(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="bg-card">
+              <SelectValue placeholder="Todos los estados" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los estados</SelectItem>
+              {ESTADOS_PERMISO.map((e) => (
+                <SelectItem key={e} value={e}>
+                  {e}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Input
-          type="date"
-          aria-label="Desde"
-          value={fechaDesde}
-          onChange={(e) => {
-            setFechaDesde(e.target.value);
-            setPage(1);
-          }}
-          className="bg-card text-xs"
-        />
-        <Input
-          type="date"
-          aria-label="Hasta"
-          value={fechaHasta}
-          onChange={(e) => {
-            setFechaHasta(e.target.value);
-            setPage(1);
-          }}
-          className="bg-card text-xs"
-        />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="permisos-fecha-desde" className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+            Fecha desde
+          </label>
+          {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre queda
+              pegado al borde derecho — depende del render del navegador/SO. Se hace invisible y
+              del tamaño completo del input (sigue abriendo el selector al hacer click en
+              cualquier parte) y se dibuja un ícono propio, con position:absolute, que sí queda
+              esquinado a la derecha siempre (ver .date-input-icon-right en index.css). */}
+          <div className="relative">
+            <Input
+              id="permisos-fecha-desde"
+              type="date"
+              max={fechaHasta || undefined}
+              value={fechaDesde}
+              onChange={(e) => {
+                setFechaDesde(e.target.value);
+                setPage(1);
+              }}
+              className="date-input-icon-right bg-card pr-9 text-xs"
+            />
+            <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="permisos-fecha-hasta" className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+            Fecha hasta
+          </label>
+          <div className="relative">
+            <Input
+              id="permisos-fecha-hasta"
+              type="date"
+              min={fechaDesde || undefined}
+              value={fechaHasta}
+              onChange={(e) => {
+                setFechaHasta(e.target.value);
+                setPage(1);
+              }}
+              className="date-input-icon-right bg-card pr-9 text-xs"
+            />
+            <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
+        </div>
       </div>
 
       {pageItems.length === 0 ? (

@@ -61,7 +61,7 @@ const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Her
 const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/ia-academy/calendario', icon: CalendarDays };
 const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/ia-academy/estudiantes', icon: Contact };
 const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/ia-academy/solicitudes', icon: MessageCircle };
-const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/configuracion/permisos' };
+const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/ia-academy/permisos' };
 const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/ia-academy/usuarios', icon: UserCog };
 
 // Tech Leap (Empleabilidad): ya tiene 2 páginas (Dashboard, Oportunidades), así que — igual
@@ -191,7 +191,7 @@ const configuracionItems = [
 // suba o baje fluidamente entre el menú principal y el acordeón de configuración.
 function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, activeKey: string | null, deps: unknown[]) {
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0, gutter: 0, clipTop: 0, clipBottom: 0 });
+  const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0, gutter: 0, clipTop: 0, clipBottom: 0, containerWidth: 0 });
 
   // Devuelve false cuando no pudo medir (target inexistente o con alto 0 en
   // ese instante, típico justo al cambiar de layout) para que el llamador
@@ -210,6 +210,11 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
 
     const newTop = elRect.top - containerRect.top;
     const newHeight = elRect.height;
+    // clientWidth (no getBoundingClientRect) porque interesa el content-box real
+    // — el borde derecho del panel (1px) no cuenta como espacio disponible. Se
+    // usa más abajo para que el cuadrado colapsado calce en paridad de píxel
+    // (par/impar) con este ancho — ver comentario en useIndicatorGeometry.
+    const newContainerWidth = container.clientWidth;
     // El indicador se posiciona sobre sidebarContainerRef (todo el panel), pero
     // SidebarContent y SidebarFooter tienen cada uno su propio overflow-y-auto
     // independiente: cuando a alguno le sale la barra de scroll nativa, esta le
@@ -242,11 +247,12 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
         Math.abs(prev.gutter - newGutter) < 0.5 &&
         Math.abs(prev.clipTop - newClipTop) < 0.5 &&
         Math.abs(prev.clipBottom - newClipBottom) < 0.5 &&
+        prev.containerWidth === newContainerWidth &&
         prev.opacity === 1
       ) {
         return prev;
       }
-      return { top: newTop, height: newHeight, opacity: 1, gutter: newGutter, clipTop: newClipTop, clipBottom: newClipBottom };
+      return { top: newTop, height: newHeight, opacity: 1, gutter: newGutter, clipTop: newClipTop, clipBottom: newClipBottom, containerWidth: newContainerWidth };
     });
     return true;
   };
@@ -294,16 +300,29 @@ function useIndicatorGeometry(
 ) {
   const { itemRefs, style, measure } = useSlidingIndicator(containerRef, activeKey, deps);
   const hasTarget = style.height > 0;
+  // left:50%+translateX(-50%) centra el cuadrado matemáticamente, pero un
+  // navegador solo puede pintar en píxeles enteros: si (ancho del contenedor -
+  // ancho del cuadrado) es impar, el margen sobrante (p. ej. 19px) se reparte
+  // en 9px de un lado y 10px del otro — nunca 9.5/9.5 — y el ícono se ve
+  // descentrado por 1px pese a que el CSS sea perfecto. El panel colapsado
+  // mide 55px de content-box (56px de --sidebar-width-icon menos el borde
+  // derecho de 1px), un número impar, así que un cuadrado de 36px (par) nunca
+  // calza exacto. Se ajusta a 35px (impar, misma paridad que 55) para que la
+  // resta sea par y el reparto sea 10px/10px siempre — con el propio ancho
+  // medido en vivo, no un valor fijo, así que se autoajusta si el layout del
+  // panel cambia en el futuro.
+  const collapsedSquare = style.containerWidth > 0 && style.containerWidth % 2 !== 0 ? 35 : 36;
   return {
     itemRefs,
     measure,
-    top: collapsed && hasTarget ? style.top + (style.height - 36) / 2 : style.top,
-    height: collapsed ? (hasTarget ? 36 : 0) : style.height,
+    top: collapsed && hasTarget ? style.top + (style.height - collapsedSquare) / 2 : style.top,
+    height: collapsed ? (hasTarget ? collapsedSquare : 0) : style.height,
+    width: collapsedSquare,
     opacity: style.opacity,
-    // En modo colapsado SidebarContent fuerza overflow-hidden (no hay barra de
-    // scroll que descontar); en modo expandido se le suma el ancho medido de
-    // la barra de scroll real al inset base de 8px.
-    right: collapsed ? 10 : 8 + style.gutter,
+    // En modo expandido (pill de ancho completo) se le suma el ancho medido de
+    // la barra de scroll real al inset base de 8px; en colapsado no se usa
+    // (el cuadrado se centra por transform, no por insets left/right).
+    right: 8 + style.gutter,
     // Igual que con el gutter: en modo colapsado nunca hay scroll (overflow-
     // hidden), así que no hace falta recortar el indicador.
     clipTop: collapsed ? 0 : style.clipTop,
@@ -316,6 +335,7 @@ function SlidingIndicator({
   collapsed,
   top,
   height,
+  width,
   right,
   opacity,
   clipTop,
@@ -324,6 +344,7 @@ function SlidingIndicator({
   collapsed: boolean;
   top: number;
   height: number;
+  width: number;
   right: number;
   opacity: number;
   clipTop: number;
@@ -338,14 +359,27 @@ function SlidingIndicator({
         // indicador debe sentirse ágil, no arrastrarse al mismo ritmo que el ancho.
         // "right" se pasa por style (no por clase) porque depende del ancho de
         // la barra de scroll medido en tiempo real — ver useIndicatorGeometry.
+        //
+        // Colapsado: antes se armaba con left-[10px] + right:10 fijos, esperando
+        // que el panel midiera exactamente 56px (--sidebar-width-icon) para que
+        // el ancho resultante (56-10-10=36) calzara con el alto fijo de 36 y
+        // saliera un cuadrado perfecto. En la práctica el panel renderiza a
+        // 55px (redondeo de sub-píxel), así que el "cuadrado" salía de 35x36 —
+        // un ícono visiblemente descentrado. left:50% + translateX(-50%) centra
+        // matemáticamente el cuadrado sobre el eje del contenedor sin importar
+        // su ancho exacto en píxeles, eliminando por completo esa dependencia.
         'absolute bg-sidebar-primary transition-all duration-[120ms] ease-linear pointer-events-none z-0',
-        collapsed ? 'left-[10px] rounded-lg' : 'left-2 rounded-md'
+        collapsed ? 'left-1/2 -translate-x-1/2 rounded-lg' : 'left-2 rounded-md'
       )}
       // clipPath recorta el pill a la parte que cae dentro del contenedor
       // scrollable real (SidebarContent o SidebarFooter) del ítem activo, para
       // que no se dibuje por encima de la sección vecina cuando ese ítem está
       // desplazado por scroll más allá del borde visible de su contenedor.
-      style={{ top, height, right, opacity, clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)` }}
+      style={
+        collapsed
+          ? { top, height, width, opacity, clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)` }
+          : { top, height, right, opacity, clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)` }
+      }
     />
   );
 }
@@ -427,7 +461,7 @@ export function AppSidebar() {
   const isHubuxAdminRoute =
     isAdminSupervisor && hubuxSupervisorItems.some((i) => location.pathname.startsWith(i.url));
 
-  // Configuración no debe abrirse para /configuracion/permisos en la vista admin: esa ruta
+  // Configuración no debe abrirse para /ia-academy/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
   const [configOpen, setConfigOpen] = useState(isConfiguracionRoute && !isIaAcademyAdminRoute);
   useEffect(() => {
@@ -532,7 +566,7 @@ export function AppSidebar() {
   ];
 
   const activeKey = useMemo(() => {
-    // IA Academy admin (/configuracion/permisos incluida) se revisa antes que Configuración:
+    // IA Academy admin (/ia-academy/permisos incluida) se revisa antes que Configuración:
     // para DEV/CEO/Coordinador de Operaciones esa ruta vive en el desplegable "IA Academy ▾",
     // no en el acordeón de Configuración del footer.
     if (isIaAcademyAdminRoute) {
@@ -612,6 +646,7 @@ export function AppSidebar() {
             collapsed={collapsed}
             top={indicator.top}
             height={indicator.height}
+            width={indicator.width}
             right={indicator.right}
             opacity={indicator.opacity}
             clipTop={indicator.clipTop}

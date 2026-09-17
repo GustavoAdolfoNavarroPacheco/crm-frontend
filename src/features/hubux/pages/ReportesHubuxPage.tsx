@@ -114,22 +114,33 @@ export default function ReportesHubuxPage() {
     <div className="flex flex-col gap-3">
       {/* El título "Reportes" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
       <div className="flex flex-wrap items-center gap-2">
+        {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre queda
+            pegado al borde derecho — se hace invisible y del tamaño completo del input (sigue
+            abriendo el selector al hacer click en cualquier parte) y se dibuja un ícono propio,
+            con position:absolute, que sí queda esquinado a la derecha siempre (ver
+            .date-input-icon-right en index.css). */}
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => setFechaDesde(e.target.value)}
-            max={fechaHasta || undefined}
-            className="h-9 w-[150px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
-          />
+          <div className="relative shrink-0">
+            <Input
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => setFechaDesde(e.target.value)}
+              max={fechaHasta || undefined}
+              className="date-input-icon-right h-9 w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+            />
+            <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
           <span className="shrink-0">—</span>
-          <Input
-            type="date"
-            value={fechaHasta}
-            onChange={(e) => setFechaHasta(e.target.value)}
-            min={fechaDesde || undefined}
-            className="h-9 w-[150px] shrink-0 px-2.5 text-xs md:text-xs bg-card"
-          />
+          <div className="relative shrink-0">
+            <Input
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => setFechaHasta(e.target.value)}
+              min={fechaDesde || undefined}
+              className="date-input-icon-right h-9 w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+            />
+            <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
         </div>
 
         <Select value={etapaFiltro} onValueChange={setEtapaFiltro}>
