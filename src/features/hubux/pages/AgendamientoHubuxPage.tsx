@@ -79,7 +79,21 @@ export default function AgendamientoHubuxPage() {
         </Button>
       </div>
 
-      <p className="text-sm font-semibold capitalize text-foreground">{formatFechaLarga(fecha)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold capitalize text-foreground">{formatFechaLarga(fecha)}</p>
+        <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 bg-muted/40" />
+            Disponible
+          </span>
+          {(['Reservado', 'Confirmado', 'Bloqueado'] as const).map((estado) => (
+            <span key={estado} className="flex items-center gap-1.5">
+              <span className={`h-3 w-3 ${ESTADO_AGENDAMIENTO_HUBUX_COLOR[estado].fill}`} />
+              {estado}
+            </span>
+          ))}
+        </div>
+      </div>
 
       <AgendamientoGridHubux
         espacios={espacios}
@@ -88,19 +102,6 @@ export default function AgendamientoHubuxPage() {
         onSeleccionCompleta={handleSeleccionCompleta}
         onCeldaOcupada={setDetalleAgendamiento}
       />
-
-      <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-dashed border-muted-foreground/50 bg-muted/40" />
-          Disponible
-        </span>
-        {(['Reservado', 'Confirmado', 'Bloqueado'] as const).map((estado) => (
-          <span key={estado} className="flex items-center gap-1.5">
-            <span className={`h-3 w-3 rounded border ${ESTADO_AGENDAMIENTO_HUBUX_COLOR[estado].fill} ${ESTADO_AGENDAMIENTO_HUBUX_COLOR[estado].border}`} />
-            {estado}
-          </span>
-        ))}
-      </div>
 
       <NuevoAgendamientoHubuxDialog
         open={!!crearInfo}

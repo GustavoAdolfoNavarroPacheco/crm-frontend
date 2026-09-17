@@ -82,14 +82,14 @@ export const ESTADO_AGENDAMIENTO_HUBUX_COLOR: Record<EstadoAgendamientoHubux, { 
   },
 };
 
-/** Color del badge de "Ocup." según qué tan lleno está el espacio — mismo patrón semántico
- * (border/40 · bg/10 · text-700/dark:text-300) que ESTADO_AGENDAMIENTO_HUBUX_COLOR, en vez del
- * número plano en azul primario que no distinguía a simple vista un espacio vacío de uno lleno. */
+/** Color del texto de "Ocup." según qué tan lleno está el espacio — así 0% y 100% se
+ * distinguen a simple vista, no solo leyendo el dígito, sin envolver el número en una
+ * "cápsula"/badge (pedido explícito: solo el número, sin óvalo alrededor). */
 export function colorPorOcupacionHubux(ocupacion: number): string {
-  if (ocupacion === 0) return 'border-slate-400/30 bg-slate-500/10 text-slate-600 dark:text-slate-400';
-  if (ocupacion < 40) return 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300';
-  if (ocupacion < 70) return 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
-  return 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+  if (ocupacion === 0) return 'text-slate-600 dark:text-slate-400';
+  if (ocupacion < 40) return 'text-sky-700 dark:text-sky-300';
+  if (ocupacion < 70) return 'text-amber-700 dark:text-amber-300';
+  return 'text-emerald-700 dark:text-emerald-300';
 }
 
 /** Devuelve, para un espacio y fecha dados, el agendamiento (si existe) cuyo rango

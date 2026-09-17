@@ -216,7 +216,7 @@ export default function ReportesHubuxPage() {
               <EmptyState icon={<CalendarDays />} title="Sin espacios activos" description="Activa espacios en Agendamiento para ver su ocupación." />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={ocupacionChartData} margin={{ top: 16, right: 16, left: -8, bottom: 40 }}>
+                <BarChart data={ocupacionChartData} margin={{ top: 16, right: 16, left: 0, bottom: 40 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
                   <XAxis
                     dataKey="name"
@@ -228,7 +228,7 @@ export default function ReportesHubuxPage() {
                     textAnchor="end"
                     height={40}
                   />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} unit="%" width={36} domain={[0, 100]} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} unit="%" width={44} domain={[0, 100]} />
                   <RechartsTooltip
                     cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
                     contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}

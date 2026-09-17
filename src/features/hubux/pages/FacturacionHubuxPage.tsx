@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, FileCheck2, Undo2 } from 'lucide-react';
+import { Download, Settings2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import {
   formatMonedaCop,
 } from '../data/oportunidadesHubuxData';
 import { useOportunidadesHubux, cambiarEtapaOportunidadHubux } from '../data/oportunidadesHubuxStore';
+import { GestionarFacturacionHubuxSheet } from '../components/GestionarFacturacionHubuxSheet';
 
 /** Facturación de Hubux — NO tiene relación con la Facturación de FullService
  * (features/finanzas/pages/FacturacionPage.tsx, colección Firestore "facturas", bot de backend):
@@ -21,6 +22,7 @@ import { useOportunidadesHubux, cambiarEtapaOportunidadHubux } from '../data/opo
 export default function FacturacionHubuxPage() {
   const oportunidades = useOportunidadesHubux();
   const [cambiandoId, setCambiandoId] = useState<string | null>(null);
+  const [gestionarOpen, setGestionarOpen] = useState(false);
 
   const listasParaFacturar = useMemo(
     () => oportunidades.filter((op) => op.etapa === 'Cerrado' || op.etapa === 'Facturado'),
@@ -86,36 +88,6 @@ export default function FacturacionHubuxPage() {
         </span>
       ),
     },
-    {
-      key: 'id',
-      header: '',
-      headerLabel: 'Acción',
-      render: (_value, row) =>
-        row.etapa === 'Cerrado' ? (
-          <Button
-            type="button"
-            size="sm"
-            className="h-7 gap-1.5 text-[11px]"
-            disabled={cambiandoId === row.id}
-            onClick={() => handleCambiarEstado(row, 'Facturado')}
-          >
-            <FileCheck2 className="h-3.5 w-3.5" />
-            Marcar facturado
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 text-[11px] text-muted-foreground"
-            disabled={cambiandoId === row.id}
-            onClick={() => handleCambiarEstado(row, 'Cerrado')}
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            Revertir a cerrado
-          </Button>
-        ),
-    },
   ];
 
   return (
@@ -130,10 +102,16 @@ export default function FacturacionHubuxPage() {
             Ya facturado: {formatMonedaCop(metricas.totalFacturado)}
           </p>
         </div>
-        <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={handleExportExcel}>
-          <Download className="h-4 w-4" />
-          Exportar a Excel
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
+            <Settings2 className="h-4 w-4" />
+            Gestionar Facturación
+          </Button>
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={handleExportExcel}>
+            <Download className="h-4 w-4" />
+            Exportar a Excel
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-lg border border-border bg-card overflow-hidden">
@@ -144,6 +122,15 @@ export default function FacturacionHubuxPage() {
           headerInverted
         />
       </div>
+
+      <GestionarFacturacionHubuxSheet
+        open={gestionarOpen}
+        onOpenChange={setGestionarOpen}
+        oportunidades={listasParaFacturar}
+        cambiandoId={cambiandoId}
+        onMarcarFacturado={(op) => handleCambiarEstado(op, 'Facturado')}
+        onRevertirCerrado={(op) => handleCambiarEstado(op, 'Cerrado')}
+      />
     </div>
   );
 }

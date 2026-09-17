@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DoorOpen, Clock } from 'lucide-react';
+import { DoorOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EspacioHubux } from '../data/espaciosHubuxData';
 import {
@@ -47,8 +47,17 @@ function calcularRangoArrastre(espacioId: string, ancla: string, horaHover: stri
   return horas;
 }
 
+/** Horas que cubre un segmento (una celda posiblemente colSpan>1) — se usa para resaltar TODAS
+ * las columnas de encabezado que le corresponden al pasar el mouse, no solo la primera. */
+function horasDeSegmento(horaInicio: string, colSpan: number): string[] {
+  const idx = FRANJAS_HORA_HUBUX.findIndex((f) => f.horaInicio === horaInicio);
+  if (idx === -1) return [horaInicio];
+  return FRANJAS_HORA_HUBUX.slice(idx, idx + colSpan).map((f) => f.horaInicio);
+}
+
 export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSeleccionCompleta, onCeldaOcupada }: AgendamientoGridHubuxProps) {
   const [arrastre, setArrastre] = useState<Arrastre | null>(null);
+  const [colHover, setColHover] = useState<Set<string>>(new Set());
 
   // mouseup se escucha en window (no en la celda) porque el cursor puede soltarse fuera de la
   // grilla — mismo motivo que endDrag en ia-academy/CalendarioPage.
@@ -83,18 +92,20 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
         <thead>
           {/* Encabezado teñido de azul de marca (bg-primary/text-primary-foreground, mismo patrón
               que ExcelTable con headerInverted) — cada columna muestra la hora exacta de inicio
-              ("07:00", no "7-8") junto a un ícono de reloj, para que quede claro a simple vista
-              que la fila son horas del día y no otra cosa. */}
+              ("07:00", no "7-8"), en formato 12h con AM/PM (ver formatHora12h). */}
           <tr>
             <th className="sticky left-0 z-10 min-w-[180px] border-b border-r border-primary-foreground/20 bg-primary px-3 py-2 text-left font-semibold text-primary-foreground">
               Espacio
             </th>
             {FRANJAS_HORA_HUBUX.map((f) => (
-              <th key={f.horaInicio} className="min-w-[68px] border-b border-primary-foreground/20 bg-primary px-1 py-2 text-center font-medium text-primary-foreground">
-                <span className="flex flex-col items-center gap-0.5 whitespace-nowrap">
-                  <Clock className="h-3 w-3 opacity-70" />
-                  {formatHora12h(f.horaInicio)}
-                </span>
+              <th
+                key={f.horaInicio}
+                className={cn(
+                  'min-w-[76px] border-b border-r border-primary-foreground/20 bg-primary px-1 py-2 text-center font-medium text-primary-foreground transition-[filter]',
+                  colHover.has(f.horaInicio) && 'brightness-90',
+                )}
+              >
+                <span className="whitespace-nowrap">{formatHora12h(f.horaInicio)}</span>
               </th>
             ))}
             <th className="w-14 border-b border-l border-primary-foreground/20 bg-primary px-1 py-2 text-center font-semibold text-primary-foreground">
@@ -150,7 +161,7 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                   const enArrastre = !seg.agendamiento && arrastre?.espacioId === espacio.id && arrastre.horas.has(seg.horaInicio);
 
                   return (
-                    <td key={seg.horaInicio} colSpan={seg.colSpan} className="border-b border-border p-0.5 text-center">
+                    <td key={seg.horaInicio} colSpan={seg.colSpan} className="relative min-h-9 border-b border-r border-border p-0 text-center">
                       <button
                         type="button"
                         title={
@@ -164,22 +175,24 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                           setArrastre({ espacioId: espacio.id, ancla: seg.horaInicio, horas: new Set([seg.horaInicio]) });
                         }}
                         onMouseEnter={() => {
+                          setColHover(new Set(horasDeSegmento(seg.horaInicio, seg.colSpan)));
                           if (seg.agendamiento || !arrastre || arrastre.espacioId !== espacio.id) return;
                           setArrastre({
                             ...arrastre,
                             horas: calcularRangoArrastre(espacio.id, arrastre.ancla, seg.horaInicio, agendamientos, fecha),
                           });
                         }}
+                        onMouseLeave={() => setColHover(new Set())}
                         onClick={() => {
                           if (seg.agendamiento) onCeldaOcupada(seg.agendamiento);
                         }}
                         className={cn(
-                          'flex h-9 w-full select-none items-center justify-center truncate rounded-md border px-1.5 text-center text-[11px] font-semibold transition-colors',
+                          'absolute inset-0 flex select-none items-center justify-center overflow-hidden whitespace-normal break-words px-1.5 text-center text-[11px] font-semibold leading-snug transition-colors',
                           seg.agendamiento
-                            ? cn(estilo!.fill, estilo!.border, 'text-foreground')
+                            ? cn(estilo!.fill, 'text-foreground')
                             : enArrastre
-                              ? 'border-primary bg-primary/15 text-primary'
-                              : 'border-dashed border-muted-foreground/50 bg-muted/40 text-transparent hover:border-muted-foreground/80 hover:bg-muted hover:text-muted-foreground',
+                              ? 'bg-primary/15 text-primary'
+                              : 'bg-muted/40 text-transparent hover:bg-muted hover:text-muted-foreground',
                         )}
                       >
                         {seg.agendamiento ? (seg.agendamiento.cliente || seg.agendamiento.estado) : enArrastre ? '···' : '+'}
@@ -187,18 +200,12 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                     </td>
                   );
                 })}
-                {/* Badge con color semántico según qué tan ocupado está el espacio (mismo patrón
-                    border/40·bg/10·text-700 que los estados de agendamiento) en vez de un número
-                    plano en azul primario — así 0% y 100% se distinguen a simple vista, no solo
-                    leyendo el dígito. Sin font-mono: el resto del CRM alinea dígitos con
-                    tabular-nums sobre la tipografía normal (ver KPIs de Oportunidades). */}
+                {/* Solo el número con color semántico según qué tan ocupado está el espacio — así
+                    0% y 100% se distinguen a simple vista, no solo leyendo el dígito. Sin
+                    font-mono: el resto del CRM alinea dígitos con tabular-nums sobre la
+                    tipografía normal (ver KPIs de Oportunidades). */}
                 <td className="w-14 border-b border-l border-border bg-muted/10 px-1 py-2 text-center">
-                  <span
-                    className={cn(
-                      'inline-flex min-w-[2.75rem] items-center justify-center rounded-full border px-1.5 py-0.5 text-xs font-bold tabular-nums',
-                      colorPorOcupacionHubux(ocupacion),
-                    )}
-                  >
+                  <span className={cn('text-xs font-bold tabular-nums', colorPorOcupacionHubux(ocupacion))}>
                     {ocupacion}%
                   </span>
                 </td>
