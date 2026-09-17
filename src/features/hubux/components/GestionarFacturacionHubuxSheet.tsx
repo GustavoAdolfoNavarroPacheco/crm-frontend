@@ -26,7 +26,12 @@ export function GestionarFacturacionHubuxSheet({
 }: GestionarFacturacionHubuxSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto custom-scrollbar">
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-lg overflow-y-auto custom-scrollbar dark:bg-zinc-900 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-4px_rgba(0,0,0,0.1),inset_0_6px_10px_-4px_rgba(0,0,0,0.35)]"
+        style={{ top: '4rem', height: 'calc(100% - 4rem)' }}
+        overlayStyle={{ top: '4rem', height: 'calc(100% - 4rem)' }}
+      >
         <SheetHeader>
           <SheetTitle>Gestionar Facturación</SheetTitle>
         </SheetHeader>
