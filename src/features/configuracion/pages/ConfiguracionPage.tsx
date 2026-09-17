@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Trash2, Loader2, Target, ShieldCheck, Pencil, UserCog,
+  Plus, Trash2, Loader2, Target, Pencil, UserCog,
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
   Settings, Check,
 } from 'lucide-react';
@@ -19,7 +19,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { CatalogManager } from '@/features/configuracion/components/CatalogManager';
 import { CategoriasSectoresManager } from '@/features/configuracion/components/CategoriasSectoresManager';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -253,9 +252,7 @@ export default function ConfiguracionPage() {
   const [sortOption, setSortOption] = useState<SortOption>('date-desc');
   const [roleFilter, setRoleFilter] = useState<Set<RoleSlug>>(new Set());
   const [cotizadorFilter, setCotizadorFilter] = useState(false);
-  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
-  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const USERS_PER_PAGE = 10;
 
@@ -313,11 +310,6 @@ export default function ConfiguracionPage() {
     const email = removeUserTarget;
     try {
       await removeAllowedUser(email);
-      setSelectedUserIds(prev => {
-        const next = new Set(prev);
-        next.delete(email);
-        return next;
-      });
       toast({ title: "Acceso Revocado", description: "El usuario ya no tiene acceso al sistema." });
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo revocar el acceso.") });
@@ -404,42 +396,6 @@ export default function ConfiguracionPage() {
   const userStartIndex = (currentUserPage - 1) * USERS_PER_PAGE;
   const userEndIndex = Math.min(userStartIndex + USERS_PER_PAGE, sortedUsers.length);
   const paginatedUsers = sortedUsers.slice(userStartIndex, userEndIndex);
-
-  // Las filas de un usuario con rol CEO que el actor (Coordinador de Operaciones "puro")
-  // no puede editar quedan fuera de la selección masiva y de "seleccionar todos".
-  const editablePaginatedUsers = paginatedUsers.filter(u => canEditUser(currentUserRoles, u.roles));
-  const allVisibleSelected = editablePaginatedUsers.length > 0 && editablePaginatedUsers.every(u => selectedUserIds.has(u.id));
-
-  const toggleSelectAllVisible = (checked: boolean) => {
-    setSelectedUserIds(prev => {
-      const next = new Set(prev);
-      editablePaginatedUsers.forEach(u => checked ? next.add(u.id) : next.delete(u.id));
-      return next;
-    });
-  };
-
-  const toggleSelectUser = (id: string, checked: boolean) => {
-    setSelectedUserIds(prev => {
-      const next = new Set(prev);
-      checked ? next.add(id) : next.delete(id);
-      return next;
-    });
-  };
-
-  const handleBulkDelete = () => {
-    if (selectedUserIds.size === 0) return;
-    setBulkDeleteConfirmOpen(true);
-  };
-
-  const confirmBulkDelete = async () => {
-    try {
-      await Promise.all(Array.from(selectedUserIds).map(id => removeAllowedUser(id)));
-      toast({ title: "Acceso Revocado", description: "Los usuarios seleccionados ya no tienen acceso al sistema." });
-      setSelectedUserIds(new Set());
-    } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo revocar el acceso de algunos usuarios.") });
-    }
-  };
 
   // Neutraliza inyección de fórmulas CSV (=, +, -, @ al inicio de una celda) antes de exportar.
   const csvSafe = (value: string): string => (/^[=+\-@]/.test(value) ? `'${value}` : value);
@@ -554,35 +510,21 @@ export default function ConfiguracionPage() {
           </TabsContent>
 
           <TabsContent value="usuarios" className="h-full m-0">
-            <Card className="h-full flex flex-col overflow-hidden">
-              <CardHeader className="py-4 px-6 shrink-0 border-b space-y-4">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                    <ShieldCheck className="h-4 w-4 text-primary" />
-                    Usuarios y Roles
-                  </CardTitle>
-                  {canManageUsers && (
-                    <Button size="sm" className="h-9" onClick={() => setIsAddDialogOpen(true)}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      Agregar Usuario
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
+            <div className="h-full flex flex-col gap-3">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <div className="relative flex-1 min-w-[200px]">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Buscar por nombre o correo..."
                       value={userSearch}
                       onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
-                      className="bg-background h-9 pl-8"
+                      className="bg-card h-9 pl-8"
                     />
                   </div>
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-9">
+                      <Button variant="outline" size="sm" className="h-9 bg-card">
                         <ArrowUpDown className="h-3.5 w-3.5 mr-2" />
                         Ordenar
                       </Button>
@@ -597,7 +539,7 @@ export default function ConfiguracionPage() {
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-9">
+                      <Button variant="outline" size="sm" className="h-9 bg-card">
                         <SlidersHorizontal className="h-3.5 w-3.5 mr-2" />
                         Filtrar
                       </Button>
@@ -631,41 +573,26 @@ export default function ConfiguracionPage() {
                     </DropdownMenuContent>
                   </DropdownMenu>
 
-                  <Button variant="outline" size="sm" className="h-9" onClick={handleExportUsersCsv}>
+                  <Button variant="outline" size="sm" className="h-9 bg-card" onClick={handleExportUsersCsv}>
                     <Download className="h-3.5 w-3.5 mr-2" />
                     Exportar
                   </Button>
+
+                  {canManageUsers && (
+                    <Button size="sm" className="h-9" onClick={() => setIsAddDialogOpen(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Agregar Usuario
+                    </Button>
+                  )}
                 </div>
 
-                {canManageUsers && selectedUserIds.size > 0 && (
-                  <div className="flex items-center justify-between bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
-                    <span className="text-xs font-medium text-destructive">
-                      {selectedUserIds.size} usuario(s) seleccionado(s)
-                    </span>
-                    <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={handleBulkDelete}>
-                      <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-                      Revocar acceso
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-
-              <CardContent className="flex-1 min-h-0 flex flex-col p-0 overflow-hidden">
+              <div className="flex-1 min-h-0 flex flex-col bg-card rounded-lg border border-border overflow-hidden">
                 <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
                   <Table>
                     <TableHeader className="sticky top-0 bg-card z-10">
                       <TableRow>
-                        {canManageUsers && (
-                          <TableHead className="w-10">
-                            <Checkbox
-                              checked={allVisibleSelected}
-                              onCheckedChange={(checked) => toggleSelectAllVisible(!!checked)}
-                              aria-label="Seleccionar todos"
-                            />
-                          </TableHead>
-                        )}
                         <TableHead>Usuario</TableHead>
-                        <TableHead>Permisos</TableHead>
+                        <TableHead className="text-center">Permisos</TableHead>
                         <TableHead>Asignado Por</TableHead>
                         <TableHead>Fecha Asignación</TableHead>
                         <TableHead className="w-10 text-right">Acción</TableHead>
@@ -674,7 +601,7 @@ export default function ConfiguracionPage() {
                     <TableBody>
                       {paginatedUsers.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center py-10 text-sm text-muted-foreground">
+                          <TableCell colSpan={5} className="text-center py-10 text-sm text-muted-foreground">
                             No se encontraron usuarios.
                           </TableCell>
                         </TableRow>
@@ -684,20 +611,14 @@ export default function ConfiguracionPage() {
                         const canEditThisUser = canEditUser(currentUserRoles, user.roles);
                         return (
                           <TableRow key={user.id}>
-                            {canManageUsers && (
-                              <TableCell>
-                                <Checkbox
-                                  checked={selectedUserIds.has(user.id)}
-                                  onCheckedChange={(checked) => toggleSelectUser(user.id, !!checked)}
-                                  disabled={!canEditThisUser}
-                                  aria-label={`Seleccionar ${displayName}`}
-                                />
-                              </TableCell>
-                            )}
                             <TableCell>
                               <div className="flex items-center gap-3">
-                                <div className="h-9 w-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs shadow-sm">
-                                  {getInitials(displayName)}
+                                <div className="h-9 w-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs shadow-sm overflow-hidden">
+                                  {user.fotoUrl ? (
+                                    <img src={user.fotoUrl} alt={displayName} className="h-full w-full object-cover" />
+                                  ) : (
+                                    getInitials(displayName)
+                                  )}
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
@@ -706,19 +627,21 @@ export default function ConfiguracionPage() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div className="flex flex-wrap gap-1.5">
+                              <div className="flex flex-wrap justify-center gap-1.5">
                                 {user.roles.map(r => (
-                                  <Badge key={r} variant="outline" className={ROLE_BADGE_CLASSES[r]}>
-                                    {ROLE_LABELS[r]}
+                                  <Badge key={r} variant="outline" title={ROLE_LABELS[r]} className={cn('w-28 justify-center rounded-md', ROLE_BADGE_CLASSES[r])}>
+                                    <span className="min-w-0 truncate">{ROLE_LABELS[r]}</span>
                                   </Badge>
                                 ))}
                                 {user.isCotizador && (
-                                  <Badge variant="outline" className="border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                                    Cotizador
+                                  <Badge variant="outline" className="w-28 justify-center rounded-md border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                                    <span className="min-w-0 truncate">Cotizador</span>
                                   </Badge>
                                 )}
                                 {user.roles.length === 0 && !user.isCotizador && (
-                                  <Badge variant="outline" className="text-muted-foreground">Sin permisos</Badge>
+                                  <Badge variant="outline" className="w-28 justify-center rounded-md text-muted-foreground">
+                                    <span className="min-w-0 truncate">Sin permisos</span>
+                                  </Badge>
                                 )}
                               </div>
                             </TableCell>
@@ -775,7 +698,7 @@ export default function ConfiguracionPage() {
                   itemLabel="usuarios"
                   compact
                 />
-              </CardContent>
+              </div>
 
               {/* Modal de Nuevo Usuario */}
               <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -935,16 +858,7 @@ export default function ConfiguracionPage() {
                 confirmLabel="Revocar acceso"
                 onConfirm={confirmRemoveUser}
               />
-
-              <ConfirmDialog
-                open={bulkDeleteConfirmOpen}
-                onOpenChange={setBulkDeleteConfirmOpen}
-                title="Revocar acceso"
-                description={`¿Revocar acceso a ${selectedUserIds.size} usuario(s) seleccionado(s)?`}
-                confirmLabel="Revocar acceso"
-                onConfirm={confirmBulkDelete}
-              />
-            </Card>
+            </div>
           </TabsContent>
 
           <TabsContent value="metas" className="h-full m-0">

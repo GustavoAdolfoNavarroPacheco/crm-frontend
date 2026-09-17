@@ -892,12 +892,12 @@ export function AppSidebar() {
                                   ref={registerRef('fullservice-metricas')}
                                 >
                                   <span className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-                                    <BarChart3 className="h-5 w-5 shrink-0" />
+                                    <BarChart3 className={cn('h-5 w-5 shrink-0', activeKey !== 'fullservice-metricas' && 'text-sidebar-primary')} />
                                     <span className="group-data-[collapsible=icon]:hidden">Métricas</span>
                                   </span>
                                   {!collapsed && (
                                     <ChevronRight
-                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', fullServiceMetricasOpen && 'rotate-90')}
+                                      className={cn('h-4 w-4 opacity-60 transition-transform duration-200 ease-linear', activeKey !== 'fullservice-metricas' && 'text-sidebar-primary', fullServiceMetricasOpen && 'rotate-90')}
                                     />
                                   )}
                                 </SidebarMenuButton>
