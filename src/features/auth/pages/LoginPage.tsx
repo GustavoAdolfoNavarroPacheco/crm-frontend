@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { SnowBackground } from "@/features/auth/components/SnowBackground";
 
 const LoginPage: React.FC = () => {
     const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
@@ -81,7 +82,9 @@ const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
+        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
+            <SnowBackground />
+
             {/* ========================================== */}
             {/* BOTÓN THEME TOGGLE (ESQUINA SUPERIOR DERECHA) */}
             {/* ========================================== */}
@@ -89,7 +92,7 @@ const LoginPage: React.FC = () => {
                 <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
             </div>
 
-            <div className="w-full max-w-md space-y-6">
+            <div className="relative z-10 w-full max-w-md space-y-6">
                 {/* LOGO E IDENTIFICACIÓN DE MARCA */}
                 <div className="text-center">
                     <img
