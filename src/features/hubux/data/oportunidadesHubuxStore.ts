@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
-import { OportunidadHubux, EtapaOportunidadHubux } from './oportunidadesHubuxData';
+import { OportunidadHubux, EtapaOportunidadHubux, transicionEtapaValidaHubux } from './oportunidadesHubuxData';
 
 const COLLECTION = 'hubux_oportunidades';
 
@@ -41,7 +41,14 @@ export async function actualizarOportunidadHubux(id: string, updates: Partial<Op
   await updateItem(COLLECTION, id, { ...updates, updatedAt: new Date().toISOString() });
 }
 
+/** Valida contra la regla de negocio del plan (§05: el pipeline solo avanza, salvo la reversión
+ * puntual Facturado -> Cerrado) antes de escribir — es la única función que de verdad cambia la
+ * etapa en Firestore, así que validar aquí cubre Kanban (drag y menú "Mover a otra etapa"),
+ * la ficha de detalle y Facturación sin duplicar el chequeo en cada uno. */
 export async function cambiarEtapaOportunidadHubux(oportunidad: OportunidadHubux, nuevaEtapa: EtapaOportunidadHubux): Promise<void> {
+  if (!transicionEtapaValidaHubux(oportunidad.etapa, nuevaEtapa)) {
+    throw new Error(`No se puede mover de "${oportunidad.etapa}" a "${nuevaEtapa}": el pipeline solo avanza (salvo Facturado → Cerrado).`);
+  }
   await updateItem(COLLECTION, oportunidad.id, { etapa: nuevaEtapa, updatedAt: new Date().toISOString() });
 }
 

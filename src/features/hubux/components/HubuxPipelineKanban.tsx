@@ -19,7 +19,9 @@ import {
   ETAPAS_OPORTUNIDAD_HUBUX,
   ETAPA_HUBUX_COLOR,
   ETAPA_HUBUX_COLOR_FALLBACK,
+  etapasDestinoValidasHubux,
   formatMonedaCop,
+  transicionEtapaValidaHubux,
 } from '../data/oportunidadesHubuxData';
 import { cn } from '@/lib/utils';
 
@@ -29,14 +31,30 @@ interface HubuxPipelineKanbanProps {
   onCambiarEtapa: (id: string, nuevaEtapa: EtapaOportunidadHubux) => void;
 }
 
-function KanbanColumn({ etapa, children }: { etapa: EtapaOportunidadHubux; children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: etapa });
+/** `disabled` desactiva la columna como destino de drop (dnd-kit ni siquiera la considera en el
+ * hit-test: soltar ahí no dispara `onDragEnd` con `over`, la tarjeta simplemente vuelve a su
+ * lugar) y la atenúa visualmente MIENTRAS se arrastra algo, para que quede claro de entrada a
+ * cuáles columnas sí se puede mover la oportunidad que se está arrastrando — ver
+ * transicionEtapaValidaHubux en oportunidadesHubuxData.ts. */
+function KanbanColumn({
+  etapa,
+  disabled,
+  isDragActive,
+  children,
+}: {
+  etapa: EtapaOportunidadHubux;
+  disabled: boolean;
+  isDragActive: boolean;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: etapa, disabled });
   return (
     <div
       ref={setNodeRef}
       className={cn(
         'flex flex-1 flex-col gap-2 p-2 min-h-[300px] rounded-b-lg transition-colors',
         isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
+        disabled && isDragActive && 'opacity-40',
       )}
     >
       {children}
@@ -96,7 +114,7 @@ function OportunidadCard({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-              {ETAPAS_OPORTUNIDAD_HUBUX.filter((e) => e !== op.etapa).map((e) => (
+              {etapasDestinoValidasHubux(op.etapa).map((e) => (
                 <DropdownMenuItem key={e} onSelect={() => onCambiarEtapa(op.id, e)}>
                   Mover a {e}
                 </DropdownMenuItem>
@@ -185,7 +203,11 @@ export function HubuxPipelineKanban({ oportunidades, onSelectOportunidad, onCamb
                 <p className="mt-1 text-[11px] font-semibold text-muted-foreground">{formatMonedaCop(totalDinero)}</p>
               </div>
 
-              <KanbanColumn etapa={etapa}>
+              <KanbanColumn
+                etapa={etapa}
+                isDragActive={!!activeOportunidad}
+                disabled={!!activeOportunidad && !transicionEtapaValidaHubux(activeOportunidad.etapa, etapa)}
+              >
                 {opsEtapa.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 py-10 text-center text-xs text-muted-foreground/60">
                     Sin oportunidades

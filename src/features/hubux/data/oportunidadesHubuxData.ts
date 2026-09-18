@@ -35,6 +35,45 @@ export const ETAPAS_OPORTUNIDAD_HUBUX: EtapaOportunidadHubux[] = [
  * tratan como estado final. */
 export const ETAPAS_OPORTUNIDAD_HUBUX_FINALES = new Set<EtapaOportunidadHubux>(['Facturado', 'Perdido', 'Cancelado']);
 
+// Orden real del pipeline (sin Perdido/Cancelado, que no tienen una posición "de avance" —
+// se puede caer a cualquiera de las dos desde cualquier etapa activa, ver
+// transicionEtapaValidaHubux). Usado únicamente para comparar índices y decidir si un cambio de
+// etapa "avanza" o "retrocede".
+const ORDEN_PIPELINE_HUBUX: EtapaOportunidadHubux[] = ['Prospecto', 'Cotizado', 'Disponibilidad', 'Reservado', 'Cerrado', 'Facturado'];
+
+/** Regla de negocio confirmada en el plan (§05, entregas/Hubux_Plan_Desarrollo.html):
+ * "Cerrado ⇄ Facturado es reversible... Es la única transición de retroceso permitida; el resto
+ * del flujo avanza en un solo sentido." Antes de este chequeo, `cambiarEtapaOportunidadHubux`
+ * aceptaba cualquier etapa → cualquier etapa (se podía arrastrar un "Facturado" de vuelta a
+ * "Prospecto" con un clic) — bug real confirmado contra el plan.
+ * Reglas:
+ * - Cualquier etapa activa (no finalizada) puede pasar a Perdido/Cancelado en cualquier momento.
+ * - Perdido/Cancelado son estados finales: no se puede "reactivar" una oportunidad desde ahí.
+ * - Facturado → Cerrado es la única reversión permitida dentro del pipeline.
+ * - Cualquier otro salto solo es válido si AVANZA en ORDEN_PIPELINE_HUBUX (no hace falta ser
+ *   consecutivo: saltar de Prospecto directo a Cerrado sí es válido, retroceder no). */
+export function transicionEtapaValidaHubux(actual: EtapaOportunidadHubux, siguiente: EtapaOportunidadHubux): boolean {
+  if (actual === siguiente) return true;
+  if (siguiente === 'Perdido' || siguiente === 'Cancelado') {
+    return !ETAPAS_OPORTUNIDAD_HUBUX_FINALES.has(actual);
+  }
+  if (ETAPAS_OPORTUNIDAD_HUBUX_FINALES.has(actual)) {
+    // Ya en un estado final: solo se permite la reversión puntual Facturado -> Cerrado.
+    return actual === 'Facturado' && siguiente === 'Cerrado';
+  }
+  const idxActual = ORDEN_PIPELINE_HUBUX.indexOf(actual);
+  const idxSiguiente = ORDEN_PIPELINE_HUBUX.indexOf(siguiente);
+  if (idxActual === -1 || idxSiguiente === -1) return false;
+  return idxSiguiente > idxActual;
+}
+
+/** Etapas a las que HOY es válido mover una oportunidad que está en `actual` — para que los
+ * selectores de la UI (Kanban, ficha de detalle) solo ofrezcan destinos permitidos en vez de
+ * dejar elegir cualquiera y fallar después contra `transicionEtapaValidaHubux`. */
+export function etapasDestinoValidasHubux(actual: EtapaOportunidadHubux): EtapaOportunidadHubux[] {
+  return ETAPAS_OPORTUNIDAD_HUBUX.filter((e) => e !== actual && transicionEtapaValidaHubux(actual, e));
+}
+
 // Categorías reales del catálogo de espacios que Paola envió en
 // entregas/Hubux_Explicacion_y_Peticion.docx (16 sep 2026) — reemplaza el par genérico
 // Salón/Puesto asumido en la primera iteración. Se define aquí (no en espaciosHubuxData.ts)

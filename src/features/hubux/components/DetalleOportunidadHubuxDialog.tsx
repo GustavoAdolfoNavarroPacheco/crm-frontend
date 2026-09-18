@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,10 +6,11 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Send, User } from 'lucide-react';
+import { CalendarDays, Send, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import {
   TEXT_LIMITS,
   CELULAR_MAX_LENGTH,
@@ -19,12 +20,12 @@ import {
 } from '@/lib/validation';
 import {
   OportunidadHubux,
-  ETAPAS_OPORTUNIDAD_HUBUX,
   TIPOS_ESPACIO_HUBUX,
   EtapaOportunidadHubux,
   TipoEspacioHubux,
   ETAPA_HUBUX_COLOR,
   ETAPA_HUBUX_COLOR_FALLBACK,
+  etapasDestinoValidasHubux,
   formatMonedaCop,
 } from '../data/oportunidadesHubuxData';
 import {
@@ -45,6 +46,8 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
   const { currentUser } = useAuth();
   const usuario = currentUser?.email || 'Sistema';
   const [tab, setTab] = useState<'info' | 'bitacora'>('info');
+  const tabsListRef = useRef<HTMLDivElement>(null);
+  const tabIndicator = useHorizontalSlidingIndicator(tabsListRef, tab);
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -96,6 +99,10 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al actualizar oportunidad', { description: message });
+      // Si el cambio de etapa fue lo que falló (p. ej. una transición inválida), el <Select>
+      // se queda mostrando la selección pendiente aunque no se haya guardado — se revierte al
+      // valor real de la oportunidad para no mentirle al usuario sobre el estado guardado.
+      setEtapa(oportunidad.etapa);
     } finally {
       setIsSaving(false);
     }
@@ -125,9 +132,31 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'info' | 'bitacora')}>
-          <TabsList>
-            <TabsTrigger value="info">Información</TabsTrigger>
-            <TabsTrigger value="bitacora">Bitácora ({oportunidad.bitacora?.length || 0})</TabsTrigger>
+          {/* Indicador deslizante propio (mismo patrón que el switch Kanban/Lista de esta misma
+              área — ver useHorizontalSlidingIndicator) en vez del fondo instantáneo por defecto
+              de TabsTrigger (data-[state=active]:bg-background/bg-card, sin animación y sin
+              color): se anula ese fondo por trigger y se dibuja un único span azul (bg-primary)
+              que se desliza detrás del texto. */}
+          <TabsList ref={tabsListRef} className="relative">
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 rounded-sm bg-primary transition-[left,width] duration-300 ease-out"
+              style={{ left: tabIndicator.style.left, width: tabIndicator.style.width, opacity: tabIndicator.style.opacity }}
+            />
+            <TabsTrigger
+              ref={(el) => tabIndicator.registerItem('info', el)}
+              value="info"
+              className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
+            >
+              Información
+            </TabsTrigger>
+            <TabsTrigger
+              ref={(el) => tabIndicator.registerItem('bitacora', el)}
+              value="bitacora"
+              className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
+            >
+              Bitácora ({oportunidad.bitacora?.length || 0})
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="info" className="flex flex-col gap-4">
@@ -161,12 +190,18 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">Etapa</label>
+                {/* Solo ofrece la etapa actual + destinos válidos según transicionEtapaValidaHubux
+                    (el pipeline solo avanza, salvo Facturado -> Cerrado) — evita dejar elegir un
+                    retroceso que de todos modos fallaría al guardar. Se calcula sobre
+                    oportunidad.etapa (el valor persistido), no sobre la selección pendiente. */}
                 <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadHubux)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ETAPAS_OPORTUNIDAD_HUBUX.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+                    {[oportunidad.etapa, ...etapasDestinoValidasHubux(oportunidad.etapa)].map((et) => (
+                      <SelectItem key={et} value={et}>{et}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -178,13 +213,23 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold text-muted-foreground">Fecha del evento</label>
-                <Input
-                  type="date"
-                  value={fechaEvento}
-                  onChange={(e) => setFechaEvento(e.target.value)}
-                  min={FECHA_HISTORICA_MIN}
-                  max={FECHA_EVENTO_MAX}
-                />
+                {/* Mismo arreglo de ícono ya estandarizado en el resto de la app: el indicador
+                    nativo del navegador (::-webkit-calendar-picker-indicator) no siempre queda
+                    pegado al borde derecho, así que se hace invisible y del tamaño completo del
+                    input (sigue abriendo el selector al hacer click en cualquier parte) y se
+                    dibuja un ícono propio con position:absolute — ver .date-input-icon-right en
+                    index.css. */}
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={fechaEvento}
+                    onChange={(e) => setFechaEvento(e.target.value)}
+                    min={FECHA_HISTORICA_MIN}
+                    max={FECHA_EVENTO_MAX}
+                    className="date-input-icon-right pr-9"
+                  />
+                  <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                </div>
               </div>
 
               <div className="sm:col-span-2 flex flex-col gap-1.5">
