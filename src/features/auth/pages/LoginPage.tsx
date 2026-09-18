@@ -96,11 +96,16 @@ const LoginPage: React.FC = () => {
                 {/* LOGO E IDENTIFICACIÓN DE MARCA */}
                 <div className="text-center">
                     <img
-                        src="/campuslands-logo-vertical.svg"
+                        src="/login-icon.svg"
                         alt="CampusLands"
-                        className="mx-auto h-28 w-auto sm:h-32"
+                        className="mx-auto h-60 w-auto sm:h-72"
                     />
-                    <p className="mt-4 text-sm text-muted-foreground">
+                    {/* En oscuro, este texto vive directo sobre el fondo animado (Ghost Fibers)
+                        en vez de sobre bg-card/bg-background — ahí text-muted-foreground (gris
+                        claro) pierde contraste contra los listones de luz más brillantes. Se
+                        sube a un tono casi blanco + sombra sutil solo en dark, para que siga
+                        siendo legible sin importar qué parte del fondo quede detrás. */}
+                    <p className="mt-4 text-sm text-muted-foreground dark:text-foreground/90 dark:[text-shadow:0_2px_8px_rgba(0,0,0,0.85)]">
                         Sistema de gestión y proyección
                     </p>
                 </div>

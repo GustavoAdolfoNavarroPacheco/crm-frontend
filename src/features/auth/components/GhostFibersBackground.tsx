@@ -144,14 +144,18 @@ void main() {
 
   vec3 outputColor;
   if (uLightMode > 0.5) {
+    // Multiplicadores subidos respecto al demo original de reactbits (fibers*0.3,
+    // atmosphere*0.025/0.015, mezclas de 0.52/0.16): en modo claro el efecto quedaba casi
+    // invisible sobre blanco — "todo muy plano" (feedback real). Sube el contraste del modo
+    // claro sin tocar el modo oscuro, que ya se ve bien.
     float edgeFade = mix(1.0 - uVignette, 1.0, vignette);
     float fibers = pow(smoothstep(0.12, 1.05, fiberField) * edgeFade, 1.5);
-    float atmosphere = (center * 0.025 + cloud * 0.015) * edgeFade;
-    vec3 fiberInk = mix(backdrop, uLineColor, 0.52);
-    vec3 airColor = mix(backdrop, uGlowColor, 0.16);
+    float atmosphere = (center * 0.06 + cloud * 0.045) * edgeFade;
+    vec3 fiberInk = mix(backdrop, uLineColor, 0.66);
+    vec3 airColor = mix(backdrop, uGlowColor, 0.32);
 
     outputColor = mix(backdrop, airColor, atmosphere);
-    outputColor = mix(outputColor, fiberInk, fibers * 0.3);
+    outputColor = mix(outputColor, fiberInk, fibers * 0.7);
   } else {
     outputColor = backdrop + color;
   }
