@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
@@ -117,7 +118,7 @@ export function CrearOportunidadHubuxDialog({ open, onOpenChange }: CrearOportun
                 value={contacto}
                 onChange={(e) => setContacto(e.target.value)}
                 maxLength={TEXT_LIMITS.nombreCorto}
-                placeholder="Nombre de la persona de contacto"
+                placeholder="Nombre del contacto"
               />
             </div>
 
@@ -163,13 +164,22 @@ export function CrearOportunidadHubuxDialog({ open, onOpenChange }: CrearOportun
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-muted-foreground">Fecha del evento</label>
-              <Input
-                type="date"
-                value={fechaEvento}
-                onChange={(e) => setFechaEvento(e.target.value)}
-                min={FECHA_HISTORICA_MIN}
-                max={FECHA_EVENTO_MAX}
-              />
+              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
+                  queda pegado al borde derecho — se hace invisible y del tamaño completo del
+                  input (sigue abriendo el selector al hacer click en cualquier parte) y se dibuja
+                  un ícono propio, con position:absolute, que sí queda esquinado a la derecha
+                  siempre (ver .date-input-icon-right en index.css). */}
+              <div className="relative">
+                <Input
+                  type="date"
+                  value={fechaEvento}
+                  onChange={(e) => setFechaEvento(e.target.value)}
+                  min={FECHA_HISTORICA_MIN}
+                  max={FECHA_EVENTO_MAX}
+                  className="date-input-icon-right pr-9"
+                />
+                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
 
             <div className="sm:col-span-2 flex flex-col gap-1.5">

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { SnowBackground } from "@/features/auth/components/SnowBackground";
+import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
 
 const LoginPage: React.FC = () => {
     const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
@@ -82,8 +82,8 @@ const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
-            <SnowBackground />
+        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
+            <GhostFibersBackground />
 
             {/* ========================================== */}
             {/* BOTÓN THEME TOGGLE (ESQUINA SUPERIOR DERECHA) */}

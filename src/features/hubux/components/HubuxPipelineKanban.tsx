@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -12,6 +12,7 @@ import {
 } from '@dnd-kit/core';
 import { Building2, Calendar, User, MoveRight, DoorOpen } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { KanbanTopScrollbar } from '@/components/shared/KanbanTopScrollbar';
 import {
   OportunidadHubux,
   EtapaOportunidadHubux,
@@ -147,6 +148,7 @@ function OportunidadCard({
 
 export function HubuxPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa }: HubuxPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const activeOportunidad = activeId ? oportunidades.find((o) => o.id === activeId) ?? null : null;
@@ -164,7 +166,8 @@ export function HubuxPipelineKanban({ oportunidades, onSelectOportunidad, onCamb
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-      <div className="custom-scrollbar flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
+      <KanbanTopScrollbar targetRef={boardRef} />
+      <div ref={boardRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
         {ETAPAS_OPORTUNIDAD_HUBUX.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valor || 0), 0);

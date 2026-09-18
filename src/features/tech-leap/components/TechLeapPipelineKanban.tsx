@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -13,6 +13,7 @@ import {
 import { Building2, Calendar, CheckCircle2, User, DollarSign, MoveRight, Briefcase, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { KanbanTopScrollbar } from '@/components/shared/KanbanTopScrollbar';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -188,74 +189,6 @@ function OportunidadCard({
   );
 }
 
-/** Barra de scroll horizontal "espejo": se ubica justo encima de las columnas (debajo de la
- * fila de filtros/acciones) y su `scrollLeft` se sincroniza en ambas direcciones con el
- * tablero real (moverla mueve el tablero, y viceversa — hacer scroll con la rueda o arrastrar
- * las columnas también la mueve a ella). El tablero de abajo oculta su scrollbar nativa
- * (`scrollbar-hide`, ver más abajo) para que esta sea la única visible: antes convivían dos
- * barras y la de aquí arriba, sin alto propio, no tenía área realmente arrastrable con el
- * mouse (issue real reportado). Necesita alto explícito + la clase `custom-scrollbar` para que
- * el navegador le reserve espacio y dibuje un thumb agarrable, no solo colapsar a 0px. */
-function TopScrollSync({ targetRef }: { targetRef: React.RefObject<HTMLDivElement> }) {
-  const topRef = useRef<HTMLDivElement>(null);
-  const [scrollWidth, setScrollWidth] = useState(0);
-  const [clientWidth, setClientWidth] = useState(0);
-  const syncingRef = useRef<'top' | 'board' | null>(null);
-
-  useEffect(() => {
-    const target = targetRef.current;
-    if (!target) return;
-    const update = () => {
-      setScrollWidth(target.scrollWidth);
-      setClientWidth(target.clientWidth);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(target);
-    return () => ro.disconnect();
-  }, [targetRef]);
-
-  useEffect(() => {
-    const top = topRef.current;
-    const target = targetRef.current;
-    if (!top || !target) return;
-
-    const onTopScroll = () => {
-      if (syncingRef.current === 'board') return;
-      syncingRef.current = 'top';
-      target.scrollLeft = top.scrollLeft;
-      requestAnimationFrame(() => { syncingRef.current = null; });
-    };
-    const onBoardScroll = () => {
-      if (syncingRef.current === 'top') return;
-      syncingRef.current = 'board';
-      top.scrollLeft = target.scrollLeft;
-      requestAnimationFrame(() => { syncingRef.current = null; });
-    };
-
-    top.addEventListener('scroll', onTopScroll);
-    target.addEventListener('scroll', onBoardScroll);
-    return () => {
-      top.removeEventListener('scroll', onTopScroll);
-      target.removeEventListener('scroll', onBoardScroll);
-    };
-    // `scrollWidth` en las dependencias (no solo `targetRef`, que nunca cambia de identidad):
-    // esta barra solo se monta en el DOM cuando `scrollWidth > clientWidth` (ver el `return
-    // null` más abajo). En el primer render ambos valen 0 y el componente no renderiza nada
-    // — `topRef.current` es `null` en ese momento — así que sin este re-disparo, los listeners
-    // quedaban enganchados a un nodo que nunca llegó a existir y la barra no reaccionaba a
-    // ningún scroll ni arrastre (bug real, encontrado al probar el drag manualmente).
-  }, [targetRef, scrollWidth]);
-
-  if (scrollWidth <= clientWidth) return null;
-
-  return (
-    <div ref={topRef} className="tech-leap-kanban-scrollbar h-[18px] overflow-x-auto overflow-y-hidden mb-1 [scrollbar-gutter:stable]">
-      <div style={{ width: scrollWidth, height: 1 }} />
-    </div>
-  );
-}
-
 export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeVerValores, puedeEliminar, onEliminarOportunidad }: TechLeapPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<OportunidadTechLeap | null>(null);
@@ -278,7 +211,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
   return (
     <>
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-      <TopScrollSync targetRef={boardRef} />
+      <KanbanTopScrollbar targetRef={boardRef} />
       <div ref={boardRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
         {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);

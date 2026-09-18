@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Download, Search, CalendarDays } from 'lucide-react';
+import { BarChart3, Download, Search, CalendarDays, ChevronDown } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell,
 } from 'recharts';
@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { CHART_COLORS } from '@/lib/chartColors';
@@ -114,34 +115,46 @@ export default function ReportesHubuxPage() {
     <div className="flex flex-col gap-3">
       {/* El título "Reportes" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
       <div className="flex flex-wrap items-center gap-2">
-        {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre queda
-            pegado al borde derecho — se hace invisible y del tamaño completo del input (sigue
-            abriendo el selector al hacer click en cualquier parte) y se dibuja un ícono propio,
-            con position:absolute, que sí queda esquinado a la derecha siempre (ver
-            .date-input-icon-right en index.css). */}
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <div className="relative shrink-0">
-            <Input
-              type="date"
-              value={fechaDesde}
-              onChange={(e) => setFechaDesde(e.target.value)}
-              max={fechaHasta || undefined}
-              className="date-input-icon-right h-9 w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
-            />
-            <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          </div>
-          <span className="shrink-0">—</span>
-          <div className="relative shrink-0">
-            <Input
-              type="date"
-              value={fechaHasta}
-              onChange={(e) => setFechaHasta(e.target.value)}
-              min={fechaDesde || undefined}
-              className="date-input-icon-right h-9 w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
-            />
-            <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          </div>
-        </div>
+        {/* Mismo botón "Fecha" (Popover) que /tech-leap/reportes — un solo control en vez de dos
+            inputs sueltos en la barra, con el punto azul de "filtro activo" y el mismo arreglo de
+            ícono (::-webkit-calendar-picker-indicator no siempre queda pegado al borde derecho:
+            se hace invisible y del tamaño completo del input, y se dibuja un ícono propio con
+            position:absolute — ver .date-input-icon-right en index.css). */}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" className="h-9 gap-2 text-xs bg-card">
+              <CalendarDays className="h-3.5 w-3.5" />
+              Fecha
+              {(fechaDesde || fechaHasta) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto p-3">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="relative shrink-0">
+                <Input
+                  type="date"
+                  value={fechaDesde}
+                  onChange={(e) => setFechaDesde(e.target.value)}
+                  max={fechaHasta || undefined}
+                  className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+                />
+                <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              </div>
+              <span className="shrink-0">—</span>
+              <div className="relative shrink-0">
+                <Input
+                  type="date"
+                  value={fechaHasta}
+                  onChange={(e) => setFechaHasta(e.target.value)}
+                  min={fechaDesde || undefined}
+                  className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+                />
+                <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
 
         <Select value={etapaFiltro} onValueChange={setEtapaFiltro}>
           <SelectTrigger className="h-9 w-[170px] text-xs bg-card border-border shadow-sm">

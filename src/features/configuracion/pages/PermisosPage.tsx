@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ClipboardList, Clock, UserRound, Check, X, Loader2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ClipboardList, Clock, UserRound, Check, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { cn } from '@/lib/utils';
@@ -30,7 +31,7 @@ function parseFechaCorta(fecha: string): number {
 
 function StatPill({ label, value, colorClass }: { label: string; value: number; colorClass: string }) {
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-1.5">
+    <div className="flex w-24 shrink-0 flex-col items-center justify-center px-2 py-1.5">
       <p className={cn('text-[10px] font-semibold uppercase tracking-wide', colorClass)}>{label}</p>
       <p className={cn('text-lg font-bold leading-tight', colorClass)}>{value}</p>
     </div>
@@ -152,6 +153,15 @@ export default function PermisosPage() {
     });
   }, [solicitudes, trainer, estado, fechaDesde, fechaHasta]);
 
+  const filtrosActivos = trainer !== 'all' || estado !== 'all' || !!fechaDesde || !!fechaHasta;
+  const handleLimpiarFiltros = () => {
+    setTrainer('all');
+    setEstado('all');
+    setFechaDesde('');
+    setFechaHasta('');
+    setPage(1);
+  };
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * PAGE_SIZE;
@@ -195,30 +205,62 @@ export default function PermisosPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* El título "Revisión de permisos" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). Filtros al alto por defecto (h-10), mismo patrón que Empresas. Título +
-          descripción de la sección y las 4 estadísticas comparten una sola fila (antes las
-          estadísticas iban arriba del todo y el título/descripción quedaban aparte, justo
-          encima de las tarjetas). */}
+          (TopNavbar); tampoco hace falta un subtítulo "Solicitudes" aparte. Filtros y
+          estadísticas comparten una sola fila nivelada (antes filtros y estadísticas iban en
+          filas separadas). Mismo botón "Fecha" (Popover) que /tech-leap/reportes y
+          /hubux/reportes — un solo control en vez de dos inputs sueltos, con el punto azul de
+          "filtro activo" y el mismo arreglo de ícono
+          (::-webkit-calendar-picker-indicator no siempre queda pegado al borde derecho: se hace
+          invisible y del tamaño completo del input, y se dibuja un ícono propio con
+          position:absolute — ver .date-input-icon-right en index.css). Trainer/Estado conservan
+          su placeholder autoexplicativo ("Todos los trainers"/"Todos los estados"), igual que en
+          esas otras páginas — ya no hacía falta el label "TRAINER"/"ESTADO" aparte. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-foreground">Solicitudes</h2>
-          <p className="text-xs text-muted-foreground">Gestiona las solicitudes pendientes.</p>
-        </div>
-        <div className="flex shrink-0 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-          <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
-          <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
-          <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
-          <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" className="gap-2 bg-card">
+                <CalendarDays className="h-4 w-4" />
+                Fecha
+                {(fechaDesde || fechaHasta) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-3">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="relative shrink-0">
+                  <Input
+                    id="permisos-fecha-desde"
+                    type="date"
+                    max={fechaHasta || undefined}
+                    value={fechaDesde}
+                    onChange={(e) => {
+                      setFechaDesde(e.target.value);
+                      setPage(1);
+                    }}
+                    className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+                  />
+                  <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                </div>
+                <span className="shrink-0">—</span>
+                <div className="relative shrink-0">
+                  <Input
+                    id="permisos-fecha-hasta"
+                    type="date"
+                    min={fechaDesde || undefined}
+                    value={fechaHasta}
+                    onChange={(e) => {
+                      setFechaHasta(e.target.value);
+                      setPage(1);
+                    }}
+                    className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
+                  />
+                  <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
 
-      {/* Cada control lleva su propia etiqueta (antes ninguno tenía label visible: los Select se
-          entendían por su placeholder, pero "Desde"/"Hasta" en dos inputs de fecha idénticos, uno
-          junto al otro, no decía nada sin leer el aria-label — había que adivinar cuál filtraba
-          desde y cuál hasta). */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Trainer</label>
           <Select
             value={trainer}
             onValueChange={(v) => {
@@ -226,7 +268,7 @@ export default function PermisosPage() {
               setPage(1);
             }}
           >
-            <SelectTrigger className="bg-card">
+            <SelectTrigger className="w-[170px] bg-card">
               <SelectValue placeholder="Todos los trainers" />
             </SelectTrigger>
             <SelectContent>
@@ -238,10 +280,7 @@ export default function PermisosPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
 
-        <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Estado</label>
           <Select
             value={estado}
             onValueChange={(v) => {
@@ -249,7 +288,7 @@ export default function PermisosPage() {
               setPage(1);
             }}
           >
-            <SelectTrigger className="bg-card">
+            <SelectTrigger className="w-[170px] bg-card">
               <SelectValue placeholder="Todos los estados" />
             </SelectTrigger>
             <SelectContent>
@@ -261,51 +300,19 @@ export default function PermisosPage() {
               ))}
             </SelectContent>
           </Select>
+
+          {filtrosActivos && (
+            <Button type="button" variant="ghost" size="sm" className="text-xs" onClick={handleLimpiarFiltros}>
+              Limpiar filtros
+            </Button>
+          )}
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="permisos-fecha-desde" className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-            Fecha desde
-          </label>
-          {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre queda
-              pegado al borde derecho — depende del render del navegador/SO. Se hace invisible y
-              del tamaño completo del input (sigue abriendo el selector al hacer click en
-              cualquier parte) y se dibuja un ícono propio, con position:absolute, que sí queda
-              esquinado a la derecha siempre (ver .date-input-icon-right en index.css). */}
-          <div className="relative">
-            <Input
-              id="permisos-fecha-desde"
-              type="date"
-              max={fechaHasta || undefined}
-              value={fechaDesde}
-              onChange={(e) => {
-                setFechaDesde(e.target.value);
-                setPage(1);
-              }}
-              className="date-input-icon-right bg-card pr-9 text-xs"
-            />
-            <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor="permisos-fecha-hasta" className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-            Fecha hasta
-          </label>
-          <div className="relative">
-            <Input
-              id="permisos-fecha-hasta"
-              type="date"
-              min={fechaDesde || undefined}
-              value={fechaHasta}
-              onChange={(e) => {
-                setFechaHasta(e.target.value);
-                setPage(1);
-              }}
-              className="date-input-icon-right bg-card pr-9 text-xs"
-            />
-            <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          </div>
+        <div className="flex shrink-0 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
+          <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
+          <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
+          <StatPill label="Rechazadas" value={stats.rechazadas} colorClass="text-rose-600 dark:text-rose-400" />
         </div>
       </div>
 
