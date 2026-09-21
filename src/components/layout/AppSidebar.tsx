@@ -25,6 +25,7 @@ import {
   IdCard,
   UserCheck,
   ListChecks,
+  BookOpen,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -91,6 +92,9 @@ const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuar
 // Hubux (Comercial · espacios del ecosistema): 4ª duplicación del mismo bloque de acordeón (ver
 // la nota de Tech Leap arriba) — Facturación, Reportes y Dashboard se van agregando a este mismo
 // array en iteraciones siguientes, sin tocar de nuevo la estructura del acordeón.
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — es lo
+// primero que alguien nuevo en Hubux debería leer, no un apartado más a descubrir después.
+const hubuxGuiaItem: NavItem = { key: 'guia-hubux', title: 'Guía', url: '/hubux/guia', icon: BookOpen };
 const hubuxDashboardItem: NavItem = { key: 'dashboard-hubux', title: 'Dashboard', url: '/hubux/dashboard', icon: LayoutDashboard };
 const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
 const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agendamiento', url: '/hubux/agendamiento', icon: CalendarDays };
@@ -98,7 +102,7 @@ const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agen
 // backend): esta es propia de Hubux, vista sobre hubux_oportunidades — ver FacturacionHubuxPage.tsx.
 const hubuxFacturacionItem: NavItem = { key: 'facturacion-hubux', title: 'Facturación', url: '/hubux/facturacion', icon: Receipt };
 const hubuxReportesItem: NavItem = { key: 'reportes-hubux', title: 'Reportes', url: '/hubux/reportes', icon: BarChart3 };
-const hubuxAdminItems: NavItem[] = [hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem];
+const hubuxAdminItems: NavItem[] = [hubuxGuiaItem, hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem];
 // Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
 // de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
 const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];

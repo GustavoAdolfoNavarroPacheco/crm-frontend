@@ -146,6 +146,7 @@ export type ModuleKey =
   | 'reportes-tech-leap'
   | 'tareas-tech-leap'
   | 'usuarios-tech-leap'
+  | 'guia-hubux'
   | 'dashboard-hubux'
   | 'oportunidades-hubux'
   | 'agendamiento-hubux'
@@ -266,7 +267,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   }
   // Módulos propios de Hubux (Comercial · espacios del ecosistema): mismo criterio que el bloque
   // de Tech Leap justo arriba — exclusivos del rol 'hubux' o de quien supervisa todas las áreas.
-  if (module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux') {
+  if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux') {
     return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las

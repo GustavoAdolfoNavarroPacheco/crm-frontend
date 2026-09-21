@@ -11,6 +11,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
+import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { db } from "@/firebase";
@@ -46,6 +47,7 @@ import VinculacionesTechLeapPage from "@/features/tech-leap/pages/VinculacionesT
 import ReportesTechLeapPage from "@/features/tech-leap/pages/ReportesTechLeapPage";
 import TareasTechLeapPage from "@/features/tech-leap/pages/TareasTechLeapPage";
 import TechLeapUsuariosPage from "@/features/tech-leap/pages/TechLeapUsuariosPage";
+import GuiaHubuxPage from "@/features/hubux/pages/GuiaHubuxPage";
 import DashboardHubuxPage from "@/features/hubux/pages/DashboardHubuxPage";
 import OportunidadesHubuxPage from "@/features/hubux/pages/OportunidadesHubuxPage";
 import AgendamientoHubuxPage from "@/features/hubux/pages/AgendamientoHubuxPage";
@@ -149,9 +151,15 @@ const App = () => {
                       <Routes>
                         <Route path="/" element={<Navigate to="/empresas" replace />} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
-                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><EmpresasPage /></RequireModuleAccess>} />
-                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><InfoEmpresaPage /></RequireModuleAccess>} />
-                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ClientesGlobalPage /></RequireModuleAccess>} />
+                        {/* Empresas y Clientes: bloqueados temporalmente con un candado visual, SOLO para
+                            quien tiene el rol hubux (§ demo Hubux) — cualquier cuenta de desarrollo/QA con
+                            acceso total (DEV/CEO/Coordinador de Operaciones) los sigue viendo normales, los
+                            necesita para probar y verificar (ver soloParaRoles en ModuloEnDesarrollo). El
+                            apartado sigue montado y funcional por debajo para quien SÍ lo ve bloqueado; quitar
+                            el bloqueo del todo es dejar de envolver estas rutas con <ModuloEnDesarrollo>. */}
+                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux']}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux']}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={['hubux']}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
 
                         {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que
@@ -200,7 +208,9 @@ const App = () => {
                             prefijo /hubux/... — los 5 apartados del plan ya existen (ver
                             entregas/Hubux_Plan_Desarrollo.html). Facturación aquí NO tiene relación con la de
                             FullService (features/finanzas, colección "facturas"): es una vista propia sobre
-                            hubux_oportunidades, sin datos ni colección compartidos. */}
+                            hubux_oportunidades, sin datos ni colección compartidos. Guía es el único apartado
+                            que no viene del plan original: se agregó para la ronda de demos a otras áreas. */}
+                        <Route path="/hubux/guia" element={<RequireModuleAccess module="guia-hubux"><GuiaHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/dashboard" element={<RequireModuleAccess module="dashboard-hubux"><DashboardHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/oportunidades" element={<RequireModuleAccess module="oportunidades-hubux"><OportunidadesHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
