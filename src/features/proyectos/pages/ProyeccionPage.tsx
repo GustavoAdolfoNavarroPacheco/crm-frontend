@@ -570,6 +570,7 @@ export default function ProyeccionPage() {
                         stickyColumnCount={2}
                         compact={true}
                         isSummaryRow={(row) => !!row.isTotal}
+                        boundedHeight
                     />
                 </CardContent>
             </Card>

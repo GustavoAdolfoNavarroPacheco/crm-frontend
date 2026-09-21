@@ -58,6 +58,13 @@ interface ExcelTableProps<T extends { id: string }> {
   /** Filas que representan un resumen (p. ej. "TOTAL GENERAL"): se excluyen del conteo/paginación
    *  y se renderizan siempre visibles, fijas al fondo del área de scroll de la tabla. */
   isSummaryRow?: (row: T) => boolean;
+  /** Por defecto (false), la tabla NO crea su propio contenedor de scroll: fluye con su alto
+   * natural y deja que el encabezado (`sticky top-0`) se pegue al scroll real de la página (el
+   * div de MainLayout), sin doble barra de scroll. Poner esto en `true` solo cuando la propia
+   * página necesita un área acotada y auto-scrollable (hoy: Proyección, para fijar su fila de
+   * TOTAL con `isSummaryRow` dentro de un dashboard de una sola pantalla) — en ese caso la tabla
+   * vuelve a tener su propio `overflow-auto` interno, como antes. */
+  boundedHeight?: boolean;
   /** Menú de acciones (tres puntos) sin texto: solo los íconos de Editar/Eliminar, en fila, con
    * el nombre de la acción como tooltip nativo al pasar el mouse (`title`). Por defecto (false)
    * mantiene el menú vertical con ícono + texto siempre visible. */
@@ -96,6 +103,7 @@ export function ExcelTable<T extends { id: string }>({
   stickyColumnCount = 1,
   compact = false,
   isSummaryRow,
+  boundedHeight = false,
   iconOnlyActions = false,
   renderExtraActions,
 }: ExcelTableProps<T>) {
@@ -581,8 +589,13 @@ export function ExcelTable<T extends { id: string }>({
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm relative">
-    <div className="flex-1 overflow-auto min-h-0">
+    <div
+      className={cn(
+        "rounded-md border border-border bg-card shadow-sm relative",
+        boundedHeight ? "flex h-full flex-col overflow-hidden" : "flex flex-col",
+      )}
+    >
+    <div className={boundedHeight ? "flex-1 overflow-auto min-h-0" : undefined}>
       <table className={cn("w-full caption-bottom", compact ? "text-xs" : "text-sm")}>
         <TableHeader className={cn(headerClassName || "bg-popover", "sticky top-0 z-[5]")}>
           <TableRow className={cn("border-b-0", !headerClassName && "hover:bg-popover/90")}>
