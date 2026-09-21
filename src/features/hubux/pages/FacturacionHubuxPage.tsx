@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Settings2 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
+import { construirHojaEstilizada, descargarLibroEstilizado } from '@/lib/excelExport';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
@@ -45,18 +45,22 @@ export default function FacturacionHubuxPage() {
   };
 
   const handleExportExcel = () => {
-    const dataToExport = listasParaFacturar.map((op) => ({
-      Cliente: op.cliente,
-      Espacio: op.tipoEspacio,
-      'Fecha Evento': op.fechaEvento || '',
-      Valor: op.valor,
-      Estado: op.etapa,
-    }));
-
-    const ws = XLSX.utils.json_to_sheet(dataToExport);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Facturación Hubux');
-    XLSX.writeFile(wb, `Hubux_Facturacion_${new Date().toISOString().split('T')[0]}.xlsx`);
+    const ws = construirHojaEstilizada([
+      {
+        headers: ['Cliente', 'Espacio', 'Fecha Evento', 'Valor', 'Estado'],
+        rows: listasParaFacturar.map((op) => [
+          op.cliente,
+          op.tipoEspacio,
+          op.fechaEvento || '—',
+          op.valor,
+          op.etapa,
+        ]),
+        aligns: ['left', 'center', 'center', 'right', 'center'],
+      },
+    ]);
+    descargarLibroEstilizado(`Hubux_Facturacion_${new Date().toISOString().split('T')[0]}.xlsx`, [
+      { nombre: 'Facturación Hubux', ws },
+    ]);
   };
 
   const columns: ColumnConfig<OportunidadHubux>[] = [
