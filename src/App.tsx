@@ -11,6 +11,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
+import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
 import { useEffect } from "react";
 import { toast } from "sonner";
@@ -38,7 +39,9 @@ import ProyeccionPage from "@/features/proyectos/pages/ProyeccionPage";
 import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
 import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
 import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
+import GuiaIaAcademyPage from "@/features/ia-academy/pages/GuiaIaAcademyPage";
 import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboardPage";
+import GuiaTechLeapPage from "@/features/tech-leap/pages/GuiaTechLeapPage";
 import TechLeapDashboardPage from "@/features/tech-leap/pages/TechLeapDashboardPage";
 import OportunidadesTechLeapPage from "@/features/tech-leap/pages/OportunidadesTechLeapPage";
 import VacantesTechLeapPage from "@/features/tech-leap/pages/VacantesTechLeapPage";
@@ -149,17 +152,18 @@ const App = () => {
                   <ProtectedRoute>
                     <MainLayout>
                       <Routes>
-                        <Route path="/" element={<Navigate to="/empresas" replace />} />
+                        <Route path="/" element={<DefaultRedirect />} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
                         {/* Empresas y Clientes: bloqueados temporalmente con un candado visual, SOLO para
-                            quien tiene el rol hubux (§ demo Hubux) — cualquier cuenta de desarrollo/QA con
-                            acceso total (DEV/CEO/Coordinador de Operaciones) los sigue viendo normales, los
-                            necesita para probar y verificar (ver soloParaRoles en ModuloEnDesarrollo). El
-                            apartado sigue montado y funcional por debajo para quien SÍ lo ve bloqueado; quitar
-                            el bloqueo del todo es dejar de envolver estas rutas con <ModuloEnDesarrollo>. */}
-                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux']}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux']}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={['hubux']}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                            quien tiene un rol de área en la ronda de demos (Hubux, Tech Leap, IA Academy) —
+                            cualquier cuenta de desarrollo/QA con acceso total (DEV/CEO/Coordinador de
+                            Operaciones) los sigue viendo normales, los necesita para probar y verificar (ver
+                            soloParaRoles en ModuloEnDesarrollo). El apartado sigue montado y funcional por
+                            debajo para quien SÍ lo ve bloqueado; quitar el bloqueo del todo es dejar de
+                            envolver estas rutas con <ModuloEnDesarrollo>. */}
+                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
 
                         {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que
@@ -175,6 +179,9 @@ const App = () => {
                         <Route path="/fullservice/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
 
+                        {/* Guía es el único apartado de IA Academy que no viene del alcance original — se
+                            agregó para la ronda de demos a otras áreas (mismo patrón que Hubux). */}
+                        <Route path="/ia-academy/guia" element={<RequireModuleAccess module="guia-ia-academy"><GuiaIaAcademyPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
@@ -195,6 +202,9 @@ const App = () => {
                             relación real con Configuración. Se corrige al prefijo /ia-academy/... */}
                         <Route path="/ia-academy/permisos" element={<RequireModuleAccess module="config-permisos"><PermisosPage /></RequireModuleAccess>} />
 
+                        {/* Guía es el único apartado de Tech Leap que no viene del alcance original — se
+                            agregó para la ronda de demos a otras áreas (mismo patrón que Hubux). */}
+                        <Route path="/tech-leap/guia" element={<RequireModuleAccess module="guia-tech-leap"><GuiaTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap" element={<RequireModuleAccess module="dashboard-tech-leap"><TechLeapDashboardPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/oportunidades" element={<RequireModuleAccess module="oportunidades-tech-leap"><OportunidadesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/vacantes" element={<RequireModuleAccess module="vacantes-tech-leap"><VacantesTechLeapPage /></RequireModuleAccess>} />

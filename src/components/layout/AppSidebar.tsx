@@ -55,6 +55,9 @@ interface NavItem {
 const empresasItem: NavItem = { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 };
 const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clientes', icon: Users };
 
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — mismo
+// criterio que hubuxGuiaItem más abajo.
+const iaAcademyGuiaItem: NavItem = { key: 'guia-ia-academy', title: 'Guía', url: '/ia-academy/guia', icon: BookOpen };
 const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
 const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/ia-academy/formaciones', icon: GraduationCap };
 const iaAcademyOportunidadesItem: NavItem = { key: 'oportunidades-ia-academy', title: 'Oportunidades', url: '/ia-academy/oportunidades', icon: Handshake };
@@ -73,6 +76,9 @@ const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usu
 // `AreaAccordionGroup` compartido; se deja duplicado por ahora para no tocar los dos bloques
 // ya en producción en el mismo cambio que agrega Oportunidades, pero queda marcado como deuda
 // técnica a resolver en un paso aparte, de bajo riesgo.
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — mismo
+// criterio que hubuxGuiaItem más abajo.
+const techLeapGuiaItem: NavItem = { key: 'guia-tech-leap', title: 'Guía', url: '/tech-leap/guia', icon: BookOpen };
 const techLeapDashboardItem: NavItem = { key: 'dashboard-tech-leap', title: 'Dashboard', url: '/tech-leap', icon: LayoutDashboard };
 const techLeapOportunidadesItem: NavItem = { key: 'oportunidades-tech-leap', title: 'Oportunidades', url: '/tech-leap/oportunidades', icon: Handshake };
 const techLeapVacantesItem: NavItem = { key: 'vacantes-tech-leap', title: 'Vacantes', url: '/tech-leap/vacantes', icon: UserSearch };
@@ -81,7 +87,7 @@ const techLeapVinculacionesItem: NavItem = { key: 'vinculaciones-tech-leap', tit
 const techLeapReportesItem: NavItem = { key: 'reportes-tech-leap', title: 'Reportes', url: '/tech-leap/reportes', icon: BarChart3 };
 const techLeapTareasItem: NavItem = { key: 'tareas-tech-leap', title: 'Tareas', url: '/tech-leap/tareas', icon: ListChecks };
 const techLeapUsuariosItem: NavItem = { key: 'usuarios-tech-leap', title: 'Usuarios', url: '/tech-leap/usuarios', icon: UserCog };
-const techLeapAdminItems: NavItem[] = [techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem];
+const techLeapAdminItems: NavItem[] = [techLeapGuiaItem, techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem];
 // Set completo para quien SUPERVISA el área (DEV/CEO/Coordinador de Operaciones) — a diferencia
 // de techLeapAdminItems (la propia sección de área del rol 'tech-leap', sin Usuarios: ese
 // apartado está restringido por correo y para el rol se resuelve aparte, dentro de
@@ -112,6 +118,7 @@ const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];
 // que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
 // está incluido: no aplica la restricción por correo que sí aplica a los trainers del rol).
 const iaAcademyAdminItems = [
+  iaAcademyGuiaItem,
   iaAcademyDashboardItem,
   iaAcademyFormacionesItem,
   iaAcademyCalendarioItem,
@@ -128,6 +135,7 @@ const iaAcademyAdminItems = [
 // componente, ver fullServiceOwnItems) — solo los roles con un set 100% estático van acá.
 const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
   'ia-academy': [
+    iaAcademyGuiaItem,
     iaAcademyDashboardItem,
     iaAcademyFormacionesItem,
     iaAcademyCalendarioItem,

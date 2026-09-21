@@ -32,6 +32,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/ia-academy/herramientas-ia', title: 'Herramientas IA' },
   { path: '/ia-academy/usuarios', title: 'Usuarios' },
   { path: '/ia-academy/permisos', title: 'Permisos' },
+  { path: '/ia-academy/guia', title: 'Guía' },
   { path: '/ia-academy', title: 'Dashboard' },
 
   { path: '/tech-leap/oportunidades', title: 'Oportunidades' },
@@ -41,6 +42,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/tech-leap/reportes', title: 'Reportes' },
   { path: '/tech-leap/tareas', title: 'Tareas' },
   { path: '/tech-leap/usuarios', title: 'Usuarios' },
+  { path: '/tech-leap/guia', title: 'Guía' },
   { path: '/tech-leap', title: 'Dashboard' },
 
   { path: '/hubux/guia', title: 'Guía' },

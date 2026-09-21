@@ -123,6 +123,7 @@ export type ModuleKey =
   | 'metricas-empresas'
   | 'metricas-cartera'
   | 'metricas-comercial'
+  | 'guia-ia-academy'
   | 'dashboard-ia-academy'
   | 'formaciones-ia-academy'
   | 'calendario-ia-academy'
@@ -138,6 +139,7 @@ export type ModuleKey =
   | 'config-permisos'
   | 'usuarios-ia-academy'
   | 'config-shell'
+  | 'guia-tech-leap'
   | 'dashboard-tech-leap'
   | 'oportunidades-tech-leap'
   | 'vacantes-tech-leap'
@@ -240,6 +242,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   // aparecían y eran accesibles para FullService, no solo un problema de la barra lateral).
   if (
     module === 'config-permisos' ||
+    module === 'guia-ia-academy' ||
     module === 'calendario-ia-academy' ||
     module === 'dashboard-ia-academy' ||
     module === 'formaciones-ia-academy' ||
@@ -255,6 +258,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   // de FULLSERVICE_MODULES/hasFullAccess para que ningún otro rol de "acceso a sus propios
   // módulos" (p. ej. FullService) cuele por esa vía.
   if (
+    module === 'guia-tech-leap' ||
     module === 'dashboard-tech-leap' ||
     module === 'oportunidades-tech-leap' ||
     module === 'vacantes-tech-leap' ||
