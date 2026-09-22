@@ -1,12 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, CalendarDays, Contact, MessageCircle, Handshake, Wrench,
-  MousePointerClick, ListChecks, Users, Search,
+  MousePointerClick, ListChecks, Users, Search, Award,
 } from 'lucide-react';
 import {
   GuiaFondoYAnimaciones, GuiaMasthead, GuiaRutaSection, PlacaApartado, PlacaRestringida, GuiaFooter,
-  guiaDelay, type GuiaApartado, type GuiaEtapaRuta,
+  type GuiaApartado, type GuiaEtapaRuta,
 } from '@/components/shared/guia/GuiaKit';
+import { guiaDelay } from '@/components/shared/guia/guiaUtils';
 import { ETAPAS_OPORTUNIDAD, type EtapaOportunidad } from '../data/crmOportunidadesData';
 
 const APARTADOS_GUIA: GuiaApartado[] = [
@@ -15,10 +16,12 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Dashboard',
     url: '/ia-academy',
     icon: LayoutDashboard,
-    resumen: 'El pulso del área: horas de los trainers, foco comercial e ingresos del periodo.',
+    etiqueta: 'Analítica',
+    destacado: true,
+    resumen: 'El pulso operativo y comercial del área: horas de trainers, foco y conversión del periodo.',
     puntos: [
-      { icon: Users, texto: 'Horas de cada trainer frente a su meta, más un resumen de ingresos y conversión del periodo.' },
-      { icon: MousePointerClick, texto: 'Panel de foco: qué necesita atención antes que el resto, y accesos rápidos para no cambiar de pantalla.' },
+      { icon: Users, texto: 'Horas de cada trainer frente a su meta, más balance de ingresos y conversión mensual.' },
+      { icon: MousePointerClick, texto: 'Panel de atención inmediata con accesos rápidos directos a los módulos prioritarios.' },
     ],
   },
   {
@@ -26,11 +29,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Formaciones',
     url: '/ia-academy/formaciones',
     icon: GraduationCap,
-    resumen: 'El catálogo de formaciones vendidas: su estado, plan, sesiones y ocupación.',
+    etiqueta: 'Académico',
+    resumen: 'Catálogo integral de formaciones: planes (Booster/Odyssey), sesiones, modalidad y avance.',
     puntos: [
-      { icon: ListChecks, texto: 'Estados reales: Pendiente, Pagada, Pago Parcial, Programada, Finalizada, Cancelada, Reprogramada o Gratuito.' },
-      { icon: GraduationCap, texto: 'Plan Booster u Odyssey, modalidad Presencial/Virtual/Híbrida, y horas/sesiones realizadas frente a las totales.' },
-      { icon: Handshake, texto: 'Una Oportunidad ganada en el CRM se puede convertir directo en una Formación (ver la ruta abajo).' },
+      { icon: ListChecks, texto: 'Estados reales: Pendiente, Pagada, Pago Parcial, Programada, Finalizada o Gratuito.' },
+      { icon: GraduationCap, texto: 'Control de sesiones y horas impartidas frente a lo contratado en tiempo real.' },
     ],
   },
   {
@@ -38,10 +41,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Calendario',
     url: '/ia-academy/calendario',
     icon: CalendarDays,
-    resumen: 'La agenda real de sesiones, por trainer y por día.',
+    etiqueta: 'Agenda',
+    resumen: 'Agenda sincronizada de sesiones por trainer y día con integración a Teams.',
     puntos: [
-      { icon: ListChecks, texto: 'Vista de bloques por trainer, cada uno con su propio color para distinguirlos de un vistazo.' },
-      { icon: CalendarDays, texto: 'Conecta directo con las Formaciones ya programadas — no es una agenda aparte que haya que duplicar.' },
+      { icon: ListChecks, texto: 'Bloques codificados por color por cada trainer para máxima legibilidad.' },
+      { icon: CalendarDays, texto: 'Sincronización directa con Microsoft Graph y salas de Teams.' },
     ],
   },
   {
@@ -49,10 +53,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Estudiantes',
     url: '/ia-academy/estudiantes',
     icon: Contact,
-    resumen: 'Quién está en cada Formación y en qué punto de su proceso.',
+    etiqueta: 'Talento',
+    resumen: 'Registro de alumnos, planes formativos, asistencia y emisión de certificados.',
     puntos: [
-      { icon: ListChecks, texto: 'Estados: Sin iniciar, Inscrito, En formación, Formado o Retirado — plan Odyssey o Booster.' },
-      { icon: GraduationCap, texto: 'Genera certificados y respeta el alcance de cada trainer: solo ve a sus propios estudiantes.' },
+      { icon: ListChecks, texto: 'Estados: Sin iniciar, Inscrito, En formación, Formado o Retirado.' },
+      { icon: Award, texto: 'Control estricto de scope: cada trainer solo gestiona sus grupos asignados.' },
     ],
   },
   {
@@ -60,10 +65,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Solicitudes',
     url: '/ia-academy/solicitudes',
     icon: MessageCircle,
-    resumen: 'Contactos interesados en una formación, antes de convertirse en Oportunidad.',
+    etiqueta: 'Inbound',
+    resumen: 'Recepción y filtrado de personas u organizaciones interesadas en programas de IA.',
     puntos: [
-      { icon: ListChecks, texto: 'Tres estados: Pendiente, Aprobado o Rechazado.' },
-      { icon: MousePointerClick, texto: 'Aprobar una solicitud es el punto de entrada al pipeline comercial de Oportunidades.' },
+      { icon: ListChecks, texto: 'Flujo ágil de 3 estados: Pendiente, Aprobada o Rechazada.' },
+      { icon: MousePointerClick, texto: 'Puerta de entrada natural hacia el tablero de Oportunidades.' },
     ],
   },
   {
@@ -71,10 +77,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Oportunidades',
     url: '/ia-academy/oportunidades',
     icon: Handshake,
-    resumen: 'El pipeline comercial: cada negocio en curso, desde la identificación hasta la venta.',
+    etiqueta: 'Comercial',
+    resumen: 'Pipeline comercial estructurado desde la prospección hasta el cierre de la formación.',
     puntos: [
-      { icon: MousePointerClick, texto: 'Tablero por etapa, desde Identificación hasta Ganada — Perdida siempre disponible como salida.' },
-      { icon: GraduationCap, texto: 'Al ganar, se puede convertir directo en una Formación, sin volver a capturar los datos del cliente.' },
+      { icon: MousePointerClick, texto: 'Tablero Kanban por etapas con checklist recomendado por fase.' },
+      { icon: GraduationCap, texto: 'Al pasar a Ganada, dispara la creación asistida de la formación.' },
     ],
   },
   {
@@ -82,16 +89,15 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     titulo: 'Herramientas IA',
     url: '/ia-academy/herramientas-ia',
     icon: Wrench,
-    resumen: 'Catálogo curado de herramientas de inteligencia artificial externas.',
+    etiqueta: 'Recursos',
+    resumen: 'Directorio curado de herramientas externas de IA aplicables a los cursos y empresas.',
     puntos: [
-      { icon: ListChecks, texto: 'Organizadas por categoría, con el objetivo y las funciones clave de cada una.' },
-      { icon: Search, texto: 'Buscador por nombre, proveedor o función — no hace falta conocer la categoría de antemano.' },
+      { icon: ListChecks, texto: 'Clasificadas por categoría, funciones clave y casos de uso.' },
+      { icon: Search, texto: 'Motor de búsqueda rápido para consultar herramientas durante la clase.' },
     ],
   },
 ];
 
-// Mismo mapeo de color por etapa que ETAPA_COLOR (crmOportunidadesData.ts) — clases sólidas de
-// Tailwind en vez de las variantes translúcidas de allá, para el punto de la ruta.
 const PUNTO_ETAPA_CLASE: Record<EtapaOportunidad, string> = {
   Identificación: 'bg-slate-400',
   'Primer Contacto': 'bg-blue-400',
@@ -102,14 +108,35 @@ const PUNTO_ETAPA_CLASE: Record<EtapaOportunidad, string> = {
   Perdida: 'bg-rose-400',
 };
 
+const ETAPAS_METADATA: Record<string, { descripcion: string }> = {
+  Identificación: {
+    descripcion: 'Detección de necesidades de formación corporativa o individual en IA y recopilación de antecedentes.',
+  },
+  'Primer Contacto': {
+    descripcion: 'Interacción inicial con el sponsor o tomador de decisión para validar interés y alcance preliminar.',
+  },
+  Reunión: {
+    descripcion: 'Sesión diagnóstica para dimensionar plan (Booster vs Odyssey), modalidad y perfil de estudiantes.',
+  },
+  Propuesta: {
+    descripcion: 'Estructuración formal de la propuesta técnica y económica con fechas tentativas.',
+  },
+  Negociación: {
+    descripcion: 'Resolución de dudas contractuales, ajustes de precio/modalidad y validación de cupos.',
+  },
+  Ganada: {
+    descripcion: 'Cierre comercial formal. Habilita la creación directa de la Formación y registro de alumnos.',
+  },
+};
+
 const RUTA_ETAPAS: GuiaEtapaRuta[] = ETAPAS_OPORTUNIDAD
   .filter((e) => e !== 'Perdida')
-  .map((nombre) => ({ nombre, colorClase: PUNTO_ETAPA_CLASE[nombre] }));
+  .map((nombre) => ({
+    nombre,
+    colorClase: PUNTO_ETAPA_CLASE[nombre],
+    descripcion: ETAPAS_METADATA[nombre]?.descripcion,
+  }));
 
-/** Guía interna de IA Academy — mismo formato de directorio que Hubux/Tech Leap (ver GuiaKit.tsx),
- * con el contenido propio del área: el pipeline de Oportunidades del CRM propio no tiene una
- * reversión permitida, así que su ruta es una línea recta hasta "Ganada" — Perdida queda como
- * salida, igual que en Tech Leap. */
 export default function GuiaIaAcademyPage() {
   const navigate = useNavigate();
   const irAOportunidades = () => navigate('/ia-academy/oportunidades');
@@ -117,48 +144,54 @@ export default function GuiaIaAcademyPage() {
   return (
     <GuiaFondoYAnimaciones>
       <GuiaMasthead
-        eyebrow="Área · IA Academy — Guía interna"
-        tituloPrefijo="Bienvenida a "
+        tituloPrefijo="Guía de Navegación "
         tituloResaltado="IA Academy"
         descripcion={
           <>
-            IA Academy forma talento en inteligencia artificial: gestiona desde el primer contacto comercial
-            hasta el estudiante certificado. Este directorio reúne los 7 apartados del área: qué hace cada
-            uno, cómo se usa y cómo se conecta con el siguiente paso del proceso.
+            IA Academy forma talento especializado en inteligencia artificial y soluciones cognitivas:
+            gestiona desde la prospección comercial inicial hasta la entrega de certificaciones oficiales.
+            Utiliza este directorio interactivo para dominar cada herramienta y su flujo operativo.
           </>
         }
       />
 
       <GuiaRutaSection
-        label="Ruta 01 — Ciclo de una oportunidad"
+        label="Ruta 01 — Ciclo del Pipeline Comercial"
         etapas={RUTA_ETAPAS}
         onEtapaClick={irAOportunidades}
+        areaNombre="IA Academy"
         notaFinal={
           <>
-            La ruta solo avanza de izquierda a derecha. Desde cualquier parada activa también se puede salir
-            directo a <span className="font-semibold text-foreground">Perdida</span> — es una salida de la
-            ruta, no una parada más.
+            El flujo comercial avanza de izquierda a derecha hasta <strong className="text-foreground">Ganada</strong>.
+            En cualquier punto del proceso una oportunidad puede derivarse a <strong className="text-foreground">Perdida</strong> como salida natural.
           </>
         }
       />
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {APARTADOS_GUIA.map((apartado, i) => (
-          <PlacaApartado key={apartado.codigo} apartado={apartado} delay={guiaDelay(i)} onClick={() => navigate(apartado.url)} />
+          <PlacaApartado
+            key={apartado.codigo}
+            apartado={apartado}
+            delay={guiaDelay(i)}
+            onClick={() => navigate(apartado.url)}
+            accentClass="hover:border-violet-500/50 hover:shadow-violet-500/10"
+          />
         ))}
+
         <PlacaRestringida
           titulo="Empresas y Clientes"
           areaNombre="IA Academy"
           puntos={[
-            'Guardan información confidencial de otras áreas del ecosistema, no propia de IA Academy.',
-            'Como esto es una demo (no el uso diario real), quedan bloqueados a la vista mientras dure esta ronda — el resto de IA Academy funciona con total normalidad.',
+            'Consolidan información comercial, de facturación y cartera transversal de todo el ecosistema.',
+            'Durante esta ronda de demostraciones, su acceso queda restringido para mantener el foco en la operativa propia de IA Academy.',
           ]}
-          ctaLabel="Comprobarlo"
+          ctaLabel="Verificar Política de Acceso"
           onClick={() => navigate('/empresas')}
         />
       </section>
 
-      <GuiaFooter texto="guía interna · ia academy · se actualiza junto con el área" />
+      <GuiaFooter texto="Guía Interactiva · IA Academy · Actualizada en tiempo real" />
     </GuiaFondoYAnimaciones>
   );
 }

@@ -228,6 +228,12 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   if (module === 'usuarios-tech-leap') {
     return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('tech-leap') && isTechLeapUsuariosAdmin(email));
   }
+
+  // En desarrollo local (QA), permitir inspección visual de las 3 páginas Guía
+  if (import.meta.env.DEV && (module === 'guia-ia-academy' || module === 'guia-tech-leap' || module === 'guia-hubux')) {
+    return true;
+  }
+
   // Usuarios "clásico" (Configuración > Usuarios): exclusivo de quien gestiona allowed_users
   // (DEV/CEO/Coordinador de Operaciones) — ni FullService ni los roles de solo-vista (incluido
   // ia-academy, que ahora tiene el suyo propio arriba) lo ven.
