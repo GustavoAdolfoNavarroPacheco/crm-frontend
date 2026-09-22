@@ -7,6 +7,7 @@ import {
   generarChecklistInicial,
 } from './crmOportunidadesData';
 import { addFormacion } from './formacionesStore';
+import { PLAN_DEFAULTS, type PlanFormacion } from './formacionesData';
 
 const COLLECTION_OPORTUNIDADES = 'ia_academy_oportunidades';
 const COLLECTION_CONTACTOS = 'ia_academy_contactos';
@@ -148,7 +149,18 @@ export async function eliminarOportunidad(id: string): Promise<void> {
 }
 
 /**
- * Convierte una oportunidad ganada en una formación activa en el catálogo
+ * El plan de una oportunidad es texto libre ("In-Company" por defecto en CrearOportunidadDialog),
+ * pero una formación solo admite Booster/Odyssey: se toma Odyssey si el texto lo menciona y, si
+ * no, Booster — el mismo plan por defecto del formulario de Nueva Formación (FormacionForm).
+ */
+function planFormacionDesdeOportunidad(plan: string | undefined): PlanFormacion {
+  return plan?.toLowerCase().includes('odyssey') ? 'Odyssey' : 'Booster';
+}
+
+/**
+ * Convierte una oportunidad ganada en una formación activa en el catálogo. Crea la formación
+ * con los mismos valores iniciales que el formulario de Nueva Formación (estado 'Pendiente',
+ * avance en cero, horas/sesiones por defecto del plan cuando la oportunidad no las trae).
  */
 export async function convertirOportunidadEnFormacion(
   oportunidad: OportunidadCrm,
@@ -159,16 +171,27 @@ export async function convertirOportunidadEnFormacion(
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const yyyy = now.getFullYear();
 
+  const plan = planFormacionDesdeOportunidad(oportunidad.plan);
+
   const formacionId = await addFormacion({
     nombre: oportunidad.nombre,
+    descripcion: oportunidad.observaciones?.trim() ?? '',
     trainer: trainerAsignado,
     empresa: oportunidad.empresa,
-    estado: 'Planificada',
+    // La oportunidad solo guarda el nombre de la empresa, no su id en 'empresas'.
+    empresaId: null,
+    estado: 'Pendiente',
     tipoOrganizacion: 'Empresa',
-    horasTotales: oportunidad.horasEstimadas || 20,
+    plan,
     dinero: oportunidad.valorEstimado,
-    plan: oportunidad.plan || 'Personalizado',
+    horasTotales: oportunidad.horasEstimadas || PLAN_DEFAULTS[plan].horasTotales,
+    sesionesTotales: PLAN_DEFAULTS[plan].sesionesTotales,
+    personasCapacidad: oportunidad.personasCount || 0,
     fechaInicio: `${dd}/${mm}/${yyyy}`,
+    fechaFin: null,
+    horasRealizadas: 0,
+    sesionesRealizadas: 0,
+    personasActuales: 0,
   });
 
   await updateItem(COLLECTION_OPORTUNIDADES, oportunidad.id, {

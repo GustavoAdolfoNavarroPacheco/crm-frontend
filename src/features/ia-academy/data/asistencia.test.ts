@@ -13,28 +13,34 @@ describe('Asistencia Data & Matrix Logic', () => {
     {
       id: 'e1',
       nombre: 'Carlos Perez',
-      correo: 'carlos@empresa.com',
-      documento: '1098765432',
-      empresa: 'Tech Corp',
+      cedula: '1098765432',
       telefono: '3001234567',
+      correo: 'carlos@empresa.com',
+      empresa: 'Tech Corp',
+      subCompania: 'IT',
+      estado: 'En formación',
+      plan: 'Booster',
+      inscritoDesde: '2026-08-01',
+      fechaFinalizacion: null,
+      formacionesCount: 1,
       formacionNombre: 'AI Mastery',
       cargo: 'Developer',
-      area: 'IT',
-      estado: 'Activo',
-      fechaIngreso: '2026-08-01',
     },
     {
       id: 'e2',
       nombre: 'Maria Gomez',
-      correo: 'maria@empresa.com',
-      documento: '1098765433',
-      empresa: 'Tech Corp',
+      cedula: '1098765433',
       telefono: '3007654321',
+      correo: 'maria@empresa.com',
+      empresa: 'Tech Corp',
+      subCompania: 'Data',
+      estado: 'En formación',
+      plan: 'Booster',
+      inscritoDesde: '2026-08-01',
+      fechaFinalizacion: null,
+      formacionesCount: 1,
       formacionNombre: 'AI Mastery',
       cargo: 'Analyst',
-      area: 'Data',
-      estado: 'Activo',
-      fechaIngreso: '2026-08-01',
     },
   ];
 
@@ -124,6 +130,9 @@ describe('Asistencia Data & Matrix Logic', () => {
 
     // Debe contener las cabeceras
     expect(csv).toContain('"Documento","Nombre Completo","Correo Electrónico"');
+    // La columna Documento sale de la cédula del estudiante (antes leía un campo inexistente
+    // y exportaba "N/A" para todos).
+    expect(csv).toContain('"1098765433"');
     expect(csv).toContain('"31 ago 2026 - Sesión 1 - Fundamentos"');
     expect(csv).toContain('"2 sep 2026 - Sesión 2 - Casos de uso"');
 

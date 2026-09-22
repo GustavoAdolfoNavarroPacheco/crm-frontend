@@ -235,7 +235,7 @@ export function generarCSVMatrizAsistencia(
     const porcentaje = sesiones.length > 0 ? `${Math.round((asistencias / sesiones.length) * 100)}%` : '0%';
 
     return [
-      csvSafe(estudiante.documento || 'N/A'),
+      csvSafe(estudiante.cedula || 'N/A'),
       csvSafe(estudiante.nombre),
       csvSafe(estudiante.correo),
       csvSafe(estudiante.empresa || 'N/A'),

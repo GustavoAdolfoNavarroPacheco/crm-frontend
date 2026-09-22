@@ -12,7 +12,6 @@ describe('Certificados Data & PDF Generator', () => {
     id: 'est_101',
     nombre: 'Ana Maria Restrepo',
     cedula: '1098765432',
-    documento: '1098765432',
     correo: 'ana.restrepo@empresa.com',
   };
 

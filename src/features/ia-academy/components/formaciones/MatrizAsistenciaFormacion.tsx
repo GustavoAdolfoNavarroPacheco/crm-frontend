@@ -87,7 +87,7 @@ export function MatrizAsistenciaFormacion({
           !q ||
           estudiante.nombre.toLowerCase().includes(q) ||
           estudiante.correo.toLowerCase().includes(q) ||
-          (estudiante.documento && estudiante.documento.toLowerCase().includes(q));
+          (estudiante.cedula ?? '').toLowerCase().includes(q);
 
         if (!matchText) return false;
 

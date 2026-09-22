@@ -62,7 +62,7 @@ export function prepararDatosCertificado(
     id: certId,
     estudianteId: estudiante?.id || 'sin-id',
     estudianteNombre: (estudiante?.nombre || 'Nombre del Estudiante').toUpperCase(),
-    estudianteDocumento: estudiante?.documento || estudiante?.cedula || '0000000000',
+    estudianteDocumento: estudiante?.cedula || '0000000000',
     formacionId: formacion?.id || 'sin-formacion',
     formacionNombre: formacion?.nombre || 'Formación en Inteligencia Artificial',
     cursoNombre: overrides?.cursoNombre || 'Inteligencia Artificial Aplicada',

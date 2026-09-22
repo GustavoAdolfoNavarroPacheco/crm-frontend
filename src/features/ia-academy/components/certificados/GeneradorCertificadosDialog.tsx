@@ -103,7 +103,7 @@ export function GeneradorCertificadosDialog({
     // certificado oficial con "NOMBRE DEL ESTUDIANTE" o el documento en blanco impreso tal
     // cual (prepararDatosCertificado cae a esos textos de relleno en vez de fallar).
     const incompletos = seleccionados.filter(
-      (item) => !item.estudiante.nombre?.trim() || !(item.estudiante.documento || item.estudiante.cedula)?.trim(),
+      (item) => !item.estudiante.nombre?.trim() || !item.estudiante.cedula?.trim(),
     );
     const validos = seleccionados.filter((item) => !incompletos.includes(item));
 
@@ -288,7 +288,7 @@ export function GeneradorCertificadosDialog({
                     <div className="min-w-0">
                       <p className="font-semibold text-xs text-foreground truncate">{estudiante.nombre}</p>
                       <p className="text-[11px] text-muted-foreground truncate">
-                        C.C. {estudiante.documento || estudiante.cedula || 'N/A'} · {estudiante.correo}
+                        C.C. {estudiante.cedula || 'N/A'} · {estudiante.correo}
                       </p>
                     </div>
                   </label>
