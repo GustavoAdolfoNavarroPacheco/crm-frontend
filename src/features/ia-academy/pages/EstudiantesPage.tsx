@@ -14,6 +14,7 @@ import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
 import { SeleccionarEstudianteCertificadoDialog } from '../components/certificados/SeleccionarEstudianteCertificadoDialog';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 export default function EstudiantesPage() {
   const navigate = useNavigate();
@@ -241,98 +242,100 @@ export default function EstudiantesPage() {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-3.5">
+    <div className="flex flex-col h-full gap-3.5 min-w-fit">
       {/* Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador/filtros a la
           izquierda, acciones a la derecha. El título "Estudiantes" ya no se repite aquí: lo
           muestra la barra superior (TopNavbar). */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-[260px]">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar estudiante"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 bg-card"
-            />
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-1 flex-wrap items-center gap-2 min-w-[260px]">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar estudiante"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9 bg-card"
+              />
+            </div>
+
+            <Select value={estadoFilter} onValueChange={setEstadoFilter}>
+              <SelectTrigger className="w-[140px] bg-card">
+                <SelectValue placeholder="Estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Estado: Todos</SelectItem>
+                <SelectItem value="En formación">En formación</SelectItem>
+                <SelectItem value="Inscrito">Inscrito</SelectItem>
+                <SelectItem value="Formado">Formado</SelectItem>
+                <SelectItem value="Sin iniciar">Sin iniciar</SelectItem>
+                <SelectItem value="Retirado">Retirado</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={planFilter} onValueChange={setPlanFilter}>
+              <SelectTrigger className="w-[140px] bg-card">
+                <SelectValue placeholder="Plan" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Plan: Todos</SelectItem>
+                <SelectItem value="Odyssey">Odyssey</SelectItem>
+                <SelectItem value="Booster">Booster</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={formacionFilter} onValueChange={setFormacionFilter}>
+              <SelectTrigger className="w-[180px] bg-card truncate">
+                <SelectValue placeholder="Formacion" />
+              </SelectTrigger>
+              <SelectContent className="max-h-60">
+                <SelectItem value="all">Formación: Todas</SelectItem>
+                {formaciones.map((f) => (
+                  <SelectItem key={f.id} value={f.nombre}>
+                    {f.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              title="Restablecer filtros"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
           </div>
 
-          <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-            <SelectTrigger className="w-[140px] bg-card">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Estado: Todos</SelectItem>
-              <SelectItem value="En formación">En formación</SelectItem>
-              <SelectItem value="Inscrito">Inscrito</SelectItem>
-              <SelectItem value="Formado">Formado</SelectItem>
-              <SelectItem value="Sin iniciar">Sin iniciar</SelectItem>
-              <SelectItem value="Retirado">Retirado</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSeleccionarCertOpen(true)}
+              className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+            >
+              <Award className="h-4 w-4" />
+              Generar Certificado
+            </Button>
 
-          <Select value={planFilter} onValueChange={setPlanFilter}>
-            <SelectTrigger className="w-[140px] bg-card">
-              <SelectValue placeholder="Plan" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Plan: Todos</SelectItem>
-              <SelectItem value="Odyssey">Odyssey</SelectItem>
-              <SelectItem value="Booster">Booster</SelectItem>
-            </SelectContent>
-          </Select>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCSV}
+              className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+            >
+              <Download className="h-4 w-4" />
+              Exportar CSV
+            </Button>
 
-          <Select value={formacionFilter} onValueChange={setFormacionFilter}>
-            <SelectTrigger className="w-[180px] bg-card truncate">
-              <SelectValue placeholder="Formacion" />
-            </SelectTrigger>
-            <SelectContent className="max-h-60">
-              <SelectItem value="all">Formación: Todas</SelectItem>
-              {formaciones.map((f) => (
-                <SelectItem key={f.id} value={f.nombre}>
-                  {f.nombre}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <button
-            type="button"
-            onClick={resetFilters}
-            title="Restablecer filtros"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
+            <Button type="button" onClick={() => navigate('/ia-academy/estudiantes/nuevo')} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              Nuevo Estudiante
+            </Button>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setSeleccionarCertOpen(true)}
-            className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
-          >
-            <Award className="h-4 w-4" />
-            Generar Certificado
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleExportCSV}
-            className="bg-card gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
-          >
-            <Download className="h-4 w-4" />
-            Exportar CSV
-          </Button>
-
-          <Button type="button" onClick={() => navigate('/ia-academy/estudiantes/nuevo')} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            Nuevo Estudiante
-          </Button>
-        </div>
-      </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

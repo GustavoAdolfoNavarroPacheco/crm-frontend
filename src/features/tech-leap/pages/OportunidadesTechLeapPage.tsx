@@ -27,6 +27,7 @@ import { TechLeapPipelineKanban } from '../components/TechLeapPipelineKanban';
 import { TechLeapOportunidadesTable } from '../components/TechLeapOportunidadesTable';
 import { CrearOportunidadTechLeapDialog } from '../components/CrearOportunidadTechLeapDialog';
 import { DetalleOportunidadTechLeapDialog } from '../components/DetalleOportunidadTechLeapDialog';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
@@ -101,61 +102,63 @@ export default function OportunidadesTechLeapPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-fit">
       {/* El título "Oportunidades de Vinculación" ya no se repite aquí: lo muestra la barra
           superior (TopNavbar). Switch, desplegable, buscador y acciones quedan en una sola fila,
           todos al mismo alto (h-9), con el switch a la izquierda y el resto agrupado a la derecha. */}
       <TechLeapSummaryKpis metricas={metricas} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
-          <span
-            aria-hidden="true"
-            className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
-            style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
-          />
-          <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            <Kanban className="h-3.5 w-3.5" />
-            Pipeline (Kanban)
-          </button>
-          <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            <TableIcon className="h-3.5 w-3.5" />
-            Lista ({oportunidadesFiltradas.length})
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-          <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
-            <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
-              <SelectValue placeholder="Etapa" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las etapas</SelectItem>
-              {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
-          <div className="relative w-full sm:w-[280px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar oportunidad o empresa..."
-              maxLength={TEXT_LIMITS.busqueda}
-              className="h-9 pl-9 text-xs md:text-xs placeholder:text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+              style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
             />
+            <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              <Kanban className="h-3.5 w-3.5" />
+              Pipeline (Kanban)
+            </button>
+            <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              <TableIcon className="h-3.5 w-3.5" />
+              Lista ({oportunidadesFiltradas.length})
+            </button>
           </div>
 
-          <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)} className="h-9 gap-1.5 text-xs shadow-sm">
-            <Download className="h-4 w-4" />
-            Exportar CSV
-          </Button>
-          <Button type="button" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
-            <Plus className="h-4 w-4" />
-            Nueva Oportunidad
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+            <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
+              <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
+                <SelectValue placeholder="Etapa" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las etapas</SelectItem>
+                {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+              </SelectContent>
+            </Select>
+
+            <div className="relative w-full sm:w-[280px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar oportunidad o empresa..."
+                maxLength={TEXT_LIMITS.busqueda}
+                className="h-9 pl-9 text-xs md:text-xs placeholder:text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
+              />
+            </div>
+
+            <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)} className="h-9 gap-1.5 text-xs shadow-sm">
+              <Download className="h-4 w-4" />
+              Exportar CSV
+            </Button>
+            <Button type="button" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+              <Plus className="h-4 w-4" />
+              Nueva Oportunidad
+            </Button>
+          </div>
         </div>
-      </div>
+      </StickyToolbar>
 
       {vista === 'kanban' ? (
         <TechLeapPipelineKanban

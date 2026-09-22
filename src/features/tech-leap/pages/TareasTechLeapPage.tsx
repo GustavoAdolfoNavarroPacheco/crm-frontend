@@ -29,6 +29,7 @@ import { TareaDialog } from '../components/TareaDialog';
 import { TareaDetalleDialog } from '../components/TareaDetalleDialog';
 import { TareasSummaryKpis } from '../components/TareasSummaryKpis';
 import { TareasTechLeapTable } from '../components/TareasTechLeapTable';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
@@ -464,65 +465,67 @@ export default function TareasTechLeapPage() {
     // crecer MÁS ALLÁ cuando una columna del Kanban se expande (ver KanbanColumn) — flex-grow no
     // recorta el contenido a su porción "justa", así que la página baja con ella y el scroll
     // suave del layout se encarga de ahí.
-    <div className="flex flex-col gap-4 lg:flex-1 lg:min-h-0">
+    <div className="flex flex-col gap-4 lg:flex-1 lg:min-h-0 min-w-fit">
       {/* El título "Tareas" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
       <TareasSummaryKpis metricas={metricas} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
-          <span
-            aria-hidden="true"
-            className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
-            style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
-          />
-          <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            <Kanban className="h-3.5 w-3.5" />
-            Tablero
-          </button>
-          <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-            <TableIcon className="h-3.5 w-3.5" />
-            Lista ({tareasOrdenadas.length})
-          </button>
-        </div>
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
+              style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
+            />
+            <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              <Kanban className="h-3.5 w-3.5" />
+              Tablero
+            </button>
+            <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              <TableIcon className="h-3.5 w-3.5" />
+              Lista ({tareasOrdenadas.length})
+            </button>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-          {filtrosActivos && (
-            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}>
-              Limpiar filtros
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+            {filtrosActivos && (
+              <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}>
+                Limpiar filtros
+              </Button>
+            )}
+            <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
+              <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
+                <SelectValue placeholder="Responsable" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODOS} className="text-xs">Todos los responsables</SelectItem>
+                {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={prioridadFiltro} onValueChange={(v) => setPrioridadFiltro(v as 'todas' | PrioridadTareaTechLeap)}>
+              <SelectTrigger className="h-9 w-[160px] text-xs bg-card border-border shadow-sm">
+                <SelectValue placeholder="Prioridad" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas" className="text-xs">Toda prioridad</SelectItem>
+                {PRIORIDADES_TAREA_TECH_LEAP.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant={soloVencidas ? 'default' : 'outline'}
+              size="sm"
+              className="h-9 gap-1.5 text-xs shadow-sm"
+              onClick={() => setSoloVencidas((v) => !v)}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" /> Solo vencidas
             </Button>
-          )}
-          <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
-            <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
-              <SelectValue placeholder="Responsable" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODOS} className="text-xs">Todos los responsables</SelectItem>
-              {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={prioridadFiltro} onValueChange={(v) => setPrioridadFiltro(v as 'todas' | PrioridadTareaTechLeap)}>
-            <SelectTrigger className="h-9 w-[160px] text-xs bg-card border-border shadow-sm">
-              <SelectValue placeholder="Prioridad" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todas" className="text-xs">Toda prioridad</SelectItem>
-              {PRIORIDADES_TAREA_TECH_LEAP.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button
-            type="button"
-            variant={soloVencidas ? 'default' : 'outline'}
-            size="sm"
-            className="h-9 gap-1.5 text-xs shadow-sm"
-            onClick={() => setSoloVencidas((v) => !v)}
-          >
-            <AlertTriangle className="h-3.5 w-3.5" /> Solo vencidas
-          </Button>
-          <Button type="button" size="sm" className="h-9 gap-1.5 text-xs shadow-sm" onClick={() => setCrearOpen(true)}>
-            <Plus className="h-4 w-4" /> Nueva Tarea
-          </Button>
+            <Button type="button" size="sm" className="h-9 gap-1.5 text-xs shadow-sm" onClick={() => setCrearOpen(true)}>
+              <Plus className="h-4 w-4" /> Nueva Tarea
+            </Button>
+          </div>
         </div>
-      </div>
+      </StickyToolbar>
 
       {vista === 'kanban' ? (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>

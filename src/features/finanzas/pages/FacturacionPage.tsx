@@ -10,6 +10,7 @@ import * as XLSX from 'xlsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const meses = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -189,96 +190,98 @@ export default function FacturacionPage() {
   };
 
   return (
-    <div className="flex flex-col h-full gap-3 md:gap-4 overflow-hidden">
+    <div className="flex flex-col h-full gap-3 md:gap-4 min-w-fit">
       {/* El título "Facturación" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas: filtros a
           la izquierda (blancos, alto por defecto h-10), acciones a la derecha. Se quitó el
           recuadro que envolvía los filtros. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Año</label>
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-[100px] bg-card">
-                <SelectValue placeholder="Año" />
-              </SelectTrigger>
-              <SelectContent>
-                {availableYears.map(year => (
-                  <SelectItem key={year} value={year}>{year}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Mes</label>
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-[120px] bg-card">
-                <SelectValue placeholder="Mes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {meses.map((mes, index) => (
-                  <SelectItem key={index} value={index.toString()}>{mes}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Fecha</label>
-            <div className="relative">
-              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
-                  queda pegado al borde derecho — depende del render del navegador/SO. Se hace
-                  invisible y del tamaño completo del input (sigue abriendo el selector al hacer
-                  click en cualquier parte) y se dibuja un ícono propio, con position:absolute,
-                  que sí queda esquinado a la derecha siempre (ver .date-input-icon-right en
-                  index.css). */}
-              <Input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className={cn(
-                  'date-input-icon-right w-[190px] text-xs bg-card px-2.5 py-1',
-                  selectedDate ? 'pr-14' : 'pr-7',
-                )}
-              />
-              <Calendar className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              {selectedDate && (
-                <button
-                  onClick={() => setSelectedDate('')}
-                  className="absolute right-8 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  title="Limpiar fecha"
-                  aria-label="Limpiar fecha"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1">
+              <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Año</label>
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger className="w-[100px] bg-card">
+                  <SelectValue placeholder="Año" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableYears.map(year => (
+                    <SelectItem key={year} value={year}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Mes</label>
+              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                <SelectTrigger className="w-[120px] bg-card">
+                  <SelectValue placeholder="Mes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  {meses.map((mes, index) => (
+                    <SelectItem key={index} value={index.toString()}>{mes}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Fecha</label>
+              <div className="relative">
+                {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
+                    queda pegado al borde derecho — depende del render del navegador/SO. Se hace
+                    invisible y del tamaño completo del input (sigue abriendo el selector al hacer
+                    click en cualquier parte) y se dibuja un ícono propio, con position:absolute,
+                    que sí queda esquinado a la derecha siempre (ver .date-input-icon-right en
+                    index.css). */}
+                <Input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className={cn(
+                    'date-input-icon-right w-[190px] text-xs bg-card px-2.5 py-1',
+                    selectedDate ? 'pr-14' : 'pr-7',
+                  )}
+                />
+                <Calendar className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                {selectedDate && (
+                  <button
+                    onClick={() => setSelectedDate('')}
+                    className="absolute right-8 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    title="Limpiar fecha"
+                    aria-label="Limpiar fecha"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {(selectedYear !== new Date().getFullYear().toString() || selectedMonth !== 'all' || selectedDate) && (
+              <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
+                Limpiar
+              </Button>
+            )}
           </div>
 
-          {(selectedYear !== new Date().getFullYear().toString() || selectedMonth !== 'all' || selectedDate) && (
-            <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
-              Limpiar
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
+              <Download className="h-4 w-4 mr-2" />
+              Exportar
             </Button>
-          )}
+            {canModify && (
+              <Button onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Factura
+              </Button>
+            )}
+          </div>
         </div>
+      </StickyToolbar>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
-            <Download className="h-4 w-4 mr-2" />
-            Exportar
-          </Button>
-          {canModify && (
-            <Button onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Factura
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 bg-card rounded-lg border border-border overflow-hidden">
+      <div className="flex-1 min-h-0">
         <ExcelTable
           data={filteredFacturas}
           columns={columns}

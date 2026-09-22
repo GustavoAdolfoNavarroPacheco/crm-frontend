@@ -17,6 +17,7 @@ import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { VacanteDialog } from '../components/VacanteDialog';
 import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDialog';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 export default function VacantesTechLeapPage() {
   const vacantes = useVacantesTechLeap();
@@ -150,39 +151,41 @@ export default function VacantesTechLeapPage() {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Vacantes" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
           Buscador, desplegable y acción quedan en una sola fila, mismo patrón que Empresas:
           buscador/desplegable a la izquierda (blancos, alto por defecto h-10), botón a la
           derecha. Se quitó el recuadro (bg-card/60) que envolvía la fila. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-[280px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar vacante o empresa"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              maxLength={TEXT_LIMITS.busqueda}
-              className="pl-9 bg-card"
-            />
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-[280px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar vacante o empresa"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                maxLength={TEXT_LIMITS.busqueda}
+                className="pl-9 bg-card"
+              />
+            </div>
+            <Select value={filtroEstado} onValueChange={setFiltroEstado}>
+              <SelectTrigger className="w-[220px] bg-card">
+                <SelectValue placeholder="Estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Estado: Todos</SelectItem>
+                {ESTADOS_VACANTE.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
-          <Select value={filtroEstado} onValueChange={setFiltroEstado}>
-            <SelectTrigger className="w-[220px] bg-card">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Estado: Todos</SelectItem>
-              {ESTADOS_VACANTE.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
 
-        <Button type="button" onClick={() => setCrearOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nueva Vacante
-        </Button>
-      </div>
+          <Button type="button" onClick={() => setCrearOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Nueva Vacante
+          </Button>
+        </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

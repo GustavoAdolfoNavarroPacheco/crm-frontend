@@ -12,6 +12,7 @@ import {
 } from '../data/oportunidadesHubuxData';
 import { useOportunidadesHubux, cambiarEtapaOportunidadHubux } from '../data/oportunidadesHubuxStore';
 import { GestionarFacturacionHubuxSheet } from '../components/GestionarFacturacionHubuxSheet';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 /** Facturación de Hubux — NO tiene relación con la Facturación de FullService
  * (features/finanzas/pages/FacturacionPage.tsx, colección Firestore "facturas", bot de backend):
@@ -95,30 +96,32 @@ export default function FacturacionHubuxPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-fit">
       {/* El título "Facturación" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold text-foreground">
-            Listas para facturar · {formatMonedaCop(metricas.totalPorFacturar)}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            Ya facturado: {formatMonedaCop(metricas.totalFacturado)}
-          </p>
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Listas para facturar · {formatMonedaCop(metricas.totalPorFacturar)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Ya facturado: {formatMonedaCop(metricas.totalFacturado)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
+              <Settings2 className="h-4 w-4" />
+              Gestionar Facturación
+            </Button>
+            <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={handleExportExcel}>
+              <Download className="h-4 w-4" />
+              Exportar a Excel
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
-            <Settings2 className="h-4 w-4" />
-            Gestionar Facturación
-          </Button>
-          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={handleExportExcel}>
-            <Download className="h-4 w-4" />
-            Exportar a Excel
-          </Button>
-        </div>
-      </div>
+      </StickyToolbar>
 
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
+      <div>
         <ExcelTable
           data={listasParaFacturar}
           columns={columns}

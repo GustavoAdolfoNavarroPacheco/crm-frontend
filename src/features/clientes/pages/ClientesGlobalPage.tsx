@@ -13,6 +13,7 @@ import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { TEXT_LIMITS, CELULAR_MAX_LENGTH, CEDULA_MAX_LENGTH, isValidCelular, isValidCedula } from '@/lib/validation';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const CLIENTE_GLOBAL_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'contacto' | 'celular' | 'cargo' | 'correo' | 'rol' | 'observaciones' | 'cedula'>> = {
     'Contacto': 'nombre',
@@ -271,50 +272,52 @@ export default function ClientesGlobalPage() {
     }
 
     return (
-        <div className="flex flex-col h-full gap-4">
+        <div className="flex flex-col h-full gap-4 min-w-fit">
             {/* Toolbar unificada en una sola fila (mismo patrón que Empresas): buscador a la
                 izquierda, acciones a la derecha, todos al mismo alto (h-10, el tamaño por
                 defecto de Input/Button). El título "Clientes" ya no se repite aquí: lo muestra
                 la barra superior (TopNavbar). */}
-            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div className="relative max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Buscar por nombre..."
-                        maxLength={TEXT_LIMITS.busqueda}
-                        className="pl-9 bg-card"
-                    />
-                </div>
+            <StickyToolbar>
+                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="relative max-w-sm">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Buscar por nombre..."
+                            maxLength={TEXT_LIMITS.busqueda}
+                            className="pl-9 bg-card"
+                        />
+                    </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".xlsx,.xls"
-                        className="hidden"
-                        onChange={handleFileSelected}
-                    />
-                    <Button
-                        variant="outline"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={parsingFile}
-                        className="bg-card"
-                    >
-                        {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                        {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                    </Button>
-                    <Button variant="outline" onClick={handleExportExcel} className="bg-card">
-                        <Download className="h-4 w-4 mr-2" />
-                        Exportar Excel
-                    </Button>
-                    <Button onClick={handleAddNew}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        Nuevo Cliente
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".xlsx,.xls"
+                            className="hidden"
+                            onChange={handleFileSelected}
+                        />
+                        <Button
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={parsingFile}
+                            className="bg-card"
+                        >
+                            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                        </Button>
+                        <Button variant="outline" onClick={handleExportExcel} className="bg-card">
+                            <Download className="h-4 w-4 mr-2" />
+                            Exportar Excel
+                        </Button>
+                        <Button onClick={handleAddNew}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Nuevo Cliente
+                        </Button>
+                    </div>
                 </div>
-            </div>
+            </StickyToolbar>
 
             <div className="flex-1 min-h-0">
                 <ExcelTable

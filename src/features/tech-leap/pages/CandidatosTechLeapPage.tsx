@@ -16,6 +16,7 @@ import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLea
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { CandidatoDialog } from '../components/CandidatoDialog';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 type CandidatoImportField = 'nombreCompleto' | 'documento' | 'email' | 'telefono' | 'experiencia' | 'habilidadesTecnicas' | 'disponibilidad';
 
@@ -291,47 +292,49 @@ export default function CandidatosTechLeapPage() {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Candidatos" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
           Buscador y acción quedan en una sola fila, mismo patrón que Empresas: buscador a la
           izquierda (blanco, alto por defecto h-10), botón a la derecha. Se quitó el recuadro
           (bg-card/60) que envolvía la fila. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="relative w-full sm:w-[380px] md:w-[420px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por nombre, documento o habilidades"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            maxLength={TEXT_LIMITS.busqueda}
-            className="pl-9 bg-card"
-          />
-        </div>
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="relative w-full sm:w-[380px] md:w-[420px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por nombre, documento o habilidades"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              maxLength={TEXT_LIMITS.busqueda}
+              className="pl-9 bg-card"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={handleFileSelected}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={parsingFile}
-            className="bg-card"
-          >
-            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-          </Button>
-          <Button type="button" onClick={() => setCrearOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Nuevo Candidato
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={handleFileSelected}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={parsingFile}
+              className="bg-card"
+            >
+              {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+              {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+            </Button>
+            <Button type="button" onClick={() => setCrearOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nuevo Candidato
+            </Button>
+          </div>
         </div>
-      </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

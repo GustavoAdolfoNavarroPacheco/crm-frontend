@@ -219,6 +219,15 @@
     color: var(--text-main);
   }
 
+  /* Barras de scroll de toda la app: carril (track) transparente para que tome el fondo del
+     contenedor en que vive (sidebar, página, tablas, diálogos) y pulgar neutro con los
+     tokens del tema, así se adapta solo a claro/oscuro. `scrollbar-color` se hereda, por lo
+     que basta con declararlo en la raíz; las clases utilitarias de abajo (custom-scrollbar,
+     tech-leap-kanban-scrollbar) lo sobreescriben con su propio pulgar donde hace falta. */
+  :root {
+    scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
+  }
+
   /* Jerarquía tipográfica */
   h1,
   h2 {
@@ -288,13 +297,13 @@
   /* Scrollbar horizontal prominente para el tablero Kanban de Tech Leap */
   .tech-leap-kanban-scrollbar {
     scrollbar-width: auto;
-    scrollbar-color: #8b8b8b hsl(var(--muted) / 0.25);
+    scrollbar-color: #8b8b8b transparent;
   }
   .tech-leap-kanban-scrollbar::-webkit-scrollbar {
     height: 14px;
   }
   .tech-leap-kanban-scrollbar::-webkit-scrollbar-track {
-    background: hsl(var(--muted) / 0.2);
+    background: transparent;
     border-radius: 9999px;
   }
   .tech-leap-kanban-scrollbar::-webkit-scrollbar-thumb {

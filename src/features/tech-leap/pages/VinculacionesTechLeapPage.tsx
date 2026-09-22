@@ -10,6 +10,7 @@ import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VinculacionDetalleDialog } from '../components/VinculacionDetalleDialog';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const TODOS_LOS_ESTADOS = 'todos';
 
@@ -90,31 +91,33 @@ export default function VinculacionesTechLeapPage() {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Vinculaciones" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). Buscador y desplegable, mismo patrón que Empresas: blancos, alto por
           defecto h-10. Se quitó el recuadro (bg-card/60) que envolvía la fila. */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="relative w-full sm:w-[340px] md:w-[380px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por candidato, empresa o vacante"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            maxLength={TEXT_LIMITS.busqueda}
-            className="pl-9 bg-card"
-          />
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="relative w-full sm:w-[340px] md:w-[380px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por candidato, empresa o vacante"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              maxLength={TEXT_LIMITS.busqueda}
+              className="pl-9 bg-card"
+            />
+          </div>
+          <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
+            <SelectTrigger className="w-[210px] bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS_LOS_ESTADOS}>Todos los estados</SelectItem>
+              {ESTADOS_VINCULACION.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
-          <SelectTrigger className="w-[210px] bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={TODOS_LOS_ESTADOS}>Todos los estados</SelectItem>
-            {ESTADOS_VINCULACION.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
+      </StickyToolbar>
 
       {vinculacionesFiltradas.length === 0 ? (
         <EmptyState

@@ -8,6 +8,7 @@ import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable } from '../components/formaciones/FormacionesTable';
 import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterFormacionesByScope } from '../data/trainerScope';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const PAGE_SIZE = 6;
 
@@ -58,34 +59,36 @@ export default function FormacionesPage() {
   const pageItems = filtered.slice(startIndex, endIndex);
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Formaciones" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). "Nueva Formación" se bajó a la fila del toolbar (antes vivía aparte, en
           un PageHeader). h-full (igual que Empresas): la vista "lista" usa ExcelTable, que
           necesita un alto acotado para su scroll interno y paginación fija abajo. */}
-      <FormacionesToolbar
-        vista={vista}
-        onVistaChange={setVista}
-        estado={estado}
-        onEstadoChange={setEstado}
-        categoria={categoria}
-        onCategoriaChange={setCategoria}
-        trainer={trainer}
-        onTrainerChange={setTrainer}
-        busqueda={busqueda}
-        onBusquedaChange={setBusqueda}
-        scope={scope}
-        actions={
-          <Button
-            type="button"
-            onClick={() => navigate('/ia-academy/formaciones/nueva')}
-            className="gap-1.5 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva Formación
-          </Button>
-        }
-      />
+      <StickyToolbar>
+        <FormacionesToolbar
+          vista={vista}
+          onVistaChange={setVista}
+          estado={estado}
+          onEstadoChange={setEstado}
+          categoria={categoria}
+          onCategoriaChange={setCategoria}
+          trainer={trainer}
+          onTrainerChange={setTrainer}
+          busqueda={busqueda}
+          onBusquedaChange={setBusqueda}
+          scope={scope}
+          actions={
+            <Button
+              type="button"
+              onClick={() => navigate('/ia-academy/formaciones/nueva')}
+              className="gap-1.5 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva Formación
+            </Button>
+          }
+        />
+      </StickyToolbar>
 
       {vista === 'cards' ? (
         <>

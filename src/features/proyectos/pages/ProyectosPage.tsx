@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
 import { TEXT_LIMITS } from '@/lib/validation';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 // Colores diferenciados por estado: "cerrado" (ganado) usa azul para distinguirlo
 // claramente de "perdido" (rojo/rosa) y "cancelado" (gris) — antes los tres se veían
@@ -317,43 +318,45 @@ export default function ProyectosPage() {
   };
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Proyectos" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
           Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador a la
           izquierda (blanco, alto por defecto h-10), acciones a la derecha. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="relative w-80 max-w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por nombre de proyecto..."
-            maxLength={TEXT_LIMITS.busqueda}
-            className="pl-9 bg-card"
-          />
-        </div>
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="relative w-80 max-w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar por nombre de proyecto..."
+              maxLength={TEXT_LIMITS.busqueda}
+              className="pl-9 bg-card"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant={showArchived ? "secondary" : "outline"}
-            onClick={() => setShowArchived(!showArchived)}
-            className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "bg-card")}
-          >
-            {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
-            {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
-          </Button>
-          <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
-            <Download className="h-4 w-4 mr-2" />
-            Exportar Excel
-          </Button>
-          {canModify && (
-            <Button onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nuevo Proyecto
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={showArchived ? "secondary" : "outline"}
+              onClick={() => setShowArchived(!showArchived)}
+              className={cn(showArchived ? "bg-accent text-accent-foreground border-border" : "bg-card")}
+            >
+              {showArchived ? <Activity className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
+              {showArchived ? 'Ver Proyectos Activos' : 'Ver Proyectos Archivados'}
             </Button>
-          )}
+            <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
+              <Download className="h-4 w-4 mr-2" />
+              Exportar Excel
+            </Button>
+            {canModify && (
+              <Button onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nuevo Proyecto
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

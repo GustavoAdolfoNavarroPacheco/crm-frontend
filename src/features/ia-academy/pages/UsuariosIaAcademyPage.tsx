@@ -20,6 +20,7 @@ import {
   UsuarioIaAcademy,
 } from '../data/usuariosIaAcademyData';
 import { useUsuariosIaAcademy, addUsuario, updateUsuario, toggleEstadoUsuario, removeUsuario } from '../data/usuariosIaAcademyStore';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -189,56 +190,58 @@ export default function UsuariosIaAcademyPage() {
   };
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* El título "Gestión de usuarios" ya no se repite aquí: lo muestra la barra superior
           (TopNavbar). Toolbar unificada en una sola fila, mismo patrón que Empresas: buscador y
           filtros a la izquierda (blancos, alto por defecto h-10), acción a la derecha. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[180px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar..."
-              className="pl-9 bg-card"
-            />
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[180px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar..."
+                className="pl-9 bg-card"
+              />
+            </div>
+
+            <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
+              <SelectTrigger className="w-[130px] bg-card">
+                <SelectValue placeholder="Estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {ESTADOS_USUARIO_IA_ACADEMY.map((e) => (
+                  <SelectItem key={e} value={e}>
+                    {e}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={rolFiltro} onValueChange={setRolFiltro}>
+              <SelectTrigger className="w-[130px] bg-card">
+                <SelectValue placeholder="Rol" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {ROLES_USUARIO_IA_ACADEMY.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
-            <SelectTrigger className="w-[130px] bg-card">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {ESTADOS_USUARIO_IA_ACADEMY.map((e) => (
-                <SelectItem key={e} value={e}>
-                  {e}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={rolFiltro} onValueChange={setRolFiltro}>
-            <SelectTrigger className="w-[130px] bg-card">
-              <SelectValue placeholder="Rol" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {ROLES_USUARIO_IA_ACADEMY.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {r}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Button className="gap-1.5" onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Nuevo usuario
+          </Button>
         </div>
-
-        <Button className="gap-1.5" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Nuevo usuario
-        </Button>
-      </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

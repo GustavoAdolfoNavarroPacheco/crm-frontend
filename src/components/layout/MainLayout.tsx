@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
@@ -15,6 +15,34 @@ export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
   const { wrapperRef, contentRef } = useSmoothScroll<HTMLDivElement, HTMLDivElement>();
+
+  // Publica en el contenedor de scroll el ancho VISIBLE del área de contenido (sin el padding)
+  // y su margen izquierdo: --main-content-width / --main-content-left. Con tablas más anchas
+  // que la pantalla la página entera se desplaza en horizontal; la barra de acciones
+  // (StickyToolbar) y la paginación de ExcelTable usan estas variables para quedarse fijas y
+  // del ancho de la vista en vez de irse con el scroll horizontal.
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    const content = contentRef.current;
+    if (!wrapper || !content) return;
+    let ancho = -1;
+    let izquierda = -1;
+    const publicar = () => {
+      const cs = getComputedStyle(content);
+      const pl = parseFloat(cs.paddingLeft) || 0;
+      const pr = parseFloat(cs.paddingRight) || 0;
+      const nuevoAncho = content.clientWidth - pl - pr;
+      if (nuevoAncho === ancho && pl === izquierda) return;
+      ancho = nuevoAncho;
+      izquierda = pl;
+      wrapper.style.setProperty('--main-content-width', `${nuevoAncho}px`);
+      wrapper.style.setProperty('--main-content-left', `${pl}px`);
+    };
+    publicar();
+    const observer = new ResizeObserver(publicar);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [wrapperRef, contentRef]);
   // Nota de prefijos: FullService e IA Academy viven bajo /fullservice/... e /ia-academy/...
   // (ver CLAUDE.md §7.1) — /metricas/empresas es la única ruta de "métricas" que NO lleva
   // prefijo de área (es general), por eso isMetricas revisa ambas formas.
@@ -88,7 +116,7 @@ export function MainLayout({ children }: MainLayoutProps) {
                 encima del z-10 de PageTransitionLoader y asomar sobre el blur de la transición.
                 `isolation: isolate` contiene TODO ese desorden de z-index como una sola unidad,
                 sin tener que perseguir cada valor nuevo que aparezca en cada página. */}
-            <div ref={wrapperRef} className="flex-1 overflow-y-auto [scrollbar-gutter:stable] isolate">
+            <div ref={wrapperRef} data-main-scroll className="flex-1 overflow-y-auto [scrollbar-gutter:stable] isolate">
               {/* needsBoundedHeight usa min-h-full (ya en la clase base, para todos los
                   tamaños) en vez de un h-full fijo aquí: un alto fijo nunca crece más allá de
                   su valor aunque un hijo lo necesite (ver Tareas/Kanban, que sí puede

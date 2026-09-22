@@ -52,6 +52,7 @@ const matchEmpresaField = (header: string): EmpresaImportField | undefined => {
 
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
@@ -459,78 +460,80 @@ export default function EmpresasPage() {
   }
 
   return (
-    <div className="flex flex-col h-full gap-4">
+    <div className="flex flex-col h-full gap-4 min-w-fit">
       {/* Toolbar unificada en una sola fila (antes: título+botones en el PageHeader arriba,
           buscador+desplegable en una fila aparte debajo) — buscador/desplegable a la izquierda,
           acciones a la derecha, todos al mismo alto (h-10, el tamaño por defecto de Input/Select/
           Button), igual que la propuesta de diseño compartida. El título "Empresas" ya no se
           repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
-            <SelectTrigger className="w-[150px] shrink-0 bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="razonSocial">Razón Social</SelectItem>
-              <SelectItem value="nit">NIT</SelectItem>
-            </SelectContent>
-          </Select>
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
-              maxLength={TEXT_LIMITS.busqueda}
-              className="pl-9 bg-card"
-            />
+      <StickyToolbar>
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
+              <SelectTrigger className="w-[150px] shrink-0 bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="razonSocial">Razón Social</SelectItem>
+                <SelectItem value="nit">NIT</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="relative min-w-0 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
+                maxLength={TEXT_LIMITS.busqueda}
+                className="pl-9 bg-card"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canModify && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={handleFileSelected}
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={parsingFile}
+                  className="bg-card"
+                >
+                  {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+                  {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+                </Button>
+              </>
+            )}
+            {duplicateIds.size > 0 && (
+              <Button
+                variant={showOnlyDuplicates ? 'default' : 'outline'}
+                onClick={() => setShowOnlyDuplicates(v => !v)}
+                className="gap-2"
+              >
+                <CopyX className="h-4 w-4" />
+                {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
+              </Button>
+            )}
+            <Button variant="outline" onClick={handleExportExcel} className="bg-card">
+              <Download className="h-4 w-4 mr-2" />
+              Exportar Excel
+            </Button>
+            {canModify && (
+              <Button onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Empresa
+              </Button>
+            )}
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canModify && (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                className="hidden"
-                onChange={handleFileSelected}
-              />
-              <Button
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={parsingFile}
-                className="bg-card"
-              >
-                {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-              </Button>
-            </>
-          )}
-          {duplicateIds.size > 0 && (
-            <Button
-              variant={showOnlyDuplicates ? 'default' : 'outline'}
-              onClick={() => setShowOnlyDuplicates(v => !v)}
-              className="gap-2"
-            >
-              <CopyX className="h-4 w-4" />
-              {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
-            </Button>
-          )}
-          <Button variant="outline" onClick={handleExportExcel} className="bg-card">
-            <Download className="h-4 w-4 mr-2" />
-            Exportar Excel
-          </Button>
-          {canModify && (
-            <Button onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Empresa
-            </Button>
-          )}
-        </div>
-      </div>
+      </StickyToolbar>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

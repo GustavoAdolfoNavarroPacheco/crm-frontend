@@ -172,6 +172,36 @@ export function ExcelTable<T extends { id: string }>({
     ? measuredStickyOffsets
     : fallbackStickyOffsets;
 
+  // Sin boundedHeight el scroll horizontal es el de la PÁGINA (MainLayout): las columnas fijas
+  // se anclan al margen del contenido (--main-content-left + 1px del borde del contenedor), la
+  // misma línea en la que quedan fijas la barra de acciones y la paginación, en vez de pegarse
+  // al borde del área de scroll (16px más a la izquierda). Con boundedHeight la tabla tiene su
+  // propio scroll y se anclan a su borde, como siempre.
+  const contentLeft = "var(--main-content-left,0px)";
+  const stickyLeft = (offset: number) =>
+    boundedHeight ? `${offset}px` : `calc(${contentLeft} + 1px + ${offset}px)`;
+  // Franja a la izquierda de la primera columna fija (::before): borde de la tabla (1px) +
+  // fondo de la página hasta el borde del área de scroll. Tapa lo que pasa por su izquierda al
+  // desplazarse en horizontal; en reposo coincide exactamente con el borde del contenedor y el
+  // padding de la página, así que no cambia nada. Pseudo-elemento y no box-shadow: Chrome no
+  // pinta box-shadow en celdas de tablas con border-collapse.
+  const firstColEdgeClass = boundedHeight
+    ? undefined
+    : "before:pointer-events-none before:absolute before:-bottom-px before:-top-px before:right-full before:w-[calc(var(--main-content-left,0px)+1px)] before:border-r before:border-border before:bg-surface-accent before:content-['']";
+  // Relleno de las esquinas superiores redondeadas del encabezado (::after, 5px = radio
+  // interior del contenedor): fondo de la página fuera de la curva + anillo de 1px con el color
+  // del borde, concéntrico con el borde redondeado del contenedor. En reposo reproduce ese
+  // mismo borde; con el encabezado fijo (scroll vertical u horizontal) evita que se vea la tabla
+  // pasando por detrás del hueco de la esquina.
+  const cornerFill = (at: string) =>
+    `radial-gradient(circle at ${at}, transparent 5px, hsl(var(--border)) 5px, hsl(var(--border)) 6px, hsl(var(--surface-accent)) 6px)`;
+  const cornerClass = "after:pointer-events-none after:absolute after:top-0 after:h-[5px] after:w-[5px] after:content-['']";
+  const firstHeaderCornerClass = boundedHeight ? undefined : cn(cornerClass, "after:left-0 after:[background:var(--table-corner-tl)]");
+  const lastHeaderCornerClass = boundedHeight ? undefined : cn(cornerClass, "after:right-0 after:[background:var(--table-corner-tr)]");
+  const cornerVars = boundedHeight
+    ? undefined
+    : ({ "--table-corner-tl": cornerFill("100% 100%"), "--table-corner-tr": cornerFill("0% 100%") } as CSSProperties);
+
   const [filters, setFilters] = useState<FilterConfig>({});
   const [editingCell, setEditingCell] = useState<{ rowId: string; key: string } | null>(null);
   const [editValue, setEditValue] = useState<string>('');
@@ -404,7 +434,7 @@ export function ExcelTable<T extends { id: string }>({
         const isSticky = colIndex < stickyColumnCount;
         const zIndex = isSummary ? (isSticky ? 6 : 4) : (isSticky ? 1 : undefined);
         const stickyStyle: CSSProperties = {
-          ...(isSticky ? { left: `${stickyOffsets[colIndex]}px` } : {}),
+          ...(isSticky ? { left: stickyLeft(stickyOffsets[colIndex]) } : {}),
           ...(zIndex !== undefined ? { zIndex } : {}),
         };
 
@@ -424,6 +454,7 @@ export function ExcelTable<T extends { id: string }>({
               "border-r border-border last:border-r-0",
               colIndex === 0 && getRowIndicatorColor && "pl-4 relative",
               (isSticky || isSummary) && "sticky bg-card",
+              isSticky && colIndex === 0 && firstColEdgeClass,
               isSummary && "bottom-0",
               cellShadow,
               column.className,
@@ -588,6 +619,14 @@ export function ExcelTable<T extends { id: string }>({
     </TableRow>
   );
 
+  // Encabezado fijo: con boundedHeight se pega al tope de su propio contenedor de scroll; si no,
+  // al scroll de la página, justo DEBAJO de la barra de filtros/acciones (StickyToolbar publica
+  // su alto en --table-sticky-top; sin barra fija vale 0). Esquinas superiores redondeadas en
+  // la primera/última celda (radio interior = rounded-md del contenedor menos su borde de 1px):
+  // el contenedor no puede recortarlas con overflow-hidden porque eso anularía el sticky.
+  const headerStickyTop = boundedHeight ? "top-0" : "top-[var(--table-sticky-top,0px)]";
+  const headerCorners = "first:rounded-tl-[calc(var(--radius)-3px)] last:rounded-tr-[calc(var(--radius)-3px)]";
+
   return (
     <div
       className={cn(
@@ -597,11 +636,14 @@ export function ExcelTable<T extends { id: string }>({
     >
     <div className={boundedHeight ? "flex-1 overflow-auto min-h-0" : undefined}>
       <table className={cn("w-full caption-bottom", compact ? "text-xs" : "text-sm")}>
-        <TableHeader className={cn(headerClassName || "bg-popover", "sticky top-0 z-[5]")}>
-          <TableRow className={cn("border-b-0", !headerClassName && "hover:bg-popover/90")}>
+        <TableHeader className={cn("sticky z-[5]", headerStickyTop)} style={cornerVars}>
+          {/* Sin fondo en thead/tr (ni en hover): Chrome los pinta bajo cada celda con esquinas
+              cuadradas, que asomarían detrás de las celdas redondeadas. El fondo va en cada th. */}
+          <TableRow className="border-b-0 bg-transparent hover:bg-transparent">
             {columns.map((column, index) => {
               const isSticky = index < stickyColumnCount;
-              const stickyStyle = isSticky ? { left: `${stickyOffsets[index]}px`, zIndex: 10 } : {};
+              const isLastHeader = index === columns.length - 1 && !(onEdit || onDelete || renderExtraActions);
+              const stickyStyle: CSSProperties = isSticky ? { left: stickyLeft(stickyOffsets[index]), zIndex: 10 } : {};
               const colKey = String(column.key);
               const uniqueValues = Array.from(columnUniqueValues[colKey] || []).sort();
               const selectedValues = filters[colKey] || [];
@@ -616,8 +658,13 @@ export function ExcelTable<T extends { id: string }>({
                   }}
                   className={cn(
                     column.className,
-                    "border-r border-border last:border-r-0 font-bold sticky top-0",
+                    "border-r border-border last:border-r-0 font-bold sticky",
+                    headerStickyTop,
+                    headerCorners,
                     compact ? "h-8 px-1" : "h-14 p-4",
+                    index === 0 && isSticky && firstColEdgeClass,
+                    index === 0 && firstHeaderCornerClass,
+                    isLastHeader && lastHeaderCornerClass,
                     headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground",
                     isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-border/50"
                   )}
@@ -665,7 +712,10 @@ export function ExcelTable<T extends { id: string }>({
             {(onEdit || onDelete || renderExtraActions) && (
               <TableHead
                 className={cn(
-                  "w-12 text-center font-semibold sticky top-0",
+                  "w-12 text-center font-semibold sticky",
+                  headerStickyTop,
+                  headerCorners,
+                  lastHeaderCornerClass,
                   compact ? "h-8 px-1" : "h-14 p-2",
                   headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground"
                 )}
@@ -695,15 +745,28 @@ export function ExcelTable<T extends { id: string }>({
         </TableBody>
       </table>
     </div>
-      <PaginationBar
-        page={currentPage}
-        totalPages={totalPages}
-        totalItems={totalItems}
-        startIndex={startIndex}
-        endIndex={endIndex}
-        onPageChange={setPage}
-        compact={compact}
-      />
+      {/* Sin boundedHeight, la página entera hace scroll horizontal cuando la tabla es más ancha
+          que la vista: la paginación queda fija a la izquierda y del ancho visible (menos el
+          borde de 1px del contenedor) para que sus botones sigan siempre a la mano. `min()`
+          evita que se salga cuando la tabla vive en una columna más angosta que la página. */}
+      <div
+        className={cn(
+          !boundedHeight &&
+            "sticky left-[calc(var(--main-content-left,0px)+1px)] w-[min(100%,calc(var(--main-content-width,100%)-2px))]",
+          !boundedHeight &&
+            "rounded-bl-[calc(var(--radius)-3px)] [box-shadow:-1px_0_0_0_hsl(var(--border)),calc(-1px_-_var(--main-content-left,0px))_0_0_0_hsl(var(--surface-accent))]",
+        )}
+      >
+        <PaginationBar
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIndex={startIndex}
+          endIndex={endIndex}
+          onPageChange={setPage}
+          compact={compact}
+        />
+      </div>
 
       <ConfirmDialog
         open={!!deleteTarget}
