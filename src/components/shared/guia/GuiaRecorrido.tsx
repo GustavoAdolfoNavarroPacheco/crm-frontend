@@ -103,7 +103,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
               style={{ left: `calc(100% / ${total * 2})`, right: `calc(100% / ${total * 2})` }}
             >
               <div
-                className="relative h-full overflow-hidden rounded-full transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="relative h-full overflow-hidden rounded-full transition-[width] duration-700 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]"
                 style={{ width: `${progreso * 100}%` }}
               >
                 <div className={cn('absolute inset-0 bg-gradient-to-r', a.degradado)} />
@@ -135,7 +135,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     <span
                       className={cn(
                         'relative flex h-11 w-11 items-center justify-center rounded-full border-2 bg-card',
-                        'transition-[transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        'transition-[transform,border-color,box-shadow] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                         'group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card',
                         esActiva
                           ? cn(a.bordeFuerte, 'scale-110 shadow-lg')
@@ -146,7 +146,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     >
                       <span
                         className={cn(
-                          'h-3 w-3 rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                          'h-3 w-3 rounded-full transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                           esActiva || recorrida ? 'bg-primary' : 'bg-muted-foreground/40',
                           esActiva ? 'scale-[1.35]' : 'group-hover:scale-110',
                         )}
@@ -263,7 +263,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     <span className="relative my-1 w-[3px] flex-1 overflow-hidden rounded-full bg-border">
                       <span
                         className={cn(
-                          'absolute inset-0 origin-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                          'absolute inset-0 origin-top transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                           a.solido,
                           recorrida ? 'scale-y-100' : 'scale-y-0',
                         )}
@@ -285,7 +285,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                   </button>
                   <div
                     className={cn(
-                      'grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      'grid transition-[grid-template-rows] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                       esActiva ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
                     )}
                   >

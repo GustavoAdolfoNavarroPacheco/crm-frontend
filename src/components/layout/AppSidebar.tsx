@@ -201,9 +201,19 @@ const configuracionItems = [
 // aparecer/desaparecer. Se mide con getBoundingClientRect() contra el
 // contenedor relativo de la barra lateral completa, permitiendo que el indicador
 // suba o baje fluidamente entre el menú principal y el acordeón de configuración.
+//
+// Para que no haya pausa al navegar, el destino se "anticipa" (`pendingKey`) en el
+// pointerdown del ítem clicado, antes de que el clic dispare la navegación: el render de
+// la página nueva bloquea el hilo principal ~100ms y, si el indicador esperara al cambio
+// de URL, recién arrancaría al terminar ese render. El movimiento en sí es un `transform`
+// (compositor), así que sigue fluido aunque el hilo principal esté ocupado.
 function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, activeKey: string | null, deps: unknown[]) {
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0, gutter: 0, clipTop: 0, clipBottom: 0 });
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const targetKey = pendingKey ?? activeKey;
+  const [style, setStyle] = useState({
+    top: 0, height: 0, iconX: 0, iconY: 0, opacity: 0, gutter: 0, clipTop: 0, clipBottom: 0,
+  });
 
   // Devuelve false cuando no pudo medir (target inexistente o con alto 0 en
   // ese instante, típico justo al cambiar de layout) para que el llamador
@@ -211,7 +221,7 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
   // quieto hasta el temporizador de respaldo de abajo.
   const measure = () => {
     const container = containerRef.current;
-    const activeEl = activeKey ? itemRefs.current[activeKey] : null;
+    const activeEl = targetKey ? itemRefs.current[targetKey] : null;
     if (!container || !activeEl) {
       setStyle((s) => (s.opacity === 0 ? s : { ...s, opacity: 0 }));
       return false;
@@ -222,6 +232,14 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
 
     const newTop = elRect.top - containerRect.top;
     const newHeight = elRect.height;
+    // Centro real del ícono: en modo colapsado el indicador es un cuadrado centrado sobre
+    // él. Se usa el ícono (no el botón) porque el botón anima su width/height al colapsar
+    // (transition-[width,height,padding] de SidebarMenuButton) y a mitad de esa animación su
+    // caja todavía no es la final, mientras que el ícono conserva su posición horizontal.
+    const icon = activeEl.querySelector('svg');
+    const iconRect = icon ? icon.getBoundingClientRect() : elRect;
+    const newIconX = iconRect.left + iconRect.width / 2 - containerRect.left;
+    const newIconY = iconRect.top + iconRect.height / 2 - containerRect.top;
     // El indicador se posiciona sobre sidebarContainerRef (todo el panel), pero
     // SidebarContent y SidebarFooter tienen cada uno su propio overflow-y-auto
     // independiente: cuando a alguno le sale la barra de scroll nativa, esta le
@@ -251,6 +269,8 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
       if (
         Math.abs(prev.top - newTop) < 0.5 &&
         Math.abs(prev.height - newHeight) < 0.5 &&
+        Math.abs(prev.iconX - newIconX) < 0.5 &&
+        Math.abs(prev.iconY - newIconY) < 0.5 &&
         Math.abs(prev.gutter - newGutter) < 0.5 &&
         Math.abs(prev.clipTop - newClipTop) < 0.5 &&
         Math.abs(prev.clipBottom - newClipBottom) < 0.5 &&
@@ -258,7 +278,10 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
       ) {
         return prev;
       }
-      return { top: newTop, height: newHeight, opacity: 1, gutter: newGutter, clipTop: newClipTop, clipBottom: newClipBottom };
+      return {
+        top: newTop, height: newHeight, iconX: newIconX, iconY: newIconY, opacity: 1,
+        gutter: newGutter, clipTop: newClipTop, clipBottom: newClipBottom,
+      };
     });
     return true;
   };
@@ -281,7 +304,7 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, ...deps]);
+  }, [targetKey, ...deps]);
 
   useEffect(() => {
     window.addEventListener('resize', measure);
@@ -291,33 +314,127 @@ function useSlidingIndicator(containerRef: React.RefObject<HTMLDivElement>, acti
       window.removeEventListener('scroll', measure, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, ...deps]);
+  }, [targetKey, ...deps]);
 
-  return { itemRefs, style, measure };
+  // Al expandir/colapsar, las etiquetas de grupo ("Apartados Generales", "Áreas"...) entran
+  // con su propia transición de margen/alto que desplaza a los ítems DESPUÉS de la medición
+  // inicial; el respaldo fijo de 320ms no siempre alcanza a verla terminada. Re-medir al
+  // final de cualquier transición interna deja el indicador exactamente sobre su ítem. Se
+  // ignoran las transiciones del propio indicador para no re-medir en bucle.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const onTransitionEnd = (e: TransitionEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-sidebar-indicator]')) return;
+      measure();
+    };
+    container.addEventListener('transitionend', onTransitionEnd);
+    return () => container.removeEventListener('transitionend', onTransitionEnd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey, ...deps]);
+
+  // Marca el ítem hacia el que viaja el indicador (`data-indicator-target`) y, mientras hay
+  // una anticipación en curso, el que está abandonando (`data-indicator-leaving`). Sin esto,
+  // entre el clic y el cambio de URL el ítem clicado todavía no es `data-active`: conservaba
+  // su fondo gris de hover, que (al estar en z-10) se pintaba ENCIMA del indicador azul que
+  // llegaba a él. Las clases que reaccionan a estas marcas viven en `activeBg`.
+  useLayoutEffect(() => {
+    const target = targetKey ? itemRefs.current[targetKey] : null;
+    const leaving = pendingKey && activeKey && pendingKey !== activeKey ? itemRefs.current[activeKey] : null;
+    target?.setAttribute('data-indicator-target', 'true');
+    leaving?.setAttribute('data-indicator-leaving', 'true');
+    return () => {
+      target?.removeAttribute('data-indicator-target');
+      leaving?.removeAttribute('data-indicator-leaving');
+    };
+  }, [targetKey, pendingKey, activeKey]);
+
+  // La anticipación termina en cuanto la URL resuelve el ítem activo real (sea el
+  // anticipado u otro, p. ej. si la ruta redirige).
+  useLayoutEffect(() => {
+    setPendingKey(null);
+  }, [activeKey]);
+
+  // Respaldo: si el clic nunca llegó a navegar (navegación cancelada o bloqueada), se
+  // descarta la anticipación para que el indicador vuelva al ítem activo real.
+  useEffect(() => {
+    if (!pendingKey) return;
+    const timer = setTimeout(() => setPendingKey(null), 1500);
+    return () => clearTimeout(timer);
+  }, [pendingKey]);
+
+  const keyFromEvent = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return null;
+    const link = target.closest('a[href]');
+    if (!link) return null;
+    const entry = Object.entries(itemRefs.current).find(([, el]) => el === link || (el && el.contains(link)));
+    return entry ? entry[0] : null;
+  };
+
+  // Clic confirmado tras el pointerdown: si no llega (el usuario arrastró fuera del
+  // ítem antes de soltar), se descarta la anticipación en el pointerup.
+  const clickConfirmado = useRef(false);
+  const esClicSimple = (e: React.MouseEvent) => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    // Solo clic principal sin modificadores: ctrl/cmd/shift/clic medio abren otra pestaña
+    // o ventana y no navegan aquí.
+    if (!esClicSimple(e)) return;
+    const key = keyFromEvent(e.target);
+    if (!key || key === activeKey) return;
+    clickConfirmado.current = false;
+    setPendingKey(key);
+    window.addEventListener(
+      'pointerup',
+      () => setTimeout(() => { if (!clickConfirmado.current) setPendingKey(null); }, 0),
+      { once: true },
+    );
+  };
+
+  const onClick = (e: React.MouseEvent) => {
+    if (!esClicSimple(e)) return;
+    const key = keyFromEvent(e.target);
+    if (!key) return;
+    clickConfirmado.current = true;
+    // Activación por teclado (Enter): no hubo pointerdown que anticipara el destino.
+    if (key !== activeKey) setPendingKey(key);
+  };
+
+  return { itemRefs, style, measure, onPointerDown, onClick };
 }
 
-// Envuelve useSlidingIndicator añadiendo el ajuste para el estado contraído:
-// un cuadrado simétrico de 36px x 36px perfectamente centrado sobre el ícono.
+/** Lado del cuadrado del indicador en modo colapsado (el botón mide 40px: 2px de aire por lado). */
+const INDICADOR_COLAPSADO = 36;
+/** Margen horizontal del pill en modo expandido. */
+const INDICADOR_INSET = 8;
+
+// Envuelve useSlidingIndicator con la geometría final. Colapsado: un cuadrado de 36px
+// centrado exactamente sobre el ícono medido (antes se usaban left/right fijos de 10px que
+// no coincidían con el ancho real de la barra, 55px, y lo dejaban corrido y rectangular).
+// Expandido: pill a todo lo ancho menos el inset y la barra de scroll.
 function useIndicatorGeometry(
   containerRef: React.RefObject<HTMLDivElement>,
   activeKey: string | null,
   collapsed: boolean,
   deps: unknown[]
 ) {
-  const { itemRefs, style, measure } = useSlidingIndicator(containerRef, activeKey, deps);
+  const { itemRefs, style, measure, onPointerDown, onClick } = useSlidingIndicator(containerRef, activeKey, deps);
   const hasTarget = style.height > 0;
+  const mitad = INDICADOR_COLAPSADO / 2;
   return {
     itemRefs,
     measure,
-    top: collapsed && hasTarget ? style.top + (style.height - 36) / 2 : style.top,
-    height: collapsed ? (hasTarget ? 36 : 0) : style.height,
+    onPointerDown,
+    onClick,
+    x: collapsed && hasTarget ? style.iconX - mitad : INDICADOR_INSET,
+    y: collapsed && hasTarget ? style.iconY - mitad : style.top,
+    // `calc(100% - …)` en modo expandido: sigue al ancho del panel mientras este anima,
+    // sin re-medir en cada frame; el navegador interpola entre este calc y los 36px.
+    width: collapsed ? `${INDICADOR_COLAPSADO}px` : `calc(100% - ${INDICADOR_INSET * 2 + style.gutter}px)`,
+    height: collapsed ? (hasTarget ? INDICADOR_COLAPSADO : 0) : style.height,
     opacity: style.opacity,
-    // En modo colapsado SidebarContent fuerza overflow-hidden (no hay barra de
-    // scroll que descontar); en modo expandido se le suma el ancho medido de
-    // la barra de scroll real al inset base de 8px.
-    right: collapsed ? 10 : 8 + style.gutter,
-    // Igual que con el gutter: en modo colapsado nunca hay scroll (overflow-
-    // hidden), así que no hace falta recortar el indicador.
+    // En modo colapsado SidebarContent fuerza overflow-hidden (no hay scroll),
+    // así que no hace falta recortar el indicador.
     clipTop: collapsed ? 0 : style.clipTop,
     clipBottom: collapsed ? 0 : style.clipBottom,
   };
@@ -326,38 +443,47 @@ function useIndicatorGeometry(
 // El "pill" único que resalta el apartado activo en toda la barra lateral.
 function SlidingIndicator({
   collapsed,
-  top,
+  x,
+  y,
+  width,
   height,
-  right,
   opacity,
   clipTop,
   clipBottom,
 }: {
   collapsed: boolean;
-  top: number;
+  x: number;
+  y: number;
+  width: string;
   height: number;
-  right: number;
   opacity: number;
   clipTop: number;
   clipBottom: number;
 }) {
   return (
     <div
+      data-sidebar-indicator
       className={cn(
-        // Mismo easing lineal que el propio panel del sidebar (transition-[width]
-        // duration-200 ease-linear en Sidebar) para arrancar en simultáneo al
-        // expandir/colapsar, pero más rápido (120ms) que los 200ms del panel — el
-        // indicador debe sentirse ágil, no arrastrarse al mismo ritmo que el ancho.
-        // "right" se pasa por style (no por clase) porque depende del ancho de
-        // la barra de scroll medido en tiempo real — ver useIndicatorGeometry.
-        'absolute bg-sidebar-primary transition-all duration-[120ms] ease-linear pointer-events-none z-0',
-        collapsed ? 'left-[10px] rounded-lg' : 'left-2 rounded-md'
+        // La posición va por `transform` (compositor): el desplazamiento entre ítems no se
+        // congela aunque el hilo principal esté ocupado montando la página nueva. Curva
+        // ease-out: arranca rápido (respuesta inmediata al clic) y se asienta suave.
+        // clip-path queda fuera de la transición a propósito: debe seguir al scroll al instante.
+        'absolute left-0 top-0 bg-sidebar-primary pointer-events-none z-0 will-change-transform',
+        'transition-[transform,width,height,opacity,border-radius] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
+        'motion-reduce:transition-none',
+        collapsed ? 'rounded-lg' : 'rounded-md'
       )}
       // clipPath recorta el pill a la parte que cae dentro del contenedor
       // scrollable real (SidebarContent o SidebarFooter) del ítem activo, para
       // que no se dibuje por encima de la sección vecina cuando ese ítem está
       // desplazado por scroll más allá del borde visible de su contenedor.
-      style={{ top, height, right, opacity, clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)` }}
+      style={{
+        transform: `translate3d(${x}px, ${y}px, 0)`,
+        width,
+        height,
+        opacity,
+        clipPath: `inset(${clipTop}px 0px ${clipBottom}px 0px)`,
+      }}
     />
   );
 }
@@ -603,12 +729,22 @@ export function AppSidebar() {
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
-  const { wrapperRef: sidebarContentRef } = useSmoothScroll<HTMLDivElement>();
+  // contentRef en el contenedor interno (no solo el wrapper): Lenis solo recalcula el alto
+  // desplazable cuando cambia de tamaño el wrapper o el content, y el wrapper (flex-1) tiene
+  // alto fijo — al desplegar los acordeones el contenido crecía sin que Lenis se enterara y
+  // el límite de scroll quedaba viejo, sin dejar llegar a los últimos apartados.
+  const { wrapperRef: sidebarContentRef, contentRef: sidebarContentInnerRef } = useSmoothScroll<HTMLDivElement, HTMLDivElement>();
   const { wrapperRef: sidebarFooterRef } = useSmoothScroll<HTMLDivElement>();
   const indicator = useIndicatorGeometry(sidebarContainerRef, activeKey, collapsed, [configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, hubuxOpen, fullServiceMetricasOpen, collapsed]);
 
   // Siempre texto/ícono claro sobre el indicador activo
-  const activeBg = 'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground';
+  // data-indicator-target / data-indicator-leaving: ver useSlidingIndicator. Con `!` porque
+  // deben ganarle al hover de SidebarMenuButton y al color de ícono fijado por cada ítem.
+  const activeBg = cn(
+    'data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary-foreground',
+    'data-[indicator-target=true]:!bg-transparent data-[indicator-target=true]:!text-sidebar-primary-foreground [&[data-indicator-target=true]_svg]:!text-sidebar-primary-foreground',
+    'data-[indicator-leaving=true]:!text-sidebar-foreground [&[data-indicator-leaving=true]_svg]:!text-sidebar-primary',
+  );
 
   // Expansión al pasar el mouse por encima
   const handleMouseEnter = () => { if (!isMobile) setOpen(true); };
@@ -619,12 +755,18 @@ export function AppSidebar() {
   return (
     <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
       <Sidebar collapsible="icon" expandOnHover headerOffset="4rem" className="border-r border-sidebar-border">
-        <div ref={sidebarContainerRef} className="relative flex flex-col h-full w-full overflow-hidden">
+        <div
+          ref={sidebarContainerRef}
+          className="relative flex flex-col h-full w-full overflow-hidden"
+          onPointerDownCapture={indicator.onPointerDown}
+          onClickCapture={indicator.onClick}
+        >
           <SlidingIndicator
             collapsed={collapsed}
-            top={indicator.top}
+            x={indicator.x}
+            y={indicator.y}
+            width={indicator.width}
             height={indicator.height}
-            right={indicator.right}
             opacity={indicator.opacity}
             clipTop={indicator.clipTop}
             clipBottom={indicator.clipBottom}
@@ -637,7 +779,7 @@ export function AppSidebar() {
               // Los SidebarGroup de abajo solo anulan el padding VERTICAL (py-0) al colapsar,
               // nunca el horizontal: si se anula con p-0 los íconos se desplazan respecto a
               // los del footer (que sí conservan su padding-left), rompiendo el eje vertical.
-              <div className="flex flex-col gap-2 group-data-[collapsible=icon]:gap-1">
+              <div ref={sidebarContentInnerRef} className="flex flex-col gap-2 group-data-[collapsible=icon]:gap-1">
                 {/* Apartados Generales: comunes a todos los roles. */}
                 <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                   <SidebarGroupLabel>Apartados Generales</SidebarGroupLabel>

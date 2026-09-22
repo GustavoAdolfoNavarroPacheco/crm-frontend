@@ -89,7 +89,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
             aria-hidden="true"
             className={cn(
               'absolute inset-x-2 top-0 rounded-xl border border-primary/25 bg-primary/[0.07] shadow-sm',
-              animarIndicador && 'transition-[transform,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              animarIndicador && 'transition-[transform,height] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
             )}
             style={{ transform: `translateY(${indicador.top}px)`, height: indicador.height }}
           >
@@ -277,7 +277,7 @@ function DirectorioMovil({ apartados, activo, onSeleccionar, onAbrir }: GuiaDire
               </span>
               <ChevronDown
                 className={cn(
-                  'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                  'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                   abierto && 'rotate-180',
                 )}
               />
@@ -286,7 +286,7 @@ function DirectorioMovil({ apartados, activo, onSeleccionar, onAbrir }: GuiaDire
             <div
               id={`guia-acordeon-${item.codigo}`}
               className={cn(
-                'grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'grid transition-[grid-template-rows] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
                 abierto ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
               )}
             >

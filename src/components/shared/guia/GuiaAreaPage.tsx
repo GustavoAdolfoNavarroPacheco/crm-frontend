@@ -75,7 +75,7 @@ export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
           <div className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card/60 p-5 transition-colors duration-300 hover:border-primary/40 sm:p-6">
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
               <div className="flex items-start gap-4 md:w-80 md:shrink-0">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6">
                   <Lock className="h-5 w-5" />
                 </span>
                 <div>
