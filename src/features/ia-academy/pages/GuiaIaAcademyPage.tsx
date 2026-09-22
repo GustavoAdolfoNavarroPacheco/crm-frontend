@@ -1,14 +1,11 @@
-import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, CalendarDays, Contact, MessageCircle, Handshake, Wrench,
   MousePointerClick, ListChecks, Users, Search, Award,
+  BrainCircuit,
 } from 'lucide-react';
-import {
-  GuiaFondoYAnimaciones, GuiaMasthead, GuiaRutaSection, PlacaApartado, PlacaRestringida, GuiaFooter,
-  type GuiaApartado, type GuiaEtapaRuta,
-} from '@/components/shared/guia/GuiaKit';
-import { guiaDelay } from '@/components/shared/guia/guiaUtils';
-import { ETAPAS_OPORTUNIDAD, type EtapaOportunidad } from '../data/crmOportunidadesData';
+import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
+import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
+import { ETAPAS_OPORTUNIDAD } from '../data/crmOportunidadesData';
 
 const APARTADOS_GUIA: GuiaApartado[] = [
   {
@@ -98,16 +95,6 @@ const APARTADOS_GUIA: GuiaApartado[] = [
   },
 ];
 
-const PUNTO_ETAPA_CLASE: Record<EtapaOportunidad, string> = {
-  Identificación: 'bg-slate-400',
-  'Primer Contacto': 'bg-blue-400',
-  Reunión: 'bg-indigo-400',
-  Propuesta: 'bg-amber-400',
-  Negociación: 'bg-purple-400',
-  Ganada: 'bg-emerald-400',
-  Perdida: 'bg-rose-400',
-};
-
 const ETAPAS_METADATA: Record<string, { descripcion: string }> = {
   Identificación: {
     descripcion: 'Detección de necesidades de formación corporativa o individual en IA y recopilación de antecedentes.',
@@ -133,65 +120,47 @@ const RUTA_ETAPAS: GuiaEtapaRuta[] = ETAPAS_OPORTUNIDAD
   .filter((e) => e !== 'Perdida')
   .map((nombre) => ({
     nombre,
-    colorClase: PUNTO_ETAPA_CLASE[nombre],
     descripcion: ETAPAS_METADATA[nombre]?.descripcion,
   }));
 
+const CONFIG: GuiaAreaConfig = {
+  area: 'IA Academy',
+  icono: BrainCircuit,
+  titular: ['De la primera conversación', 'al certificado.'],
+  descripcion: (
+    <>
+      IA Academy forma talento especializado en inteligencia artificial y soluciones cognitivas:
+      gestiona desde la prospección comercial inicial hasta la entrega de certificaciones oficiales.
+      Aquí tienes cada apartado del área y cómo avanza su flujo comercial.
+    </>
+  ),
+  apartados: APARTADOS_GUIA,
+  ruta: {
+    titulo: 'Ciclo comercial',
+    descripcion: 'Las etapas por las que pasa una oportunidad en el tablero de Oportunidades hasta convertirse en una formación.',
+    etapas: RUTA_ETAPAS,
+    salidas: [{ nombre: 'Perdida' }],
+    salidasLabel: 'Salida desde cualquier etapa',
+    url: '/ia-academy/oportunidades',
+    nota: (
+      <>
+        El flujo comercial avanza de izquierda a derecha hasta <strong className="text-foreground">Ganada</strong>.
+        En cualquier punto del proceso una oportunidad puede derivarse a <strong className="text-foreground">Perdida</strong> como salida natural.
+      </>
+    ),
+  },
+  alcance: {
+    titulo: 'Empresas y Clientes',
+    puntos: [
+      'Consolidan información comercial, de facturación y cartera transversal de todo el ecosistema.',
+      'Durante esta ronda de demostraciones, su acceso queda restringido para mantener el foco en la operativa propia de IA Academy.',
+    ],
+    ctaLabel: 'Verificar política de acceso',
+    url: '/empresas',
+  },
+  pie: 'Guía interactiva · IA Academy',
+};
+
 export default function GuiaIaAcademyPage() {
-  const navigate = useNavigate();
-  const irAOportunidades = () => navigate('/ia-academy/oportunidades');
-
-  return (
-    <GuiaFondoYAnimaciones>
-      <GuiaMasthead
-        tituloPrefijo="Guía de Navegación "
-        tituloResaltado="IA Academy"
-        descripcion={
-          <>
-            IA Academy forma talento especializado en inteligencia artificial y soluciones cognitivas:
-            gestiona desde la prospección comercial inicial hasta la entrega de certificaciones oficiales.
-            Utiliza este directorio interactivo para dominar cada herramienta y su flujo operativo.
-          </>
-        }
-      />
-
-      <GuiaRutaSection
-        label="Ruta 01 — Ciclo del Pipeline Comercial"
-        etapas={RUTA_ETAPAS}
-        onEtapaClick={irAOportunidades}
-        areaNombre="IA Academy"
-        notaFinal={
-          <>
-            El flujo comercial avanza de izquierda a derecha hasta <strong className="text-foreground">Ganada</strong>.
-            En cualquier punto del proceso una oportunidad puede derivarse a <strong className="text-foreground">Perdida</strong> como salida natural.
-          </>
-        }
-      />
-
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {APARTADOS_GUIA.map((apartado, i) => (
-          <PlacaApartado
-            key={apartado.codigo}
-            apartado={apartado}
-            delay={guiaDelay(i)}
-            onClick={() => navigate(apartado.url)}
-            accentClass="hover:border-violet-500/50 hover:shadow-violet-500/10"
-          />
-        ))}
-
-        <PlacaRestringida
-          titulo="Empresas y Clientes"
-          areaNombre="IA Academy"
-          puntos={[
-            'Consolidan información comercial, de facturación y cartera transversal de todo el ecosistema.',
-            'Durante esta ronda de demostraciones, su acceso queda restringido para mantener el foco en la operativa propia de IA Academy.',
-          ]}
-          ctaLabel="Verificar Política de Acceso"
-          onClick={() => navigate('/empresas')}
-        />
-      </section>
-
-      <GuiaFooter texto="Guía Interactiva · IA Academy · Actualizada en tiempo real" />
-    </GuiaFondoYAnimaciones>
-  );
+  return <GuiaAreaPage config={CONFIG} />;
 }

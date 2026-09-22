@@ -1,14 +1,11 @@
-import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Handshake, UserSearch, IdCard, UserCheck, BarChart3, ListChecks,
   MousePointerClick, Users, FileCheck2, Download,
+  Rocket,
 } from 'lucide-react';
-import {
-  GuiaFondoYAnimaciones, GuiaMasthead, GuiaRutaSection, PlacaApartado, PlacaRestringida, GuiaFooter,
-  type GuiaApartado, type GuiaEtapaRuta,
-} from '@/components/shared/guia/GuiaKit';
-import { guiaDelay } from '@/components/shared/guia/guiaUtils';
-import { ETAPAS_OPORTUNIDAD_TECH_LEAP, type EtapaOportunidadTechLeap } from '../data/oportunidadesData';
+import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
+import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
+import { ETAPAS_OPORTUNIDAD_TECH_LEAP } from '../data/oportunidadesData';
 
 const APARTADOS_GUIA: GuiaApartado[] = [
   {
@@ -101,18 +98,6 @@ const APARTADOS_GUIA: GuiaApartado[] = [
   },
 ];
 
-const PUNTO_ETAPA_CLASE: Record<EtapaOportunidadTechLeap, string> = {
-  Identificada: 'bg-slate-400',
-  'Requerimiento levantado': 'bg-blue-400',
-  'En gestión': 'bg-cyan-400',
-  'Perfiles enviados': 'bg-indigo-400',
-  'En entrevistas': 'bg-purple-400',
-  'En negociación': 'bg-amber-400',
-  Ganada: 'bg-emerald-400',
-  Perdida: 'bg-rose-400',
-  Pausada: 'bg-zinc-400',
-};
-
 const ETAPAS_METADATA_TL: Record<string, { descripcion: string }> = {
   Identificada: {
     descripcion: 'Identificación de la empresa cliente con necesidad de incorporar perfiles de desarrollo o TI.',
@@ -141,65 +126,50 @@ const RUTA_ETAPAS: GuiaEtapaRuta[] = ETAPAS_OPORTUNIDAD_TECH_LEAP
   .filter((e) => e !== 'Perdida' && e !== 'Pausada')
   .map((nombre) => ({
     nombre,
-    colorClase: PUNTO_ETAPA_CLASE[nombre],
     descripcion: ETAPAS_METADATA_TL[nombre]?.descripcion,
   }));
 
+const CONFIG: GuiaAreaConfig = {
+  area: 'Tech Leap',
+  icono: Rocket,
+  titular: ['De la solicitud de una empresa', 'a la contratación.'],
+  descripcion: (
+    <>
+      Tech Leap conecta empresas líderes con el mejor talento tecnológico del ecosistema:
+      gestiona desde la primera solicitud empresarial hasta la formalización y contratación de cada candidato.
+      Aquí tienes cada apartado del área y cómo avanza su ciclo de intermediación.
+    </>
+  ),
+  apartados: APARTADOS_GUIA,
+  ruta: {
+    titulo: 'Ciclo de intermediación',
+    descripcion: 'Las etapas por las que pasa una oportunidad en el tablero de Oportunidades hasta convertirse en una vinculación.',
+    etapas: RUTA_ETAPAS,
+    salidas: [
+      { nombre: 'Perdida' },
+      { nombre: 'Pausada' },
+    ],
+    salidasLabel: 'Salidas desde cualquier etapa',
+    url: '/tech-leap/oportunidades',
+    nota: (
+      <>
+        El ciclo avanza de izquierda a derecha hasta <strong className="text-foreground">Ganada</strong>.
+        En cualquier momento una oportunidad puede marcarse como <strong className="text-foreground">Perdida</strong> o quedar <strong className="text-foreground">Pausada</strong> si el cliente congela el proceso.
+      </>
+    ),
+  },
+  alcance: {
+    titulo: 'Empresas y Clientes',
+    puntos: [
+      'Contienen información corporativa general compartida por otras divisiones del grupo.',
+      'Están aislados durante las sesiones de demostración para proteger la confidencialidad de clientes externos.',
+    ],
+    ctaLabel: 'Verificar política de acceso',
+    url: '/empresas',
+  },
+  pie: 'Plataforma de talento Tech Leap',
+};
+
 export default function GuiaTechLeapPage() {
-  const navigate = useNavigate();
-  const irAOportunidades = () => navigate('/tech-leap/oportunidades');
-
-  return (
-    <GuiaFondoYAnimaciones>
-      <GuiaMasthead
-        tituloPrefijo="Guía de Navegación "
-        tituloResaltado="Tech Leap"
-        descripcion={
-          <>
-            Tech Leap conecta empresas líderes con el mejor talento tecnológico del ecosistema:
-            gestiona desde la primera solicitud empresarial hasta la formalización y contratación de cada candidato.
-            Explora a continuación cada una de las capacidades del área.
-          </>
-        }
-      />
-
-      <GuiaRutaSection
-        label="Ruta 01 — Ciclo Integral de Intermediación"
-        etapas={RUTA_ETAPAS}
-        onEtapaClick={irAOportunidades}
-        areaNombre="Tech Leap"
-        notaFinal={
-          <>
-            El ciclo avanza de izquierda a derecha hasta <strong className="text-foreground">Ganada</strong>.
-            En cualquier momento una oportunidad puede marcarse como <strong className="text-foreground">Perdida</strong> o quedar <strong className="text-foreground">Pausada</strong> si el cliente congela el proceso.
-          </>
-        }
-      />
-
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {APARTADOS_GUIA.map((apartado, i) => (
-          <PlacaApartado
-            key={apartado.codigo}
-            apartado={apartado}
-            delay={guiaDelay(i)}
-            onClick={() => navigate(apartado.url)}
-            accentClass="hover:border-emerald-500/50 hover:shadow-emerald-500/10"
-          />
-        ))}
-
-        <PlacaRestringida
-          titulo="Empresas y Clientes"
-          areaNombre="Tech Leap"
-          puntos={[
-            'Contienen información corporativa general compartida por otras divisiones del grupo.',
-            'Están aislados durante las sesiones de demostración para proteger la confidencialidad de clientes externos.',
-          ]}
-          ctaLabel="Verificar Política de Acceso"
-          onClick={() => navigate('/empresas')}
-        />
-      </section>
-
-      <GuiaFooter texto="Plataforma de Talento Tech Leap · Diseñada para alta velocidad" />
-    </GuiaFondoYAnimaciones>
-  );
+  return <GuiaAreaPage config={CONFIG} />;
 }

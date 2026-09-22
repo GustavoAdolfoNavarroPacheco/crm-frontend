@@ -1,14 +1,11 @@
-import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Handshake, CalendarDays, Receipt, BarChart3,
   MousePointerClick, DoorOpen, FileCheck2, Download, ListChecks, Clock,
+  Building2,
 } from 'lucide-react';
-import {
-  GuiaFondoYAnimaciones, GuiaMasthead, GuiaRutaSection, PlacaApartado, PlacaRestringida, GuiaFooter,
-  type GuiaApartado, type GuiaEtapaRuta,
-} from '@/components/shared/guia/GuiaKit';
-import { guiaDelay } from '@/components/shared/guia/guiaUtils';
-import { ETAPAS_OPORTUNIDAD_HUBUX, type EtapaOportunidadHubux } from '../data/oportunidadesHubuxData';
+import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
+import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
+import { ETAPAS_OPORTUNIDAD_HUBUX } from '../data/oportunidadesHubuxData';
 
 const APARTADOS_GUIA: GuiaApartado[] = [
   {
@@ -77,17 +74,6 @@ const APARTADOS_GUIA: GuiaApartado[] = [
   },
 ];
 
-const PUNTO_ETAPA_CLASE: Record<EtapaOportunidadHubux, string> = {
-  Prospecto: 'bg-slate-400',
-  Cotizado: 'bg-amber-400',
-  Disponibilidad: 'bg-cyan-400',
-  Reservado: 'bg-sky-400',
-  Cerrado: 'bg-emerald-400',
-  Facturado: 'bg-violet-400',
-  Perdido: 'bg-rose-400',
-  Cancelado: 'bg-zinc-400',
-};
-
 const ETAPAS_METADATA_HUBUX: Record<string, { descripcion: string }> = {
   Prospecto: {
     descripcion: 'Recepción de la consulta de una empresa o particular para alquilar un espacio del campus.',
@@ -113,66 +99,54 @@ const RUTA_ETAPAS: GuiaEtapaRuta[] = ETAPAS_OPORTUNIDAD_HUBUX
   .filter((e) => e !== 'Perdido' && e !== 'Cancelado')
   .map((nombre) => ({
     nombre,
-    colorClase: PUNTO_ETAPA_CLASE[nombre],
     descripcion: ETAPAS_METADATA_HUBUX[nombre]?.descripcion,
   }));
 
+const CONFIG: GuiaAreaConfig = {
+  area: 'Hubux',
+  icono: Building2,
+  titular: ['Del primer interés', 'a la factura del espacio.'],
+  descripcion: (
+    <>
+      Hubux comercializa y gestiona la infraestructura física del campus: salones, salas de juntas, auditorios y puestos de coworking.
+      Supervisa la ocupación, cotizaciones y facturación desde cada uno de estos apartados.
+    </>
+  ),
+  apartados: APARTADOS_GUIA,
+  ruta: {
+    titulo: 'Ciclo comercial del espacio',
+    descripcion: 'Las etapas por las que pasa una solicitud de alquiler en el tablero de Oportunidades, desde la consulta hasta la factura.',
+    etapas: RUTA_ETAPAS,
+    salidas: [
+      { nombre: 'Perdido' },
+      { nombre: 'Cancelado' },
+    ],
+    salidasLabel: 'Otros desenlaces',
+    reversion: {
+      desde: RUTA_ETAPAS.findIndex((e) => e.nombre === 'Facturado'),
+      hasta: RUTA_ETAPAS.findIndex((e) => e.nombre === 'Cerrado'),
+      etiqueta: 'Facturado → Cerrado',
+    },
+    url: '/hubux/oportunidades',
+    nota: (
+      <>
+        El flujo comercial avanza de izquierda a derecha. Cuenta con una reversión excepcional señalizada entre{' '}
+        <strong className="text-foreground">Facturado y Cerrado</strong> para corrección de facturas erróneas.
+      </>
+    ),
+  },
+  alcance: {
+    titulo: 'Empresas y Clientes',
+    puntos: [
+      'Contienen registros globales de cartera corporativa ajenos a la reserva directa de espacios de Hubux.',
+      'Permanecen bloqueados durante esta sesión de demostración para enfocar la evaluación en la suite propia de Hubux.',
+    ],
+    ctaLabel: 'Verificar política de acceso',
+    url: '/empresas',
+  },
+  pie: 'Hubux · Infraestructura física y eventos · Campuslands',
+};
+
 export default function GuiaHubuxPage() {
-  const navigate = useNavigate();
-  const irAOportunidades = () => navigate('/hubux/oportunidades');
-
-  return (
-    <GuiaFondoYAnimaciones>
-      <GuiaMasthead
-        tituloPrefijo="Guía de Navegación "
-        tituloResaltado="Hubux"
-        descripcion={
-          <>
-            Hubux comercializa y gestiona la infraestructura física del campus: salones, salas de juntas, auditorios y puestos de coworking.
-            Supervisa la ocupación, cotizaciones y facturación desde este panel central interactivo.
-          </>
-        }
-      />
-
-      <GuiaRutaSection
-        label="Ruta 01 — Ciclo Comercial del Espacio"
-        etapas={RUTA_ETAPAS}
-        indiceExcepcion={RUTA_ETAPAS.length - 2}
-        labelExcepcion="Facturado ⇄ Cerrado"
-        onEtapaClick={irAOportunidades}
-        areaNombre="Hubux"
-        notaFinal={
-          <>
-            El flujo comercial avanza de izquierda a derecha. Cuenta con una reversión excepcional señalizada entre{' '}
-            <strong className="text-foreground">Facturado y Cerrado</strong> para corrección de facturas erróneas.
-          </>
-        }
-      />
-
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {APARTADOS_GUIA.map((apartado, i) => (
-          <PlacaApartado
-            key={apartado.codigo}
-            apartado={apartado}
-            delay={guiaDelay(i)}
-            onClick={() => navigate(apartado.url)}
-            accentClass="hover:border-amber-500/50 hover:shadow-amber-500/10"
-          />
-        ))}
-
-        <PlacaRestringida
-          titulo="Empresas y Clientes"
-          areaNombre="Hubux"
-          puntos={[
-            'Contienen registros globales de cartera corporativa ajenos a la reserva directa de espacios de Hubux.',
-            'Permanecen bloqueados durante esta sesión de demostración para enfocar la evaluación en la suite propia de Hubux.',
-          ]}
-          ctaLabel="Verificar Política de Acceso"
-          onClick={() => navigate('/empresas')}
-        />
-      </section>
-
-      <GuiaFooter texto="Hubux · Infraestructura Física & Eventos · Campuslands" />
-    </GuiaFondoYAnimaciones>
-  );
+  return <GuiaAreaPage config={CONFIG} />;
 }
