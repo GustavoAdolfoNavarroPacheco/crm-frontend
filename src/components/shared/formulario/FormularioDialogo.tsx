@@ -58,7 +58,20 @@ export function FormularioDialogo({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', ANCHOS[tamano])}>
+      <DialogContent
+        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', ANCHOS[tamano])}
+        // El foco inicial va al primer campo del formulario, nunca a una acción del encabezado
+        // (p. ej. "Eliminar"), que Radix elegiría por ser el primer elemento enfocable.
+        onOpenAutoFocus={(e) => {
+          const primero = formRef.current?.querySelector<HTMLElement>(
+            'input:not([disabled]):not([type=hidden]), textarea:not([disabled]), button[role=combobox]:not([disabled]), button[role=checkbox]:not([disabled]), [role=radio][tabindex="0"]',
+          );
+          if (primero) {
+            e.preventDefault();
+            primero.focus();
+          }
+        }}
+      >
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-4 pt-5 text-left">
           <div className="flex items-start gap-3 pr-8">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">

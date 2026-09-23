@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import {
   CampoFormulario,
@@ -16,12 +17,16 @@ import { TEXT_LIMITS } from '@/lib/validation';
 import { EspacioHubux } from '../data/espaciosHubuxData';
 import { useOportunidadesHubux } from '../data/oportunidadesHubuxStore';
 import {
+  AgendamientoHubux,
   ESTADOS_AGENDAMIENTO_HUBUX,
   EstadoAgendamientoHubux,
   FRANJAS_HORA_HUBUX,
+  clasificarSlotsAgendamientoHubux,
   formatHora12h,
+  generarSlotsAgendamientoHubux,
 } from '../data/agendamientosHubuxData';
-import { crearAgendamientoHubux } from '../data/agendamientosHubuxStore';
+import { crearAgendamientosHubuxLote } from '../data/agendamientosHubuxStore';
+import { RepeticionSemanalHubux, ResumenLoteHubux } from './LoteAgendamientoHubux';
 
 interface NuevoAgendamientoHubuxDialogProps {
   open: boolean;
@@ -33,6 +38,8 @@ interface NuevoAgendamientoHubuxDialogProps {
    * arrastre horizontal sobre varias franjas = el rango completo) — el Select de abajo sigue
    * siendo editable por si Paola quiere ajustarlo manualmente después de seleccionar. */
   horaFinInicial: string;
+  /** Todos los agendamientos — para revisar choques cuando se repite cada semana. */
+  agendamientos: AgendamientoHubux[];
 }
 
 const SIN_OPORTUNIDAD = 'none';
@@ -44,14 +51,16 @@ function fechaLegible(iso: string): string {
   return y ? formatoFechaLarga.format(new Date(y, m - 1, d)) : iso;
 }
 
-export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fecha, horaInicio, horaFinInicial }: NuevoAgendamientoHubuxDialogProps) {
+export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fecha, horaInicio, horaFinInicial, agendamientos }: NuevoAgendamientoHubuxDialogProps) {
   const oportunidades = useOportunidadesHubux();
+  const { currentUser } = useAuth();
   const [horaFin, setHoraFin] = useState('');
   const [estado, setEstado] = useState<EstadoAgendamientoHubux>('Reservado');
   const [oportunidadId, setOportunidadId] = useState(SIN_OPORTUNIDAD);
   const [cliente, setCliente] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [loading, setLoading] = useState(false);
+  const [semanas, setSemanas] = useState(1);
 
   // Opciones de hora de fin: solo franjas posteriores a la hora de inicio clicada, para que un
   // agendamiento pueda abarcar varias franjas seguidas (p. ej. Auditorio 9:00-12:00).
@@ -67,9 +76,21 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
       setOportunidadId(SIN_OPORTUNIDAD);
       setCliente('');
       setObservaciones('');
+      setSemanas(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, horaInicio, horaFinInicial]);
+
+  // La primera fecha viene de la grilla (libre por construcción); las semanas siguientes se
+  // revisan contra lo ya agendado y las que chocan se omiten.
+  const { libres, ocupados } = useMemo(
+    () =>
+      clasificarSlotsAgendamientoHubux(
+        agendamientos,
+        generarSlotsAgendamientoHubux({ espacioIds: espacio ? [espacio.id] : [], fechaInicial: fecha, horaInicio, horaFin, semanas }),
+      ),
+    [agendamientos, espacio, fecha, horaInicio, horaFin, semanas],
+  );
 
   if (!espacio) return null;
 
@@ -83,19 +104,21 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (libres.length === 0) return;
     try {
       setLoading(true);
-      await crearAgendamientoHubux({
-        espacioId: espacio.id,
-        fecha,
-        horaInicio,
-        horaFin,
+      await crearAgendamientosHubuxLote(libres, {
         estado,
         cliente: cliente.trim() || undefined,
         oportunidadId: oportunidadId === SIN_OPORTUNIDAD ? undefined : oportunidadId,
         observaciones: observaciones.trim() || undefined,
+      }, currentUser?.email || 'Sistema', () => espacio.nombre);
+      toast.success(libres.length === 1 ? 'Agendamiento creado' : `${libres.length} agendamientos creados`, {
+        description:
+          ocupados.length > 0
+            ? `Se omitieron ${ocupados.length} semanas en las que ${espacio.nombre} ya estaba ocupado.`
+            : `${espacio.nombre} · ${horaInicio} - ${horaFin}${semanas > 1 ? ` · ${semanas} semanas` : ''}`,
       });
-      toast.success('Agendamiento creado', { description: `${espacio.nombre} · ${horaInicio} - ${horaFin}` });
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Ocurrió un error inesperado.';
@@ -114,10 +137,10 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
       descripcion="Reserva el espacio en la franja que elegiste en la grilla."
       tamano="sm"
       onSubmit={handleSubmit}
-      textoEnviar="Crear agendamiento"
+      textoEnviar={libres.length > 1 ? `Crear ${libres.length} agendamientos` : 'Crear agendamiento'}
       textoEnviando="Creando…"
       enviando={loading}
-      deshabilitado={!horaFin}
+      deshabilitado={!horaFin || libres.length === 0}
     >
       <SeccionFormulario titulo="Reserva">
         <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
@@ -149,6 +172,8 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
             onChange={setEstado}
           />
         </CampoFormulario>
+        <RepeticionSemanalHubux idBase="ag" semanas={semanas} onSemanas={setSemanas} fechaInicial={fecha} />
+        {ocupados.length > 0 && <ResumenLoteHubux libres={libres} ocupados={ocupados} espacios={[espacio]} />}
       </SeccionFormulario>
 
       <SeccionFormulario titulo="Quién lo usa">

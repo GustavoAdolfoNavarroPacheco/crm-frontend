@@ -479,6 +479,9 @@ service cloud.firestore {
       allow read, write: if isIaAcademyCollection(collection) && hasIaAcademyAccess();
       allow read, write: if isTechLeapCollection(collection) && hasTechLeapAccess();
       allow read, write: if isHubuxCollection(collection) && hasHubuxAccess();
+      // Historial de agendamientos de Hubux: se lee y se agrega, pero un registro ya escrito
+      // nunca se edita ni se borra (es la trazabilidad de quién creó/cambió/eliminó qué).
+      allow read, create: if collection == 'hubux_agendamientos_historial' && hasHubuxAccess();
     }
 
     // Todo lo demás: denegado por defecto.

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CalendarPlus } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import {
   CampoFormulario,
@@ -22,10 +24,12 @@ import {
   ESTADOS_AGENDAMIENTO_HUBUX,
   EstadoAgendamientoHubux,
   FRANJAS_HORA_HUBUX,
-  buscarAgendamiento,
+  clasificarSlotsAgendamientoHubux,
   formatHora12h,
+  generarSlotsAgendamientoHubux,
 } from '../data/agendamientosHubuxData';
-import { crearAgendamientoHubux } from '../data/agendamientosHubuxStore';
+import { crearAgendamientosHubuxLote } from '../data/agendamientosHubuxStore';
+import { RepeticionSemanalHubux, ResumenLoteHubux } from './LoteAgendamientoHubux';
 
 interface NuevoAgendamientoManualHubuxDialogProps {
   open: boolean;
@@ -40,10 +44,11 @@ interface NuevoAgendamientoManualHubuxDialogProps {
 
 const SIN_OPORTUNIDAD = 'none';
 
-/** Alta "a mano" de un Agendamiento sin pasar por la grilla: Paola elige espacio, fecha y hora
- * de inicio ella misma (útil para agendar de memoria o desde una llamada, sin tener que ubicar la
- * celda exacta). La grilla sigue siendo el camino rápido para el caso normal — este diálogo cubre
- * el caso en que prefiere escribir los datos directamente. */
+/** Alta "a mano" de agendamientos sin pasar por la grilla: Paola elige uno o VARIOS espacios,
+ * fecha, horario y, si quiere, que se repita cada semana (p. ej. todos los salones del sábado
+ * durante 8 semanas) — reemplaza el agendar uno por uno que la encuesta señaló como la tarea que
+ * más retraso le generaba. Lo que choca con agendamientos existentes se muestra antes de confirmar
+ * y se omite; el resto se crea en una sola escritura atómica. */
 export function NuevoAgendamientoManualHubuxDialog({
   open,
   onOpenChange,
@@ -52,10 +57,12 @@ export function NuevoAgendamientoManualHubuxDialog({
   fechaInicial,
 }: NuevoAgendamientoManualHubuxDialogProps) {
   const oportunidades = useOportunidadesHubux();
-  const [espacioId, setEspacioId] = useState('');
+  const { currentUser } = useAuth();
+  const [espacioIds, setEspacioIds] = useState<string[]>([]);
   const [fecha, setFecha] = useState(fechaInicial);
   const [horaInicio, setHoraInicio] = useState('');
   const [horaFin, setHoraFin] = useState('');
+  const [semanas, setSemanas] = useState(1);
   const [estado, setEstado] = useState<EstadoAgendamientoHubux>('Reservado');
   const [oportunidadId, setOportunidadId] = useState(SIN_OPORTUNIDAD);
   const [cliente, setCliente] = useState('');
@@ -71,10 +78,11 @@ export function NuevoAgendamientoManualHubuxDialog({
 
   useEffect(() => {
     if (open) {
-      setEspacioId('');
+      setEspacioIds([]);
       setFecha(fechaInicial);
       setHoraInicio('');
       setHoraFin('');
+      setSemanas(1);
       setEstado('Reservado');
       setOportunidadId(SIN_OPORTUNIDAD);
       setCliente('');
@@ -100,20 +108,24 @@ export function NuevoAgendamientoManualHubuxDialog({
     }
   };
 
-  // La grilla evita solapes por construcción (el arrastre se detiene en la primera franja
-  // ocupada); acá, al escribir espacio/fecha/hora a mano, hay que revisarlo explícitamente antes
-  // de crear para no duplicar reservas sobre el mismo espacio y horario.
-  const franjaOcupada = useMemo(() => {
-    if (!espacioId || !horaInicio || !horaFin) return null;
-    return FRANJAS_HORA_HUBUX.find(
-      (f) => f.horaInicio >= horaInicio && f.horaInicio < horaFin && buscarAgendamiento(agendamientos, espacioId, fecha, f.horaInicio),
-    ) || null;
-  }, [espacioId, fecha, horaInicio, horaFin, agendamientos]);
+  const toggleEspacio = (id: string) =>
+    setEspacioIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const todosSeleccionados = espacios.length > 0 && espacioIds.length === espacios.length;
 
-  const espacioSeleccionado = espacios.find((e) => e.id === espacioId);
+  // Todas las combinaciones espacio × semana, separadas en las que se pueden crear y las que
+  // chocan con algo ya agendado (la grilla evita solapes por construcción; aquí hay que revisarlo).
+  const { libres, ocupados } = useMemo(
+    () =>
+      clasificarSlotsAgendamientoHubux(
+        agendamientos,
+        generarSlotsAgendamientoHubux({ espacioIds, fechaInicial: fecha, horaInicio, horaFin, semanas }),
+      ),
+    [agendamientos, espacioIds, fecha, horaInicio, horaFin, semanas],
+  );
+
   const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
   const errores = {
-    espacio: obligatorio(!espacioId),
+    espacios: intentado && espacioIds.length === 0 && 'Elige al menos un espacio.',
     fecha: obligatorio(!fecha),
     horaInicio: obligatorio(!horaInicio),
   };
@@ -121,24 +133,25 @@ export function NuevoAgendamientoManualHubuxDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIntentado(true);
-    if (!espacioSeleccionado || !fecha || !horaInicio || !horaFin || franjaOcupada) return;
+    if (espacioIds.length === 0 || !fecha || !horaInicio || !horaFin || libres.length === 0) return;
     try {
       setLoading(true);
-      await crearAgendamientoHubux({
-        espacioId: espacioSeleccionado.id,
-        fecha,
-        horaInicio,
-        horaFin,
+      await crearAgendamientosHubuxLote(libres, {
         estado,
         cliente: cliente.trim() || undefined,
         oportunidadId: oportunidadId === SIN_OPORTUNIDAD ? undefined : oportunidadId,
         observaciones: observaciones.trim() || undefined,
+      }, currentUser?.email || 'Sistema', (id) => espacios.find((e) => e.id === id)?.nombre ?? 'Espacio');
+      toast.success(libres.length === 1 ? 'Agendamiento creado' : `${libres.length} agendamientos creados`, {
+        description:
+          ocupados.length > 0
+            ? `Se omitieron ${ocupados.length} por estar ocupados.`
+            : `${horaInicio} - ${horaFin}${semanas > 1 ? ` · ${semanas} semanas` : ''}`,
       });
-      toast.success('Agendamiento creado', { description: `${espacioSeleccionado.nombre} · ${horaInicio} - ${horaFin}` });
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Ocurrió un error inesperado.';
-      toast.error('Error al crear el agendamiento', { description: message });
+      toast.error('Error al crear los agendamientos', { description: message });
     } finally {
       setLoading(false);
     }
@@ -150,36 +163,71 @@ export function NuevoAgendamientoManualHubuxDialog({
       onOpenChange={onOpenChange}
       icon={CalendarPlus}
       titulo="Nuevo agendamiento"
-      descripcion="Reserva un espacio escribiendo la fecha y la hora, sin buscar la celda en la grilla."
-      tamano="sm"
+      descripcion="Reserva uno o varios espacios a la vez y, si se repite, todas las semanas que necesites."
       onSubmit={handleSubmit}
-      textoEnviar="Crear agendamiento"
+      textoEnviar={libres.length > 1 ? `Crear ${libres.length} agendamientos` : 'Crear agendamiento'}
       textoEnviando="Creando…"
       enviando={loading}
-      deshabilitado={!!franjaOcupada}
+      deshabilitado={libres.length === 0 && ocupados.length > 0}
     >
-      <SeccionFormulario titulo="Reserva">
-        <FilaFormulario>
-          <CampoFormulario id="agm-espacio" label="Espacio" requerido error={errores.espacio}>
-            <Select value={espacioId} onValueChange={setEspacioId}>
-              <SelectTrigger id="agm-espacio" aria-invalid={!!errores.espacio} className={CONTROL_SELECT}>
-                <SelectValue placeholder="Selecciona un espacio" />
-              </SelectTrigger>
-              <SelectContent>
-                {espacios.map((esp) => <SelectItem key={esp.id} value={esp.id}>{esp.nombre}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </CampoFormulario>
+      <SeccionFormulario titulo="Espacios">
+        <CampoFormulario
+          id="agm-espacios"
+          label="Espacios a reservar"
+          requerido
+          error={errores.espacios}
+          accionLabel={
+            espacios.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => setEspacioIds(todosSeleccionados ? [] : espacios.map((e) => e.id))}
+                className="rounded px-1 text-xs font-medium text-primary outline-none transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {todosSeleccionados ? 'Quitar todos' : 'Seleccionar todos'}
+              </button>
+            ) : undefined
+          }
+        >
+          <div
+            id="agm-espacios"
+            role="group"
+            aria-invalid={!!errores.espacios}
+            tabIndex={errores.espacios ? -1 : undefined}
+            className="grid grid-cols-1 gap-1.5 rounded-lg outline-none min-[420px]:grid-cols-2"
+          >
+            {espacios.map((esp) => {
+              const marcado = espacioIds.includes(esp.id);
+              return (
+                <label
+                  key={esp.id}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors',
+                    marcado ? 'border-primary/50 bg-primary/5' : 'border-border hover:border-primary/40 hover:bg-muted/30',
+                    errores.espacios && 'border-destructive/60',
+                  )}
+                >
+                  <Checkbox checked={marcado} onCheckedChange={() => toggleEspacio(esp.id)} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium text-foreground">{esp.nombre}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {esp.tipo} · {esp.capacidad} pers.
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {espacioIds.length > 1 && (
+            <p className="text-xs text-muted-foreground">{espacioIds.length} espacios seleccionados</p>
+          )}
+        </CampoFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Cuándo">
+        <FilaFormulario columnas={3}>
           <CampoFormulario id="agm-fecha" label="Fecha" requerido error={errores.fecha}>
-            <InputFecha
-              id="agm-fecha"
-              value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
-              aria-invalid={!!errores.fecha}
-            />
+            <InputFecha id="agm-fecha" value={fecha} onChange={(e) => setFecha(e.target.value)} aria-invalid={!!errores.fecha} />
           </CampoFormulario>
-        </FilaFormulario>
-        <FilaFormulario>
           <CampoFormulario id="agm-inicio" label="Hora de inicio" requerido error={errores.horaInicio}>
             <Select value={horaInicio} onValueChange={setHoraInicio}>
               <SelectTrigger id="agm-inicio" aria-invalid={!!errores.horaInicio} className={cn(CONTROL_SELECT, 'tabular-nums')}>
@@ -192,7 +240,7 @@ export function NuevoAgendamientoManualHubuxDialog({
               </SelectContent>
             </Select>
           </CampoFormulario>
-          <CampoFormulario id="agm-fin" label="Hora de fin" ayuda={horaInicio ? undefined : 'Primero elige la hora de inicio.'}>
+          <CampoFormulario id="agm-fin" label="Hora de fin">
             <Select value={horaFin} onValueChange={setHoraFin} disabled={!horaInicio}>
               <SelectTrigger id="agm-fin" className={cn(CONTROL_SELECT, 'tabular-nums')}>
                 <SelectValue placeholder="—" />
@@ -203,14 +251,11 @@ export function NuevoAgendamientoManualHubuxDialog({
             </Select>
           </CampoFormulario>
         </FilaFormulario>
+        <RepeticionSemanalHubux idBase="agm" semanas={semanas} onSemanas={setSemanas} fechaInicial={fecha} />
+        <ResumenLoteHubux libres={libres} ocupados={ocupados} espacios={espacios} />
+      </SeccionFormulario>
 
-        {franjaOcupada && (
-          <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive animate-in fade-in-0 slide-in-from-top-1">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            {espacioSeleccionado?.nombre} ya tiene un agendamiento a las {formatHora12h(franjaOcupada.horaInicio)} ese día. Elige otro horario o espacio.
-          </p>
-        )}
-
+      <SeccionFormulario titulo="Detalles" descripcion="Se aplican a todos los agendamientos que se creen.">
         <CampoFormulario id="agm-estado" label="Estado">
           <SelectorSegmentado<EstadoAgendamientoHubux>
             id="agm-estado"
@@ -220,30 +265,29 @@ export function NuevoAgendamientoManualHubuxDialog({
             onChange={setEstado}
           />
         </CampoFormulario>
-      </SeccionFormulario>
-
-      <SeccionFormulario titulo="Quién lo usa">
-        <CampoFormulario id="agm-oportunidad" label="Oportunidad relacionada" ayuda="Al elegirla, el cliente se completa solo.">
-          <Select value={oportunidadId} onValueChange={handleOportunidadChange}>
-            <SelectTrigger id="agm-oportunidad" className={CONTROL_SELECT}>
-              <SelectValue placeholder="Ninguna" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={SIN_OPORTUNIDAD}>Ninguna</SelectItem>
-              {oportunidades.map((op) => <SelectItem key={op.id} value={op.id}>{op.cliente}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </CampoFormulario>
-        <CampoFormulario id="agm-cliente" label="Cliente">
-          <Input
-            id="agm-cliente"
-            value={cliente}
-            onChange={(e) => setCliente(e.target.value)}
-            maxLength={TEXT_LIMITS.nombreCorto}
-            placeholder="Quién ocupa el espacio"
-            className={CONTROL}
-          />
-        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="agm-oportunidad" label="Oportunidad relacionada">
+            <Select value={oportunidadId} onValueChange={handleOportunidadChange}>
+              <SelectTrigger id="agm-oportunidad" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Ninguna" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SIN_OPORTUNIDAD}>Ninguna</SelectItem>
+                {oportunidades.map((op) => <SelectItem key={op.id} value={op.id}>{op.cliente}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="agm-cliente" label="Cliente">
+            <Input
+              id="agm-cliente"
+              value={cliente}
+              onChange={(e) => setCliente(e.target.value)}
+              maxLength={TEXT_LIMITS.nombreCorto}
+              placeholder="Quién ocupa el espacio"
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
         <CampoFormulario id="agm-observaciones" label="Observaciones">
           <Textarea
             id="agm-observaciones"
@@ -251,7 +295,7 @@ export function NuevoAgendamientoManualHubuxDialog({
             onChange={(e) => setObservaciones(e.target.value)}
             maxLength={TEXT_LIMITS.comentarioCorto}
             placeholder="Montaje, equipos, notas para el equipo…"
-            className={cn(CONTROL_AREA, 'min-h-[72px]')}
+            className={cn(CONTROL_AREA, 'min-h-[64px]')}
           />
         </CampoFormulario>
       </SeccionFormulario>

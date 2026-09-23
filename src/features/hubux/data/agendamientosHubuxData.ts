@@ -25,6 +25,9 @@ export interface AgendamientoHubux {
    * ocupación del ecosistema del área (prevista para septiembre 2026) empiece a escribir
    * disponibilidad directamente — ver §09 del plan. */
   origen: 'manual' | 'automatización';
+  /** Agendamientos creados juntos (varios espacios y/o repetición semanal) comparten este id —
+   * permite identificar la serie después (p. ej. para revisarla o cancelarla completa). */
+  serieId?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -116,4 +119,73 @@ export function calcularOcupacionEspacio(agendamientos: AgendamientoHubux[], esp
     return a && (a.estado === 'Reservado' || a.estado === 'Confirmado');
   }).length;
   return Math.round((franjasOcupadas / FRANJAS_HORA_HUBUX.length) * 100);
+}
+
+// ───────────────────────── Agendamiento en lote y recurrente ─────────────────────────
+
+/** Semanas que puede abarcar una repetición semanal (la primera fecha cuenta como semana 1). */
+export const MAX_SEMANAS_REPETICION_HUBUX = 26;
+
+/** Un agendamiento a crear dentro de un lote: solo lo que cambia entre uno y otro. */
+export interface SlotAgendamientoHubux {
+  espacioId: string;
+  /** YYYY-MM-DD */
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+}
+
+/** "2026-09-26" + 7 días → "2026-10-03" (fecha local, sin corrimiento por zona horaria). */
+export function sumarDiasISO(fechaISO: string, dias: number): string {
+  const [y, m, d] = fechaISO.split('-').map(Number);
+  const f = new Date(y, m - 1, d + dias);
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Todas las combinaciones espacio × semana de un lote: cada espacio elegido, en la fecha
+ * inicial y (si `semanas` > 1) el mismo día de la semana en las semanas siguientes. Ordenado por
+ * fecha y luego por el orden en que llegan los espacios.
+ */
+export function generarSlotsAgendamientoHubux(params: {
+  espacioIds: string[];
+  fechaInicial: string;
+  horaInicio: string;
+  horaFin: string;
+  semanas: number;
+}): SlotAgendamientoHubux[] {
+  const { espacioIds, fechaInicial, horaInicio, horaFin } = params;
+  const semanas = Math.max(1, Math.min(MAX_SEMANAS_REPETICION_HUBUX, Math.floor(params.semanas) || 1));
+  if (!fechaInicial || !horaInicio || !horaFin || espacioIds.length === 0) return [];
+  const slots: SlotAgendamientoHubux[] = [];
+  for (let semana = 0; semana < semanas; semana++) {
+    const fecha = sumarDiasISO(fechaInicial, semana * 7);
+    for (const espacioId of espacioIds) slots.push({ espacioId, fecha, horaInicio, horaFin });
+  }
+  return slots;
+}
+
+/** Agendamiento existente que se cruza con el slot (mismo espacio y día, rangos que se solapan). */
+export function buscarConflictoAgendamientoHubux(
+  agendamientos: AgendamientoHubux[],
+  slot: SlotAgendamientoHubux,
+): AgendamientoHubux | undefined {
+  return agendamientos.find(
+    (a) => a.espacioId === slot.espacioId && a.fecha === slot.fecha && a.horaInicio < slot.horaFin && a.horaFin > slot.horaInicio,
+  );
+}
+
+/** Separa un lote en lo que se puede crear y lo que choca con algo ya agendado. */
+export function clasificarSlotsAgendamientoHubux(
+  agendamientos: AgendamientoHubux[],
+  slots: SlotAgendamientoHubux[],
+): { libres: SlotAgendamientoHubux[]; ocupados: { slot: SlotAgendamientoHubux; conflicto: AgendamientoHubux }[] } {
+  const libres: SlotAgendamientoHubux[] = [];
+  const ocupados: { slot: SlotAgendamientoHubux; conflicto: AgendamientoHubux }[] = [];
+  for (const slot of slots) {
+    const conflicto = buscarConflictoAgendamientoHubux(agendamientos, slot);
+    if (conflicto) ocupados.push({ slot, conflicto });
+    else libres.push(slot);
+  }
+  return { libres, ocupados };
 }

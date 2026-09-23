@@ -1,4 +1,4 @@
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
 
 // Helper to recursively convert Firestore Timestamps to JS Dates
@@ -75,6 +75,45 @@ export const addItem = async (collectionName: string, data: any) => {
         createdAt: Timestamp.now()
     }));
 };
+
+/** Límite de operaciones por writeBatch de Firestore. */
+const MAX_OPERACIONES_BATCH = 500;
+
+export type OperacionLote =
+    | { tipo: 'crear'; coleccion: string; data: Record<string, unknown>; id?: string }
+    | { tipo: 'actualizar'; coleccion: string; id: string; data: Record<string, unknown> }
+    | { tipo: 'eliminar'; coleccion: string; id: string };
+
+/**
+ * Ejecuta varias escrituras (crear/actualizar/eliminar, en cualquier colección) con writeBatch:
+ * dentro de cada tanda de 500 se aplican todas o ninguna — nunca queda, p. ej., un cambio
+ * guardado sin su registro de historial. Quien necesite que dos operaciones vayan siempre juntas
+ * debe ubicarlas consecutivas en un número par de posiciones (las tandas son de 500). Devuelve los
+ * ids de los documentos creados, en el mismo orden de las operaciones 'crear'.
+ */
+export const escribirLote = async (operaciones: OperacionLote[]): Promise<string[]> => {
+    const ids: string[] = [];
+    for (let i = 0; i < operaciones.length; i += MAX_OPERACIONES_BATCH) {
+        const batch = writeBatch(db);
+        for (const op of operaciones.slice(i, i + MAX_OPERACIONES_BATCH)) {
+            if (op.tipo === 'crear') {
+                const ref = op.id ? doc(db, op.coleccion, op.id) : doc(collection(db, op.coleccion));
+                batch.set(ref, sanitizeForFirestore({ ...op.data, createdAt: Timestamp.now() }));
+                ids.push(ref.id);
+            } else if (op.tipo === 'actualizar') {
+                batch.update(doc(db, op.coleccion, op.id), sanitizeForFirestore(op.data));
+            } else {
+                batch.delete(doc(db, op.coleccion, op.id));
+            }
+        }
+        await batch.commit();
+    }
+    return ids;
+};
+
+/** Genera el id de un documento nuevo sin escribirlo — para referenciarlo desde otra operación
+ * del mismo lote (p. ej. el registro de historial que apunta al agendamiento recién creado). */
+export const nuevoIdDocumento = (collectionName: string): string => doc(collection(db, collectionName)).id;
 
 export const updateItem = async (collectionName: string, id: string, data: any) => {
     return await updateDoc(doc(db, collectionName, id), sanitizeForFirestore(data));

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileSpreadsheet, History, Plus, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEspaciosHubux } from '../data/espaciosHubuxStore';
@@ -10,6 +10,8 @@ import { AgendamientoHubux } from '../data/agendamientosHubuxData';
 import { AgendamientoGridHubux } from '../components/AgendamientoGridHubux';
 import { NuevoAgendamientoHubuxDialog } from '../components/NuevoAgendamientoHubuxDialog';
 import { NuevoAgendamientoManualHubuxDialog } from '../components/NuevoAgendamientoManualHubuxDialog';
+import { HistorialAgendamientosHubuxSheet } from '../components/HistorialAgendamientosHubux';
+import { ExportarOcupacionHubuxDialog } from '../components/ExportarOcupacionHubuxDialog';
 import { DetalleAgendamientoHubuxDialog } from '../components/DetalleAgendamientoHubuxDialog';
 import { GestionarEspaciosHubuxSheet } from '../components/GestionarEspaciosHubuxSheet';
 
@@ -38,6 +40,8 @@ export default function AgendamientoHubuxPage() {
 
   const [fecha, setFecha] = useState(hoyISO());
   const [gestionarOpen, setGestionarOpen] = useState(false);
+  const [historialOpen, setHistorialOpen] = useState(false);
+  const [exportarOpen, setExportarOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
 
   const [crearInfo, setCrearInfo] = useState<{ espacio: EspacioHubux; horaInicio: string; horaFin: string } | null>(null);
@@ -76,6 +80,14 @@ export default function AgendamientoHubuxPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setExportarOpen(true)}>
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Exportar ocupación
+          </Button>
+          <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setHistorialOpen(true)}>
+            <History className="h-3.5 w-3.5" />
+            Historial
+          </Button>
           <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
             <Settings2 className="h-3.5 w-3.5" />
             Gestionar Espacios
@@ -118,6 +130,7 @@ export default function AgendamientoHubuxPage() {
         fecha={fecha}
         horaInicio={crearInfo?.horaInicio ?? ''}
         horaFinInicial={crearInfo?.horaFin ?? ''}
+        agendamientos={agendamientos}
       />
 
       <NuevoAgendamientoManualHubuxDialog
@@ -136,6 +149,14 @@ export default function AgendamientoHubuxPage() {
       />
 
       <GestionarEspaciosHubuxSheet open={gestionarOpen} onOpenChange={setGestionarOpen} espacios={espaciosTodos} />
+      <HistorialAgendamientosHubuxSheet open={historialOpen} onOpenChange={setHistorialOpen} />
+      <ExportarOcupacionHubuxDialog
+        open={exportarOpen}
+        onOpenChange={setExportarOpen}
+        espacios={espaciosTodos}
+        agendamientos={agendamientos}
+        fechaReferencia={fecha}
+      />
     </div>
   );
 }
