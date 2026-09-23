@@ -108,7 +108,7 @@ const CONFIG: GuiaAreaConfig = {
   titular: ['Del primer interés', 'a la factura del espacio.'],
   descripcion: (
     <>
-      Hubux comercializa y gestiona la infraestructura física del campus: salones, salas de juntas, auditorios y puestos de coworking.
+      Hubux comercializa y gestiona la infraestructura física del campus: salones, salas de juntas, auditorios y puestos del Ecosistema.
       Supervisa la ocupación, cotizaciones y facturación desde cada uno de estos apartados.
     </>
   ),
