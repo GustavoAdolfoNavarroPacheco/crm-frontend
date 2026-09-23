@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, CalendarDays, TrendingUp, Receipt, ListChecks, AlertTriangle, History, ArrowRight, Handshake, Zap } from 'lucide-react';
+import { Plus, CalendarDays, Clock, Receipt, ListChecks, AlertTriangle, History, ArrowRight, Handshake, Zap } from 'lucide-react';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -171,32 +174,48 @@ export default function DashboardHubuxPage() {
         Buenos días{primerNombre ? <>, <span className="text-primary">{primerNombre}</span></> : ''}
       </h1>
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Ocupación hoy</p>
-            <p className="mt-1 text-xl font-bold tracking-tight text-foreground">{ocupacionHoy}%</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Oportunidades activas</p>
-            <p className="mt-1 text-xl font-bold tracking-tight text-foreground">{metricas.cantidadActivas}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Por facturar</p>
-            <p className="mt-1 text-xl font-bold tracking-tight text-foreground">{formatMonedaCop(metricas.totalPorFacturar)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Sin movimiento</p>
-            <p className="mt-1 text-xl font-bold tracking-tight text-foreground">{oportunidadesStale.length}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={CalendarDays}
+          label="Ocupación hoy"
+          value={espaciosActivos.length > 0 ? ocupacionHoy : '—'}
+          formato={fmtPct}
+          progreso={espaciosActivos.length > 0 ? { porcentaje: ocupacionHoy, etiqueta: plural(espaciosActivos.length, 'espacio activo', 'espacios activos') } : undefined}
+          contexto={espaciosActivos.length > 0 ? undefined : 'Sin espacios activos'}
+        />
+        <KpiCard
+          indice={1}
+          icon={Handshake}
+          label="Oportunidades activas"
+          value={metricas.cantidadActivas}
+          contexto={`${fmtCOP(metricas.totalPipelineActivo)} en pipeline`}
+        />
+        <KpiCard
+          indice={2}
+          icon={Receipt}
+          label="Por facturar"
+          value={metricas.totalPorFacturar}
+          formato={fmtCOP}
+          contexto={
+            metricas.porEtapa.Cerrado.cantidad > 0
+              ? plural(metricas.porEtapa.Cerrado.cantidad, 'oportunidad cerrada', 'oportunidades cerradas')
+              : 'Sin cierres pendientes de factura'
+          }
+        />
+        <KpiCard
+          indice={3}
+          icon={Clock}
+          label="Sin movimiento"
+          value={oportunidadesStale.length}
+          progreso={
+            metricas.cantidadActivas > 0
+              ? { porcentaje: pct(oportunidadesStale.length, metricas.cantidadActivas), etiqueta: `de ${plural(metricas.cantidadActivas, 'activa')}` }
+              : undefined
+          }
+          contexto={metricas.cantidadActivas > 0 ? undefined : `Sin cambios hace ${DIAS_SIN_MOVIMIENTO_HUBUX}+ días`}
+        />
+      </KpiGrid>
 
       <Card className="shrink-0">
         <CardHeader className="p-3 pb-2">
