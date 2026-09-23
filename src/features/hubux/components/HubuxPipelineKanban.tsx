@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -6,13 +6,14 @@ import {
   useSensor,
   useSensors,
   useDraggable,
-  useDroppable,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Building2, Calendar, User, MoveRight, DoorOpen } from 'lucide-react';
+import { Building2, Calendar, MoveRight, DoorOpen } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { KanbanTopScrollbar } from '@/components/shared/KanbanTopScrollbar';
+import { PipelineColumna, PipelineTablero } from '@/components/shared/pipeline/PipelineKanban';
+import { usePipelineColapsadas } from '@/components/shared/pipeline/usePipelineColapsadas';
+import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
 import {
   OportunidadHubux,
   EtapaOportunidadHubux,
@@ -31,36 +32,8 @@ interface HubuxPipelineKanbanProps {
   onCambiarEtapa: (id: string, nuevaEtapa: EtapaOportunidadHubux) => void;
 }
 
-/** `disabled` desactiva la columna como destino de drop (dnd-kit ni siquiera la considera en el
- * hit-test: soltar ahí no dispara `onDragEnd` con `over`, la tarjeta simplemente vuelve a su
- * lugar) y la atenúa visualmente MIENTRAS se arrastra algo, para que quede claro de entrada a
- * cuáles columnas sí se puede mover la oportunidad que se está arrastrando — ver
- * transicionEtapaValidaHubux en oportunidadesHubuxData.ts. */
-function KanbanColumn({
-  etapa,
-  disabled,
-  isDragActive,
-  children,
-}: {
-  etapa: EtapaOportunidadHubux;
-  disabled: boolean;
-  isDragActive: boolean;
-  children: React.ReactNode;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: etapa, disabled });
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        'flex flex-1 flex-col gap-2 p-2 min-h-[300px] rounded-b-lg transition-colors',
-        isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
-        disabled && isDragActive && 'opacity-40',
-      )}
-    >
-      {children}
-    </div>
-  );
-}
+/** Desenlaces fuera del flujo principal: arrancan contraídos como franjas (ver PipelineKanban). */
+const ETAPAS_COLAPSADAS_POR_DEFECTO: EtapaOportunidadHubux[] = ['Perdido', 'Cancelado'];
 
 function OportunidadCard({
   op,
@@ -139,24 +112,19 @@ function OportunidadCard({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-col gap-1 text-[11px] text-muted-foreground">
-        <div className="flex items-center gap-1.5 truncate">
-          <DoorOpen className="h-3 w-3 shrink-0 text-muted-foreground" />
-          <span className="truncate">{op.tipoEspacio}</span>
-        </div>
-        {!!op.contacto && (
-          <div className="flex items-center gap-1.5 truncate">
-            <User className="h-3 w-3 shrink-0 text-muted-foreground" />
-            <span className="truncate">{op.contacto}</span>
-          </div>
-        )}
+      <div
+        className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground"
+        title={op.contacto ? `${op.tipoEspacio} · ${op.contacto}` : op.tipoEspacio}
+      >
+        <DoorOpen className="h-3 w-3 shrink-0" />
+        <span className="truncate font-medium text-foreground">{op.tipoEspacio}</span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2 text-xs">
-        <span className="font-bold text-foreground">{formatMonedaCop(op.valor)}</span>
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
+        <span className="truncate font-bold text-foreground">{formatMonedaCop(op.valor)}</span>
       </div>
 
-      <div className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground">
+      <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
         <Calendar className="h-3 w-3 shrink-0" />
         <span>{op.fechaEvento || 'Sin fecha'}</span>
       </div>
@@ -166,7 +134,7 @@ function OportunidadCard({
 
 export function HubuxPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa }: HubuxPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
+  const { colapsadas, alternar } = usePipelineColapsadas('hubux:pipeline-colapsadas', ETAPAS_COLAPSADAS_POR_DEFECTO);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const activeOportunidad = activeId ? oportunidades.find((o) => o.id === activeId) ?? null : null;
@@ -183,45 +151,41 @@ export function HubuxPipelineKanban({ oportunidades, onSelectOportunidad, onCamb
   };
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-      <KanbanTopScrollbar targetRef={boardRef} />
-      <div ref={boardRef} className="scrollbar-hide flex gap-3 overflow-x-auto pb-4 pt-1 [scrollbar-gutter:stable]">
+    <DndContext
+      sensors={sensors}
+      collisionDetection={colisionPipeline}
+      measuring={medicionPipeline}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveId(null)}
+    >
+      <PipelineTablero>
         {ETAPAS_OPORTUNIDAD_HUBUX.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valor || 0), 0);
-          const estilo = ETAPA_HUBUX_COLOR[etapa] ?? ETAPA_HUBUX_COLOR_FALLBACK;
 
           return (
-            <div key={etapa} className="flex min-w-[240px] max-w-[260px] flex-1 flex-col rounded-lg border border-border bg-card/60 shadow-sm">
-              <div className={cn('border-b px-3 py-2.5 rounded-t-lg', estilo.bg, estilo.border)}>
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className={cn('text-xs font-bold truncate', estilo.text)}>{etapa}</span>
-                  <span className="flex h-5 items-center justify-center rounded-full bg-card px-2 text-[10px] font-bold shadow-sm">
-                    {opsEtapa.length}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] font-semibold text-muted-foreground">{formatMonedaCop(totalDinero)}</p>
-              </div>
-
-              <KanbanColumn
-                etapa={etapa}
-                isDragActive={!!activeOportunidad}
-                disabled={!!activeOportunidad && !transicionEtapaValidaHubux(activeOportunidad.etapa, etapa)}
-              >
-                {opsEtapa.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 py-10 text-center text-xs text-muted-foreground/60">
-                    Sin oportunidades
-                  </div>
-                ) : (
-                  opsEtapa.map((op) => (
-                    <OportunidadCard key={op.id} op={op} onSelectOportunidad={onSelectOportunidad} onCambiarEtapa={onCambiarEtapa} dragging={activeId === op.id} />
-                  ))
-                )}
-              </KanbanColumn>
-            </div>
+            <PipelineColumna
+              key={etapa}
+              etapa={etapa}
+              cantidad={opsEtapa.length}
+              total={formatMonedaCop(totalDinero)}
+              estilo={ETAPA_HUBUX_COLOR[etapa] ?? ETAPA_HUBUX_COLOR_FALLBACK}
+              colapsada={colapsadas.has(etapa)}
+              onAlternar={() => alternar(etapa)}
+              arrastrando={!!activeOportunidad}
+              // Solo las transiciones válidas aceptan la tarjeta (ver transicionEtapaValidaHubux):
+              // dnd-kit ignora la columna al soltar y se atenúa mientras se arrastra.
+              deshabilitada={!!activeOportunidad && !transicionEtapaValidaHubux(activeOportunidad.etapa, etapa)}
+              altoMinimo="min-h-[300px]"
+            >
+              {opsEtapa.map((op) => (
+                <OportunidadCard key={op.id} op={op} onSelectOportunidad={onSelectOportunidad} onCambiarEtapa={onCambiarEtapa} dragging={activeId === op.id} />
+              ))}
+            </PipelineColumna>
           );
         })}
-      </div>
+      </PipelineTablero>
 
       <DragOverlay>
         {activeOportunidad && (
