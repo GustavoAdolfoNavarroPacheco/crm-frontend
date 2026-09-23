@@ -7,6 +7,7 @@ import { DataProvider } from "@/contexts/DataContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 import { NotificationToaster } from "@/components/layout/NotificationToaster";
+import { SincronizarTema } from "@/lib/tema";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
@@ -136,6 +137,7 @@ const App = () => {
           <Toaster />
           <Sonner />
           <BrowserRouter>
+          <SincronizarTema />
           <NotificationProvider>
             <NotificationToaster />
             <Routes>

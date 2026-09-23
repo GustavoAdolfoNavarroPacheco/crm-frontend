@@ -1,9 +1,6 @@
-import { useLayoutEffect, useState } from 'react';
 import { Check, Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { withFadeTransition } from '@/lib/viewTransition';
-
-type Tema = 'light' | 'dark';
+import { Tema, useTema } from '@/lib/tema';
 
 /** Miniatura tipo "mockup" de la app (barra lateral + encabezado + bloques de contenido) para
  * cada tarjeta de tema — mismo espíritu que el selector de apariencia de GitHub (la referencia
@@ -57,33 +54,11 @@ function TarjetaTema({ tema, label, activo, onSelect }: { tema: Tema; label: str
 /** Selector de apariencia con vista previa — reemplaza al botón simple de ThemeToggle dentro
  * del área autenticada (ese componente sigue existiendo tal cual para las páginas públicas sin
  * sidebar: login, encuesta, asistencia, registro). Vive dentro de la página de Perfil, no en el
- * sidebar. Mismo mecanismo de siempre (localStorage 'theme' + data-theme/clase 'dark' en
- * <html>), pero expuesto como tarjetas seleccionables en vez de un botón que alterna en un solo
- * click — "adaptado a los temas que actualmente tenemos": dos temas reales (claro/oscuro), no
+ * sidebar. Usa el mismo tema que ThemeToggle (src/lib/tema.ts),
+ * pero expuesto como tarjetas seleccionables en vez de un botón que alterna en un solo click — "adaptado a los temas que actualmente tenemos": dos temas reales (claro/oscuro), no
  * los ocho de la referencia (GitHub), que no existen en esta app. */
 export function ThemeAppearancePicker() {
-  const [tema, setTema] = useState<Tema>(() => {
-    if (typeof window !== 'undefined' && localStorage.getItem('theme') === 'light') return 'light';
-    return 'dark';
-  });
-
-  // useLayoutEffect (no useEffect): igual que en ThemeToggle.tsx, withFadeTransition necesita
-  // que esta mutación del DOM ocurra de forma sincrónica dentro de su `flushSync`.
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (tema === 'dark') {
-      root.setAttribute('data-theme', 'dark');
-      root.classList.add('dark');
-    } else {
-      root.setAttribute('data-theme', 'light');
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('theme', tema);
-  }, [tema]);
-
-  const seleccionarTema = (nuevoTema: Tema) => {
-    withFadeTransition(() => setTema(nuevoTema));
-  };
+  const { tema, cambiarTema: seleccionarTema } = useTema();
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

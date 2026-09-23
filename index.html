@@ -29,8 +29,11 @@
   <script>
     (function() {
       try {
-        var saved = localStorage.getItem('theme');
-        var theme = saved === 'light' ? 'light' : 'dark';
+        // Misma regla que src/lib/tema.ts: login oscuro y web clara por defecto,
+        // salvo que la persona haya elegido otro tema en ese contexto.
+        var login = location.pathname === '/login';
+        var saved = localStorage.getItem(login ? 'tema-login' : 'tema-web');
+        var theme = saved === 'light' || saved === 'dark' ? saved : (login ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);
         if (theme === 'dark') {
           document.documentElement.classList.add('dark');
