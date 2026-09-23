@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Building2 } from 'lucide-react';
+import { Building2, UserSearch } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber, isValidFechaDDMMYYYY } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -68,6 +68,8 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');
   const [form, setForm] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
+  const [intentado, setIntentado] = useState(false);
   // Valor de "Fecha esperada de inicio" tal como venía guardado al abrir el diálogo — algunas
   // vacantes ya existentes tienen esa fecha en un formato distinto a DD/MM/AAAA (se guardaron
   // antes de que este campo tuviera formato exigido). Validar el formato SOLO cuando el usuario
@@ -78,6 +80,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
 
   useEffect(() => {
     if (!open) return;
+    setIntentado(false);
     if (vacante) {
       setOportunidadId(vacante.oportunidadId);
       setForm({
@@ -107,8 +110,17 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     form.fechaEsperadaInicio !== fechaInicioCargadaRef.current &&
     !isValidFechaDDMMYYYY(form.fechaEsperadaInicio);
 
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    oportunidad: obligatorio(!oportunidadSeleccionada),
+    titulo: obligatorio(!form.titulo.trim()),
+    responsable: obligatorio(!form.responsable),
+    fecha: fechaInicioInvalida && 'Usa el formato DD/MM/AAAA.',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!form.titulo.trim() || !oportunidadSeleccionada) {
       toast.error('Por favor completa el título y selecciona la oportunidad de origen.');
       return;
@@ -167,212 +179,209 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('max-h-[90vh] overflow-y-auto', isEdit ? 'max-w-4xl' : 'max-w-2xl')}>
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? 'Editar Vacante' : 'Nueva Vacante'}</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          {/* En edición, los campos del formulario van a la izquierda y Actividades/Historial a
-              la derecha (en vez de apilados debajo) — sin este layout de 2 columnas, sumar esos
-              dos paneles al fondo del formulario original hacía imposible ver todo el diálogo
-              sin scroll interno, sin importar cuánto se comprimieran los campos de arriba. En
-              creación (sin esos paneles) se mantiene la columna única ya validada. */}
-          <div className={cn('grid grid-cols-1 gap-4', isEdit && 'lg:grid-cols-2 lg:gap-6')}>
-            <div className={cn('flex flex-col gap-4', isEdit && 'gap-3')}>
-              {/* Oportunidad de origen + Título lado a lado (antes apilados); en edición se les
-                  suma Estado en la misma fila (y se retira su bloque propio de más abajo) para
-                  ganar la fila completa que le faltaba a esta columna para no necesitar scroll.
-                  Mismo problema de nivelación que en la fila Salario/Fecha/Duración: a este ancho
-                  de columna "Oportunidad de origen *" y "Título de la Vacante *" envuelven a 2
-                  líneas mientras "Estado" es 1 sola — sin reservar la misma altura para las 3
-                  labels, sus inputs de abajo quedaban a distinta altura. */}
-              <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-3', isEdit && 'md:grid-cols-3')}>
-                <div className="space-y-1.5">
-                  <Label className="flex min-h-10 items-end text-xs font-semibold leading-tight">Oportunidad de origen *</Label>
-                  {oportunidadFija || isEdit ? (
-                    <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-xs text-muted-foreground">
-                      <Building2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">
-                        {oportunidadSeleccionada ? `${oportunidadSeleccionada.nombre} — ${oportunidadSeleccionada.empresaNombre}` : '—'}
-                      </span>
-                    </div>
-                  ) : (
-                    <Select value={oportunidadId} onValueChange={setOportunidadId}>
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="Selecciona una oportunidad ganada..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {oportunidadesGanadas.length === 0 ? (
-                          <div className="px-3 py-2 text-xs text-muted-foreground">No hay oportunidades ganadas todavía.</div>
-                        ) : (
-                          oportunidadesGanadas.map((o) => (
-                            <SelectItem key={o.id} value={o.id} className="text-xs">
-                              {o.nombre} — {o.empresaNombre}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="flex min-h-10 items-end text-xs font-semibold leading-tight">Título de la Vacante *</Label>
-                  <Input
-                    required
-                    value={form.titulo}
-                    onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))}
-                    placeholder="Ej: Desarrollador Backend Java Senior"
-                    maxLength={TEXT_LIMITS.titulo}
-                    className="h-9 text-xs md:text-xs"
-                  />
-                </div>
-
-                {isEdit && (
-                  <div className="space-y-1.5">
-                    <Label className="flex min-h-10 items-end text-xs font-semibold leading-tight">Estado</Label>
-                    <Select value={form.estado} onValueChange={(v) => setForm((f) => ({ ...f, estado: v as EstadoVacante }))}>
-                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {ESTADOS_VACANTE.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Perfil requerido / Conocimientos técnicos</Label>
-                <Textarea
-                  value={form.perfilRequerido}
-                  onChange={(e) => setForm((f) => ({ ...f, perfilRequerido: e.target.value }))}
-                  placeholder="Experiencia, tecnologías, nivel de inglés, certificaciones..."
-                  maxLength={TEXT_LIMITS.comentarioLargo}
-                  className="text-xs min-h-[56px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Responsable</Label>
-                  <Select value={form.responsable} onValueChange={(v) => setForm((f) => ({ ...f, responsable: v }))}>
-                    <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecciona responsable" /></SelectTrigger>
-                    <SelectContent>
-                      {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Modalidad de trabajo</Label>
-                  <Select value={form.modalidadTrabajo} onValueChange={(v) => setForm((f) => ({ ...f, modalidadTrabajo: v as ModalidadTrabajo }))}>
-                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {MODALIDADES_TRABAJO.map((m) => <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Tipo de vinculación</Label>
-                  <Select value={form.tipoVinculacion} onValueChange={(v) => setForm((f) => ({ ...f, tipoVinculacion: v as ModalidadVinculacion }))}>
-                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Cantidad</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={NUMERIC_LIMITS.cantidadMaximo}
-                    value={form.cantidadVacantes}
-                    onChange={(e) => setForm((f) => ({ ...f, cantidadVacantes: clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo) }))}
-                    className="h-9 text-xs md:text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Los 3 labels reservan la misma altura (2 líneas a text-xs) y se alinean al final
-                  (`items-end`), sin importar si el texto de cada uno ocupa 1 o 2 líneas — así los
-                  3 inputs de abajo arrancan siempre a la misma altura. */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Salario / Presupuesto (COP)</Label>
-                  <CurrencyInput
-                    value={form.salarioPresupuesto}
-                    onChange={(val) => setForm((f) => ({ ...f, salarioPresupuesto: val }))}
-                    max={NUMERIC_LIMITS.montoMaximo}
-                    className="h-9 text-xs md:text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Fecha esperada de inicio</Label>
-                  <Input
-                    value={form.fechaEsperadaInicio}
-                    onChange={(e) => setForm((f) => ({ ...f, fechaEsperadaInicio: e.target.value }))}
-                    placeholder="DD/MM/YYYY"
-                    maxLength={FECHA_TEXTO_MAX_LENGTH}
-                    className={cn('h-9 text-xs md:text-xs', fechaInicioInvalida && 'border-destructive focus-visible:ring-destructive')}
-                  />
-                  {fechaInicioInvalida && <p className="mt-1 text-[11px] text-destructive">Formato inválido — usa DD/MM/AAAA.</p>}
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="flex min-h-8 items-end text-xs font-semibold leading-tight">Duración</Label>
-                  <Input
-                    value={form.duracionEstimada}
-                    onChange={(e) => setForm((f) => ({ ...f, duracionEstimada: e.target.value }))}
-                    placeholder="Ej: 6 meses, Indefinido"
-                    maxLength={TEXT_LIMITS.cargo}
-                    className="h-9 text-xs md:text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Observaciones</Label>
-                <Textarea
-                  value={form.observaciones}
-                  onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
-                  placeholder="Condiciones particulares, notas para el equipo de Talento..."
-                  maxLength={TEXT_LIMITS.comentarioCorto}
-                  className="text-xs min-h-[60px]"
-                />
-              </div>
+  const campos = (
+    <>
+      <SeccionFormulario titulo="Información general">
+        <CampoFormulario
+          id="vac-oportunidad"
+          label="Oportunidad de origen"
+          requerido
+          error={errores.oportunidad}
+          ayuda={!oportunidadFija && !isEdit ? 'Solo aparecen las oportunidades en etapa Ganada.' : undefined}
+        >
+          {oportunidadFija || isEdit ? (
+            <div id="vac-oportunidad" className="flex h-10 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 text-sm text-muted-foreground">
+              <Building2 className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                {oportunidadSeleccionada ? (
+                  <>
+                    <span className="text-foreground">{oportunidadSeleccionada.nombre}</span> · {oportunidadSeleccionada.empresaNombre}
+                  </>
+                ) : '—'}
+              </span>
             </div>
+          ) : (
+            <Select value={oportunidadId} onValueChange={setOportunidadId}>
+              <SelectTrigger id="vac-oportunidad" aria-invalid={!!errores.oportunidad} className={CONTROL_SELECT}>
+                <SelectValue placeholder="Selecciona una oportunidad ganada" />
+              </SelectTrigger>
+              <SelectContent>
+                {oportunidadesGanadas.length === 0 ? (
+                  <div className="px-3 py-2 text-sm text-muted-foreground">No hay oportunidades ganadas todavía.</div>
+                ) : (
+                  oportunidadesGanadas.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.nombre} · {o.empresaNombre}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          )}
+        </CampoFormulario>
 
-            {isEdit && vacante && (
-              <div className="flex flex-col gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Actividades y Tareas</Label>
-                  <ActividadesTareasPanel entidadTipo="Vacante" entidadId={vacante.id} entidadNombre={vacante.titulo} />
-                </div>
+        <FilaFormulario>
+          <CampoFormulario id="vac-titulo" label="Título de la vacante" requerido error={errores.titulo} className={cn(!isEdit && 'sm:col-span-2')}>
+            <Input
+              id="vac-titulo"
+              autoFocus={!isEdit}
+              value={form.titulo}
+              onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))}
+              placeholder="Ej: Desarrollador backend Java senior"
+              maxLength={TEXT_LIMITS.titulo}
+              aria-invalid={!!errores.titulo}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          {isEdit && (
+            <CampoFormulario id="vac-estado" label="Estado">
+              <Select value={form.estado} onValueChange={(v) => setForm((f) => ({ ...f, estado: v as EstadoVacante }))}>
+                <SelectTrigger id="vac-estado" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ESTADOS_VACANTE.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </CampoFormulario>
+          )}
+        </FilaFormulario>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Historial</Label>
-                  {/* Tope más bajo que en otros usos de este mismo timeline (120px en vez de
-                      160px): dentro del layout de 2 columnas de este diálogo, en el caso extremo
-                      de una vacante con muchas actividades registradas (la lista de al lado
-                      también tiene su propio tope interno de 260px) esta columna es la que más
-                      puede crecer — bajar este tope dentro del suyo evita que ese escenario
-                      extremo vuelva a forzar scroll en el diálogo completo. */}
-                  <HistorialTimeline entidadId={vacante.id} emptyMessage="Todavía no hay eventos de auditoría para esta vacante." className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto pr-1 text-xs" />
-                </div>
-              </div>
-            )}
+        <FilaFormulario>
+          <CampoFormulario id="vac-responsable" label="Responsable" requerido error={errores.responsable}>
+            <Select value={form.responsable} onValueChange={(v) => setForm((f) => ({ ...f, responsable: v }))}>
+              <SelectTrigger id="vac-responsable" aria-invalid={!!errores.responsable} className={CONTROL_SELECT}>
+                <SelectValue placeholder="Selecciona responsable" />
+              </SelectTrigger>
+              <SelectContent>
+                {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="vac-cantidad" label="Cantidad de vacantes">
+            <Input
+              id="vac-cantidad"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={NUMERIC_LIMITS.cantidadMaximo}
+              value={form.cantidadVacantes}
+              onChange={(e) => setForm((f) => ({ ...f, cantidadVacantes: clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo) }))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Condiciones">
+        <FilaFormulario>
+          <CampoFormulario id="vac-modalidad-trabajo" label="Modalidad de trabajo">
+            <SelectorSegmentado
+              id="vac-modalidad-trabajo"
+              etiqueta="Modalidad de trabajo"
+              opciones={MODALIDADES_TRABAJO}
+              valor={form.modalidadTrabajo}
+              onChange={(v) => setForm((f) => ({ ...f, modalidadTrabajo: v }))}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="vac-vinculacion" label="Tipo de vinculación">
+            <Select value={form.tipoVinculacion} onValueChange={(v) => setForm((f) => ({ ...f, tipoVinculacion: v as ModalidadVinculacion }))}>
+              <SelectTrigger id="vac-vinculacion" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="vac-salario" label="Salario / presupuesto">
+            <CurrencyInput
+              id="vac-salario"
+              value={form.salarioPresupuesto}
+              onChange={(val) => setForm((f) => ({ ...f, salarioPresupuesto: val }))}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="vac-inicio" label="Inicio esperado" error={errores.fecha}>
+            <Input
+              id="vac-inicio"
+              value={form.fechaEsperadaInicio}
+              onChange={(e) => setForm((f) => ({ ...f, fechaEsperadaInicio: e.target.value }))}
+              placeholder="DD/MM/AAAA"
+              inputMode="numeric"
+              maxLength={FECHA_TEXTO_MAX_LENGTH}
+              aria-invalid={!!errores.fecha}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="vac-duracion" label="Duración">
+            <Input
+              id="vac-duracion"
+              value={form.duracionEstimada}
+              onChange={(e) => setForm((f) => ({ ...f, duracionEstimada: e.target.value }))}
+              placeholder="Ej: 6 meses"
+              maxLength={TEXT_LIMITS.cargo}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Perfil buscado">
+        <CampoFormulario id="vac-perfil" label="Perfil requerido y conocimientos técnicos">
+          <Textarea
+            id="vac-perfil"
+            value={form.perfilRequerido}
+            onChange={(e) => setForm((f) => ({ ...f, perfilRequerido: e.target.value }))}
+            placeholder="Experiencia, tecnologías, nivel de inglés, certificaciones…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="vac-observaciones" label="Observaciones">
+          <Textarea
+            id="vac-observaciones"
+            value={form.observaciones}
+            onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
+            placeholder="Condiciones particulares, notas para el equipo de Talento…"
+            maxLength={TEXT_LIMITS.comentarioCorto}
+            className={cn(CONTROL_AREA, 'min-h-[72px]')}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </>
+  );
+
+  return (
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={UserSearch}
+      titulo={isEdit ? 'Editar vacante' : 'Nueva vacante'}
+      descripcion={isEdit ? vacante?.empresaNombre : 'Define el cargo que la empresa necesita cubrir y sus condiciones.'}
+      tamano={isEdit ? 'lg' : 'md'}
+      onSubmit={handleSubmit}
+      textoEnviar={isEdit ? 'Guardar cambios' : 'Crear vacante'}
+      textoEnviando={isEdit ? 'Guardando…' : 'Creando…'}
+      enviando={loading}
+      deshabilitado={fechaInicioInvalida}
+    >
+      {isEdit && vacante ? (
+        // En edición, formulario a la izquierda y seguimiento (actividades + historial) a la
+        // derecha: sumar esos paneles debajo del formulario obligaba a desplazarse mucho más.
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col">{campos}</div>
+          <div className="flex min-w-0 flex-col lg:border-l lg:border-border/70 lg:pl-6">
+            <SeccionFormulario titulo="Actividades y tareas">
+              <ActividadesTareasPanel entidadTipo="Vacante" entidadId={vacante.id} entidadNombre={vacante.titulo} />
+            </SeccionFormulario>
+            <SeccionFormulario titulo="Historial">
+              <HistorialTimeline entidadId={vacante.id} emptyMessage="Todavía no hay eventos de auditoría para esta vacante." className="flex flex-col gap-1.5 text-xs" />
+            </SeccionFormulario>
           </div>
-
-          <DialogFooter className="mt-2 gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" size="sm" disabled={loading || !oportunidadSeleccionada || fechaInicioInvalida}>
-              {loading ? 'Guardando...' : isEdit ? 'Guardar Cambios' : 'Crear Vacante'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </div>
+      ) : (
+        campos
+      )}
+    </FormularioDialogo>
   );
 }

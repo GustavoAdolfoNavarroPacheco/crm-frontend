@@ -1,25 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronsUpDown, MapPin, Save, ListTree, AlertCircle, CalendarDays } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, CalendarPlus, Check, ChevronsUpDown, GraduationCap, Repeat } from 'lucide-react';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
+import {
+  CampoFormulario,
+  ChipOpcion,
+  FilaFormulario,
+  FormularioDialogo,
+  SeccionFormulario,
+  SelectorSegmentado,
+} from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { TEXT_LIMITS } from '@/lib/validation';
+import { SelectorHorario } from '../sesiones/SelectorHorario';
 import { TRAINERS_FORMACION, MODALIDADES_FORMACION, ModalidadFormacion } from '../../data/formacionesData';
 import { useFormaciones } from '../../data/formacionesStore';
 import { addSesion } from '../../data/sesionesStore';
 import { addBloques, useBloquesCalendario } from '../../data/calendarioStore';
 import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
 import {
-  START_HOUR,
-  END_HOUR,
   MES_ABREV,
   toMinutes,
   addHoras,
@@ -42,12 +49,9 @@ interface CrearSesionDialogProps {
   onCreated: () => void;
 }
 
-const HORA_OPTIONS = Array.from({ length: (END_HOUR - START_HOUR) * 2 + 1 }, (_, i) => {
-  const totalMin = START_HOUR * 60 + i * 30;
-  return `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
-});
-const HORA_INICIO_PRESETS = ['08:00', '14:00', '18:00'];
-const DURACION_PRESETS = [2, 4, 3, 1];
+const TIPOS_CREACION = ['Sesión única', 'Recurrente'] as const;
+type TipoCreacion = (typeof TIPOS_CREACION)[number];
+const SEMANAS_RECURRENCIA = [2, 4, 6, 8, 12];
 
 const DIA_ABREV_FORMATTER = new Intl.DateTimeFormat('es-CO', { weekday: 'short' });
 
@@ -76,11 +80,10 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
   const [trainersOpen, setTrainersOpen] = useState(false);
   const [trainers, setTrainers] = useState<string[]>([]);
   const [descripcion, setDescripcion] = useState('');
-  const [tipoCreacion, setTipoCreacion] = useState<'unica' | 'recurrente'>('unica');
+  const [tipoCreacion, setTipoCreacion] = useState<TipoCreacion>('Sesión única');
   const [semanasRecurrencia, setSemanasRecurrencia] = useState(4);
   const [error, setError] = useState('');
-  const tipoCreacionRef = useRef<HTMLDivElement>(null);
-  const tipoCreacionIndicator = useHorizontalSlidingIndicator(tipoCreacionRef, tipoCreacion);
+  const [guardando, setGuardando] = useState(false);
 
   // Al abrir, si hay bloques seleccionados, precarga fecha/horario manual con el primero
   // (referencia visual — al guardar, si hay bloques seleccionados, esos mandan sobre estos campos).
@@ -100,9 +103,6 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
   }, [open]);
 
   const horaFinCalculada = horarioManualMode ? horaFinManual : addHoras(horaInicio, duracionHoras);
-  const duracionMinCalculada = horarioManualMode
-    ? Math.max(0, toMinutes(horaFinManual) - toMinutes(horaInicio))
-    : duracionHoras * 60;
 
   const formacionSeleccionada = formaciones.find((f) => f.id === formacionId);
 
@@ -121,7 +121,7 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
     setUbicacion('');
     setTrainers([]);
     setDescripcion('');
-    setTipoCreacion('unica');
+    setTipoCreacion('Sesión única');
     setSemanasRecurrencia(4);
     setError('');
   };
@@ -144,7 +144,7 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
 
     // Expandir rangos si es recurrente
     let rangos: RangoSeleccionado[] = [];
-    if (tipoCreacion === 'recurrente') {
+    if (tipoCreacion === 'Recurrente') {
       const semanas = Math.max(2, Math.min(16, semanasRecurrencia));
       for (let k = 0; k < semanas; k++) {
         for (const r of baseRangos) {
@@ -200,79 +200,110 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
         : `Sesión ${idx + 1}`,
     );
 
-    const sesionIds = await Promise.all(
-      rangos.map((r, idx) =>
-        addSesion({
-          formacionId: formacionSeleccionada.id,
-          estado: 'Programada',
-          modalidad,
-          nombre: nombres[idx],
-          descripcion: descripcion.trim(),
-          fecha: formatFechaLarga(r.dia),
+    setGuardando(true);
+    try {
+      const sesionIds = await Promise.all(
+        rangos.map((r, idx) =>
+          addSesion({
+            formacionId: formacionSeleccionada.id,
+            estado: 'Programada',
+            modalidad,
+            nombre: nombres[idx],
+            descripcion: descripcion.trim(),
+            fecha: formatFechaLarga(r.dia),
+            horaInicio: r.horaInicio,
+            horaFin: r.horaFin,
+            responsable,
+            participantesActuales: 0,
+            participantesCapacidad: formacionSeleccionada.personasCapacidad || 0,
+            ubicacion: ubicacion.trim() || 'Por definir',
+          }),
+        ),
+      );
+
+      await addBloques(
+        rangos.map((r, idx) => ({
+          trainer: trainerPrincipal,
+          dia: r.dia,
           horaInicio: r.horaInicio,
           horaFin: r.horaFin,
-          responsable,
-          participantesActuales: 0,
-          participantesCapacidad: formacionSeleccionada.personasCapacidad || 0,
-          ubicacion: ubicacion.trim() || 'Por definir',
-        }),
-      ),
-    );
+          empresa: formacionSeleccionada.nombre,
+          sesion: nombres[idx],
+          sesionId: sesionIds[idx],
+        })),
+      );
 
-    await addBloques(
-      rangos.map((r, idx) => ({
-        trainer: trainerPrincipal,
-        dia: r.dia,
-        horaInicio: r.horaInicio,
-        horaFin: r.horaFin,
-        empresa: formacionSeleccionada.nombre,
-        sesion: nombres[idx],
-        sesionId: sesionIds[idx],
-      })),
-    );
+      toast.success(rangos.length > 1 ? `${rangos.length} sesiones creadas` : 'Sesión creada', {
+        description: `${formacionSeleccionada.nombre} · ${rangos.length} bloque(s) agendado(s).`,
+      });
 
-    toast.success(rangos.length > 1 ? `${rangos.length} sesiones creadas` : 'Sesión creada', {
-      description: `${formacionSeleccionada.nombre} · ${rangos.length} bloque(s) agendado(s).`,
-    });
-
-    resetForm();
-    onCreated();
-    onOpenChange(false);
+      resetForm();
+      onCreated();
+      onOpenChange(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo crear la sesión', { description: message });
+    } finally {
+      setGuardando(false);
+    }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) resetForm(); onOpenChange(o); }}>
-      <DialogContent className="sm:max-w-3xl min-w-0 p-0 gap-0 overflow-hidden">
-        <DialogHeader className="border-b p-5">
-          <DialogTitle>Crear sesión desde calendario</DialogTitle>
-          <DialogDescription>
-            Se crea una sesión por cada bloque continuo seleccionado. Si no seleccionas bloques, se crea con fecha y horario manual.
-          </DialogDescription>
-        </DialogHeader>
+  const conBloques = rangosSeleccionados.length > 0;
+  const fechaEnDomingo = !!fechaManual && esDomingo(fechaManual);
+  const totalSesiones = (tipoCreacion === 'Recurrente' ? semanasRecurrencia : 1) * Math.max(1, rangosSeleccionados.length);
 
-        <div className="grid grid-cols-1 md:grid-cols-[1.6fr_1fr] max-h-[70vh]">
-          <div className="flex flex-col gap-4 overflow-y-auto p-5 md:border-r">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs text-primary">Formación</Label>
+  return (
+    <FormularioDialogo
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) resetForm();
+        onOpenChange(o);
+      }}
+      icon={CalendarPlus}
+      titulo="Crear sesión desde calendario"
+      descripcion="Se crea una sesión por cada bloque seleccionado. Sin bloques, usa la fecha y el horario que elijas aquí."
+      tamano="lg"
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleGuardar();
+      }}
+      textoEnviar={totalSesiones > 1 ? `Crear ${totalSesiones} sesiones` : 'Crear sesión'}
+      textoEnviando="Creando…"
+      enviando={guardando}
+    >
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col">
+          <SeccionFormulario titulo="Formación">
+            <FilaFormulario>
+              <CampoFormulario
+                id="cal-formacion"
+                label="Formación"
+                requerido
+                error={!formacionSeleccionada && error === 'Selecciona una formación.' ? error : undefined}
+              >
                 <Popover open={formacionOpen} onOpenChange={setFormacionOpen}>
                   <PopoverTrigger asChild>
                     <Button
+                      id="cal-formacion"
                       type="button"
                       variant="outline"
                       role="combobox"
                       aria-expanded={formacionOpen}
-                      className="w-full min-w-0 justify-between font-normal"
+                      aria-invalid={!formacionSeleccionada && error === 'Selecciona una formación.'}
+                      className={cn(CONTROL, 'w-full min-w-0 justify-between px-3 font-normal hover:bg-background', !formacionSeleccionada && 'text-muted-foreground')}
                     >
-                      <span className="truncate">{formacionSeleccionada ? formacionSeleccionada.nombre : 'Busca una formación'}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{formacionSeleccionada ? formacionSeleccionada.nombre : 'Buscar formación…'}</span>
+                      </span>
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start">
                     <Command>
-                      <CommandInput placeholder="Buscar formación..." />
+                      <CommandInput placeholder="Buscar formación…" className="text-sm" />
                       <CommandList>
-                        <CommandEmpty>No se encontró.</CommandEmpty>
+                        <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">No se encontró.</CommandEmpty>
                         <CommandGroup>
                           {[...formaciones].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((f) => (
                             <CommandItem
@@ -281,10 +312,12 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                               onSelect={() => {
                                 setFormacionId(f.id);
                                 setFormacionOpen(false);
+                                setError('');
                               }}
+                              className="gap-2 py-2"
                             >
-                              <Check className={cn('mr-2 h-4 w-4 shrink-0', formacionId === f.id ? 'opacity-100' : 'opacity-0')} />
-                              <span className="truncate">{f.nombre}</span>
+                              <span className="min-w-0 flex-1 truncate text-sm">{f.nombre}</span>
+                              <Check className={cn('h-4 w-4 shrink-0 text-primary', formacionId === f.id ? 'opacity-100' : 'opacity-0')} />
                             </CommandItem>
                           ))}
                         </CommandGroup>
@@ -292,296 +325,175 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                     </Command>
                   </PopoverContent>
                 </Popover>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs text-transparent select-none">Nombre</Label>
-                <Input value={nombreSesion} onChange={(e) => setNombreSesion(e.target.value)} placeholder="Nombre de sesión" />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="fecha-sesion">
-                Fecha <span className="text-destructive">*</span>
-              </Label>
-              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
-                  queda pegado al borde derecho — depende del render del navegador/SO. Se hace
-                  invisible y del tamaño completo del input (sigue abriendo el selector al hacer
-                  click en cualquier parte) y se dibuja un ícono propio, con position:absolute,
-                  que sí queda esquinado a la derecha siempre (ver .date-input-icon-right en
-                  index.css). */}
-              <div className="relative">
+              </CampoFormulario>
+              <CampoFormulario id="cal-nombre" label="Nombre de la sesión" ayuda={nombreSesion ? undefined : 'Si lo dejas vacío: "Sesión 1", "Sesión 2"…'}>
                 <Input
-                  id="fecha-sesion"
-                  type="date"
-                  value={fechaManual}
-                  onChange={(e) => setFechaManual(e.target.value)}
-                  disabled={rangosSeleccionados.length > 0}
-                  className="date-input-icon-right pr-9"
+                  id="cal-nombre"
+                  value={nombreSesion}
+                  onChange={(e) => setNombreSesion(e.target.value)}
+                  placeholder="Ej: Prompting avanzado"
+                  maxLength={TEXT_LIMITS.titulo}
+                  className={CONTROL}
                 />
-                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              </div>
-              {fechaManual && esDomingo(fechaManual) && (
-                <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
-                  <AlertCircle className="h-3 w-3" />
-                  No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.
-                </p>
-              )}
-            </div>
+              </CampoFormulario>
+            </FilaFormulario>
+          </SeccionFormulario>
 
-            <div className="rounded-lg border p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Horario</p>
-                  <p className="text-xs text-muted-foreground">Elige inicio y duración; calculamos la hora de fin.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setHorarioManualMode((v) => !v)}
-                  disabled={rangosSeleccionados.length > 0}
-                  className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ListTree className="h-3.5 w-3.5" />
-                  {horarioManualMode ? 'Con duración' : 'Horario manual'}
-                </button>
-              </div>
+          <SeccionFormulario titulo="Cuándo">
+            <CampoFormulario
+              id="cal-fecha"
+              label="Fecha"
+              requerido
+              error={fechaEnDomingo && 'No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.'}
+              ayuda={conBloques ? 'Se usa la fecha de los bloques seleccionados.' : 'De lunes a sábado.'}
+            >
+              <InputFecha
+                id="cal-fecha"
+                value={fechaManual}
+                onChange={(e) => setFechaManual(e.target.value)}
+                disabled={conBloques}
+                aria-invalid={fechaEnDomingo}
+                className="sm:max-w-[50%]"
+              />
+            </CampoFormulario>
+            <SelectorHorario
+              idBase="cal"
+              horaInicio={horaInicio}
+              onHoraInicio={setHoraInicio}
+              duracionHoras={duracionHoras}
+              onDuracionHoras={setDuracionHoras}
+              manual={horarioManualMode}
+              onManual={setHorarioManualMode}
+              horaFinManual={horaFinManual}
+              onHoraFinManual={setHoraFinManual}
+              horaFin={horaFinCalculada}
+              disabled={conBloques}
+              nota={conBloques ? 'Usando el horario de los bloques seleccionados en el calendario.' : undefined}
+            />
+          </SeccionFormulario>
 
-              <fieldset disabled={rangosSeleccionados.length > 0} className="mt-3 flex flex-col gap-3 disabled:opacity-50">
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hora de inicio</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {HORA_INICIO_PRESETS.map((h) => (
-                      <button
-                        key={h}
-                        type="button"
-                        onClick={() => setHoraInicio(h)}
-                        className={cn(
-                          'rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
-                          horaInicio === h ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent',
-                        )}
-                      >
-                        {h}
-                      </button>
+          <SeccionFormulario titulo="Detalles">
+            <FilaFormulario>
+              <CampoFormulario id="cal-tipo" label="Tipo de sesión" ayuda={tipoSesion ? undefined : 'Si no eliges, queda Presencial.'}>
+                <Select value={tipoSesion} onValueChange={(v) => setTipoSesion(v as ModalidadFormacion)}>
+                  <SelectTrigger id="cal-tipo" className={CONTROL_SELECT}>
+                    <SelectValue placeholder="Seleccionar tipo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MODALIDADES_FORMACION.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {m}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </CampoFormulario>
+              <CampoFormulario id="cal-ubicacion" label="Ubicación">
+                <Input
+                  id="cal-ubicacion"
+                  value={ubicacion}
+                  onChange={(e) => setUbicacion(e.target.value)}
+                  placeholder="Ej: Sala 2 o enlace de Meet"
+                  maxLength={TEXT_LIMITS.titulo}
+                  className={CONTROL}
+                />
+              </CampoFormulario>
+            </FilaFormulario>
+            <CampoFormulario id="cal-trainers" label="Trainers" ayuda="El primero que elijas queda como responsable del bloque en el Calendario.">
+              <Popover open={trainersOpen} onOpenChange={setTrainersOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    id="cal-trainers"
+                    type="button"
+                    variant="outline"
+                    className={cn(CONTROL, 'w-full min-w-0 justify-between px-3 font-normal hover:bg-background', trainers.length === 0 && 'text-muted-foreground')}
+                  >
+                    <span className="truncate">{trainers.length > 0 ? trainers.join(', ') : 'Seleccionar trainers'}</span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+                  <div className="flex flex-col">
+                    {TRAINERS_FORMACION.map((t) => (
+                      <label key={t} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors hover:bg-accent">
+                        <Checkbox checked={trainers.includes(t)} onCheckedChange={() => toggleTrainer(t)} />
+                        <span className="text-sm">{t}</span>
+                      </label>
                     ))}
                   </div>
-                </div>
+                </PopoverContent>
+              </Popover>
+            </CampoFormulario>
+            <CampoFormulario id="cal-descripcion" label="Descripción">
+              <Textarea
+                id="cal-descripcion"
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="Qué se verá en esta sesión…"
+                maxLength={TEXT_LIMITS.comentarioLargo}
+                className={cn(CONTROL_AREA, 'min-h-[52px]')}
+              />
+            </CampoFormulario>
 
-                {!horarioManualMode ? (
-                  <div>
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Duración</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {DURACION_PRESETS.map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setDuracionHoras(d)}
-                          className={cn(
-                            'rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
-                            duracionHoras === d ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent',
-                          )}
-                        >
-                          {d}h
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <Select value={horaInicio} onValueChange={setHoraInicio}>
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {HORA_OPTIONS.map((h) => (
-                        <SelectItem key={h} value={h}>
-                          {h}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  {horarioManualMode && (
-                    <Select value={horaFinManual} onValueChange={setHoraFinManual}>
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="Hora de fin" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {HORA_OPTIONS.filter((h) => toMinutes(h) > toMinutes(horaInicio)).map((h) => (
-                          <SelectItem key={h} value={h}>
-                            {h}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-
-                <p className="text-[11px] text-muted-foreground">
-                  {horaInicio} → {horaFinCalculada} · {duracionMinCalculada} min
-                </p>
-              </fieldset>
-              {rangosSeleccionados.length > 0 && (
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  Usando el horario de los bloques seleccionados en el calendario.
-                </p>
-              )}
-            </div>
-
-            <Select value={tipoSesion} onValueChange={(v) => setTipoSesion(v as ModalidadFormacion)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Tipo de sesión" />
-              </SelectTrigger>
-              <SelectContent>
-                {MODALIDADES_FORMACION.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicación" className="pl-9" />
-            </div>
-
-            <Popover open={trainersOpen} onOpenChange={setTrainersOpen}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="w-full min-w-0 justify-between font-normal">
-                  <span className="truncate text-muted-foreground">
-                    {trainers.length > 0 ? trainers.join(', ') : 'Trainers'}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-2" align="start">
-                <div className="flex flex-col gap-1">
-                  {TRAINERS_FORMACION.map((t) => (
-                    <label key={t} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent">
-                      <Checkbox checked={trainers.includes(t)} onCheckedChange={() => toggleTrainer(t)} />
-                      <span className="text-sm">{t}</span>
-                    </label>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Descripción" rows={3} />
-
-            {error && (
-              <p className="flex items-center gap-1.5 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5" />
+            {error && error !== 'Selecciona una formación.' && (
+              <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive animate-in fade-in-0 slide-in-from-top-1">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 {error}
               </p>
             )}
-          </div>
+          </SeccionFormulario>
+        </div>
 
-          <div className="flex flex-col gap-4 overflow-y-auto p-5">
-            <div>
-              <p className="mb-1.5 text-sm font-semibold text-foreground">Tipo de creación</p>
-              <div
-                ref={tipoCreacionRef}
-                className="relative flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
-                  style={{
-                    left: tipoCreacionIndicator.style.left,
-                    width: tipoCreacionIndicator.style.width,
-                    opacity: tipoCreacionIndicator.style.opacity,
-                  }}
-                />
-                <button
-                  type="button"
-                  ref={(el) => tipoCreacionIndicator.registerItem('unica', el)}
-                  onClick={() => setTipoCreacion('unica')}
-                  className={cn(
-                    'relative z-10 flex-1 rounded-md px-2 py-1.5 text-xs font-semibold leading-tight transition-colors',
-                    tipoCreacion === 'unica' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Sesión
-                  <br />
-                  única
-                </button>
-                <button
-                  type="button"
-                  ref={(el) => tipoCreacionIndicator.registerItem('recurrente', el)}
-                  onClick={() => setTipoCreacion('recurrente')}
-                  className={cn(
-                    'relative z-10 flex-1 rounded-md px-2 py-1.5 text-xs font-semibold leading-tight transition-colors',
-                    tipoCreacion === 'recurrente' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Evento
-                  <br />
-                  recurrente
-                </button>
-              </div>
-
-              {tipoCreacion === 'recurrente' && (
-                <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-foreground">Repetir semanalmente durante:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[2, 4, 6, 8, 12].map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setSemanasRecurrencia(s)}
-                        className={cn(
-                          'rounded-md border px-2 py-1 text-xs font-semibold transition-colors',
-                          semanasRecurrencia === s
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-card text-foreground hover:bg-accent',
-                        )}
-                      >
-                        {s} semanas
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Se crearán {semanasRecurrencia * Math.max(1, rangosSeleccionados.length)} sesiones en total.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <p className="mb-1.5 text-sm font-semibold text-foreground">Bloques / horario</p>
-              {rangosSeleccionados.length === 0 ? (
-                <p className="rounded-md border border-dashed p-2.5 text-xs text-muted-foreground">
-                  Sin bloques seleccionados — se usará la fecha y horario manual.
+        <aside className="flex min-w-0 flex-col lg:border-l lg:border-border/70 lg:pl-6">
+          <SeccionFormulario titulo="Repetición">
+            <SelectorSegmentado<TipoCreacion>
+              id="cal-repeticion"
+              etiqueta="Tipo de creación"
+              opciones={TIPOS_CREACION}
+              valor={tipoCreacion}
+              onChange={setTipoCreacion}
+            />
+            {tipoCreacion === 'Recurrente' && (
+              <div className="flex flex-col gap-2 animate-in fade-in-0 slide-in-from-top-1">
+                <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                  <Repeat className="h-3.5 w-3.5 text-primary" />
+                  Repetir cada semana durante
                 </p>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {rangosSeleccionados.map((r) => (
-                    <span
-                      key={`${r.dia}-${r.horaInicio}`}
-                      className="rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs font-medium text-foreground"
-                    >
-                      {formatRangoLabel(r)}
-                    </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {SEMANAS_RECURRENCIA.map((n) => (
+                    <ChipOpcion key={n} activo={semanasRecurrencia === n} onClick={() => setSemanasRecurrencia(n)}>
+                      {n} semanas
+                    </ChipOpcion>
                   ))}
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Se {totalSesiones === 1 ? 'creará' : 'crearán'} <span className="font-semibold text-foreground">{totalSesiones}</span>{' '}
+              {totalSesiones === 1 ? 'sesión' : 'sesiones'}.
+            </p>
+          </SeccionFormulario>
 
-        <div className="flex items-center justify-end border-t p-4">
-          <button
-            type="button"
-            onClick={handleGuardar}
-            aria-label="Guardar sesión"
-            title="Guardar sesión"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-          >
-            <Save className="h-4 w-4" />
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
+          <SeccionFormulario titulo="Bloques seleccionados">
+            {conBloques ? (
+              <ul className="flex flex-col gap-1.5">
+                {rangosSeleccionados.map((r) => (
+                  <li
+                    key={`${r.dia}-${r.horaInicio}`}
+                    className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-medium tabular-nums text-foreground"
+                  >
+                    {formatRangoLabel(r)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+                Ninguno. Puedes seleccionar bloques en el Calendario antes de abrir este formulario, o usar la fecha y el horario de la izquierda.
+              </p>
+            )}
+          </SeccionFormulario>
+        </aside>
+      </div>
+    </FormularioDialogo>
   );
 }

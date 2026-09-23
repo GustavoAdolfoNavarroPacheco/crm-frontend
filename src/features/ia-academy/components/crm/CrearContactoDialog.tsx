@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { Contact } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { TEXT_LIMITS, EMAIL_MAX_LENGTH, CELULAR_MAX_LENGTH, isValidEmail, isValidCelular } from '@/lib/validation';
 import {
   ROLES_DECISION_CONTACTO,
   RolDecisionContacto,
@@ -37,8 +33,11 @@ export function CrearContactoDialog({
   const [cargo, setCargo] = useState('');
   const [rolDecision, setRolDecision] = useState<RolDecisionContacto>('Tomador de Decisión');
   const [esTomadorDecision, setEsTomadorDecision] = useState(true);
+  // Errores de "obligatorio" solo tras el primer intento de guardar.
+  const [intentado, setIntentado] = useState(false);
 
   React.useEffect(() => {
+    setIntentado(false);
     if (contactoParaEditar) {
       setNombre(contactoParaEditar.nombre);
       setCorreo(contactoParaEditar.correo);
@@ -58,10 +57,28 @@ export function CrearContactoDialog({
     }
   }, [contactoParaEditar, open]);
 
+  // El formato solo se exige a lo que el usuario cambia: contactos antiguos pueden traer datos
+  // guardados antes de esta validación y no deben bloquear "Guardar cambios".
+  const correoInvalido = correo.trim().length > 0 && correo !== (contactoParaEditar?.correo ?? '') && !isValidEmail(correo);
+  const telefonoInvalido = telefono.trim().length > 0 && telefono !== (contactoParaEditar?.telefono ?? '') && !isValidCelular(telefono);
+
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    nombre: obligatorio(!nombre.trim()),
+    correo: obligatorio(!correo.trim()) || (correoInvalido && 'Revisa el formato: nombre@empresa.com'),
+    telefono: telefonoInvalido && 'Solo números, espacios, "+" o "-" (7 a 20 caracteres).',
+    empresa: obligatorio(!empresa.trim()),
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!nombre.trim() || !correo.trim() || !empresa.trim()) {
       toast.error('Por favor completa el nombre, correo y empresa.');
+      return;
+    }
+    if (correoInvalido || telefonoInvalido) {
+      toast.error('Revisa los campos marcados en rojo antes de continuar.');
       return;
     }
 
@@ -93,7 +110,7 @@ export function CrearContactoDialog({
       }
 
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error al guardar contacto:', err);
       toast.error('Error al guardar contacto comercial');
     } finally {
@@ -102,108 +119,113 @@ export function CrearContactoDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold text-foreground">
-            {contactoParaEditar ? 'Editar Contacto Comercial' : 'Nuevo Contacto Comercial'}
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 mt-2 text-xs">
-          <div>
-            <label className="font-semibold text-foreground">Nombre Completo *</label>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Contact}
+      titulo={contactoParaEditar ? 'Editar contacto comercial' : 'Nuevo contacto comercial'}
+      descripcion={contactoParaEditar ? contactoParaEditar.empresa : 'Guarda a la persona con la que conversas en la empresa cliente.'}
+      tamano="sm"
+      onSubmit={handleSubmit}
+      textoEnviar={contactoParaEditar ? 'Guardar cambios' : 'Guardar contacto'}
+      enviando={loading}
+      deshabilitado={correoInvalido || telefonoInvalido}
+    >
+      <SeccionFormulario titulo="Datos del contacto">
+        <CampoFormulario id="cto-nombre" label="Nombre completo" requerido error={errores.nombre}>
+          <Input
+            id="cto-nombre"
+            autoFocus={!contactoParaEditar}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej: Laura Pérez"
+            maxLength={TEXT_LIMITS.nombreCorto}
+            aria-invalid={!!errores.nombre}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="cto-correo" label="Correo" requerido error={errores.correo}>
             <Input
-              required
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej: Laura Pérez"
-              className="mt-1 h-8 text-xs"
+              id="cto-correo"
+              type="email"
+              value={correo}
+              onChange={(e) => setCorreo(e.target.value)}
+              placeholder="laura@empresa.com"
+              maxLength={EMAIL_MAX_LENGTH}
+              aria-invalid={!!errores.correo}
+              className={CONTROL}
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-semibold text-foreground">Correo *</label>
-              <Input
-                required
-                type="email"
-                value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
-                placeholder="laura@empresa.com"
-                className="mt-1 h-8 text-xs"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-foreground">Teléfono</label>
-              <Input
-                value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
-                placeholder="+57 300..."
-                className="mt-1 h-8 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-semibold text-foreground">Empresa *</label>
-              <Input
-                required
-                value={empresa}
-                onChange={(e) => setEmpresa(e.target.value)}
-                placeholder="Ej: Bancolombia"
-                className="mt-1 h-8 text-xs"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-foreground">Cargo</label>
-              <Input
-                value={cargo}
-                onChange={(e) => setCargo(e.target.value)}
-                placeholder="Ej: Directora de Innovación"
-                className="mt-1 h-8 text-xs"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="font-semibold text-foreground">Nivel / Rol de Decisión</label>
-            <Select value={rolDecision} onValueChange={(v) => setRolDecision(v as RolDecisionContacto)}>
-              <SelectTrigger className="mt-1 h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ROLES_DECISION_CONTACTO.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2 pt-1">
-            <Checkbox
-              id="tomadorDecision"
-              checked={esTomadorDecision}
-              onCheckedChange={(c) => setEsTomadorDecision(Boolean(c))}
+          </CampoFormulario>
+          <CampoFormulario id="cto-telefono" label="Teléfono" error={errores.telefono}>
+            <Input
+              id="cto-telefono"
+              type="tel"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder="+57 300 123 4567"
+              maxLength={CELULAR_MAX_LENGTH}
+              aria-invalid={!!errores.telefono}
+              className={CONTROL}
             />
-            <label htmlFor="tomadorDecision" className="text-xs text-foreground cursor-pointer">
-              Es tomador de decisión final sobre presupuesto y contratos
-            </label>
-          </div>
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-          <DialogFooter className="mt-3 gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={loading} size="sm">
-              {loading ? 'Guardando...' : contactoParaEditar ? 'Actualizar' : 'Guardar Contacto'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="En la empresa">
+        <FilaFormulario>
+          <CampoFormulario id="cto-empresa" label="Empresa" requerido error={errores.empresa}>
+            <Input
+              id="cto-empresa"
+              value={empresa}
+              onChange={(e) => setEmpresa(e.target.value)}
+              placeholder="Ej: Bancolombia"
+              maxLength={TEXT_LIMITS.nombreCorto}
+              aria-invalid={!!errores.empresa}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="cto-cargo" label="Cargo">
+            <Input
+              id="cto-cargo"
+              value={cargo}
+              onChange={(e) => setCargo(e.target.value)}
+              placeholder="Ej: Directora de Innovación"
+              maxLength={TEXT_LIMITS.cargo}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <CampoFormulario id="cto-rol" label="Rol en la decisión">
+          <Select value={rolDecision} onValueChange={(v) => setRolDecision(v as RolDecisionContacto)}>
+            <SelectTrigger id="cto-rol" className={CONTROL_SELECT}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ROLES_DECISION_CONTACTO.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CampoFormulario>
+        <label
+          htmlFor="cto-tomador"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3.5 py-3 transition-colors hover:border-primary/40 hover:bg-muted/30 has-[[data-state=checked]]:border-primary/40 has-[[data-state=checked]]:bg-primary/5"
+        >
+          <Checkbox
+            id="cto-tomador"
+            checked={esTomadorDecision}
+            onCheckedChange={(c) => setEsTomadorDecision(Boolean(c))}
+            className="mt-0.5"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">Tomador de decisión final</span>
+            <span className="text-xs text-muted-foreground">Aprueba presupuesto y firma contratos.</span>
+          </span>
+        </label>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

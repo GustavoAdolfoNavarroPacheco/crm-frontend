@@ -18,22 +18,13 @@ import {
     Sparkles,
     RotateCcw,
 } from 'lucide-react';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProbabilityLegend, getProbabilityStyle, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
-import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
+import { NuevoProductoProyeccionDialog } from '@/features/proyectos/components/NuevoProductoProyeccionDialog';
 
 const meses = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -576,54 +567,13 @@ export default function ProyeccionPage() {
             </Card>
 
             {/* 4. Modal para Crear Nuevo Producto */}
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                        <DialogTitle>Crear Nuevo Producto</DialogTitle>
-                        <DialogDescription>
-                            Ingrese los detalles del nuevo producto para la matriz de proyección.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-3">
-                        <div className="grid grid-cols-4 items-center gap-3">
-                            <Label htmlFor="name" className="text-right text-xs font-medium">
-                                Nombre
-                            </Label>
-                            <Input
-                                id="name"
-                                value={newProduct.nombre}
-                                onChange={(e) => setNewProduct({ ...newProduct, nombre: e.target.value })}
-                                maxLength={TEXT_LIMITS.nombreLargo}
-                                className="col-span-3 h-8 text-xs"
-                                placeholder="Ej. Licencias Cloud"
-                            />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-3">
-                            <Label htmlFor="ticket" className="text-right text-xs font-medium">
-                                Ticket Promedio
-                            </Label>
-                            <Input
-                                id="ticket"
-                                type="number"
-                                min={0}
-                                max={NUMERIC_LIMITS.montoMaximo}
-                                value={newProduct.ticketPromedio}
-                                onChange={(e) => setNewProduct({ ...newProduct, ticketPromedio: clampNumber(Number(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) })}
-                                className="col-span-3 h-8 text-xs"
-                                placeholder="0"
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <Button variant="outline" size="sm" onClick={() => setIsCreateOpen(false)} className="h-8 text-xs">
-                            Cancelar
-                        </Button>
-                        <Button type="submit" size="sm" onClick={handleSaveProduct} className="h-8 text-xs">
-                            Guardar Producto
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <NuevoProductoProyeccionDialog
+                open={isCreateOpen}
+                onOpenChange={setIsCreateOpen}
+                producto={newProduct}
+                onChange={setNewProduct}
+                onGuardar={handleSaveProduct}
+            />
         </div>
     );
 }

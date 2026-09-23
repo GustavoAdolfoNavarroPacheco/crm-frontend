@@ -1,28 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Building2,
-  Check,
-  ChevronsUpDown,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  Loader2,
-  Paperclip,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { ClipboardList } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { TEXT_LIMITS } from '@/lib/validation';
+import {
+  CampoFormulario,
+  FilaFormulario,
+  FormularioPagina,
+  SeccionFormulario,
+  SelectorSegmentado,
+  SelectorTarjetas,
+} from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { SelectorEmpresa } from '@/components/shared/formulario/SelectorEmpresa';
+import { ZonaArchivo } from '@/components/shared/formulario/ZonaArchivo';
 import { useData } from '@/contexts/DataContext';
 import {
   Formacion,
@@ -53,16 +46,6 @@ interface FormErrors {
 function formatPrecio(digits: string): string {
   if (!digits) return '';
   return `$${Number(digits).toLocaleString('es-CO')}`;
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return (
-    <p className="text-xs text-destructive flex items-center gap-1 mt-1">
-      <AlertTriangle className="h-3 w-3 shrink-0" />
-      <span>{message}</span>
-    </p>
-  );
 }
 
 export interface FormacionFormProps {
@@ -98,7 +81,6 @@ export function FormacionForm({
   onSubmit,
   onCancel,
 }: FormacionFormProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { empresas } = useData();
 
   const [titulo, setTitulo] = useState(initialData?.nombre ?? '');
@@ -107,7 +89,6 @@ export function FormacionForm({
   const [modalidad, setModalidad] = useState<ModalidadFormacion | ''>(initialData?.modalidad ?? 'Presencial');
   const [tipoFormacion, setTipoFormacion] = useState<TipoOrganizacion | ''>(initialData?.tipoOrganizacion ?? 'Empresa');
   const [empresaId, setEmpresaId] = useState(initialData?.empresaId ?? '');
-  const [empresaOpen, setEmpresaOpen] = useState(false);
   const [estado, setEstado] = useState<EstadoFormacion>(initialData?.estado ?? 'Pendiente');
   const [trainer, setTrainer] = useState<string>(initialData?.trainer ?? 'none');
   const [precio, setPrecio] = useState(initialData?.dinero ? String(initialData.dinero) : '');
@@ -159,33 +140,33 @@ export function FormacionForm({
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const handleArchivo = (file: File) => {
+    const extension = file.name.toLowerCase().split('.').pop() ?? '';
+    if (!['pdf', 'doc', 'docx'].includes(extension)) {
+      setErrors((prev) => ({ ...prev, archivo: 'Solo se aceptan archivos PDF, DOC o DOCX.' }));
+      return;
+    }
     if (file.size > MAX_FILE_SIZE_BYTES) {
       setErrors((prev) => ({
         ...prev,
         archivo: 'El archivo excede el tamaño máximo permitido de 15 MB.',
       }));
-      e.target.value = '';
       return;
     }
 
     setErrors((prev) => ({ ...prev, archivo: undefined }));
     setArchivo(file);
     setRemoveExistingFile(false);
-    e.target.value = '';
   };
 
-  const handleRemoveNewFile = () => {
-    setArchivo(null);
-    setErrors((prev) => ({ ...prev, archivo: undefined }));
-  };
-
-  const handleRemoveExistingFile = () => {
+  // Quita el archivo nuevo si lo hay; si no, marca la propuesta ya guardada para borrarla.
+  const handleQuitarArchivo = () => {
+    if (archivo) {
+      setArchivo(null);
+      setErrors((prev) => ({ ...prev, archivo: undefined }));
+      return;
+    }
     setRemoveExistingFile(true);
-    setArchivo(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -238,415 +219,223 @@ export function FormacionForm({
   const hasExistingProposal = Boolean(initialData?.propuestaUrl && !removeExistingFile);
 
   return (
-    <Card className="w-full max-w-3xl shadow-sm overflow-hidden border border-border flex flex-col">
-      <form onSubmit={handleSubmit} className="flex flex-col">
-        <div className="flex shrink-0 items-center gap-3 border-b p-5 md:p-6 bg-card">
-          <button
-            type="button"
-            onClick={onCancel}
+    <FormularioPagina
+      icon={ClipboardList}
+      titulo={mode === 'create' ? 'Nueva formación' : `Editar formación`}
+      descripcion={
+        mode === 'create'
+          ? 'Registra la formación; después podrás programar sus sesiones y agregar estudiantes.'
+          : initialData?.nombre
+      }
+      onSubmit={handleSubmit}
+      onCancelar={onCancel}
+      textoEnviar={mode === 'create' ? 'Guardar formación' : 'Guardar cambios'}
+      enviando={isSubmitting}
+    >
+      <SeccionFormulario titulo="Información general">
+        <CampoFormulario id="titulo" label="Título" requerido error={errors.titulo}>
+          <Input
+            id="titulo"
+            autoFocus={mode === 'create'}
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            placeholder="Ej: IA generativa para equipos comerciales"
+            maxLength={TEXT_LIMITS.titulo}
             disabled={isSubmitting}
-            aria-label="Volver"
-            title="Volver"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent disabled:opacity-50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <ClipboardList className="h-4.5 w-4.5" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-base md:text-lg font-bold text-foreground">
-              {mode === 'create' ? 'Registrar nueva formación' : `Editar formación: ${initialData?.nombre ?? ''}`}
-            </h1>
-            <p className="text-xs md:text-sm text-muted-foreground mt-0.5">
-              {mode === 'create'
-                ? 'Completa los campos obligatorios para que la formación quede disponible en el panel.'
-                : 'Modifica los datos, estado, trainer o propuesta de la formación.'}
-            </p>
-          </div>
-        </div>
+            aria-invalid={!!errors.titulo}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="descripcion" label="Descripción">
+          <Textarea
+            id="descripcion"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="Describe brevemente la formación y sus objetivos…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            disabled={isSubmitting}
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <div className="flex flex-col gap-5 p-5 md:p-8">
-          <div className="space-y-2">
-            <Label htmlFor="titulo">
-              Título <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="titulo"
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              placeholder="Nombre de la formación"
+      <SeccionFormulario titulo="Cliente">
+        <CampoFormulario id="tipoFormacion" label="Tipo de formación" ayuda="Empresa: la paga una organización. Natural: la paga una persona.">
+          <SelectorSegmentado<TipoOrganizacion>
+            id="tipoFormacion"
+            etiqueta="Tipo de formación"
+            opciones={TIPOS_ORGANIZACION_FORMACION}
+            valor={tipoFormacion || 'Empresa'}
+            onChange={(v) => {
+              setTipoFormacion(v);
+              if (v === 'Natural') {
+                setEmpresaId('');
+                setErrors((prev) => ({ ...prev, empresa: undefined }));
+              }
+            }}
+          />
+        </CampoFormulario>
+        {tipoFormacion !== 'Natural' && (
+          <CampoFormulario id="empresaSelect" label="Empresa" requerido error={errors.empresa}>
+            <SelectorEmpresa
+              id="empresaSelect"
+              valor={empresaId}
+              onChange={(v) => {
+                setEmpresaId(v);
+                setErrors((prev) => ({ ...prev, empresa: undefined }));
+              }}
+              invalido={!!errors.empresa}
               disabled={isSubmitting}
-              className={errors.titulo ? 'border-destructive focus-visible:ring-destructive' : undefined}
+              nombreRespaldo={initialData?.empresa ?? undefined}
             />
-            <FieldError message={errors.titulo} />
-          </div>
+          </CampoFormulario>
+        )}
+      </SeccionFormulario>
 
-          <div className="space-y-2">
-            <Label htmlFor="descripcion">Descripción</Label>
-            <Textarea
-              id="descripcion"
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Describe brevemente la formación y sus objetivos"
-              rows={3}
-              disabled={isSubmitting}
+      <SeccionFormulario titulo="Programa">
+        <CampoFormulario id="plan" label="Plan" ayuda={mode === 'create' ? 'Las horas y sesiones meta se ajustan al plan.' : undefined}>
+          <SelectorTarjetas<PlanFormacion>
+            id="plan"
+            etiqueta="Plan"
+            valor={plan}
+            onChange={handlePlanChange}
+            disabled={isSubmitting}
+            opciones={(Object.keys(PLAN_DEFAULTS) as PlanFormacion[]).map((p) => ({
+              valor: p,
+              titulo: p,
+              detalle: `${PLAN_DEFAULTS[p].horasTotales} horas · ${PLAN_DEFAULTS[p].sesionesTotales} sesiones`,
+            }))}
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="modalidad" label="Modalidad">
+            <SelectorSegmentado<ModalidadFormacion>
+              id="modalidad"
+              etiqueta="Modalidad"
+              opciones={MODALIDADES_FORMACION}
+              valor={modalidad || 'Presencial'}
+              onChange={setModalidad}
             />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="plan">Plan</Label>
-              <Select
-                value={plan}
-                onValueChange={(v) => handlePlanChange(v as PlanFormacion)}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="plan">
-                  <SelectValue placeholder="Seleccionar plan" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Booster">Booster (8h / 4 ses)</SelectItem>
-                  <SelectItem value="Odyssey">Odyssey (16h / 6 ses)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="modalidad">Modalidad</Label>
-              <Select
-                value={modalidad}
-                onValueChange={(v) => setModalidad(v as ModalidadFormacion)}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="modalidad">
-                  <SelectValue placeholder="Seleccionar modalidad" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MODALIDADES_FORMACION.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="tipoFormacion">Tipo de formación</Label>
-              <Select
-                value={tipoFormacion}
-                onValueChange={(v) => {
-                  setTipoFormacion(v as TipoOrganizacion);
-                  if (v === 'Natural') setEmpresaId('');
-                }}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="tipoFormacion">
-                  <SelectValue placeholder="Seleccionar tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIPOS_ORGANIZACION_FORMACION.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="estadoFormacion">Estado</Label>
-              {mode === 'create' ? (
-                <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
-                  Pendiente
-                </div>
-              ) : (
-                <Select
-                  value={estado}
-                  onValueChange={(v) => setEstado(v as EstadoFormacion)}
-                  disabled={isSubmitting}
-                >
-                  <SelectTrigger id="estadoFormacion">
-                    <SelectValue placeholder="Seleccionar estado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ESTADOS_FORMACION.map((st) => (
-                      <SelectItem key={st} value={st}>
-                        {st}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          </div>
-
-          {tipoFormacion !== 'Natural' && (
-            <div className="space-y-2">
-              <Label htmlFor="empresaSelect">
-                Empresa <span className="text-destructive">*</span>
-              </Label>
-              <Popover open={empresaOpen} onOpenChange={setEmpresaOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="empresaSelect"
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    disabled={isSubmitting}
-                    aria-expanded={empresaOpen}
-                    className={cn(
-                      'w-full min-w-0 justify-between font-normal',
-                      errors.empresa && 'border-destructive focus-visible:ring-destructive',
-                    )}
-                  >
-                    <span className="truncate">
-                      {empresaSeleccionada
-                        ? empresaSeleccionada.nombre
-                        : initialData?.empresa
-                          ? initialData.empresa
-                          : 'Seleccionar empresa...'}
-                    </span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder="Buscar por nombre o NIT..." />
-                    <CommandList>
-                      <CommandEmpty>No se encontraron empresas.</CommandEmpty>
-                      <CommandGroup heading="Empresas">
-                        {[...empresas]
-                          .sort((a, b) => a.nombre.localeCompare(b.nombre))
-                          .map((e) => (
-                            <CommandItem
-                              key={e.id}
-                              value={`${e.nombre} ${e.nit}`}
-                              onSelect={() => {
-                                setEmpresaId(e.id);
-                                setEmpresaOpen(false);
-                              }}
-                            >
-                              <div className="flex items-center w-full min-w-0">
-                                <Check
-                                  className={cn(
-                                    'mr-2 h-4 w-4 shrink-0',
-                                    empresaId === e.id ? 'opacity-100' : 'opacity-0',
-                                  )}
-                                />
-                                <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                                  <Building2 className="h-4 w-4" />
-                                </span>
-                                <div className="flex flex-col min-w-0">
-                                  <span className="font-medium truncate">{e.nombre}</span>
-                                  <span className="text-xs text-muted-foreground truncate">NIT: {e.nit}</span>
-                                </div>
-                              </div>
-                            </CommandItem>
-                          ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-              <FieldError message={errors.empresa} />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="trainer">Trainer responsable</Label>
-              <Select value={trainer} onValueChange={setTrainer} disabled={isSubmitting}>
-                <SelectTrigger id="trainer">
-                  <SelectValue placeholder="Seleccionar trainer" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Sin asignar</SelectItem>
-                  {TRAINERS_FORMACION.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="capacidad">
-                Capacidad <span className="text-destructive">*</span>
-              </Label>
-              <div className="relative">
-                <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="capacidad"
-                  type="number"
-                  min="1"
-                  inputMode="numeric"
-                  value={capacidad}
-                  onChange={(e) => setCapacidad(e.target.value)}
-                  placeholder="0"
-                  disabled={isSubmitting}
-                  className={cn('pl-9', errors.capacidad && 'border-destructive focus-visible:ring-destructive')}
-                />
+          </CampoFormulario>
+          <CampoFormulario id="estadoFormacion" label="Estado" ayuda={mode === 'create' ? 'Toda formación nueva empieza en Pendiente.' : undefined}>
+            {mode === 'create' ? (
+              <div id="estadoFormacion" className="flex h-10 items-center rounded-md border border-border bg-muted/40 px-3 text-sm text-muted-foreground">
+                Pendiente
               </div>
-              <FieldError message={errors.capacidad} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="precio">
-                $ Precio (COP) <span className="text-destructive">*</span>
-              </Label>
+            ) : (
+              <Select value={estado} onValueChange={(v) => setEstado(v as EstadoFormacion)} disabled={isSubmitting}>
+                <SelectTrigger id="estadoFormacion" className={CONTROL_SELECT}>
+                  <SelectValue placeholder="Seleccionar estado" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ESTADOS_FORMACION.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {st}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </CampoFormulario>
+        </FilaFormulario>
+        {mode === 'edit' && (
+          <FilaFormulario>
+            <CampoFormulario id="horasTotales" label="Horas meta">
               <Input
-                ref={precioRef}
-                id="precio"
-                type="text"
+                id="horasTotales"
+                type="number"
                 inputMode="numeric"
-                value={formatPrecio(precio)}
-                onChange={(e) => setPrecio(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))}
-                placeholder="$0"
+                min="1"
+                value={horasTotales}
+                onChange={(e) => setHorasTotales(Number(e.target.value) || 0)}
                 disabled={isSubmitting}
-                className={errors.precio ? 'border-destructive focus-visible:ring-destructive' : undefined}
+                className={cn(CONTROL, 'tabular-nums')}
               />
-              <FieldError message={errors.precio} />
-            </div>
-          </div>
+            </CampoFormulario>
+            <CampoFormulario id="sesionesTotales" label="Sesiones meta">
+              <Input
+                id="sesionesTotales"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                value={sesionesTotales}
+                onChange={(e) => setSesionesTotales(Number(e.target.value) || 0)}
+                disabled={isSubmitting}
+                className={cn(CONTROL, 'tabular-nums')}
+              />
+            </CampoFormulario>
+          </FilaFormulario>
+        )}
+      </SeccionFormulario>
 
-          {mode === 'edit' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="horasTotales">Horas meta</Label>
-                <Input
-                  id="horasTotales"
-                  type="number"
-                  min="1"
-                  value={horasTotales}
-                  onChange={(e) => setHorasTotales(Number(e.target.value) || 0)}
-                  disabled={isSubmitting}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sesionesTotales">Sesiones meta</Label>
-                <Input
-                  id="sesionesTotales"
-                  type="number"
-                  min="1"
-                  value={sesionesTotales}
-                  onChange={(e) => setSesionesTotales(Number(e.target.value) || 0)}
-                  disabled={isSubmitting}
-                />
-              </div>
-            </div>
-          )}
+      <SeccionFormulario titulo="Operación">
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="trainer" label="Trainer responsable">
+            <Select value={trainer} onValueChange={setTrainer} disabled={isSubmitting}>
+              <SelectTrigger id="trainer" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar trainer" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin asignar</SelectItem>
+                {TRAINERS_FORMACION.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="capacidad" label="Capacidad" requerido error={errors.capacidad}>
+            <Input
+              id="capacidad"
+              type="number"
+              min="1"
+              inputMode="numeric"
+              value={capacidad}
+              onChange={(e) => setCapacidad(e.target.value)}
+              placeholder="Ej: 25"
+              disabled={isSubmitting}
+              aria-invalid={!!errors.capacidad}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="precio" label="Precio (COP)" requerido error={errors.precio}>
+            <Input
+              ref={precioRef}
+              id="precio"
+              type="text"
+              inputMode="numeric"
+              value={formatPrecio(precio)}
+              onChange={(e) => setPrecio(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))}
+              placeholder="$0"
+              disabled={isSubmitting}
+              aria-invalid={!!errors.precio}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-          {/* Adjunto de propuesta */}
-          <div className="space-y-2">
-            <Label>Propuesta comercial</Label>
-            <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 bg-muted/20">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Formatos permitidos: PDF o DOCX (Máx. 15 MB).</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isSubmitting}
-                    className="gap-1.5 h-8 text-xs"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    {hasExistingProposal || archivo ? 'Cambiar archivo' : 'Adjuntar propuesta'}
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ARCHIVO_ACCEPT}
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
-                </div>
-              </div>
-
-              {/* Archivo actual en Storage */}
-              {hasExistingProposal && !archivo && (
-                <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="h-4 w-4 text-primary shrink-0" />
-                    <span className="font-medium text-foreground truncate">
-                      {initialData?.propuestaNombre ?? 'Propuesta adjunta'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {initialData?.propuestaUrl && (
-                      <a
-                        href={initialData.propuestaUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold text-primary hover:bg-primary/10 transition-colors"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        Ver
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleRemoveExistingFile}
-                      disabled={isSubmitting}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold text-destructive hover:bg-destructive/10 transition-colors"
-                      title="Eliminar propuesta actual"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Quitar
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Archivo nuevo seleccionado pendiente de subir */}
-              {archivo && (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-medium text-emerald-800 dark:text-emerald-200 truncate">{archivo.name}</p>
-                      <p className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80">
-                        {(archivo.size / 1024 / 1024).toFixed(2)} MB · Listo para subir
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleRemoveNewFile}
-                    disabled={isSubmitting}
-                    className="text-xs text-muted-foreground hover:text-destructive shrink-0 px-1"
-                  >
-                    Quitar
-                  </button>
-                </div>
-              )}
-
-              <FieldError message={errors.archivo} />
-            </div>
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            Los campos obligatorios están marcados <span className="text-destructive">*</span>
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t p-5 md:p-6 bg-card">
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting} className="gap-1.5">
-            <X className="h-4 w-4" />
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={isSubmitting} className="gap-1.5">
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {mode === 'create' ? 'Guardar formación' : 'Actualizar formación'}
-          </Button>
-        </div>
-      </form>
-    </Card>
+      <SeccionFormulario titulo="Propuesta comercial">
+        <CampoFormulario id="propuesta" label="Documento de la propuesta" error={errors.archivo}>
+          <ZonaArchivo
+            id="propuesta"
+            archivo={
+              archivo
+                ? { nombre: archivo.name, detalle: `Se subirá al guardar · ${(archivo.size / 1024 / 1024).toFixed(2)} MB` }
+                : hasExistingProposal
+                  ? { nombre: initialData?.propuestaNombre ?? 'Propuesta adjunta', detalle: 'Guardada · clic para abrir', url: initialData?.propuestaUrl }
+                  : null
+            }
+            onSeleccionar={handleArchivo}
+            onQuitar={handleQuitarArchivo}
+            accept={ARCHIVO_ACCEPT}
+            formatos="PDF, DOC o DOCX · máximo 15 MB"
+            disabled={isSubmitting}
+            invalido={!!errors.archivo}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </FormularioPagina>
   );
 }

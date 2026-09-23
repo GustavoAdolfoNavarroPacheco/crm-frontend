@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { DoorOpen } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import {
+  CampoFormulario,
+  FilaFormulario,
+  FormularioDialogo,
+  SeccionFormulario,
+  SelectorSegmentado,
+} from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA } from '@/components/shared/formulario/estilos';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { EspacioHubux } from '../data/espaciosHubuxData';
 import { TIPOS_ESPACIO_HUBUX, TipoEspacioHubux } from '../data/oportunidadesHubuxData';
@@ -26,6 +33,8 @@ export function EspacioHubuxDialog({ open, onOpenChange, espacio }: EspacioHubux
   const [observaciones, setObservaciones] = useState('');
   const [activo, setActivo] = useState(true);
   const [loading, setLoading] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar.
+  const [intentado, setIntentado] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -35,13 +44,22 @@ export function EspacioHubuxDialog({ open, onOpenChange, espacio }: EspacioHubux
       setUbicacion(espacio?.ubicacion || '');
       setObservaciones(espacio?.observaciones || '');
       setActivo(espacio?.activo ?? true);
+      setIntentado(false);
     }
   }, [open, espacio]);
 
+  const errores = {
+    nombre: intentado && !nombre.trim() && 'Este campo es obligatorio.',
+    ubicacion: intentado && !ubicacion.trim() && 'Este campo es obligatorio.',
+    capacidad:
+      intentado && (!capacidad.trim() ? 'Este campo es obligatorio.' : !(Number(capacidad) >= 1) && 'Ingresa un número mayor a 0.'),
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !ubicacion.trim()) {
-      toast.error('Por favor completa nombre y ubicación.');
+    setIntentado(true);
+    if (!nombre.trim() || !ubicacion.trim() || !(Number(capacidad) >= 1)) {
+      toast.error('Por favor completa nombre, capacidad y ubicación.');
       return;
     }
 
@@ -74,71 +92,83 @@ export function EspacioHubuxDialog({ open, onOpenChange, espacio }: EspacioHubux
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{espacio ? 'Editar Espacio' : 'Nuevo Espacio'}</DialogTitle>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={DoorOpen}
+      titulo={espacio ? 'Editar espacio' : 'Nuevo espacio'}
+      descripcion={espacio ? espacio.nombre : 'Agrega un espacio que se pueda reservar en la grilla de Agendamiento.'}
+      tamano="sm"
+      onSubmit={handleSubmit}
+      textoEnviar={espacio ? 'Guardar cambios' : 'Crear espacio'}
+      enviando={loading}
+    >
+      <SeccionFormulario titulo="El espacio">
+        <CampoFormulario id="esp-nombre" label="Nombre" requerido error={errores.nombre}>
+          <Input
+            id="esp-nombre"
+            autoFocus={!espacio}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            maxLength={TEXT_LIMITS.nombreCorto}
+            placeholder="Ej: Auditorio principal"
+            aria-invalid={!!errores.nombre}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="esp-tipo" label="Tipo">
+          <SelectorSegmentado<TipoEspacioHubux> id="esp-tipo" etiqueta="Tipo" opciones={TIPOS_ESPACIO_HUBUX} valor={tipo} onChange={setTipo} />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="esp-capacidad" label="Capacidad" requerido error={errores.capacidad} ayuda="Número máximo de personas.">
+            <Input
+              id="esp-capacidad"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={capacidad}
+              onChange={(e) => setCapacidad(e.target.value)}
+              placeholder="Ej: 40"
+              aria-invalid={!!errores.capacidad}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="esp-ubicacion" label="Ubicación" requerido error={errores.ubicacion}>
+            <Input
+              id="esp-ubicacion"
+              value={ubicacion}
+              onChange={(e) => setUbicacion(e.target.value)}
+              maxLength={TEXT_LIMITS.ubicacionLibre}
+              placeholder="Ej: Zona franca, piso 2"
+              aria-invalid={!!errores.ubicacion}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <CampoFormulario id="esp-observaciones" label="Observaciones">
+          <Textarea
+            id="esp-observaciones"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            maxLength={TEXT_LIMITS.comentarioCorto}
+            placeholder="Ej: Agendamiento solo los fines de semana"
+            className={cn(CONTROL_AREA, 'min-h-[72px]')}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Nombre *</label>
-            <Input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={TEXT_LIMITS.nombreCorto} autoFocus />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Tipo</label>
-              <Select value={tipo} onValueChange={(v) => setTipo(v as TipoEspacioHubux)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIPOS_ESPACIO_HUBUX.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Capacidad *</label>
-              <Input
-                type="number"
-                min={1}
-                value={capacidad}
-                onChange={(e) => setCapacidad(e.target.value)}
-                placeholder="Personas"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Ubicación *</label>
-            <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} maxLength={TEXT_LIMITS.ubicacionLibre} placeholder="Ej. Formación – Zona franca" />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Observaciones</label>
-            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={TEXT_LIMITS.comentarioCorto} rows={2} placeholder="Ej. Agendamiento solo los fines de semana" />
-          </div>
-
-          <div className="flex items-center justify-between rounded-md border border-border px-3 py-2">
-            <div>
-              <p className="text-xs font-semibold text-foreground">Activo</p>
-              <p className="text-[10px] text-muted-foreground">Un espacio inactivo no aparece en la grilla de Agendamiento.</p>
-            </div>
-            <Switch checked={activo} onCheckedChange={setActivo} />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : espacio ? 'Guardar cambios' : 'Crear Espacio'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Disponibilidad">
+        <label
+          htmlFor="esp-activo"
+          className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-border px-3.5 py-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+        >
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">{activo ? 'Espacio activo' : 'Espacio inactivo'}</span>
+            <span className="text-xs text-muted-foreground">Solo los espacios activos aparecen en la grilla de Agendamiento.</span>
+          </span>
+          <Switch id="esp-activo" checked={activo} onCheckedChange={setActivo} />
+        </label>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

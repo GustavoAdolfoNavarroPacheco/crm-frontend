@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { BriefcaseBusiness, UserRoundSearch } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import {
+  TEXT_LIMITS,
+  NUMERIC_LIMITS,
+  EMAIL_MAX_LENGTH,
+  CELULAR_MAX_LENGTH,
+  FECHA_TEXTO_MAX_LENGTH,
+  isValidEmail,
+  isValidCelular,
+  isValidFechaDDMMYYYY,
+} from '@/lib/validation';
 import {
   ETAPAS_OPORTUNIDAD,
   PROBABILIDADES_OPORTUNIDAD,
@@ -46,6 +52,8 @@ export function CrearOportunidadDialog({
   const [personasCount, setPersonasCount] = useState<number>(15);
   const [fechaEstimadaCierre, setFechaEstimadaCierre] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  // Errores de "obligatorio" solo tras el primer intento de crear.
+  const [intentado, setIntentado] = useState(false);
 
   const handleSeleccionarContactoExistente = (contactoId: string) => {
     const c = contactosExistentes.find((item) => item.id === contactoId);
@@ -57,10 +65,29 @@ export function CrearOportunidadDialog({
     }
   };
 
+  const emailInvalido = contactoEmail.trim().length > 0 && !isValidEmail(contactoEmail);
+  const telefonoInvalido = contactoTelefono.trim().length > 0 && !isValidCelular(contactoTelefono);
+  const fechaInvalida = fechaEstimadaCierre.trim().length > 0 && !isValidFechaDDMMYYYY(fechaEstimadaCierre);
+
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    nombre: obligatorio(!nombre.trim()),
+    empresa: obligatorio(!empresa.trim()),
+    contactoNombre: obligatorio(!contactoNombre.trim()),
+    contactoEmail: obligatorio(!contactoEmail.trim()) || (emailInvalido && 'Revisa el formato: nombre@empresa.com'),
+    contactoTelefono: telefonoInvalido && 'Solo números, espacios, "+" o "-" (7 a 20 caracteres).',
+    fecha: fechaInvalida && 'Usa el formato DD/MM/AAAA.',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!nombre.trim() || !empresa.trim() || !contactoNombre.trim() || !contactoEmail.trim()) {
       toast.error('Por favor completa los campos obligatorios.');
+      return;
+    }
+    if (emailInvalido || telefonoInvalido || fechaInvalida) {
+      toast.error('Revisa los campos marcados en rojo antes de continuar.');
       return;
     }
 
@@ -86,7 +113,6 @@ export function CrearOportunidadDialog({
         description: `"${nombre}" fue añadida al pipeline comercial.`,
       });
 
-      // Reset
       setNombre('');
       setEmpresa('');
       setContactoNombre('');
@@ -96,6 +122,7 @@ export function CrearOportunidadDialog({
       setEtapa('Identificación');
       setProbabilidad('Media');
       setObservaciones('');
+      setIntentado(false);
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Ocurrió un error inesperado.';
@@ -107,204 +134,197 @@ export function CrearOportunidadDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-foreground">
-            Nueva Oportunidad Comercial
-          </DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          {/* Título & Empresa */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Nombre de la Oportunidad *</label>
-              <Input
-                required
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej: Taller IA Generativa para Líderes"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Empresa Cliente *</label>
-              <Input
-                required
-                value={empresa}
-                onChange={(e) => setEmpresa(e.target.value)}
-                placeholder="Ej: Ecopetrol / Cajasan"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Contacto selector existente si aplica */}
-          {contactosExistentes.length > 0 && (
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">O seleccionar de contactos existentes</label>
-              <Select onValueChange={handleSeleccionarContactoExistente}>
-                <SelectTrigger className="mt-1 h-9 text-xs">
-                  <SelectValue placeholder="Buscar en directorio de contactos..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {contactosExistentes.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="text-xs">
-                      {c.nombre} ({c.empresa})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {/* Contacto Datos */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Nombre Contacto *</label>
-              <Input
-                required
-                value={contactoNombre}
-                onChange={(e) => setContactoNombre(e.target.value)}
-                placeholder="Ej: Carlos Gómez"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Correo *</label>
-              <Input
-                required
-                type="email"
-                value={contactoEmail}
-                onChange={(e) => setContactoEmail(e.target.value)}
-                placeholder="carlos@empresa.com"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Teléfono</label>
-              <Input
-                value={contactoTelefono}
-                onChange={(e) => setContactoTelefono(e.target.value)}
-                placeholder="+57 300..."
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Valor, Etapa, Probabilidad */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Valor Estimado (COP) *</label>
-              <CurrencyInput
-                required
-                value={valorEstimado}
-                onChange={setValorEstimado}
-                placeholder="$ 300.000.000"
-                className="mt-1 h-9 text-xs md:text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Etapa Inicial</label>
-              <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidad)}>
-                <SelectTrigger className="mt-1 h-9 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ETAPAS_OPORTUNIDAD.map((et) => (
-                    <SelectItem key={et} value={et} className="text-xs">
-                      {et}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Probabilidad</label>
-              <Select value={probabilidad} onValueChange={(v) => setProbabilidad(v as ProbabilidadOportunidad)}>
-                <SelectTrigger className="mt-1 h-9 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROBABILIDADES_OPORTUNIDAD.map((p) => (
-                    <SelectItem key={p} value={p} className="text-xs">
-                      {p}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Plan, Horas, Personas, Fecha */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Plan / Formato</label>
-              <Input
-                value={plan}
-                onChange={(e) => setPlan(e.target.value)}
-                placeholder="In-Company"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Horas</label>
-              <Input
-                type="number"
-                min={1}
-                value={horasEstimadas}
-                onChange={(e) => setHorasEstimadas(Number(e.target.value))}
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Participantes</label>
-              <Input
-                type="number"
-                min={1}
-                value={personasCount}
-                onChange={(e) => setPersonasCount(Number(e.target.value))}
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Cierre Estimado</label>
-              <Input
-                value={fechaEstimadaCierre}
-                onChange={(e) => setFechaEstimadaCierre(e.target.value)}
-                placeholder="DD/MM/YYYY"
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-          </div>
-
-          {/* Observaciones */}
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Observaciones / Alcance</label>
-            <Textarea
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Detalles sobre las necesidades del cliente, requerimientos técnicos o plazos..."
-              className="mt-1 text-xs min-h-[70px]"
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={BriefcaseBusiness}
+      titulo="Nueva oportunidad comercial"
+      descripcion="Registra un posible cliente de formación para seguirlo en el pipeline."
+      onSubmit={handleSubmit}
+      textoEnviar="Crear oportunidad"
+      textoEnviando="Creando…"
+      enviando={loading}
+      deshabilitado={emailInvalido || telefonoInvalido || fechaInvalida}
+    >
+      <SeccionFormulario titulo="Información general">
+        <FilaFormulario>
+          <CampoFormulario id="iaop-nombre" label="Nombre de la oportunidad" requerido error={errores.nombre}>
+            <Input
+              id="iaop-nombre"
+              autoFocus
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Ej: Taller IA generativa para líderes"
+              maxLength={TEXT_LIMITS.titulo}
+              aria-invalid={!!errores.nombre}
+              className={CONTROL}
             />
-          </div>
+          </CampoFormulario>
+          <CampoFormulario id="iaop-empresa" label="Empresa cliente" requerido error={errores.empresa}>
+            <Input
+              id="iaop-empresa"
+              value={empresa}
+              onChange={(e) => setEmpresa(e.target.value)}
+              placeholder="Ej: Ecopetrol"
+              maxLength={TEXT_LIMITS.nombreCorto}
+              aria-invalid={!!errores.empresa}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-          <DialogFooter className="mt-4 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={loading} size="sm">
-              {loading ? 'Creando...' : 'Crear Oportunidad'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Contacto">
+        {contactosExistentes.length > 0 && (
+          <CampoFormulario id="iaop-directorio" label="Usar un contacto guardado" ayuda="Llena nombre, correo y teléfono por ti; puedes ajustarlos después.">
+            <Select onValueChange={handleSeleccionarContactoExistente}>
+              <SelectTrigger id="iaop-directorio" className={CONTROL_SELECT}>
+                <span className="!flex min-w-0 items-center gap-2">
+                  <UserRoundSearch className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <SelectValue placeholder="Buscar en el directorio de contactos" />
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                {contactosExistentes.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.nombre} · {c.empresa}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        )}
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="iaop-contacto" label="Nombre" requerido error={errores.contactoNombre}>
+            <Input
+              id="iaop-contacto"
+              value={contactoNombre}
+              onChange={(e) => setContactoNombre(e.target.value)}
+              placeholder="Ej: Carlos Gómez"
+              maxLength={TEXT_LIMITS.nombreCorto}
+              aria-invalid={!!errores.contactoNombre}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="iaop-correo" label="Correo" requerido error={errores.contactoEmail}>
+            <Input
+              id="iaop-correo"
+              type="email"
+              value={contactoEmail}
+              onChange={(e) => setContactoEmail(e.target.value)}
+              placeholder="carlos@empresa.com"
+              maxLength={EMAIL_MAX_LENGTH}
+              aria-invalid={!!errores.contactoEmail}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="iaop-telefono" label="Teléfono" error={errores.contactoTelefono}>
+            <Input
+              id="iaop-telefono"
+              type="tel"
+              value={contactoTelefono}
+              onChange={(e) => setContactoTelefono(e.target.value)}
+              placeholder="+57 300 123 4567"
+              maxLength={CELULAR_MAX_LENGTH}
+              aria-invalid={!!errores.contactoTelefono}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Negocio">
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="iaop-valor" label="Valor estimado (COP)" requerido>
+            <CurrencyInput
+              id="iaop-valor"
+              value={valorEstimado}
+              onChange={setValorEstimado}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="iaop-etapa" label="Etapa inicial">
+            <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidad)}>
+              <SelectTrigger id="iaop-etapa" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ETAPAS_OPORTUNIDAD.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="iaop-probabilidad" label="Probabilidad">
+            <Select value={probabilidad} onValueChange={(v) => setProbabilidad(v as ProbabilidadOportunidad)}>
+              <SelectTrigger id="iaop-probabilidad" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PROBABILIDADES_OPORTUNIDAD.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="iaop-plan" label="Plan / formato">
+            <Input
+              id="iaop-plan"
+              value={plan}
+              onChange={(e) => setPlan(e.target.value)}
+              placeholder="In-Company"
+              maxLength={TEXT_LIMITS.cargo}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="iaop-cierre" label="Cierre estimado" error={errores.fecha}>
+            <Input
+              id="iaop-cierre"
+              value={fechaEstimadaCierre}
+              onChange={(e) => setFechaEstimadaCierre(e.target.value)}
+              placeholder="DD/MM/AAAA"
+              inputMode="numeric"
+              maxLength={FECHA_TEXTO_MAX_LENGTH}
+              aria-invalid={!!errores.fecha}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="iaop-horas" label="Horas de formación">
+            <Input
+              id="iaop-horas"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={NUMERIC_LIMITS.cantidadMaximo}
+              value={horasEstimadas}
+              onChange={(e) => setHorasEstimadas(Number(e.target.value))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="iaop-personas" label="Participantes">
+            <Input
+              id="iaop-personas"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={NUMERIC_LIMITS.cantidadMaximo}
+              value={personasCount}
+              onChange={(e) => setPersonasCount(Number(e.target.value))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Notas">
+        <CampoFormulario id="iaop-observaciones" label="Observaciones / alcance">
+          <Textarea
+            id="iaop-observaciones"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            placeholder="Necesidades del cliente, requerimientos técnicos o plazos…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

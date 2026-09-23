@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { CalendarClock, CalendarPlus, DoorOpen } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import {
+  CampoFormulario,
+  FormularioDialogo,
+  SeccionFormulario,
+  SelectorSegmentado,
+} from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { EspacioHubux } from '../data/espaciosHubuxData';
 import { useOportunidadesHubux } from '../data/oportunidadesHubuxStore';
-import { ESTADOS_AGENDAMIENTO_HUBUX, EstadoAgendamientoHubux, FRANJAS_HORA_HUBUX } from '../data/agendamientosHubuxData';
+import {
+  ESTADOS_AGENDAMIENTO_HUBUX,
+  EstadoAgendamientoHubux,
+  FRANJAS_HORA_HUBUX,
+  formatHora12h,
+} from '../data/agendamientosHubuxData';
 import { crearAgendamientoHubux } from '../data/agendamientosHubuxStore';
 
 interface NuevoAgendamientoHubuxDialogProps {
@@ -24,6 +36,13 @@ interface NuevoAgendamientoHubuxDialogProps {
 }
 
 const SIN_OPORTUNIDAD = 'none';
+const formatoFechaLarga = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** "2026-09-23" → "miércoles, 23 de septiembre" (fecha local, sin corrimiento por UTC). */
+function fechaLegible(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return y ? formatoFechaLarga.format(new Date(y, m - 1, d)) : iso;
+}
 
 export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fecha, horaInicio, horaFinInicial }: NuevoAgendamientoHubuxDialogProps) {
   const oportunidades = useOportunidadesHubux();
@@ -87,77 +106,84 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Nuevo Agendamiento</DialogTitle>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={CalendarPlus}
+      titulo="Nuevo agendamiento"
+      descripcion="Reserva el espacio en la franja que elegiste en la grilla."
+      tamano="sm"
+      onSubmit={handleSubmit}
+      textoEnviar="Crear agendamiento"
+      textoEnviando="Creando…"
+      enviando={loading}
+      deshabilitado={!horaFin}
+    >
+      <SeccionFormulario titulo="Reserva">
+        <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <DoorOpen className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            {espacio.nombre}
+          </p>
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="first-letter:uppercase">{fechaLegible(fecha)}</span> · desde {formatHora12h(horaInicio)}
+          </p>
+        </div>
+        <CampoFormulario id="ag-fin" label="Hora de fin">
+          <Select value={horaFin} onValueChange={setHoraFin}>
+            <SelectTrigger id="ag-fin" className={cn(CONTROL_SELECT, 'tabular-nums sm:max-w-[50%]')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {opcionesHoraFin.map((h) => <SelectItem key={h} value={h}>{formatHora12h(h)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </CampoFormulario>
+        <CampoFormulario id="ag-estado" label="Estado">
+          <SelectorSegmentado<EstadoAgendamientoHubux>
+            id="ag-estado"
+            etiqueta="Estado"
+            opciones={ESTADOS_AGENDAMIENTO_HUBUX}
+            valor={estado}
+            onChange={setEstado}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
-            <p className="font-semibold text-foreground">{espacio.nombre}</p>
-            <p className="text-muted-foreground">{fecha} · desde {horaInicio}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Hora de fin</label>
-              <Select value={horaFin} onValueChange={setHoraFin}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {opcionesHoraFin.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Estado</label>
-              <Select value={estado} onValueChange={(v) => setEstado(v as EstadoAgendamientoHubux)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ESTADOS_AGENDAMIENTO_HUBUX.map((es) => <SelectItem key={es} value={es}>{es}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Oportunidad relacionada</label>
-            <Select value={oportunidadId} onValueChange={handleOportunidadChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Ninguna" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SIN_OPORTUNIDAD}>Ninguna</SelectItem>
-                {oportunidades.map((op) => <SelectItem key={op.id} value={op.id}>{op.cliente}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Cliente</label>
-            <Input value={cliente} onChange={(e) => setCliente(e.target.value)} maxLength={TEXT_LIMITS.nombreCorto} placeholder="Quién ocupa el espacio" />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">Observaciones</label>
-            <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={TEXT_LIMITS.comentarioCorto} rows={2} />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={loading || !horaFin}>
-              {loading ? 'Creando...' : 'Crear Agendamiento'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Quién lo usa">
+        <CampoFormulario id="ag-oportunidad" label="Oportunidad relacionada" ayuda="Al elegirla, el cliente se completa solo.">
+          <Select value={oportunidadId} onValueChange={handleOportunidadChange}>
+            <SelectTrigger id="ag-oportunidad" className={CONTROL_SELECT}>
+              <SelectValue placeholder="Ninguna" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SIN_OPORTUNIDAD}>Ninguna</SelectItem>
+              {oportunidades.map((op) => <SelectItem key={op.id} value={op.id}>{op.cliente}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </CampoFormulario>
+        <CampoFormulario id="ag-cliente" label="Cliente">
+          <Input
+            id="ag-cliente"
+            value={cliente}
+            onChange={(e) => setCliente(e.target.value)}
+            maxLength={TEXT_LIMITS.nombreCorto}
+            placeholder="Quién ocupa el espacio"
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="ag-observaciones" label="Observaciones">
+          <Textarea
+            id="ag-observaciones"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            maxLength={TEXT_LIMITS.comentarioCorto}
+            placeholder="Montaje, equipos, notas para el equipo…"
+            className={cn(CONTROL_AREA, 'min-h-[72px]')}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

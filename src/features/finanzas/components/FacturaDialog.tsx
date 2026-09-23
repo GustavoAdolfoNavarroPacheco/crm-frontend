@@ -1,36 +1,17 @@
-import { useState, useEffect, useMemo } from 'react';
-import { ChevronsUpDown, Building2, User } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { useState, useEffect } from 'react';
+import { Receipt } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Label } from '@/components/ui/label';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/components/ui/use-toast';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Factura } from '@/types';
-import { Loader2 } from 'lucide-react';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { TEXT_LIMITS, NUMERIC_LIMITS } from '@/lib/validation';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { SelectorTercero, type Tercero } from '@/components/shared/formulario/SelectorTercero';
 
 interface FacturaDialogProps {
   open: boolean;
@@ -39,17 +20,8 @@ interface FacturaDialogProps {
 }
 
 export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
-  const { addFactura, updateFactura, empresas, clientes, comerciales, lineas } = useData();
+  const { addFactura, updateFactura, comerciales, lineas } = useData();
   const { toast } = useToast();
-  const [openSearch, setOpenSearch] = useState(false);
-
-  const opcionesTerceros = useMemo(() => [
-    ...empresas.map(e => ({ id: e.id, nombre: e.nombre, doc: e.nit, tipo: "empresa" as const, empresaId: e.id })),
-    ...clientes.map(c => ({ id: c.id, nombre: c.nombre, doc: c.cedula, tipo: "cliente" as const, empresaId: c.empresaId }))
-  ], [empresas, clientes]);
-
-  const listaEmpresas = opcionesTerceros.filter(t => t.tipo === 'empresa');
-  const listaClientes = opcionesTerceros.filter(t => t.tipo === 'cliente');
 
   const [formData, setFormData] = useState({
     fecha: '',
@@ -65,8 +37,11 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
     clienteId: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar.
+  const [intentado, setIntentado] = useState(false);
 
   useEffect(() => {
+    if (open) setIntentado(false);
     if (factura && open) {
       setFormData({
         fecha: new Date(factura.fecha).toISOString().split('T')[0],
@@ -100,6 +75,8 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
+    if (!formData.fecha) return;
     if (!formData.empresaId) {
       toast({ variant: "destructive", title: "Falta la empresa o cliente", description: "Selecciona una empresa o cliente antes de guardar la factura." });
       return;
@@ -128,7 +105,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
 
   const valorTotal = formData.cantidad * formData.precioUnitario;
 
-  const handleSelectTercero = (t: any) => {
+  const handleSelectTercero = (t: Tercero) => {
     setFormData(p => ({
       ...p,
       empresaId: t.empresaId,
@@ -136,170 +113,121 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
       empresaNombre: t.nombre,
       nit: t.doc
     }));
-    setOpenSearch(false);
+  };
+
+  const errores = {
+    fecha: intentado && !formData.fecha && 'Este campo es obligatorio.',
+    tercero: intentado && !formData.empresaId && 'Selecciona la empresa o el cliente facturado.',
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] p-0 overflow-hidden flex flex-col max-h-[95vh]">
+    <FormularioDialogo
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      icon={Receipt}
+      titulo={factura ? 'Editar factura' : 'Nueva factura'}
+      descripcion={factura ? `${factura.empresaNombre} · ${formatCurrency(factura.valorTotal)}` : 'Registra una factura emitida; el total se calcula con cantidad × precio unitario.'}
+      onSubmit={handleSubmit}
+      textoEnviar={factura ? 'Guardar cambios' : 'Crear factura'}
+      textoEnviando={factura ? 'Guardando…' : 'Creando…'}
+      enviando={isSubmitting}
+    >
+      <SeccionFormulario titulo="Factura">
+        <FilaFormulario>
+          <CampoFormulario id="fac-fecha" label="Fecha" requerido error={errores.fecha}>
+            <InputFecha
+              id="fac-fecha"
+              value={formData.fecha}
+              onChange={(e) => setFormData(p => ({ ...p, fecha: e.target.value }))}
+              aria-invalid={!!errores.fecha}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="fac-numero" label="Número de factura">
+            <Input
+              id="fac-numero"
+              placeholder="Ej: FE-001"
+              value={formData.numeroFactura}
+              onChange={(e) => setFormData(p => ({ ...p, numeroFactura: e.target.value }))}
+              maxLength={TEXT_LIMITS.identificador}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <CampoFormulario id="fac-tercero" label="Empresa o cliente" requerido error={errores.tercero}>
+          <SelectorTercero
+            id="fac-tercero"
+            empresaId={formData.empresaId}
+            clienteId={formData.clienteId}
+            onChange={handleSelectTercero}
+            invalido={!!errores.tercero}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <DialogHeader className="p-6 pb-2">
-          <DialogTitle className="text-xl font-bold">
-            {factura ? 'Editar Factura' : 'Nueva Factura'}
-          </DialogTitle>
-        </DialogHeader>
+      <SeccionFormulario titulo="Venta">
+        <FilaFormulario>
+          <CampoFormulario id="fac-comercial" label="Comercial">
+            <Select value={formData.comercial} onValueChange={(v) => setFormData(p => ({ ...p, comercial: v }))}>
+              <SelectTrigger id="fac-comercial" className={CONTROL_SELECT}><SelectValue placeholder="Seleccionar comercial" /></SelectTrigger>
+              <SelectContent>
+                {comerciales.map((c) => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="fac-linea" label="Línea">
+            <Select value={formData.linea} onValueChange={(v) => setFormData(p => ({ ...p, linea: v }))}>
+              <SelectTrigger id="fac-linea" className={CONTROL_SELECT}><SelectValue placeholder="Seleccionar línea" /></SelectTrigger>
+              <SelectContent>
+                {lineas.map((l) => <SelectItem key={l.id} value={l.nombre}>{l.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+        <CampoFormulario id="fac-descripcion" label="Descripción">
+          <Input
+            id="fac-descripcion"
+            value={formData.descripcion}
+            onChange={(e) => setFormData(p => ({ ...p, descripcion: e.target.value }))}
+            maxLength={TEXT_LIMITS.comentarioCorto}
+            placeholder="Qué se factura"
+            className={CONTROL}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <div className="flex-1 overflow-y-auto p-6 pt-2">
-          <form id="factura-form" onSubmit={handleSubmit} className="space-y-6">
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="fecha">Fecha</Label>
-                <Input id="fecha" type="date" value={formData.fecha} onChange={(e) => setFormData(p => ({ ...p, fecha: e.target.value }))} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="numeroFactura"># Factura</Label>
-                <Input id="numeroFactura" placeholder="001" value={formData.numeroFactura} onChange={(e) => setFormData(p => ({ ...p, numeroFactura: e.target.value }))} />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Empresa o Cliente <span className="text-destructive">*</span></Label>
-
-              <Popover open={openSearch} onOpenChange={setOpenSearch} modal={true}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn("w-full justify-between font-normal bg-background min-w-0", !formData.empresaId && "border-destructive/50 text-muted-foreground")}
-                  >
-                    <span className="truncate">
-                      {formData.empresaId
-                        ? (formData.clienteId
-                          ? clientes.find(c => c.id === formData.clienteId)?.nombre
-                          : empresas.find(e => e.id === formData.empresaId)?.nombre)
-                        : "Buscar cliente..."}
-                    </span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
-                  align="start"
-                >
-                  <Command>
-                    <CommandInput placeholder="Nombre o NIT..." />
-                    <CommandList className="max-h-[250px] overflow-y-auto">
-                      <CommandEmpty>No hay resultados.</CommandEmpty>
-
-                      {/* GRUPO EMPRESAS */}
-                      {listaEmpresas.length > 0 && (
-                        <CommandGroup heading="Empresas">
-                          {listaEmpresas.map((t) => (
-                            <CommandItem
-                              key={t.id}
-                              value={t.nombre}
-                              onSelect={() => handleSelectTercero(t)}
-                            >
-                              <div className="flex items-center w-full min-w-0">
-                                <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                                  <Building2 className="h-4 w-4" />
-                                </span>
-                                <div className="flex flex-col min-w-0">
-                                  <span className="font-medium truncate">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground truncate">NIT: {t.doc}</span>
-                                </div>
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      )}
-
-                      {listaEmpresas.length > 0 && listaClientes.length > 0 && <CommandSeparator />}
-
-                      {/* GRUPO CLIENTES */}
-                      {listaClientes.length > 0 && (
-                        <CommandGroup heading="Clientes">
-                          {listaClientes.map((t) => (
-                            <CommandItem
-                              key={t.id}
-                              value={t.nombre}
-                              onSelect={() => handleSelectTercero(t)}
-                            >
-                              <div className="flex items-center w-full min-w-0">
-                                <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-                                  <User className="h-4 w-4" />
-                                </span>
-                                <div className="flex flex-col min-w-0">
-                                  <span className="font-medium truncate">{t.nombre}</span>
-                                  <span className="text-xs text-muted-foreground truncate">CC: {t.doc}</span>
-                                </div>
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      )}
-
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Comercial</Label>
-                <Select value={formData.comercial} onValueChange={(v) => setFormData(p => ({ ...p, comercial: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                  <SelectContent>
-                    {comerciales.map((c) => <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="linea">Línea</Label>
-                <Select value={formData.linea} onValueChange={(v) => setFormData(p => ({ ...p, linea: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                  <SelectContent>
-                    {lineas.map((l) => <SelectItem key={l.id} value={l.nombre}>{l.nombre}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="descripcion">Descripción</Label>
-              <Input id="descripcion" value={formData.descripcion} onChange={(e) => setFormData(p => ({ ...p, descripcion: e.target.value }))} />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg border border-dashed">
-              <div className="space-y-2">
-                <Label>Cant.</Label>
-                <Input type="number" value={formData.cantidad} onChange={(e) => setFormData(p => ({ ...p, cantidad: parseInt(e.target.value) || 0 }))} />
-              </div>
-              <div className="space-y-2">
-                <Label>Precio Unit.</Label>
-                <CurrencyInput value={formData.precioUnitario} onChange={(val) => setFormData(p => ({ ...p, precioUnitario: val }))} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-primary">Total</Label>
-                <div className="h-10 flex items-center font-bold text-lg">
-                  {formatCurrency(valorTotal)}
-                </div>
-              </div>
-            </div>
-          </form>
+      <SeccionFormulario titulo="Valor">
+        <FilaFormulario>
+          <CampoFormulario id="fac-cantidad" label="Cantidad">
+            <Input
+              id="fac-cantidad"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={NUMERIC_LIMITS.cantidadMaximo}
+              value={formData.cantidad}
+              onChange={(e) => setFormData(p => ({ ...p, cantidad: parseInt(e.target.value) || 0 }))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="fac-precio" label="Precio unitario (COP)">
+            <CurrencyInput
+              id="fac-precio"
+              value={formData.precioUnitario}
+              onChange={(val) => setFormData(p => ({ ...p, precioUnitario: val }))}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-4 py-3" aria-live="polite">
+          <span className="text-sm text-muted-foreground">
+            Total <span className="tabular-nums">({formData.cantidad} × {formatCurrency(formData.precioUnitario)})</span>
+          </span>
+          <span className="text-lg font-semibold tabular-nums text-foreground">{formatCurrency(valorTotal)}</span>
         </div>
-
-        <DialogFooter className="p-6 border-t bg-background">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" form="factura-form" disabled={isSubmitting || !formData.empresaId}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {factura ? 'Guardar Cambios' : 'Crear Factura'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

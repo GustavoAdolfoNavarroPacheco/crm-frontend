@@ -1,19 +1,17 @@
 import { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Wallet } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/components/ui/use-toast';
 import { Recaudo } from '@/types';
-import { Loader2, Calendar, User, Hash, Building2, Wallet, DollarSign, FileText } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn, formatCurrency } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS } from '@/lib/validation';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { SelectorEmpresa } from '@/components/shared/formulario/SelectorEmpresa';
 
 interface RecaudoDialogProps {
   open: boolean;
@@ -25,6 +23,8 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
   const { addRecaudo, updateRecaudo, comerciales, lineas, empresas } = useData();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar.
+  const [intentado, setIntentado] = useState(false);
   const [formData, setFormData] = useState<Omit<Recaudo, 'id' | 'createdAt'>>({
     fecha: new Date(),
     comercial: '',
@@ -39,6 +39,7 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
   });
 
   useEffect(() => {
+    setIntentado(false);
     if (recaudo) {
       setFormData({
         fecha: new Date(recaudo.fecha),
@@ -68,8 +69,19 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
     }
   }, [recaudo, open]);
 
+  const fechaTexto = formData.fecha instanceof Date && !Number.isNaN(formData.fecha.getTime()) ? formData.fecha.toISOString().split('T')[0] : '';
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    fecha: obligatorio(!fechaTexto),
+    numeroFactura: obligatorio(!formData.numeroFactura.trim()),
+    numeroRecaudo: obligatorio(!formData.numeroRecaudo.trim()),
+    valor: intentado && !(formData.valor > 0) && 'Ingresa el valor recaudado.',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
+    if (!fechaTexto || !formData.numeroFactura.trim() || !formData.numeroRecaudo.trim() || !(formData.valor > 0)) return;
     setIsSaving(true);
     try {
       if (recaudo) {
@@ -86,155 +98,115 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
     }
   };
 
-  const handleEmpresaChange = (nombre: string) => {
-    const empresa = empresas.find(e => e.nombre === nombre);
+  const empresaSeleccionadaId = empresas.find(e => e.nombre === formData.empresaNombre)?.id ?? '';
+
+  const handleEmpresaChange = (empresaId: string) => {
+    const empresa = empresas.find(e => e.id === empresaId);
+    if (!empresa) return;
     setFormData(prev => ({
       ...prev,
-      empresaNombre: nombre,
-      nit: empresa?.nit || prev.nit
+      empresaNombre: empresa.nombre,
+      nit: empresa.nit || prev.nit
     }));
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{recaudo ? 'Editar Recaudo' : 'Nuevo Recaudo'}</DialogTitle>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      icon={Wallet}
+      titulo={recaudo ? 'Editar recaudo' : 'Nuevo recaudo'}
+      descripcion={recaudo ? `${recaudo.empresaNombre} · ${formatCurrency(recaudo.valor)}` : 'Registra un pago recibido y la factura a la que corresponde.'}
+      onSubmit={handleSubmit}
+      textoEnviar={recaudo ? 'Guardar cambios' : 'Crear recaudo'}
+      textoEnviando={recaudo ? 'Guardando…' : 'Creando…'}
+      enviando={isSaving}
+    >
+      <SeccionFormulario titulo="Recaudo">
+        <FilaFormulario>
+          <CampoFormulario id="rec-fecha" label="Fecha de recaudo" requerido error={errores.fecha}>
+            <InputFecha
+              id="rec-fecha"
+              value={fechaTexto}
+              onChange={(e) => setFormData({ ...formData, fecha: new Date(e.target.value) })}
+              aria-invalid={!!errores.fecha}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="rec-valor" label="Valor recaudado (COP)" requerido error={errores.valor}>
+            <CurrencyInput
+              id="rec-valor"
+              value={formData.valor}
+              onChange={(v) => setFormData({ ...formData, valor: v })}
+              max={NUMERIC_LIMITS.montoMaximo}
+              aria-invalid={!!errores.valor}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="rec-numero" label="Número de recaudo" requerido error={errores.numeroRecaudo}>
+            <Input
+              id="rec-numero"
+              placeholder="Ej: R-001"
+              value={formData.numeroRecaudo}
+              onChange={(e) => setFormData({ ...formData, numeroRecaudo: e.target.value })}
+              maxLength={TEXT_LIMITS.identificador}
+              aria-invalid={!!errores.numeroRecaudo}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="rec-factura" label="Factura que paga" requerido error={errores.numeroFactura}>
+            <Input
+              id="rec-factura"
+              placeholder="Ej: FE-001"
+              value={formData.numeroFactura}
+              onChange={(e) => setFormData({ ...formData, numeroFactura: e.target.value })}
+              maxLength={TEXT_LIMITS.identificador}
+              aria-invalid={!!errores.numeroFactura}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="fecha" className="flex items-center gap-2">
-                <Calendar className="h-3.5 w-3.5 opacity-70" />
-                Fecha de Recaudo
-              </Label>
-              <Input
-                id="fecha"
-                type="date"
-                required
-                value={formData.fecha instanceof Date ? formData.fecha.toISOString().split('T')[0] : ''}
-                onChange={(e) => setFormData({ ...formData, fecha: new Date(e.target.value) })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="comercial" className="flex items-center gap-2">
-                <User className="h-3.5 w-3.5 opacity-70" />
-                Comercial
-              </Label>
-              <Select 
-                value={formData.comercial} 
-                onValueChange={(val) => setFormData({ ...formData, comercial: val })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar comercial" />
-                </SelectTrigger>
-                <SelectContent>
-                  {comerciales.map(c => (
-                    <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="linea" className="flex items-center gap-2">
-                <FileText className="h-3.5 w-3.5 opacity-70" />
-                Línea
-              </Label>
-              <Select 
-                value={formData.linea} 
-                onValueChange={(val) => setFormData({ ...formData, linea: val })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar línea" />
-                </SelectTrigger>
-                <SelectContent>
-                  {lineas.map(l => (
-                    <SelectItem key={l.id} value={l.nombre}>{l.nombre}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="empresa" className="flex items-center gap-2">
-                <Building2 className="h-3.5 w-3.5 opacity-70" />
-                Empresa
-              </Label>
-              <Select 
-                value={formData.empresaNombre} 
-                onValueChange={handleEmpresaChange}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar empresa" />
-                </SelectTrigger>
-                <SelectContent>
-                  {empresas.map(e => (
-                    <SelectItem key={e.id} value={e.nombre}>{e.nombre}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="numeroFactura" className="flex items-center gap-2">
-                <Hash className="h-3.5 w-3.5 opacity-70" />
-                # Factura
-              </Label>
-              <Input
-                id="numeroFactura"
-                placeholder="F-001"
-                required
-                value={formData.numeroFactura}
-                onChange={(e) => setFormData({ ...formData, numeroFactura: e.target.value })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="numeroRecaudo" className="flex items-center gap-2">
-                <Hash className="h-3.5 w-3.5 opacity-70" />
-                # Recaudo
-              </Label>
-              <Input
-                id="numeroRecaudo"
-                placeholder="R-001"
-                required
-                value={formData.numeroRecaudo}
-                onChange={(e) => setFormData({ ...formData, numeroRecaudo: e.target.value })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="valor" className="flex items-center gap-2">
-                <DollarSign className="h-3.5 w-3.5 opacity-70" />
-                Valor Recaudado
-              </Label>
-              <Input
-                id="valor"
-                type="number"
-                placeholder="0"
-                required
-                value={formData.valor}
-                onChange={(e) => setFormData({ ...formData, valor: parseFloat(e.target.value) })}
-              />
-            </div>
-
-          </div>
-
-
-          <DialogFooter className="pt-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {recaudo ? 'Actualizar' : 'Crear'} Recaudo
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Cliente y venta">
+        <CampoFormulario id="rec-empresa" label="Empresa" ayuda={formData.nit ? `NIT ${formData.nit}` : undefined}>
+          <SelectorEmpresa
+            id="rec-empresa"
+            valor={empresaSeleccionadaId}
+            onChange={handleEmpresaChange}
+            nombreRespaldo={formData.empresaNombre || undefined}
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="rec-comercial" label="Comercial">
+            <Select value={formData.comercial} onValueChange={(val) => setFormData({ ...formData, comercial: val })}>
+              <SelectTrigger id="rec-comercial" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar comercial" />
+              </SelectTrigger>
+              <SelectContent>
+                {comerciales.map(c => (
+                  <SelectItem key={c.id} value={c.nombre}>{c.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="rec-linea" label="Línea">
+            <Select value={formData.linea} onValueChange={(val) => setFormData({ ...formData, linea: val })}>
+              <SelectTrigger id="rec-linea" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar línea" />
+              </SelectTrigger>
+              <SelectContent>
+                {lineas.map(l => (
+                  <SelectItem key={l.id} value={l.nombre}>{l.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

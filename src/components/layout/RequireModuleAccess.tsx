@@ -11,13 +11,14 @@ interface RequireModuleAccessProps {
 /**
  * Cierra el hueco de SEC-005: hasta ahora ninguna ruta validaba el módulo por URL
  * directa, solo la barra lateral ocultaba los ítems. Usa la misma `canAccessModule`
- * que filtra el sidebar, así ambos nunca se desincronizan.
+ * que filtra el sidebar, así ambos nunca se desincronizan. Sin acceso, vuelve a "/" para que
+ * DefaultRedirect decida el destino (la Guía de su área o Empresas).
  */
 const RequireModuleAccess: React.FC<RequireModuleAccessProps> = ({ module, children }) => {
     const { roles, currentUser } = useAuth();
 
     if (!canAccessModule(roles, module, currentUser?.email)) {
-        return <Navigate to="/empresas" replace />;
+        return <Navigate to="/" replace />;
     }
 
     return <>{children}</>;

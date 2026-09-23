@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Trash2 } from 'lucide-react';
+import { ListTodo, Link2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { CampoFormulario, ChipOpcion, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import {
   TareaTechLeap,
@@ -39,6 +40,19 @@ interface TareaDialogProps {
   /** Si se pasa (y no hay `tarea`), la entidad relacionada queda fija — flujo contextual desde
    * la ficha de una Oportunidad/Vacante/Candidato/Vinculación. */
   entidadFija?: EntidadFija;
+}
+
+/** Atajos de fecha de vencimiento: la mayoría de las tareas vencen hoy, mañana o en una semana. */
+const ATAJOS_FECHA = [
+  { etiqueta: 'Hoy', dias: 0 },
+  { etiqueta: 'Mañana', dias: 1 },
+  { etiqueta: 'En una semana', dias: 7 },
+];
+
+function fechaEnDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 const ENTIDADES_TAREA: EntidadTareaTechLeap[] = ['General', 'Oportunidad', 'Vacante', 'Candidato', 'Vinculacion'];
@@ -80,9 +94,12 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
   const [entidadId, setEntidadId] = useState<string>(entidadFija?.id ?? '');
   const [guardando, setGuardando] = useState(false);
   const [eliminarOpen, setEliminarOpen] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
+  const [intentado, setIntentado] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setIntentado(false);
     if (tarea) {
       setTitulo(tarea.titulo);
       setDescripcion(tarea.descripcion || '');
@@ -114,8 +131,17 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
     }
   }, [entidadTipo, oportunidades, vacantes, candidatos, vinculaciones]);
 
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    titulo: obligatorio(!titulo.trim()),
+    fecha: obligatorio(!fechaVencimiento),
+    responsable: obligatorio(!responsable),
+    registro: intentado && entidadTipo !== 'General' && !entidadId && 'Selecciona el registro o cambia a "General".',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!titulo.trim() || !fechaVencimiento || !responsable) {
       toast.error('Completa título, fecha de vencimiento y responsable.');
       return;
@@ -179,112 +205,156 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between gap-2">
-            <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? 'Editar Tarea' : 'Nueva Tarea'}</DialogTitle>
-            {isEdit && (
-              <button type="button" onClick={() => setEliminarOpen(true)} className="text-muted-foreground hover:text-destructive transition-colors" title="Eliminar tarea">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={ListTodo}
+      titulo={isEdit ? 'Editar tarea' : 'Nueva tarea'}
+      descripcion={isEdit ? undefined : 'Asigna un pendiente a alguien del equipo, con fecha límite y prioridad.'}
+      tamano="sm"
+      onSubmit={handleSubmit}
+      textoEnviar={isEdit ? 'Guardar cambios' : 'Crear tarea'}
+      textoEnviando={isEdit ? 'Guardando…' : 'Creando…'}
+      enviando={guardando}
+      accionesEncabezado={
+        isEdit ? (
+          <button
+            type="button"
+            onClick={() => setEliminarOpen(true)}
+            aria-label="Eliminar tarea"
+            title="Eliminar tarea"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ) : undefined
+      }
+      extra={
+        <ConfirmDialog
+          open={eliminarOpen}
+          onOpenChange={(o) => { if (!o) setEliminarOpen(false); }}
+          title="Eliminar tarea"
+          description={`¿Estás seguro de eliminar la tarea "${tarea?.titulo}"? Esta acción no se puede deshacer.`}
+          confirmLabel="Eliminar"
+          onConfirm={confirmEliminar}
+        />
+      }
+    >
+      <SeccionFormulario titulo="La tarea">
+        <CampoFormulario id="tarea-titulo" label="Título" requerido error={errores.titulo}>
+          <Input
+            id="tarea-titulo"
+            autoFocus={!isEdit}
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            placeholder="Ej: Enviar cotización a Empresa X"
+            maxLength={TEXT_LIMITS.titulo}
+            aria-invalid={!!errores.titulo}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="tarea-descripcion" label="Descripción">
+          <Textarea
+            id="tarea-descripcion"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="Detalle de lo que hay que hacer…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="tarea-prioridad" label="Prioridad">
+          <SelectorSegmentado<PrioridadTareaTechLeap>
+            id="tarea-prioridad"
+            etiqueta="Prioridad"
+            opciones={PRIORIDADES_TAREA_TECH_LEAP}
+            valor={prioridad}
+            onChange={setPrioridad}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 mt-1">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Título *</Label>
-            <Input required value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej: Enviar cotización a Empresa X" maxLength={TEXT_LIMITS.titulo} className="h-9 text-xs md:text-xs" />
-          </div>
+      <SeccionFormulario titulo="Asignación">
+        <FilaFormulario>
+          <CampoFormulario id="tarea-responsable" label="Asignar a" requerido error={errores.responsable}>
+            <Select value={responsable} onValueChange={setResponsable}>
+              <SelectTrigger id="tarea-responsable" aria-invalid={!!errores.responsable} className={CONTROL_SELECT}>
+                <SelectValue placeholder="Selecciona responsable" />
+              </SelectTrigger>
+              <SelectContent>
+                {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="tarea-fecha" label="Vence el" requerido error={errores.fecha}>
+            <InputFecha
+              id="tarea-fecha"
+              value={fechaVencimiento}
+              onChange={(e) => setFechaVencimiento(e.target.value)}
+              max={dateInputMaxYearsFromNow(3)}
+              aria-invalid={!!errores.fecha}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+        <div className="-mt-1 flex flex-wrap gap-1.5" aria-label="Atajos de fecha de vencimiento">
+          {ATAJOS_FECHA.map((a) => {
+            const valor = fechaEnDias(a.dias);
+            return (
+              <ChipOpcion key={a.etiqueta} activo={fechaVencimiento === valor} onClick={() => setFechaVencimiento(valor)}>
+                {a.etiqueta}
+              </ChipOpcion>
+            );
+          })}
+        </div>
+        {isEdit && (
+          <CampoFormulario id="tarea-estado" label="Estado">
+            <SelectorSegmentado<EstadoTareaTechLeap>
+              id="tarea-estado"
+              etiqueta="Estado"
+              opciones={ESTADOS_TAREA_TECH_LEAP}
+              valor={estado}
+              onChange={setEstado}
+            />
+          </CampoFormulario>
+        )}
+      </SeccionFormulario>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Descripción</Label>
-            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Detalle de lo que hay que hacer..." maxLength={TEXT_LIMITS.comentarioLargo} className="text-xs min-h-[70px]" />
+      <SeccionFormulario titulo="Relacionada con">
+        {entidadFija ? (
+          <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-sm">
+            <Link2 className="h-4 w-4 shrink-0 text-primary" />
+            <span className="min-w-0 truncate">
+              <span className="font-medium text-foreground">{entidadFija.nombre}</span>
+              <span className="text-muted-foreground"> · {ENTIDAD_TAREA_LABEL[entidadFija.tipo]}</span>
+            </span>
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Prioridad</Label>
-              <Select value={prioridad} onValueChange={(v) => setPrioridad(v as PrioridadTareaTechLeap)}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>{PRIORIDADES_TAREA_TECH_LEAP.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}</SelectContent>
+        ) : (
+          <FilaFormulario>
+            <CampoFormulario id="tarea-entidad" label="Tipo de registro">
+              <Select value={entidadTipo} onValueChange={(v) => { setEntidadTipo(v as EntidadTareaTechLeap); setEntidadId(''); }}>
+                <SelectTrigger id="tarea-entidad" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+                <SelectContent>{ENTIDADES_TAREA.map((e) => <SelectItem key={e} value={e}>{ENTIDAD_TAREA_LABEL[e]}</SelectItem>)}</SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Fecha de vencimiento *</Label>
-              <Input required type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} max={dateInputMaxYearsFromNow(3)} className="h-9 text-xs md:text-xs" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Asignar a *</Label>
-              <Select value={responsable} onValueChange={setResponsable}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecciona responsable" /></SelectTrigger>
-                <SelectContent>
-                  {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {isEdit && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Estado</Label>
-                <Select value={estado} onValueChange={(v) => setEstado(v as EstadoTareaTechLeap)}>
-                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{ESTADOS_TAREA_TECH_LEAP.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}</SelectContent>
+            </CampoFormulario>
+            {entidadTipo !== 'General' && (
+              <CampoFormulario id="tarea-registro" label={ENTIDAD_TAREA_LABEL[entidadTipo]} requerido error={errores.registro}>
+                <Select value={entidadId} onValueChange={setEntidadId}>
+                  <SelectTrigger id="tarea-registro" aria-invalid={!!errores.registro} className={CONTROL_SELECT}>
+                    <SelectValue placeholder="Selecciona…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {opcionesEntidad.length === 0 ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">No hay registros disponibles.</div>
+                    ) : (
+                      opcionesEntidad.map((o) => <SelectItem key={o.id} value={o.id}>{o.nombre}</SelectItem>)
+                    )}
+                  </SelectContent>
                 </Select>
-              </div>
+              </CampoFormulario>
             )}
-          </div>
-
-          {!entidadFija && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Relacionada con</Label>
-                <Select value={entidadTipo} onValueChange={(v) => { setEntidadTipo(v as EntidadTareaTechLeap); setEntidadId(''); }}>
-                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{ENTIDADES_TAREA.map((e) => <SelectItem key={e} value={e} className="text-xs">{ENTIDAD_TAREA_LABEL[e]}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              {entidadTipo !== 'General' && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Registro *</Label>
-                  <Select value={entidadId} onValueChange={setEntidadId}>
-                    <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecciona..." /></SelectTrigger>
-                    <SelectContent>
-                      {opcionesEntidad.length === 0 ? (
-                        <div className="px-3 py-2 text-xs text-muted-foreground">No hay registros disponibles.</div>
-                      ) : (
-                        opcionesEntidad.map((o) => <SelectItem key={o.id} value={o.id} className="text-xs">{o.nombre}</SelectItem>)
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-          )}
-          {entidadFija && (
-            <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              Vinculada a: <span className="font-semibold text-foreground">{entidadFija.nombre}</span> ({ENTIDAD_TAREA_LABEL[entidadFija.tipo]})
-            </div>
-          )}
-
-          <DialogFooter className="mt-2 gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" size="sm" disabled={guardando}>{guardando ? 'Guardando...' : isEdit ? 'Guardar Cambios' : 'Crear Tarea'}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-
-      <ConfirmDialog
-        open={eliminarOpen}
-        onOpenChange={(o) => { if (!o) setEliminarOpen(false); }}
-        title="Eliminar tarea"
-        description={`¿Estás seguro de eliminar la tarea "${tarea?.titulo}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-        onConfirm={confirmEliminar}
-      />
-    </Dialog>
+          </FilaFormulario>
+        )}
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

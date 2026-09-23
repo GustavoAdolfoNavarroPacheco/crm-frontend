@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, ListTree, MapPin, Users, X } from 'lucide-react';
+import { AlertCircle, CalendarPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { TEXT_LIMITS } from '@/lib/validation';
+import { SelectorHorario } from '../sesiones/SelectorHorario';
 import { Formacion, ModalidadFormacion, MODALIDADES_FORMACION, TRAINERS_FORMACION, Sesion } from '../../data/formacionesData';
 import { addSesion, updateSesion } from '../../data/sesionesStore';
 import { addBloques, updateBloque, useBloquesCalendario } from '../../data/calendarioStore';
 import { useSolicitudesPermiso } from '@/features/configuracion/data/permisosStore';
 import {
-  START_HOUR,
-  END_HOUR,
   toMinutes,
   addHoras,
   formatFechaLarga,
@@ -36,13 +37,6 @@ interface FormErrors {
   conflicto?: string;
 }
 
-const HORA_OPTIONS = Array.from({ length: (END_HOUR - START_HOUR) * 2 + 1 }, (_, i) => {
-  const totalMin = START_HOUR * 60 + i * 30;
-  return `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
-});
-const HORA_INICIO_PRESETS = ['08:00', '14:00', '18:00'];
-const DURACION_PRESETS = [2, 4, 3, 1];
-
 export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesion }: CrearSesionFormacionDialogProps) {
   const todosBloques = useBloquesCalendario();
   const solicitudesPermiso = useSolicitudesPermiso();
@@ -58,6 +52,7 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
   const [ubicacion, setUbicacion] = useState('');
   const [capacidad, setCapacidad] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
+  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -93,9 +88,6 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
   }, [open, sesion, formacion.personasCapacidad]);
 
   const horaFinCalculada = horarioManualMode ? horaFinManual : addHoras(horaInicio, duracionHoras);
-  const duracionMinCalculada = horarioManualMode
-    ? Math.max(0, toMinutes(horaFinManual) - toMinutes(horaInicio))
-    : duracionHoras * 60;
 
   const handleGuardar = async () => {
     const nextErrors: FormErrors = {};
@@ -121,6 +113,10 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (toMinutes(horaFinCalculada) <= toMinutes(horaInicio)) {
+      setErrors({ conflicto: 'La hora de fin debe ser posterior a la de inicio.' });
+      return;
+    }
 
     const bloqueData = {
       trainer: responsable || null,
@@ -131,6 +127,7 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
       sesion: nombre.trim(),
     };
 
+    setGuardando(true);
     try {
       if (sesion) {
         // Bloque de calendario propio de esta sesión (si existe) — para actualizarlo en vez
@@ -183,267 +180,145 @@ export function CrearSesionFormacionDialog({ open, onOpenChange, formacion, sesi
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error(sesion ? 'No se pudo actualizar la sesión' : 'No se pudo crear la sesión', { description: message });
+    } finally {
+      setGuardando(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg min-w-0 max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{sesion ? 'Editar sesión' : 'Nueva sesión'}</DialogTitle>
-          <DialogDescription>
-            {sesion
-              ? `Edita los datos de "${sesion.nombre}".`
-              : `Programa una nueva sesión para "${formacion.nombre}".`}
-          </DialogDescription>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={CalendarPlus}
+      titulo={sesion ? 'Editar sesión' : 'Nueva sesión'}
+      descripcion={sesion ? `Edita los datos de "${sesion.nombre}".` : `Programa una sesión para "${formacion.nombre}". Quedará también en el Calendario.`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleGuardar();
+      }}
+      textoEnviar={sesion ? 'Guardar cambios' : 'Crear sesión'}
+      textoEnviando={sesion ? 'Guardando…' : 'Creando…'}
+      enviando={guardando}
+    >
+      <SeccionFormulario titulo="La sesión">
+        <CampoFormulario id="sesion-nombre" label="Nombre" requerido error={errors.nombre}>
+          <Input
+            id="sesion-nombre"
+            autoFocus={!sesion}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej: Sesión 3 · Prompting avanzado"
+            maxLength={TEXT_LIMITS.titulo}
+            aria-invalid={!!errors.nombre}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <CampoFormulario id="sesion-descripcion" label="Descripción">
+          <Textarea
+            id="sesion-descripcion"
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="Qué se verá en esta sesión…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            className={cn(CONTROL_AREA, 'min-h-[72px]')}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
 
-        <div className="flex flex-col gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="sesion-nombre">
-              Nombre <span className="text-destructive">*</span>
-            </Label>
+      <SeccionFormulario titulo="Cuándo">
+        <CampoFormulario id="sesion-fecha" label="Fecha" requerido error={errors.fecha} ayuda="De lunes a sábado.">
+          <InputFecha
+            id="sesion-fecha"
+            value={fecha}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFecha(v);
+              setErrors((prev) => ({
+                ...prev,
+                fecha: v && esDomingo(v) ? 'No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.' : undefined,
+              }));
+            }}
+            aria-invalid={!!errors.fecha}
+            className="sm:max-w-[50%]"
+          />
+        </CampoFormulario>
+        <SelectorHorario
+          idBase="sesion"
+          horaInicio={horaInicio}
+          onHoraInicio={setHoraInicio}
+          duracionHoras={duracionHoras}
+          onDuracionHoras={setDuracionHoras}
+          manual={horarioManualMode}
+          onManual={setHorarioManualMode}
+          horaFinManual={horaFinManual}
+          onHoraFinManual={setHoraFinManual}
+          horaFin={horaFinCalculada}
+        />
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Dónde y con quién">
+        <FilaFormulario>
+          <CampoFormulario id="sesion-tipo" label="Tipo de sesión" ayuda={modalidad ? undefined : 'Si no eliges, queda Presencial.'}>
+            <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadFormacion)}>
+              <SelectTrigger id="sesion-tipo" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                {MODALIDADES_FORMACION.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="sesion-responsable" label="Trainer responsable">
+            <Select value={responsable} onValueChange={setResponsable}>
+              <SelectTrigger id="sesion-responsable" aria-invalid={!!errors.conflicto} className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar trainer" />
+              </SelectTrigger>
+              <SelectContent>
+                {TRAINERS_FORMACION.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="sesion-ubicacion" label="Ubicación">
             <Input
-              id="sesion-nombre"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Nombre de la sesión"
-              className={errors.nombre ? 'border-destructive focus-visible:ring-destructive' : undefined}
+              id="sesion-ubicacion"
+              value={ubicacion}
+              onChange={(e) => setUbicacion(e.target.value)}
+              placeholder="Ej: Sala 2 o enlace de Meet"
+              maxLength={TEXT_LIMITS.titulo}
+              className={CONTROL}
             />
-            {errors.nombre && (
-              <p className="flex items-center gap-1 text-xs text-destructive">
-                <AlertCircle className="h-3 w-3" />
-                {errors.nombre}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sesion-descripcion">Descripción</Label>
-            <Textarea
-              id="sesion-descripcion"
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              placeholder="Describe brevemente la sesión"
-              rows={2}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="sesion-fecha">
-              Fecha <span className="text-destructive">*</span>
-            </Label>
+          </CampoFormulario>
+          <CampoFormulario id="sesion-capacidad" label="Capacidad" ayuda="Número máximo de participantes.">
             <Input
-              id="sesion-fecha"
-              type="date"
-              value={fecha}
-              onChange={(e) => {
-                const v = e.target.value;
-                setFecha(v);
-                setErrors((prev) => ({
-                  ...prev,
-                  fecha: v && esDomingo(v) ? 'No se pueden crear sesiones en domingo — ese día no se muestra en el Calendario.' : undefined,
-                }));
-              }}
-              className={errors.fecha ? 'border-destructive focus-visible:ring-destructive' : undefined}
+              id="sesion-capacidad"
+              type="number"
+              min="0"
+              inputMode="numeric"
+              value={capacidad}
+              onChange={(e) => setCapacidad(e.target.value)}
+              placeholder="0"
+              className={cn(CONTROL, 'tabular-nums')}
             />
-            {errors.fecha && (
-              <p className="flex items-center gap-1 text-xs text-destructive">
-                <AlertCircle className="h-3 w-3" />
-                {errors.fecha}
-              </p>
-            )}
-          </div>
+          </CampoFormulario>
+        </FilaFormulario>
 
-          <div className="rounded-lg border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Horario</p>
-                <p className="text-xs text-muted-foreground">Elige inicio y duración; calculamos la hora de fin.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHorarioManualMode((v) => !v)}
-                className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-              >
-                <ListTree className="h-3.5 w-3.5" />
-                {horarioManualMode ? 'Con duración' : 'Horario manual'}
-              </button>
-            </div>
-
-            <div className="mt-3 flex flex-col gap-3">
-              <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hora de inicio</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {HORA_INICIO_PRESETS.map((h) => (
-                    <button
-                      key={h}
-                      type="button"
-                      onClick={() => setHoraInicio(h)}
-                      className={cn(
-                        'rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
-                        horaInicio === h ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent',
-                      )}
-                    >
-                      {h}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {!horarioManualMode ? (
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Duración</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {DURACION_PRESETS.map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDuracionHoras(d)}
-                        className={cn(
-                          'rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
-                          duracionHoras === d ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent',
-                        )}
-                      >
-                        {d}h
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <Select value={horaInicio} onValueChange={setHoraInicio}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {HORA_OPTIONS.map((h) => (
-                      <SelectItem key={h} value={h}>
-                        {h}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {horarioManualMode && (
-                  <Select value={horaFinManual} onValueChange={setHoraFinManual}>
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Hora de fin" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {HORA_OPTIONS.filter((h) => toMinutes(h) > toMinutes(horaInicio)).map((h) => (
-                        <SelectItem key={h} value={h}>
-                          {h}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <p className="text-[11px] text-muted-foreground">
-                {horaInicio} → {horaFinCalculada} · {duracionMinCalculada} min
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="sesion-tipo">Tipo de sesión</Label>
-              <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadFormacion)}>
-                <SelectTrigger id="sesion-tipo">
-                  <SelectValue placeholder="Seleccionar tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MODALIDADES_FORMACION.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sesion-responsable">Responsable</Label>
-              <Select value={responsable} onValueChange={setResponsable}>
-                <SelectTrigger id="sesion-responsable">
-                  <SelectValue placeholder="Seleccionar trainer" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TRAINERS_FORMACION.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="sesion-ubicacion">Ubicación</Label>
-              <div className="relative">
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="sesion-ubicacion"
-                  value={ubicacion}
-                  onChange={(e) => setUbicacion(e.target.value)}
-                  placeholder="Ubicación"
-                  className="pl-9"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sesion-capacidad">Capacidad</Label>
-              <div className="relative">
-                <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="sesion-capacidad"
-                  type="number"
-                  min="0"
-                  inputMode="numeric"
-                  value={capacidad}
-                  onChange={(e) => setCapacidad(e.target.value)}
-                  placeholder="0"
-                  className="pl-9"
-                />
-              </div>
-            </div>
-          </div>
-
-          {errors.conflicto && (
-            <p className="flex items-center gap-1.5 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              {errors.conflicto}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Cancelar"
-            title="Cancelar"
-            className="flex h-10 w-10 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleGuardar}
-            aria-label="Guardar sesión"
-            title="Guardar sesión"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-          >
-            <Check className="h-4 w-4" />
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        {errors.conflicto && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive animate-in fade-in-0 slide-in-from-top-1">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            {errors.conflicto}
+          </p>
+        )}
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

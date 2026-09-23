@@ -358,6 +358,8 @@
   input[type="date"] {
     color-scheme: light;
     cursor: pointer;
+    /* Bloque contenedor del ícono (ver ::-webkit-calendar-picker-indicator más abajo). */
+    position: relative;
   }
 
   :root[data-theme="dark"] input[type="date"],
@@ -398,24 +400,20 @@
   }
 
   input[type="date"]::-webkit-calendar-picker-indicator {
-    /* La caja de este pseudo-elemento vive DENTRO del content-box del input, justo después del
-       texto "dd/mm/aaaa" — si el input no tiene suficiente ancho libre para texto + caja, el
-       propio input recorta lo que no quepa (los inputs, a diferencia de un div, siempre clipean
-       su contenido). Antes esta caja medía 4.5rem (72px) para poder alinear el ícono a la
-       derecha con `mask-position: right`, pero ese ancho competía por espacio con el texto y
-       cualquier variación mínima de fuente/renderizado entre entornos volvía a recortar el
-       ícono (reportado varias veces pese a que el padding del input ya era simétrico). Al
-       reducir la caja a su tamaño real (el del ícono, ~1rem) el presupuesto de ancho necesario
-       baja drásticamente y deja de depender de un cálculo tan ajustado.
-       `margin-left: auto` SÍ funciona en Chromium actual para empujar este pseudo-elemento al
-       borde derecho del input (un comentario previo decía que no respondía a margin, pero era
-       con la caja de 4.5rem — con la caja chica sí se mueve), logrando el mismo padding
-       izquierda/derecha simétrico que pide el input de texto sin repetir el riesgo de recorte
-       del ancho grande. */
+    /* El ícono se ancla con position:absolute al borde derecho del propio input (que es
+       position:relative, arriba), centrado en vertical. Antes se empujaba con
+       `margin-left: auto` dentro del layout interno del navegador, pero en algunos renders de
+       Chromium/Windows ese layout no reparte el espacio sobrante y el ícono quedaba pegado al
+       texto "dd/mm/aaaa" en vez de la esquina (reportado por el área). Anclado así, su posición
+       ya no depende de cómo el navegador distribuya el ancho interno. */
     cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
     width: 1rem;
     height: 1rem;
-    margin-left: auto;
+    margin: 0;
     padding: 0;
     background-color: hsl(var(--muted-foreground));
     background-image: none;
@@ -448,6 +446,7 @@
   input[type="date"].date-input-icon-right::-webkit-calendar-picker-indicator {
     position: absolute;
     inset: 0;
+    transform: none;
     width: 100%;
     height: 100%;
     margin: 0;

@@ -1,14 +1,23 @@
 import { useState } from 'react';
-import { CalendarDays } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { PartyPopper } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import {
+  CampoFormulario,
+  FilaFormulario,
+  FormularioDialogo,
+  SeccionFormulario,
+  SelectorSegmentado,
+} from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import {
   TEXT_LIMITS,
+  NUMERIC_LIMITS,
   CELULAR_MAX_LENGTH,
   isValidCelular,
   dateInputMaxYearsFromNow,
@@ -39,8 +48,14 @@ export function CrearOportunidadHubuxDialog({ open, onOpenChange }: CrearOportun
   const [fechaEvento, setFechaEvento] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [loading, setLoading] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de crear.
+  const [intentado, setIntentado] = useState(false);
 
   const telefonoInvalido = contactoTelefono.trim().length > 0 && !isValidCelular(contactoTelefono);
+  const errores = {
+    cliente: intentado && !cliente.trim() && 'Este campo es obligatorio.',
+    telefono: telefonoInvalido && 'Solo números, espacios, "+" o "-" (7 a 20 caracteres).',
+  };
 
   const resetForm = () => {
     setCliente('');
@@ -51,10 +66,12 @@ export function CrearOportunidadHubuxDialog({ open, onOpenChange }: CrearOportun
     setValor(0);
     setFechaEvento('');
     setObservaciones('');
+    setIntentado(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!cliente.trim()) {
       toast.error('Por favor ingresa el cliente.');
       return;
@@ -93,117 +110,111 @@ export function CrearOportunidadHubuxDialog({ open, onOpenChange }: CrearOportun
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Nueva Oportunidad</DialogTitle>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={PartyPopper}
+      titulo="Nueva oportunidad"
+      descripcion="Registra a quien quiere usar un espacio de Hubux para seguirlo hasta facturar."
+      onSubmit={handleSubmit}
+      textoEnviar="Crear oportunidad"
+      textoEnviando="Creando…"
+      enviando={loading}
+      deshabilitado={telefonoInvalido}
+    >
+      <SeccionFormulario titulo="Cliente">
+        <CampoFormulario id="hop-cliente" label="Cliente" requerido error={errores.cliente}>
+          <Input
+            id="hop-cliente"
+            autoFocus
+            value={cliente}
+            onChange={(e) => setCliente(e.target.value)}
+            maxLength={TEXT_LIMITS.nombreCorto}
+            placeholder="Empresa o persona que agenda el espacio"
+            aria-invalid={!!errores.cliente}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="hop-contacto" label="Contacto">
+            <Input
+              id="hop-contacto"
+              value={contacto}
+              onChange={(e) => setContacto(e.target.value)}
+              maxLength={TEXT_LIMITS.nombreCorto}
+              placeholder="Nombre de quien coordina"
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="hop-telefono" label="Teléfono" error={errores.telefono}>
+            <Input
+              id="hop-telefono"
+              type="tel"
+              value={contactoTelefono}
+              onChange={(e) => setContactoTelefono(e.target.value)}
+              maxLength={CELULAR_MAX_LENGTH}
+              placeholder="300 000 0000"
+              aria-invalid={!!errores.telefono}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2 flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Cliente *</label>
-              <Input
-                value={cliente}
-                onChange={(e) => setCliente(e.target.value)}
-                maxLength={TEXT_LIMITS.nombreCorto}
-                placeholder="Empresa o persona que agenda el espacio"
-                autoFocus
-              />
-            </div>
+      <SeccionFormulario titulo="Evento">
+        <CampoFormulario id="hop-tipo" label="Tipo de espacio" requerido>
+          <SelectorSegmentado<TipoEspacioHubux>
+            id="hop-tipo"
+            etiqueta="Tipo de espacio"
+            opciones={TIPOS_ESPACIO_HUBUX}
+            valor={tipoEspacio}
+            onChange={setTipoEspacio}
+          />
+        </CampoFormulario>
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="hop-fecha" label="Fecha del evento">
+            <InputFecha
+              id="hop-fecha"
+              value={fechaEvento}
+              onChange={(e) => setFechaEvento(e.target.value)}
+              min={FECHA_HISTORICA_MIN}
+              max={FECHA_EVENTO_MAX}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="hop-valor" label="Valor (COP)">
+            <CurrencyInput
+              id="hop-valor"
+              value={valor}
+              onChange={setValor}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="hop-etapa" label="Etapa">
+            <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadHubux)}>
+              <SelectTrigger id="hop-etapa" className={CONTROL_SELECT}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ETAPAS_OPORTUNIDAD_HUBUX.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Contacto</label>
-              <Input
-                value={contacto}
-                onChange={(e) => setContacto(e.target.value)}
-                maxLength={TEXT_LIMITS.nombreCorto}
-                placeholder="Nombre del contacto"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Teléfono de contacto</label>
-              <Input
-                value={contactoTelefono}
-                onChange={(e) => setContactoTelefono(e.target.value)}
-                maxLength={CELULAR_MAX_LENGTH}
-                placeholder="300 000 0000"
-                className={telefonoInvalido ? 'border-destructive focus-visible:ring-destructive' : undefined}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Tipo de espacio *</label>
-              <Select value={tipoEspacio} onValueChange={(v) => setTipoEspacio(v as TipoEspacioHubux)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIPOS_ESPACIO_HUBUX.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Etapa</label>
-              <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadHubux)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ETAPAS_OPORTUNIDAD_HUBUX.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Valor</label>
-              <CurrencyInput value={valor} onChange={setValor} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Fecha del evento</label>
-              {/* El ícono nativo del navegador (::-webkit-calendar-picker-indicator) no siempre
-                  queda pegado al borde derecho — se hace invisible y del tamaño completo del
-                  input (sigue abriendo el selector al hacer click en cualquier parte) y se dibuja
-                  un ícono propio, con position:absolute, que sí queda esquinado a la derecha
-                  siempre (ver .date-input-icon-right en index.css). */}
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={fechaEvento}
-                  onChange={(e) => setFechaEvento(e.target.value)}
-                  min={FECHA_HISTORICA_MIN}
-                  max={FECHA_EVENTO_MAX}
-                  className="date-input-icon-right pr-9"
-                />
-                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-muted-foreground">Observaciones</label>
-              <Textarea
-                value={observaciones}
-                onChange={(e) => setObservaciones(e.target.value)}
-                maxLength={TEXT_LIMITS.comentarioLargo}
-                rows={3}
-                placeholder="Notas adicionales sobre esta oportunidad"
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={loading || telefonoInvalido}>
-              {loading ? 'Creando...' : 'Crear Oportunidad'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Notas">
+        <CampoFormulario id="hop-observaciones" label="Observaciones">
+          <Textarea
+            id="hop-observaciones"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            placeholder="Número de asistentes, montaje, catering, horarios…"
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

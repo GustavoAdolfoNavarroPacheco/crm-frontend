@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown, Building2 } from 'lucide-react';
+import { Handshake } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { SelectorEmpresa } from '@/components/shared/formulario/SelectorEmpresa';
 import {
   TEXT_LIMITS,
   NUMERIC_LIMITS,
@@ -44,7 +43,6 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   const [loading, setLoading] = useState(false);
   const [nombre, setNombre] = useState('');
   const [empresaId, setEmpresaId] = useState('');
-  const [empresaPickerOpen, setEmpresaPickerOpen] = useState(false);
   const [contactoNombre, setContactoNombre] = useState('');
   const [contactoEmail, setContactoEmail] = useState('');
   const [contactoTelefono, setContactoTelefono] = useState('');
@@ -56,6 +54,9 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>('Identificada');
   const [fechaEstimadaCierre, setFechaEstimadaCierre] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  // Los "obligatorio" solo se muestran después del primer intento de crear: marcar en rojo un
+  // formulario recién abierto se siente como un regaño antes de que el usuario escriba nada.
+  const [intentado, setIntentado] = useState(false);
 
   // Mismo criterio que TareaDialog.tsx: solo se puede asignar a quien realmente tiene acceso
   // al módulo (canAccessModule() en permissions.ts para los módulos propios de Tech Leap).
@@ -68,6 +69,17 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   const emailInvalido = contactoEmail.trim().length > 0 && !isValidEmail(contactoEmail);
   const telefonoInvalido = contactoTelefono.trim().length > 0 && !isValidCelular(contactoTelefono);
   const fechaInvalida = fechaEstimadaCierre.trim().length > 0 && !isValidFechaDDMMYYYY(fechaEstimadaCierre);
+
+  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const errores = {
+    nombre: obligatorio(!nombre.trim()),
+    empresa: obligatorio(!empresaId),
+    contactoNombre: obligatorio(!contactoNombre.trim()),
+    contactoEmail: obligatorio(!contactoEmail.trim()) || (emailInvalido && 'Revisa el formato: nombre@empresa.com'),
+    contactoTelefono: telefonoInvalido && 'Solo números, espacios, "+" o "-" (7 a 20 caracteres).',
+    responsable: obligatorio(!responsable),
+    fecha: fechaInvalida && 'Usa el formato DD/MM/AAAA.',
+  };
 
   const resetForm = () => {
     setNombre('');
@@ -83,10 +95,12 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
     setEtapa('Identificada');
     setFechaEstimadaCierre('');
     setObservaciones('');
+    setIntentado(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!nombre.trim() || !empresaId || !contactoNombre.trim() || !contactoEmail.trim() || !responsable) {
       toast.error('Por favor completa los campos obligatorios (incluidos empresa y responsable).');
       return;
@@ -131,203 +145,159 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-foreground">Nueva Oportunidad de Vinculación</DialogTitle>
-        </DialogHeader>
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Handshake}
+      titulo="Nueva oportunidad de vinculación"
+      descripcion="Registra una empresa interesada en vincular talento. Podrás crear sus vacantes cuando la oportunidad se gane."
+      onSubmit={handleSubmit}
+      textoEnviar="Crear oportunidad"
+      textoEnviando="Creando…"
+      enviando={loading}
+      deshabilitado={emailInvalido || telefonoInvalido || fechaInvalida}
+    >
+      <SeccionFormulario titulo="Información general">
+        <CampoFormulario id="op-nombre" label="Nombre de la oportunidad" requerido error={errores.nombre}>
+          <Input
+            id="op-nombre"
+            autoFocus
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej: 3 desarrolladores backend Java"
+            maxLength={TEXT_LIMITS.titulo}
+            aria-invalid={!!errores.nombre}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="op-empresa" label="Empresa" requerido error={errores.empresa}>
+            <SelectorEmpresa id="op-empresa" valor={empresaId} onChange={setEmpresaId} invalido={!!errores.empresa} />
+          </CampoFormulario>
+          <CampoFormulario id="op-responsable" label="Responsable" requerido error={errores.responsable}>
+            <Select value={responsable} onValueChange={setResponsable}>
+              <SelectTrigger id="op-responsable" aria-invalid={!!errores.responsable} className={CONTROL_SELECT}>
+                <SelectValue placeholder="Selecciona responsable" />
+              </SelectTrigger>
+              <SelectContent>
+                {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-2">
-          {/* Nombre + Empresa lado a lado (antes apilados) — junto con el resto de estos
-              ajustes, evita el scroll vertical del diálogo en la mayoría de pantallas. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Nombre de la Oportunidad *</label>
-              <Input
-                required
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej: 3 Desarrolladores Backend Java"
-                maxLength={TEXT_LIMITS.titulo}
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-foreground">Empresa *</label>
-              <Popover open={empresaPickerOpen} onOpenChange={setEmpresaPickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={empresaPickerOpen}
-                    className="mt-1 w-full min-w-0 justify-between font-normal h-9 text-xs"
-                  >
-                    <span className="truncate">{empresaSeleccionada ? empresaSeleccionada.nombre : 'Seleccionar empresa...'}</span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder="Buscar por nombre o NIT..." maxLength={TEXT_LIMITS.busqueda} className="text-xs" />
-                    <CommandList>
-                      <CommandEmpty className="text-xs">No se encontraron empresas.</CommandEmpty>
-                      <CommandGroup heading="Empresas">
-                        {[...empresas].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((emp) => (
-                          <CommandItem
-                            key={emp.id}
-                            value={`${emp.nombre} ${emp.nit}`}
-                            className="text-xs"
-                            onSelect={() => {
-                              setEmpresaId(emp.id);
-                              setEmpresaPickerOpen(false);
-                            }}
-                          >
-                            <div className="flex items-center w-full min-w-0">
-                              <Check className={cn('mr-2 h-4 w-4 shrink-0', empresaId === emp.id ? 'opacity-100' : 'opacity-0')} />
-                              <span className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                                <Building2 className="h-4 w-4" />
-                              </span>
-                              <div className="flex flex-col min-w-0">
-                                <span className="font-medium truncate">{emp.nombre}</span>
-                                <span className="text-xs text-muted-foreground truncate">NIT: {emp.nit}</span>
-                              </div>
-                            </div>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Nombre Contacto *</label>
-              <Input required value={contactoNombre} onChange={(e) => setContactoNombre(e.target.value)} placeholder="Ej: Carlos Gómez" maxLength={TEXT_LIMITS.nombreCorto} className="mt-1 h-9 text-xs md:text-xs" />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Correo *</label>
-              <Input
-                required
-                type="email"
-                value={contactoEmail}
-                onChange={(e) => setContactoEmail(e.target.value)}
-                placeholder="carlos@empresa.com"
-                maxLength={EMAIL_MAX_LENGTH}
-                className={cn('mt-1 h-9 text-xs md:text-xs', emailInvalido && 'border-destructive focus-visible:ring-destructive')}
-              />
-              {emailInvalido && <p className="mt-1 text-[11px] text-destructive">Correo inválido.</p>}
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Teléfono</label>
-              <Input
-                value={contactoTelefono}
-                onChange={(e) => setContactoTelefono(e.target.value)}
-                placeholder="+57 300..."
-                maxLength={CELULAR_MAX_LENGTH}
-                className={cn('mt-1 h-9 text-xs md:text-xs', telefonoInvalido && 'border-destructive focus-visible:ring-destructive')}
-              />
-              {telefonoInvalido && <p className="mt-1 text-[11px] text-destructive">Solo números, espacios, "+" o "-" (7 a 20 caracteres).</p>}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Responsable *</label>
-              <Select value={responsable} onValueChange={setResponsable}>
-                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue placeholder="Selecciona responsable" /></SelectTrigger>
-                <SelectContent>
-                  {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Canal de prospección</label>
-              <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap)}>
-                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue placeholder="¿Cómo llegó el contacto?" /></SelectTrigger>
-                <SelectContent>
-                  {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Modalidad</label>
-              <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)}>
-                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Etapa Inicial</label>
-              <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
-                <SelectTrigger className="mt-1 h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et} className="text-xs">{et}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Perfiles estimados</label>
-              <Input
-                type="number"
-                min={1}
-                max={NUMERIC_LIMITS.cantidadMaximo}
-                value={cantidadPerfilesEstimada}
-                onChange={(e) => setCantidadPerfilesEstimada(clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo))}
-                className="mt-1 h-9 text-xs md:text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Valor Estimado (COP)</label>
-              <CurrencyInput
-                value={valorEstimado}
-                onChange={setValorEstimado}
-                max={NUMERIC_LIMITS.montoMaximo}
-                className="mt-1 h-9 text-xs md:text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground">Cierre Estimado</label>
-              <Input
-                value={fechaEstimadaCierre}
-                onChange={(e) => setFechaEstimadaCierre(e.target.value)}
-                placeholder="DD/MM/YYYY"
-                maxLength={FECHA_TEXTO_MAX_LENGTH}
-                className={cn('mt-1 h-9 text-xs md:text-xs', fechaInvalida && 'border-destructive focus-visible:ring-destructive')}
-              />
-              {fechaInvalida && <p className="mt-1 text-[11px] text-destructive">Formato inválido — usa DD/MM/AAAA.</p>}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Observaciones / Alcance</label>
-            <Textarea
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Detalles del requerimiento, condiciones o plazos..."
-              maxLength={TEXT_LIMITS.comentarioLargo}
-              className="mt-1 text-xs min-h-[70px]"
+      <SeccionFormulario titulo="Contacto en la empresa">
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="op-contacto" label="Nombre" requerido error={errores.contactoNombre}>
+            <Input
+              id="op-contacto"
+              value={contactoNombre}
+              onChange={(e) => setContactoNombre(e.target.value)}
+              placeholder="Ej: Carlos Gómez"
+              maxLength={TEXT_LIMITS.nombreCorto}
+              aria-invalid={!!errores.contactoNombre}
+              className={CONTROL}
             />
-          </div>
+          </CampoFormulario>
+          <CampoFormulario id="op-correo" label="Correo" requerido error={errores.contactoEmail}>
+            <Input
+              id="op-correo"
+              type="email"
+              value={contactoEmail}
+              onChange={(e) => setContactoEmail(e.target.value)}
+              placeholder="carlos@empresa.com"
+              maxLength={EMAIL_MAX_LENGTH}
+              aria-invalid={!!errores.contactoEmail}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="op-telefono" label="Teléfono" error={errores.contactoTelefono}>
+            <Input
+              id="op-telefono"
+              type="tel"
+              value={contactoTelefono}
+              onChange={(e) => setContactoTelefono(e.target.value)}
+              placeholder="+57 300 123 4567"
+              maxLength={CELULAR_MAX_LENGTH}
+              aria-invalid={!!errores.contactoTelefono}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-          <DialogFooter className="mt-4 gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading || emailInvalido || telefonoInvalido || fechaInvalida} size="sm">{loading ? 'Creando...' : 'Crear Oportunidad'}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Detalles comerciales">
+        <CampoFormulario id="op-modalidad" label="Modalidad">
+          <SelectorSegmentado<ModalidadVinculacion> id="op-modalidad" etiqueta="Modalidad" opciones={MODALIDADES_VINCULACION} valor={modalidad} onChange={setModalidad} />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="op-etapa" label="Etapa inicial">
+            <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
+              <SelectTrigger id="op-etapa" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="op-canal" label="Canal de prospección">
+            <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap)}>
+              <SelectTrigger id="op-canal" className={CONTROL_SELECT}><SelectValue placeholder="¿Cómo llegó el contacto?" /></SelectTrigger>
+              <SelectContent>
+                {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="op-perfiles" label="Perfiles estimados">
+            <Input
+              id="op-perfiles"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={NUMERIC_LIMITS.cantidadMaximo}
+              value={cantidadPerfilesEstimada}
+              onChange={(e) => setCantidadPerfilesEstimada(clampNumber(parseInt(e.target.value, 10) || 0, 1, NUMERIC_LIMITS.cantidadMaximo))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="op-valor" label="Valor estimado (COP)">
+            <CurrencyInput
+              id="op-valor"
+              value={valorEstimado}
+              onChange={setValorEstimado}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="op-cierre" label="Cierre estimado" error={errores.fecha}>
+            <Input
+              id="op-cierre"
+              value={fechaEstimadaCierre}
+              onChange={(e) => setFechaEstimadaCierre(e.target.value)}
+              placeholder="DD/MM/AAAA"
+              inputMode="numeric"
+              maxLength={FECHA_TEXTO_MAX_LENGTH}
+              aria-invalid={!!errores.fecha}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Notas">
+        <CampoFormulario id="op-observaciones" label="Observaciones / alcance">
+          <Textarea
+            id="op-observaciones"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            placeholder="Detalles del requerimiento, condiciones o plazos…"
+            maxLength={TEXT_LIMITS.comentarioLargo}
+            className={CONTROL_AREA}
+          />
+        </CampoFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

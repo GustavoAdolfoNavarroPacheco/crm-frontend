@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { guiaInicial } from "@/lib/rutaInicial";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
@@ -9,7 +10,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
 
 const LoginPage: React.FC = () => {
-    const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail } = useAuth();
+    const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail, roles } = useAuth();
     const [error, setError] = useState<string | null>(null);
     const [isLoggingIn, setIsLoggingIn] = useState(false);
     const navigate = useNavigate();
@@ -26,11 +27,13 @@ const LoginPage: React.FC = () => {
 
     useEffect(() => {
         if (currentUser && isAuthorized) {
-            navigate(from, { replace: true });
+            // Un rol de área (IA Academy/Tech Leap/Hubux) siempre entra por su Guía, aunque
+            // venga de otra URL guardada: es la primera pantalla que debe ver al iniciar sesión.
+            navigate(guiaInicial(roles) ?? from, { replace: true });
         } else if (currentUser && !isAuthorized) {
             setError("Tu usuario no está autorizado para acceder. Contacta con el administrador.");
         }
-    }, [currentUser, isAuthorized, navigate, from]);
+    }, [currentUser, isAuthorized, navigate, from, roles]);
 
     const handleGoogleLogin = async () => {
         setError(null);
