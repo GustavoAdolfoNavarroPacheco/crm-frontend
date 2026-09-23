@@ -1,270 +1,344 @@
 import { useMemo, useState } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
+import { BarChart3, Building2, CalendarRange, DollarSign, Flag, Receipt, Target, TrendingUp } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
-import { Target, TrendingUp, DollarSign, Calendar, BarChart3 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
-import { MetricCard } from '@/components/shared/MetricCard';
-import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { CHART_COLORS } from '@/lib/chartColors';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell
-} from 'recharts';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { MetricPanel, Destacado } from '@/components/shared/metricas/MetricPanel';
+import { RankingBarras, type RankingItem } from '@/components/shared/metricas/RankingBarras';
+import { ColumnasSerie } from '@/components/shared/metricas/ColumnasSerie';
+import { GraficaTendencia, type PuntoTendencia } from '@/components/shared/metricas/GraficaTendencia';
+import { FiltrosMetricas, FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
+import { fmtCOP, fmtPct, pct, plural, variacion } from '@/components/shared/metricas/formatos';
+
+interface FacturaMetrica {
+  fecha: Date;
+  valor: number;
+  empresaId?: string;
+}
+
+const formatoMes = new Intl.DateTimeFormat('es-CO', { month: 'short' });
+const formatoMesAnio = new Intl.DateTimeFormat('es-CO', { month: 'short', year: '2-digit' });
+const formatoMesLargo = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
+
+const claveMes = (anio: number, mes: number) => `${anio}-${String(mes + 1).padStart(2, '0')}`;
 
 export default function MetricasCarteraPage() {
   const { facturas, proyectos, metas, empresas } = useData();
-  const [empresaFilter, setEmpresaFilter] = useState<string>('all');
-  const [anioFilter, setAnioFilter] = useState<string>(new Date().getFullYear().toString());
+  const anioActual = new Date().getFullYear();
+  const [empresaFilter, setEmpresaFilter] = useState<string>(FILTRO_TODOS);
+  const [anioFilter, setAnioFilter] = useState<string>(String(anioActual));
 
-  const metricas = useMemo(() => {
-    const facturasMap = new Map<string, { fecha: Date; valor: number; empresaId?: string }>();
-
-    proyectos.forEach(p => {
-      (p.facturas || []).forEach(f => {
+  // Facturas de proyectos + módulo de facturación, sin duplicar por número de factura (las del
+  // proyecto tienen prioridad, igual que antes del rediseño).
+  const todas = useMemo(() => {
+    const mapa = new Map<string, FacturaMetrica>();
+    proyectos.forEach((p) =>
+      (p.facturas || []).forEach((f) => {
         if (!f.numeroFactura) return;
-        facturasMap.set(String(f.numeroFactura).trim().toLowerCase(), {
-            fecha: f.fecha,
-            valor: f.valor,
-            empresaId: p.empresaId
-        });
-      });
-    });
-
-    facturas.forEach(f => {
+        mapa.set(String(f.numeroFactura).trim().toLowerCase(), { fecha: new Date(f.fecha), valor: f.valor, empresaId: p.empresaId });
+      }),
+    );
+    facturas.forEach((f) => {
       if (!f.numeroFactura) return;
-      const key = String(f.numeroFactura).trim().toLowerCase();
-      if (!facturasMap.has(key)) {
-        facturasMap.set(key, {
-            fecha: f.fecha,
-            valor: f.valorTotal,
-            empresaId: f.empresaId
-        });
-      }
+      const clave = String(f.numeroFactura).trim().toLowerCase();
+      if (!mapa.has(clave)) mapa.set(clave, { fecha: new Date(f.fecha), valor: f.valorTotal, empresaId: f.empresaId });
     });
-
-    const filtradas = Array.from(facturasMap.values()).filter(f => {
-        const fecha = new Date(f.fecha);
-        const matchEmpresa = empresaFilter === 'all' || f.empresaId === empresaFilter;
-        const matchAnio = anioFilter === 'all' || fecha.getFullYear().toString() === anioFilter;
-        return matchEmpresa && matchAnio;
-    });
-
-    const total = filtradas.reduce((sum, f) => sum + f.valor, 0);
-
-    const porMesData = filtradas.reduce((acc, f) => {
-      const fecha = new Date(f.fecha);
-      const key = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
-      if (!acc[key]) {
-        acc[key] = { key, label: fecha.toLocaleDateString('es-CO', { month: 'short', year: '2-digit' }), facturado: 0, meta: 0 };
-      }
-      acc[key].facturado += f.valor;
-      return acc;
-    }, {} as Record<string, any>);
-
-    // Solo mostrar metas si no hay filtro de empresa o si el filtro de empresa coincide?
-    // Las metas son globales usualmente.
-    metas.filter(m => m.tipo === 'facturacion').forEach(meta => {
-      const key = `${meta.anio}-${String(parseInt(meta.mes) + 1).padStart(2, '0')}`;
-      const matchAnioMeta = anioFilter === 'all' || meta.anio === anioFilter;
-      if (matchAnioMeta) {
-        if (porMesData[key]) {
-            porMesData[key].meta = meta.valor;
-        } else if (empresaFilter === 'all') { // Solo crear entradas de meta vacías si no estamos filtrando por empresa específica
-            const date = new Date(parseInt(meta.anio), parseInt(meta.mes));
-            porMesData[key] = { key, label: date.toLocaleDateString('es-CO', { month: 'short', year: '2-digit' }), facturado: 0, meta: meta.valor };
-        }
-      }
-    });
-
-    const chartData = Object.values(porMesData).sort((a: any, b: any) => a.key.localeCompare(b.key));
-
-    const porAnio = Object.entries(
-      filtradas.reduce((acc, f) => {
-        const anio = new Date(f.fecha).getFullYear().toString();
-        acc[anio] = (acc[anio] || 0) + f.valor;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name, value })).sort((a, b) => b.name.localeCompare(a.name));
-
-    return { total, chartData, porAnio };
-  }, [facturas, proyectos, metas, empresaFilter, anioFilter]);
-
-  const aniosDisponibles = useMemo(() => {
-    const years = new Set<string>([new Date().getFullYear().toString()]);
-    facturas.forEach(f => years.add(new Date(f.fecha).getFullYear().toString()));
-    proyectos.forEach(p => (p.facturas || []).forEach(f => years.add(new Date(f.fecha).getFullYear().toString())));
-    return Array.from(years).sort((a, b) => b.localeCompare(a));
+    return [...mapa.values()].filter((f) => !Number.isNaN(f.fecha.getTime()));
   }, [facturas, proyectos]);
 
+  const aniosDisponibles = useMemo(() => {
+    const anios = new Set<number>([anioActual]);
+    todas.forEach((f) => anios.add(f.fecha.getFullYear()));
+    return [...anios].sort((a, b) => b - a);
+  }, [todas, anioActual]);
+
+  const m = useMemo(() => {
+    const deEmpresa = todas.filter((f) => empresaFilter === FILTRO_TODOS || f.empresaId === empresaFilter);
+    const anio = anioFilter === FILTRO_TODOS ? null : Number(anioFilter);
+    const filtradas = anio === null ? deEmpresa : deEmpresa.filter((f) => f.fecha.getFullYear() === anio);
+    const total = filtradas.reduce((a, f) => a + f.valor, 0);
+
+    // Las metas son globales del área: contra una sola empresa no significan nada, así que solo
+    // se muestran sin filtro de empresa.
+    const usarMetas = empresaFilter === FILTRO_TODOS;
+    const metaMes = new Map<string, number>();
+    if (usarMetas) {
+      metas
+        .filter((mt) => mt.tipo === 'facturacion')
+        .forEach((mt) => metaMes.set(claveMes(Number(mt.anio), Number(mt.mes)), mt.valor));
+    }
+
+    // Serie mensual: con año elegido, sus 12 meses (hasta el mes actual si es el año en curso,
+    // o más allá si ya hay meta definida); sin año, solo los meses con facturación.
+    const porMes = new Map<string, number>();
+    filtradas.forEach((f) => {
+      const k = claveMes(f.fecha.getFullYear(), f.fecha.getMonth());
+      porMes.set(k, (porMes.get(k) ?? 0) + f.valor);
+    });
+    let serie: (PuntoTendencia & { clave: string })[];
+    if (anio !== null) {
+      const hoy = new Date();
+      serie = Array.from({ length: 12 }, (_, mes) => {
+        const clave = claveMes(anio, mes);
+        return { clave, etiqueta: formatoMes.format(new Date(anio, mes, 1)), valor: porMes.get(clave) ?? 0, meta: metaMes.get(clave) };
+      }).filter((p, mes) => anio < hoy.getFullYear() || mes <= hoy.getMonth() || p.meta !== undefined);
+    } else {
+      serie = [...porMes.keys()].sort().map((clave) => {
+        const [y, mm] = clave.split('-').map(Number);
+        return { clave, etiqueta: formatoMesAnio.format(new Date(y, mm - 1, 1)), valor: porMes.get(clave) ?? 0, meta: metaMes.get(clave) };
+      });
+    }
+
+    // Mismo corte del año anterior (YTD si es el año en curso) para la variación del total.
+    let anterior: number | null = null;
+    if (anio !== null) {
+      const hoy = new Date();
+      const corte = anio === hoy.getFullYear() ? new Date(anio - 1, hoy.getMonth(), hoy.getDate(), 23, 59, 59) : new Date(anio - 1, 11, 31, 23, 59, 59);
+      anterior = deEmpresa.filter((f) => f.fecha.getFullYear() === anio - 1 && f.fecha <= corte).reduce((a, f) => a + f.valor, 0);
+    }
+
+    const porAnioMapa = new Map<number, number>();
+    deEmpresa.forEach((f) => porAnioMapa.set(f.fecha.getFullYear(), (porAnioMapa.get(f.fecha.getFullYear()) ?? 0) + f.valor));
+    const porAnio = [...porAnioMapa].sort(([a], [b]) => a - b).map(([y, valor]) => ({ etiqueta: String(y), valor }));
+
+    const porTrimestre = [0, 1, 2, 3].map((q) => ({
+      etiqueta: `T${q + 1}`,
+      valor: filtradas.filter((f) => Math.floor(f.fecha.getMonth() / 3) === q).reduce((a, f) => a + f.valor, 0),
+    }));
+
+    const nombreEmpresa = new Map(empresas.map((e) => [e.id, e.nombre || e.razonSocial]));
+    const valorEmpresa = new Map<string, { valor: number; n: number }>();
+    filtradas.forEach((f) => {
+      const nombre = (f.empresaId && nombreEmpresa.get(f.empresaId)) || 'Sin empresa';
+      const actual = valorEmpresa.get(nombre) ?? { valor: 0, n: 0 };
+      valorEmpresa.set(nombre, { valor: actual.valor + f.valor, n: actual.n + 1 });
+    });
+    const porEmpresa: RankingItem[] = [...valorEmpresa].map(([etiqueta, v]) => ({ etiqueta, valor: v.valor, detalle: plural(v.n, 'factura') }));
+
+    const metaAnual = anio !== null ? serie.reduce((a, p) => a + (p.meta ?? 0), 0) : 0;
+    const hoy = new Date();
+    const claveHoy = claveMes(hoy.getFullYear(), hoy.getMonth());
+    const mesActual = anio === null || anio === hoy.getFullYear()
+      ? { facturado: porMes.get(claveHoy) ?? 0, meta: metaMes.get(claveHoy) }
+      : null;
+
+    return {
+      total,
+      cantidad: filtradas.length,
+      anio,
+      anterior,
+      usarMetas,
+      serie,
+      porAnio,
+      porTrimestre,
+      porEmpresa,
+      metaAnual,
+      mesActual,
+      mesesConMeta: serie.filter((p) => p.meta).length,
+      mesesCumplidos: serie.filter((p) => p.meta && p.valor >= p.meta).length,
+    };
+  }, [todas, metas, empresas, empresaFilter, anioFilter]);
+
+  const cumplimientoMes = m.mesActual?.meta ? pct(m.mesActual.facturado, m.mesActual.meta) : null;
+  const cumplimientoAnual = m.metaAnual > 0 ? pct(m.total, m.metaAnual) : null;
+  const mejorMes = [...m.serie].sort((a, b) => b.valor - a.valor)[0];
+  const empresaLider = [...m.porEmpresa].sort((a, b) => b.valor - a.valor)[0];
+  const anioPrevio = m.porAnio.length > 1 && m.anio !== null ? m.porAnio.find((a) => a.etiqueta === String(m.anio - 1)) : undefined;
+  const trimestreLider = [...m.porTrimestre].sort((a, b) => b.valor - a.valor)[0];
+  const etiquetaPeriodo = m.anio !== null ? String(m.anio) : 'histórico';
+
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero,
-          agrupados con el título en MetricsHeader. El título "Métricas de Facturación" ya no
-          se repite aquí: lo muestra la barra superior (TopNavbar). Los KPIs y los filtros ahora
-          quedan siempre visibles (antes desaparecían junto con las gráficas si no había
-          facturas) — solo el bloque de gráficas cae a un EmptyState cuando no hay datos. */}
-      <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        <MetricCard
-          title="Total Facturado"
-          value={formatCurrency(metricas.total, { compact: true })}
-          icon={<DollarSign />}
-          description="Ventas totales consolidadas"
-          color="text-blue-600"
+    <div className="flex min-w-fit flex-col gap-4">
+      <FiltrosMetricas
+        resumen={plural(m.cantidad, 'factura')}
+        filtros={[
+          {
+            id: 'anio',
+            label: 'Año',
+            valor: anioFilter,
+            todos: 'Todos los años',
+            opciones: aniosDisponibles.map((a) => ({ value: String(a), label: String(a) })),
+            onChange: setAnioFilter,
+          },
+          {
+            id: 'empresa',
+            label: 'Empresa',
+            valor: empresaFilter,
+            todos: 'Todas las empresas',
+            opciones: [...empresas]
+              .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
+              .map((e) => ({ value: e.id, label: e.nombre || e.razonSocial })),
+            onChange: setEmpresaFilter,
+          },
+        ]}
+      />
+
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={DollarSign}
+          label={`Facturado ${etiquetaPeriodo}`}
+          value={m.total}
+          formato={fmtCOP}
+          tendencia={m.serie.length > 1 ? m.serie.map((p) => p.valor) : undefined}
+          variacion={
+            m.anio !== null && m.anterior !== null
+              ? { porcentaje: variacion(m.total, m.anterior), referencia: `vs mismo corte de ${m.anio - 1}` }
+              : undefined
+          }
+          contexto={m.anio === null ? 'Todas las facturas registradas' : undefined}
         />
+        {cumplimientoMes !== null && m.mesActual?.meta ? (
+          <KpiCard
+            indice={1}
+            icon={Target}
+            label="Cumplimiento del mes"
+            value={cumplimientoMes}
+            formato={fmtPct}
+            progreso={{ porcentaje: cumplimientoMes, etiqueta: formatoMesLargo.format(new Date()) }}
+            contexto={`${fmtCOP(m.mesActual.facturado)} de ${fmtCOP(m.mesActual.meta)}`}
+          />
+        ) : (
+          <KpiCard
+            indice={1}
+            icon={Target}
+            label="Cumplimiento del mes"
+            value="—"
+            contexto={
+              !m.usarMetas
+                ? 'Las metas son globales: quita el filtro de empresa'
+                : m.mesActual
+                  ? `Sin meta definida para ${formatoMesLargo.format(new Date())}`
+                  : `Solo aplica al año en curso`
+            }
+          />
+        )}
+        <KpiCard
+          indice={2}
+          icon={Flag}
+          label="Cumplimiento meta anual"
+          value={cumplimientoAnual ?? '—'}
+          formato={fmtPct}
+          progreso={cumplimientoAnual !== null ? { porcentaje: cumplimientoAnual, etiqueta: `Meta ${fmtCOP(m.metaAnual)}` } : undefined}
+          contexto={
+            cumplimientoAnual !== null
+              ? `${m.mesesCumplidos} de ${m.mesesConMeta} meses con meta cumplida`
+              : !m.usarMetas
+                ? 'Las metas son globales: quita el filtro de empresa'
+                : m.anio === null
+                  ? 'Elige un año para ver su meta'
+                  : `Sin metas definidas para ${m.anio}`
+          }
+        />
+        <KpiCard
+          indice={3}
+          icon={Receipt}
+          label="Facturas emitidas"
+          value={m.cantidad}
+          contexto={m.cantidad > 0 ? `Ticket promedio ${fmtCOP(m.total / m.cantidad)}` : 'Sin facturas en el período'}
+        />
+      </KpiGrid>
 
-        {(() => {
-          const now = new Date();
-          const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-          const current = metricas.chartData.find((d: any) => d.key === key);
-
-          if (!current || current.meta === 0) return (
-            <div className="md:col-span-2 h-full">
-              <MetricCard
-                title="Cumplimiento del Mes"
-                icon={<Target />}
-                emptyState={{
-                  icon: <Calendar className="h-4 w-4 shrink-0" />,
-                  message: `Sin metas definidas para ${now.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}`,
-                }}
-              />
-            </div>
-          );
-
-          const porcentaje = Math.min(110, (current.facturado / current.meta) * 100);
-
-          return (
-            <div className="md:col-span-2 h-full">
-              <MetricCard
-                title="Cumplimiento del Mes"
-                icon={<Target />}
-                value={`${porcentaje.toFixed(1)}%`}
-                description={`${formatCurrency(current.facturado)} de ${formatCurrency(current.meta)}`}
-                color="text-primary"
-              >
-                <Progress value={Math.min(100, porcentaje)} className="h-2 mt-1 [&>div]:bg-primary" />
-              </MetricCard>
-            </div>
-          );
-        })()}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Select value={empresaFilter} onValueChange={setEmpresaFilter}>
-          <SelectTrigger className="w-[220px] bg-card shadow-sm">
-            <SelectValue placeholder="Empresa" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las Empresas</SelectItem>
-            {empresas.map(e => (
-              <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={anioFilter} onValueChange={setAnioFilter}>
-          <SelectTrigger className="w-[90px] bg-card shadow-sm">
-            <SelectValue placeholder="Año" />
-          </SelectTrigger>
-          <SelectContent>
-            {aniosDisponibles.map(anio => (
-              <SelectItem key={anio} value={anio}>{anio}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {metricas.chartData.length === 0 ? (
+      {m.cantidad === 0 && m.porAnio.length === 0 ? (
         <EmptyState
-          className="lg:flex-1 lg:min-h-0 min-h-[320px]"
           icon={<DollarSign />}
           title="Sin facturas registradas"
           description="Registra facturas o ajusta los filtros para ver la tendencia de facturación y el cumplimiento de metas."
+          className="min-h-[320px] rounded-xl"
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
-        <ChartPanel
-          title="Tendencia de Facturación vs Metas"
-          icon={<BarChart3 className="h-4 w-4 text-blue-500 shrink-0" />}
-          description="Historial de ventas mensuales comparadas con objetivos"
-          className="h-[340px] lg:col-span-2 bg-white dark:bg-card/50"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={metricas.chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-              <defs>
-                <linearGradient id="colorFact" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2ca1ff" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#2ca1ff" stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-              <XAxis
-                dataKey="label"
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
-              />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                tickFormatter={(value) => `$${(value / 1000000).toFixed(0)}M`}
-                width={40}
-                domain={[0, 'dataMax']}
-              />
-              <RechartsTooltip
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' }}
-                formatter={(value: number) => [formatCurrency(value), '']}
-              />
-              <Area
-                type="monotone"
-                dataKey="facturado"
-                stroke="#2ca1ff"
-                strokeWidth={3}
-                fillOpacity={1}
-                fill="url(#colorFact)"
-                name="Facturado"
-              />
-              <Area
-                type="monotone"
-                dataKey="meta"
-                stroke="#72c0ff"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-                fill="transparent"
-                name="Meta"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </ChartPanel>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <MetricPanel
+            indice={0}
+            icon={BarChart3}
+            title={m.usarMetas ? 'Facturación vs meta por mes' : 'Facturación por mes'}
+            description={m.anio !== null ? `Meses de ${m.anio}` : 'Meses con facturación registrada'}
+            resumen={fmtCOP(m.total)}
+            className="lg:col-span-8"
+            vacio={m.serie.length === 0 ? { titulo: `Sin facturación en ${etiquetaPeriodo}` } : undefined}
+            hallazgo={
+              mejorMes && mejorMes.valor > 0 && (
+                <>
+                  El mejor mes fue <Destacado>{mejorMes.etiqueta}</Destacado> con <Destacado>{fmtCOP(mejorMes.valor)}</Destacado>
+                  {m.mesesConMeta > 0 && (
+                    <>
+                      ; se cumplió la meta en <Destacado>{m.mesesCumplidos} de {m.mesesConMeta}</Destacado> meses
+                    </>
+                  )}
+                  .
+                </>
+              )
+            }
+          >
+            {(modo) => <GraficaTendencia datos={m.serie} modo={modo} nombreValor="Facturado" formatoValor={fmtCOP} />}
+          </MetricPanel>
 
-        <ChartPanel title="Ventas Anuales" description="Cierre por año calendario" className="h-[340px] bg-white dark:bg-card/50">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={metricas.porAnio} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-              <RechartsTooltip
-                cursor={{ fill: 'hsl(var(--muted))' }}
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none' }}
-                formatter={(value: number) => formatCurrency(value)}
+          <MetricPanel
+            indice={1}
+            icon={CalendarRange}
+            title="Por año"
+            description="Cierre por año calendario"
+            resumen={`${m.porAnio.length} años`}
+            className="lg:col-span-4"
+            vacio={m.porAnio.length === 0 ? { titulo: 'Sin facturación registrada' } : undefined}
+            hallazgo={
+              anioPrevio && m.anio !== null && anioPrevio.valor > 0 && (
+                <>
+                  {m.anio} va en <Destacado>{fmtPct(pct(m.total, anioPrevio.valor))}</Destacado> de lo facturado en todo {m.anio - 1}.
+                </>
+              )
+            }
+          >
+            {(modo) => (
+              <ColumnasSerie
+                items={m.porAnio}
+                modo={modo}
+                formatoValor={fmtCOP}
+                destacar={m.anio !== null ? String(m.anio) : undefined}
               />
-              <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={30}>
-                {metricas.porAnio.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartPanel>
-      </div>
+            )}
+          </MetricPanel>
+
+          <MetricPanel
+            indice={2}
+            icon={Building2}
+            title="Mayor facturación por empresa"
+            description={`Clientes que más facturaron · ${etiquetaPeriodo}`}
+            resumen={`${m.porEmpresa.length} empresas`}
+            className="lg:col-span-7"
+            vacio={m.porEmpresa.length === 0 ? { titulo: `Sin facturación en ${etiquetaPeriodo}` } : undefined}
+            hallazgo={
+              empresaLider && m.porEmpresa.length > 1 && (
+                <>
+                  <Destacado>{empresaLider.etiqueta}</Destacado> aporta el <Destacado>{fmtPct(pct(empresaLider.valor, m.total))}</Destacado> de lo
+                  facturado.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porEmpresa} modo={modo} total={m.total} formatoValor={fmtCOP} />}
+          </MetricPanel>
+
+          <MetricPanel
+            indice={3}
+            icon={TrendingUp}
+            title="Por trimestre"
+            description={m.anio !== null ? `Trimestres de ${m.anio}` : 'Todos los años, agrupados por trimestre'}
+            className="lg:col-span-5"
+            vacio={m.cantidad === 0 ? { titulo: `Sin facturación en ${etiquetaPeriodo}` } : undefined}
+            hallazgo={
+              trimestreLider && trimestreLider.valor > 0 && (
+                <>
+                  <Destacado>{trimestreLider.etiqueta}</Destacado> concentra el <Destacado>{fmtPct(pct(trimestreLider.valor, m.total))}</Destacado>{' '}
+                  de la facturación.
+                </>
+              )
+            }
+          >
+            {(modo) => <ColumnasSerie items={m.porTrimestre} modo={modo} formatoValor={fmtCOP} />}
+          </MetricPanel>
+        </div>
       )}
     </div>
   );

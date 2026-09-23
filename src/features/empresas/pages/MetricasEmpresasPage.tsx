@@ -1,284 +1,248 @@
 import { useMemo, useState } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Building2, Factory, Globe, Landmark, Percent, TrendingUp, Trophy, Users } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
-import { Building2, Globe, Laptop, Landmark, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
-import { MetricCard } from '@/components/shared/MetricCard';
-import { ChartPanel } from '@/components/shared/ChartPanel';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { CHART_COLORS } from '@/lib/chartColors';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie,
-  Legend,
-  type LegendPayload
-} from 'recharts';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { MetricPanel, Destacado } from '@/components/shared/metricas/MetricPanel';
+import { RankingBarras, type RankingItem } from '@/components/shared/metricas/RankingBarras';
+import { FiltrosMetricas, FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
+import { contarPor, fmtCOP, fmtPct, mediana, pct, plural } from '@/components/shared/metricas/formatos';
 
-/** Leyenda del donut de sectores: grid de 2 columnas (punto + etiqueta) en vez de una
- * fila inline que se comprime en una sola línea de texto difícil de escanear. */
-function renderSectorLegend({ payload }: { payload?: readonly LegendPayload[] }) {
-  if (!payload || payload.length === 0) return null;
-  return (
-    <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 px-1">
-      {payload.map((entry, index) => (
-        <li key={`${entry.value}-${index}`} className="flex min-w-0 items-center gap-1.5">
-          <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span className="truncate text-[11px] font-medium text-muted-foreground">{entry.value}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Tamaño por número de empleados — rangos de la Ley 905 de 2004 (Colombia). */
+const TAMANOS: { etiqueta: string; hasta: number }[] = [
+  { etiqueta: 'Micro (1–10)', hasta: 10 },
+  { etiqueta: 'Pequeña (11–50)', hasta: 50 },
+  { etiqueta: 'Mediana (51–200)', hasta: 200 },
+  { etiqueta: 'Grande (más de 200)', hasta: Infinity },
+];
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
-  const [sectorFilter, setSectorFilter] = useState<string>('all');
-  const [ciudadFilter, setCiudadFilter] = useState<string>('all');
+  const [sectorFilter, setSectorFilter] = useState<string>(FILTRO_TODOS);
+  const [ciudadFilter, setCiudadFilter] = useState<string>(FILTRO_TODOS);
 
-  const metricas = useMemo(() => {
-    const filtrados = empresas.filter(e => {
-        const matchSector = sectorFilter === 'all' || e.sector === sectorFilter;
-        const matchCiudad = ciudadFilter === 'all' || e.ciudad === ciudadFilter;
-        return matchSector && matchCiudad;
-    });
+  const m = useMemo(() => {
+    const filtradas = empresas.filter(
+      (e) =>
+        (sectorFilter === FILTRO_TODOS || e.sector === sectorFilter) &&
+        (ciudadFilter === FILTRO_TODOS || e.ciudad === ciudadFilter),
+    );
+    const total = filtradas.length;
+    const nombreSector = (id: string) => sectores.find((s) => s.id === id)?.nombre || 'Sin sector';
 
-    const total = filtrados.length;
+    const porCiudad = contarPor(filtradas, (e) => getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais));
+    const porSector = contarPor(filtradas, (e) => nombreSector(e.sector));
 
-    // Por sector — top 5 con más empresas
-    const porSector = Object.entries(
-      filtrados.reduce((acc, e) => {
-        const sector = sectores.find(s => s.id === e.sector)?.nombre || 'Sin sector';
-        acc[sector] = (acc[sector] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name, value }))
-     .sort((a, b) => b.value - a.value)
-     .slice(0, 5);
+    const facturaciones = filtradas.map((e) => e.facturacionAnual || 0).filter((v) => v > 0);
+    const facturacionTotal = facturaciones.reduce((a, v) => a + v, 0);
+    const facturacionPromedio = facturaciones.length > 0 ? facturacionTotal / facturaciones.length : 0;
 
-    // Por ciudad — top 10 con más empresas
-    const porCiudad = Object.entries(
-      filtrados.reduce((acc, e) => {
-        const ciudad = getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
-        acc[ciudad] = (acc[ciudad] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name, value }))
-     .sort((a, b) => b.value - a.value)
-     .slice(0, 10);
+    const conUtilidad = filtradas.filter((e) => e.porcentajeTecnologia !== undefined && e.porcentajeTecnologia !== null);
+    const utilidadPromedio =
+      conUtilidad.length > 0 ? conUtilidad.reduce((a, e) => a + (e.porcentajeTecnologia || 0), 0) / conUtilidad.length : 0;
 
-    // Facturación promedio
-    const totalFacturacion = filtrados.reduce((acc, e) => acc + (e.facturacionAnual || 0), 0);
-    const promedioFacturacion = total > 0 ? totalFacturacion / total : 0;
+    const ids = new Set(filtradas.map((e) => e.id));
+    const conProyectos = new Set(
+      proyectos
+        .filter((p) => {
+          const estado = p.estado?.toLowerCase();
+          return ids.has(p.empresaId) && estado !== 'archivado' && estado !== 'perdido';
+        })
+        .map((p) => p.empresaId),
+    ).size;
 
-    // Tecnología promedio
-    const empresasConTec = filtrados.filter(e => e.porcentajeTecnologia !== undefined);
-    const promedioTec = empresasConTec.length > 0
-        ? empresasConTec.reduce((acc, e) => acc + (e.porcentajeTecnologia || 0), 0) / empresasConTec.length
-        : 0;
+    const topFacturacion: RankingItem[] = filtradas
+      .filter((e) => (e.facturacionAnual || 0) > 0)
+      .sort((a, b) => (b.facturacionAnual || 0) - (a.facturacionAnual || 0))
+      .map((e) => ({ etiqueta: e.nombre || e.razonSocial, valor: e.facturacionAnual || 0 }));
 
-    // Por proyectos
-    const filtradosIds = new Set(filtrados.map(e => e.id));
-    const empresasConProyectos = new Set(proyectos.filter(p => {
-        const estado = p.estado?.toLowerCase();
-        return filtradosIds.has(p.empresaId) && estado !== 'archivado' && estado !== 'perdido';
-    }).map(p => p.empresaId)).size;
-    const empresasActivdadPct = total > 0 ? Math.round((empresasConProyectos / total) * 100) : 0;
+    const conEmpleados = filtradas.filter((e) => (e.cantidadEmpleados || 0) > 0);
+    const porTamano: RankingItem[] = TAMANOS.map((t, i) => ({
+      etiqueta: t.etiqueta,
+      valor: conEmpleados.filter((e) => {
+        const n = e.cantidadEmpleados || 0;
+        return n <= t.hasta && n > (i === 0 ? 0 : TAMANOS[i - 1].hasta);
+      }).length,
+    }));
 
     return {
       total,
-      porSector,
       porCiudad,
-      empresasConProyectos,
-      promedioFacturacion,
-      promedioTec,
-      empresasActivdadPct
+      porSector,
+      facturacionTotal,
+      facturacionPromedio,
+      facturacionMediana: mediana(facturaciones),
+      conFacturacion: facturaciones.length,
+      utilidadPromedio,
+      conUtilidad: conUtilidad.length,
+      conProyectos,
+      topFacturacion,
+      porTamano,
+      conEmpleados: conEmpleados.length,
     };
   }, [empresas, proyectos, sectores, ciudades, sectorFilter, ciudadFilter]);
 
+  const lider = (items: RankingItem[]) => [...items].sort((a, b) => b.valor - a.valor)[0];
+
+  const ciudadLider = lider(m.porCiudad);
+  const sectorLider = lider(m.porSector);
+  const tamanoLider = lider(m.porTamano.filter((t) => t.valor > 0));
+  const top5 = m.topFacturacion.slice(0, 5).reduce((a, i) => a + i.valor, 0);
+
+  const sinDatos = m.total === 0;
+
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero,
-          agrupados con el título en MetricsHeader. El título "Análisis de Empresas" ya no se
-          repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricCard
-          layout="stacked"
-          title="Total Empresas"
-          value={metricas.total}
+    <div className="flex min-w-fit flex-col gap-4">
+      <FiltrosMetricas
+        resumen={plural(m.total, 'empresa')}
+        filtros={[
+          {
+            id: 'sector',
+            label: 'Sector',
+            valor: sectorFilter,
+            todos: 'Todos los sectores',
+            opciones: sectores.map((s) => ({ value: s.id, label: s.nombre })),
+            onChange: setSectorFilter,
+          },
+          {
+            id: 'ciudad',
+            label: 'Ciudad',
+            valor: ciudadFilter,
+            todos: 'Todas las ciudades',
+            opciones: ciudades.map((c) => ({ value: c.id, label: c.nombre })),
+            onChange: setCiudadFilter,
+          },
+        ]}
+      />
+
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={Landmark}
+          label="Empresas"
+          value={m.total}
+          contexto={`En ${plural(m.porCiudad.length, 'ciudad', 'ciudades')} · ${plural(m.porSector.length, 'sector', 'sectores')}`}
+        />
+        <KpiCard
+          indice={1}
+          icon={TrendingUp}
+          label="Facturación anual promedio"
+          value={m.facturacionPromedio}
+          formato={fmtCOP}
+          contexto={`Mediana ${fmtCOP(m.facturacionMediana)} · ${m.conFacturacion} con dato`}
+        />
+        <KpiCard
+          indice={2}
+          icon={Percent}
+          label="Utilidad neta promedio"
+          value={m.utilidadPromedio}
+          formato={fmtPct}
+          contexto={`Sobre ${plural(m.conUtilidad, 'empresa')} con dato`}
+        />
+        <KpiCard
+          indice={3}
+          icon={Building2}
+          label="Con proyectos activos"
+          value={m.conProyectos}
+          progreso={{ porcentaje: pct(m.conProyectos, m.total), etiqueta: `${fmtPct(pct(m.conProyectos, m.total))} del total` }}
+        />
+      </KpiGrid>
+
+      {sinDatos ? (
+        <EmptyState
           icon={<Landmark />}
-          description="Entidades registradas"
-          color="text-primary"
+          title="No hay empresas con estos filtros"
+          description="Quita o cambia los filtros para ver las métricas."
+          className="min-h-[320px] rounded-xl"
         />
-        <MetricCard
-          layout="stacked"
-          title="Facturación Promedio"
-          value={new Intl.NumberFormat('es-CO', {
-              style: 'currency',
-              currency: 'COP',
-              maximumFractionDigits: 0,
-              notation: 'compact'
-          }).format(metricas.promedioFacturacion)}
-          icon={<TrendingUp />}
-          description="Ingreso anual estimado"
-          color="text-blue-500"
-        />
-        <MetricCard
-          layout="stacked"
-          title="Nivel Tecnología"
-          value={`${metricas.promedioTec.toFixed(1)}%`}
-          icon={<Laptop />}
-          description="Adopción digital promedio"
-          color="text-blue-400"
-        />
-        <MetricCard
-          layout="stacked"
-          title="Con Proyectos"
-          value={metricas.empresasConProyectos}
-          icon={<Building2 />}
-          description={`${metricas.empresasActivdadPct}% del total`}
-          trend="Activas"
-          color="text-blue-500"
-        />
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <MetricPanel
+            indice={0}
+            icon={Globe}
+            title="Por ciudad"
+            description="Dónde están las empresas registradas"
+            resumen={`${m.porCiudad.length} ciudades`}
+            className="lg:col-span-7"
+            hallazgo={
+              ciudadLider && (
+                <>
+                  <Destacado>{ciudadLider.etiqueta}</Destacado> concentra el{' '}
+                  <Destacado>{fmtPct(pct(ciudadLider.valor, m.total))}</Destacado> de las empresas.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porCiudad} modo={modo} unidad="empresas" />}
+          </MetricPanel>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Select value={sectorFilter} onValueChange={setSectorFilter}>
-          <SelectTrigger className="w-[220px] bg-card shadow-sm">
-            <SelectValue placeholder="Sector" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los Sectores</SelectItem>
-            {sectores.map(s => (
-              <SelectItem key={s.id} value={s.id}>{s.nombre}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <MetricPanel
+            indice={1}
+            icon={Factory}
+            title="Por sector"
+            description="Segmentación por industria"
+            resumen={`${m.porSector.length} sectores`}
+            className="lg:col-span-5"
+            hallazgo={
+              sectorLider && (
+                <>
+                  <Destacado>{sectorLider.etiqueta}</Destacado> es el sector principal, con el{' '}
+                  <Destacado>{fmtPct(pct(sectorLider.valor, m.total))}</Destacado>.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porSector} modo={modo} unidad="empresas" />}
+          </MetricPanel>
 
-        <Select value={ciudadFilter} onValueChange={setCiudadFilter}>
-          <SelectTrigger className="w-[240px] bg-card shadow-sm">
-            <SelectValue placeholder="Ciudad" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las Ciudades</SelectItem>
-            {ciudades.map(c => (
-              <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+          <MetricPanel
+            indice={2}
+            icon={Trophy}
+            title="Mayor facturación anual"
+            description="Empresas con más ingresos estimados"
+            resumen={fmtCOP(m.facturacionTotal)}
+            className="lg:col-span-7"
+            hallazgo={
+              m.topFacturacion.length > 5 && (
+                <>
+                  Las <Destacado>5 primeras</Destacado> suman el{' '}
+                  <Destacado>{fmtPct(pct(top5, m.facturacionTotal))}</Destacado> de la facturación total.
+                </>
+              )
+            }
+          >
+            {(modo) => (
+              <RankingBarras
+                items={m.topFacturacion}
+                modo={modo}
+                total={m.facturacionTotal}
+                formatoValor={(v) => fmtCOP(v)}
+              />
+            )}
+          </MetricPanel>
 
-      {/* Alto, ancho (relación de columnas 4:2 de un grid de 6) y colores tomados de
-          "Pipeline de Oportunidades" / "Vinculaciones por Modalidad" en tech-leap/reportes
-          (ver ReportesTechLeapPage.tsx) — el usuario pidió reutilizar ese estilo aquí porque
-          son gráficas equivalentes (barra + anillo) y allá se ven mejor. */}
-      <div className="grid grid-cols-1 lg:grid-cols-6 gap-3 items-start">
-        <ChartPanel
-          title="Distribución por Ciudad"
-          icon={<Globe className="h-4 w-4 text-primary shrink-0" />}
-          description="Presencia geográfica de las empresas"
-          className="lg:col-span-4 h-[460px] bg-white dark:bg-card/50"
-        >
-          {metricas.porCiudad.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metricas.porCiudad} margin={{ top: 12, left: -8, right: 12, bottom: 52 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
-                <XAxis
-                  dataKey="name"
-                  type="category"
-                  axisLine={{ stroke: 'hsl(var(--border))' }}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 500 }}
-                  interval={0}
-                  angle={-25}
-                  textAnchor="end"
-                  height={54}
-                  tickFormatter={(val: string) => (val.length > 16 ? `${val.slice(0, 14)}...` : val)}
-                />
-                <YAxis
-                  type="number"
-                  allowDecimals={false}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  width={32}
-                />
-                <RechartsTooltip
-                  cursor={{ fill: 'hsl(var(--muted) / 0.2)' }}
-                  contentStyle={{
-                    background: 'hsl(var(--popover))',
-                    color: 'hsl(var(--popover-foreground))',
-                    borderRadius: '12px',
-                    border: 'none',
-                    boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
-                  }}
-                  formatter={(value: number) => [`${value} empresa(s)`, 'Empresas']}
-                  labelStyle={{ fontWeight: 600, color: 'hsl(var(--foreground))' }}
-                  // Mismo fix que Pipeline de Oportunidades: sin esto, Recharts pinta esta
-                  // línea con su negro fijo por defecto (no hay `fill` en el propio <Bar>,
-                  // solo en las <Cell> de abajo, así que nunca encuentra un color de serie) —
-                  // ilegible en modo oscuro.
-                  itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={38}>
-                  {metricas.porCiudad.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyState
-              icon={<Globe />}
-              title="No hay datos para mostrar"
-              description="Ajusta los filtros para ver la distribución de empresas por ciudad."
-            />
-          )}
-        </ChartPanel>
-
-        <ChartPanel
-          title="Sectores Económicos"
-          icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
-          description="Segmentación por tipo de industria"
-          className="lg:col-span-2 h-[460px] bg-white dark:bg-card/50"
-        >
-          {metricas.porSector.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={metricas.porSector}
-                  innerRadius="55%"
-                  outerRadius="80%"
-                  paddingAngle={4}
-                  dataKey="value"
-                  stroke="none"
-                >
-                  {metricas.porSector.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                />
-                <Legend verticalAlign="bottom" content={renderSectorLegend} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyState
-              icon={<PieChartIcon />}
-              title="No hay datos para mostrar"
-              description="Ajusta los filtros para ver la segmentación por sector económico."
-            />
-          )}
-        </ChartPanel>
-      </div>
+          <MetricPanel
+            indice={3}
+            icon={Users}
+            title="Por tamaño"
+            description="Número de empleados (Ley 905 de 2004)"
+            resumen={`${m.conEmpleados} con dato`}
+            className="lg:col-span-5"
+            hallazgo={
+              tamanoLider && (
+                <>
+                  La mayoría son de tamaño <Destacado>{tamanoLider.etiqueta.split(' ')[0].toLowerCase()}</Destacado>:{' '}
+                  <Destacado>{fmtPct(pct(tamanoLider.valor, m.conEmpleados))}</Destacado>.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porTamano} modo={modo} ordenar={false} unidad="empresas" />}
+          </MetricPanel>
+        </div>
+      )}
     </div>
   );
 }

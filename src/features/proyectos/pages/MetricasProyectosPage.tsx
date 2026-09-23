@@ -1,246 +1,243 @@
 import { useMemo, useState } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BarChart3, PieChart as PieChartIcon, Target, TrendingUp } from 'lucide-react';
+import { Building2, CheckCircle2, FolderKanban, Layers, ListChecks, Target, Trophy, Wallet } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
-import { ESTADOS_PROYECTO_ORDENADOS } from '@/features/proyectos/data/estadosProyecto';
-import { MetricCard } from '@/components/shared/MetricCard';
-import { ChartPanel } from '@/components/shared/ChartPanel';
+import { ESTADOS_PROYECTO_ORDENADOS, getEstadoProyectoConfig } from '@/features/proyectos/data/estadosProyecto';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { CHART_COLORS, getEstadoColorHex } from '@/lib/chartColors';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  Cell,
-  PieChart,
-  Pie,
-  Legend,
-} from 'recharts';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { MetricPanel, Destacado } from '@/components/shared/metricas/MetricPanel';
+import { RankingBarras, type RankingItem } from '@/components/shared/metricas/RankingBarras';
+import { FiltrosMetricas, FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
+import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
+import type { FaseProyecto, Proyecto } from '@/types';
+
+/** Fases en su orden operativo real (START → DEVELOP), no alfabético ni por cantidad. */
+const FASES: { valor: FaseProyecto; etiqueta: string }[] = [
+  { valor: 'trazabilidad', etiqueta: 'Trazabilidad' },
+  { valor: 'identificacion', etiqueta: 'Identificación' },
+  { valor: 'alcances', etiqueta: 'Alcances' },
+  { valor: 'propuesta', etiqueta: 'Propuesta' },
+  { valor: 'proyeccion', etiqueta: 'Proyección' },
+  { valor: 'cotizacion', etiqueta: 'Cotización' },
+  { valor: 'cierre', etiqueta: 'Cierre' },
+  { valor: 'kickoff', etiqueta: 'Kick Off' },
+  { valor: 'factura1', etiqueta: 'Factura 1' },
+  { valor: 'entrega1', etiqueta: 'Entrega 1' },
+  { valor: 'factura2', etiqueta: 'Factura 2' },
+  { valor: 'entrega2', etiqueta: 'Entrega 2' },
+  { valor: 'factura3', etiqueta: 'Factura 3' },
+  { valor: 'entrega3', etiqueta: 'Entrega 3' },
+];
+
+const ESTADOS_EXCLUIDOS_POR_DEFECTO = ['archivado', 'perdido', 'perdida', 'cancelado', 'cancelada'];
+
+/** Valor de referencia de un proyecto: el final si ya existe, si no el aproximado. */
+const valorProyecto = (p: Proyecto) => (p.valorFinal > 0 ? p.valorFinal : p.valorAproximado || 0);
 
 export default function MetricasProyectosPage() {
-  const { proyectos, estados } = useData();
+  const { proyectos, empresas } = useData();
+  const [etapaFilter, setEtapaFilter] = useState<string>(FILTRO_TODOS);
+  const [estadoFilter, setEstadoFilter] = useState<string>(FILTRO_TODOS);
 
-  const [etapaFilter, setEtapaFilter] = useState<string>('all');
-  const [estadoFilter, setEstadoFilter] = useState<string>('all');
-
-  const stats = useMemo(() => {
-    const filtrados = proyectos.filter(p => {
+  const m = useMemo(() => {
+    const filtrados = proyectos.filter((p) => {
       const estado = p.estado?.toLowerCase() || '';
-      const matchEtapa = etapaFilter === 'all' || p.etapaActual === etapaFilter;
-      const matchEstado = estadoFilter === 'all'
-        ? (!estado.includes('archivado') && !estado.includes('perdido') && !estado.includes('perdida') && !estado.includes('cancelado') && !estado.includes('cancelada'))
-        : estado === estadoFilter.toLowerCase();
+      const matchEtapa = etapaFilter === FILTRO_TODOS || p.etapaActual === etapaFilter;
+      const matchEstado =
+        estadoFilter === FILTRO_TODOS
+          ? !ESTADOS_EXCLUIDOS_POR_DEFECTO.some((x) => estado.includes(x))
+          : estado === estadoFilter.toLowerCase();
       return matchEtapa && matchEstado;
     });
 
     const total = filtrados.length;
-    const cerrados = filtrados.filter(p => p.estado === 'cerrado').length;
-    const efectividad = total > 0 ? Math.round((cerrados / total) * 100) : 0;
+    const cerrados = filtrados.filter((p) => p.estado === 'cerrado').length;
+    const valorTotal = filtrados.reduce((a, p) => a + valorProyecto(p), 0);
+    const start = filtrados.filter((p) => p.etapaActual === 'START').length;
 
-    const valorTotal = filtrados.reduce((acc, p) => {
-      const valor = p.valorFinal > 0 ? p.valorFinal : (p.valorAproximado || 0);
-      return acc + valor;
-    }, 0);
+    const porFase: RankingItem[] = FASES.map((f) => ({
+      etiqueta: f.etiqueta,
+      valor: filtrados.filter((p) => p.faseActual === f.valor).length,
+    })).filter((f) => f.valor > 0);
+    const sinFase = filtrados.filter((p) => !FASES.some((f) => f.valor === p.faseActual)).length;
+    if (sinFase > 0) porFase.push({ etiqueta: 'Sin fase', valor: sinFase });
 
-    const porEtapa = Object.entries(
-      filtrados.reduce((acc, p) => {
-        const key = p.etapaActual || 'N/A';
-        acc[key] = (acc[key] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name: name.toUpperCase(), value }));
+    const conteoEstado = new Map<string, number>();
+    filtrados.forEach((p) => {
+      const cfg = getEstadoProyectoConfig(p.estado);
+      conteoEstado.set(cfg.value, (conteoEstado.get(cfg.value) ?? 0) + 1);
+    });
+    const ordenEstado = (v: string) => {
+      const i = ESTADOS_PROYECTO_ORDENADOS.findIndex((e) => e.value === v);
+      return i === -1 ? Infinity : i;
+    };
+    const porEstado: RankingItem[] = [...conteoEstado]
+      .sort(([a], [b]) => ordenEstado(a) - ordenEstado(b))
+      .map(([valor, n]) => ({ etiqueta: getEstadoProyectoConfig(valor).shortLabel, valor: n }));
 
-    const porFase = Object.entries(
-      filtrados.reduce((acc, p) => {
-        const key = p.faseActual || 'N/A';
-        acc[key] = (acc[key] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name, value }));
+    const nombreEmpresa = new Map(empresas.map((e) => [e.id, e.nombre || e.razonSocial]));
+    const topValor: RankingItem[] = filtrados
+      .filter((p) => valorProyecto(p) > 0)
+      .sort((a, b) => valorProyecto(b) - valorProyecto(a))
+      .map((p) => ({ etiqueta: p.nombre, valor: valorProyecto(p), detalle: nombreEmpresa.get(p.empresaId) }));
 
-    const porEstado = Object.entries(
-      filtrados.reduce((acc, p) => {
-        const key = p.estado || 'N/A';
-        acc[key] = (acc[key] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>)
-    ).map(([name, value]) => ({ name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(), value }));
+    const valorEmpresa = new Map<string, number>();
+    filtrados.forEach((p) => {
+      const nombre = nombreEmpresa.get(p.empresaId) || 'Sin empresa';
+      valorEmpresa.set(nombre, (valorEmpresa.get(nombre) ?? 0) + valorProyecto(p));
+    });
+    const porEmpresa: RankingItem[] = [...valorEmpresa].filter(([, v]) => v > 0).map(([etiqueta, valor]) => ({ etiqueta, valor }));
 
-    return { total, cerrados, efectividad, valorTotal, porEtapa, porFase, porEstado };
-  }, [proyectos, etapaFilter, estadoFilter]);
+    return { total, cerrados, valorTotal, start, develop: total - start, porFase, porEstado, topValor, porEmpresa };
+  }, [proyectos, empresas, etapaFilter, estadoFilter]);
 
-  const faseLabels: Record<string, string> = {
-    trazabilidad: 'Trazabilidad',
-    identificacion: 'Identificación',
-    alcances: 'Alcances',
-    propuesta: 'Propuesta',
-    cierre: 'Cierre',
-    kickoff: 'Kick Off',
-    factura1: 'Factura 1',
-    entrega1: 'Entrega 1',
-  };
-
-  const formattedFaseData = stats.porFase.map(item => ({
-    ...item,
-    displayName: faseLabels[item.name] || item.name
-  }));
+  const efectividad = pct(m.cerrados, m.total);
+  const lider = (items: RankingItem[]) => [...items].sort((a, b) => b.valor - a.valor)[0];
+  const faseLider = lider(m.porFase);
+  const estadoLider = lider(m.porEstado);
+  const empresaLider = lider(m.porEmpresa);
+  const top3 = m.topValor.slice(0, 3).reduce((a, i) => a + i.valor, 0);
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      {/* Redistribución: 1) KPIs, 2) Filtros, 3) Gráficas — antes los filtros iban primero. El
-          título "Métricas de Proyectos" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <MetricCard
-          title="Proyectos Totales"
-          value={stats.total}
-          icon={<BarChart3 />}
-          description="Bajo gestión"
-          trend="+2.5%"
-          trendColor="text-blue-500"
-          color="text-primary"
-        />
-        <MetricCard
-          title="Proyectos Cerrados"
-          value={stats.cerrados}
-          icon={<Target />}
-          description="Objetivos completados"
-          color="text-blue-400"
-        />
-        <MetricCard
-          title="Efectividad Comercial"
-          value={`${stats.efectividad}%`}
-          icon={<TrendingUp />}
-          description="Ratio de cierre exitoso"
-          color="text-blue-500"
-        />
-        <MetricCard
-          title="Cartera Proyectada"
-          value={new Intl.NumberFormat('es-CO', {
-            style: 'currency',
-            currency: 'COP',
-            maximumFractionDigits: 0,
-            notation: 'compact'
-          }).format(stats.valorTotal)}
-          icon={<BarChart3 />}
-          description="Monto total en pipeline"
-          color="text-foreground"
-        />
-      </div>
+    <div className="flex min-w-fit flex-col gap-4">
+      <FiltrosMetricas
+        resumen={plural(m.total, 'proyecto')}
+        filtros={[
+          {
+            id: 'estado',
+            label: 'Estado',
+            valor: estadoFilter,
+            todos: 'En curso (sin archivados ni perdidos)',
+            opciones: [
+              ...ESTADOS_PROYECTO_ORDENADOS.map((e) => ({ value: e.value, label: e.shortLabel })),
+              { value: 'archivado', label: 'Archivado' },
+            ],
+            onChange: setEstadoFilter,
+          },
+          {
+            id: 'etapa',
+            label: 'Etapa',
+            valor: etapaFilter,
+            todos: 'Todas las etapas',
+            opciones: [
+              { value: 'START', label: 'START' },
+              { value: 'DEVELOP', label: 'DEVELOP' },
+            ],
+            onChange: setEtapaFilter,
+          },
+        ]}
+      />
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-          <SelectTrigger className="w-[180px] bg-card shadow-sm">
-            <SelectValue placeholder="Estado" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los Estados</SelectItem>
-            {ESTADOS_PROYECTO_ORDENADOS.map((e) => (
-              <SelectItem key={e.value} value={e.value}>
-                {e.label}
-              </SelectItem>
-            ))}
-            <SelectItem value="archivado">Archivado</SelectItem>
-          </SelectContent>
-        </Select>
+      <KpiGrid>
+        <KpiCard indice={0} icon={FolderKanban} label="Proyectos" value={m.total} contexto={`${m.start} en START · ${m.develop} en DEVELOP`} />
+        <KpiCard indice={1} icon={CheckCircle2} label="Cerrados" value={m.cerrados} contexto="Objetivo comercial cumplido" />
+        <KpiCard
+          indice={2}
+          icon={Target}
+          label="Efectividad comercial"
+          value={efectividad}
+          formato={fmtPct}
+          progreso={{ porcentaje: efectividad, etiqueta: `${m.cerrados} de ${m.total}` }}
+        />
+        <KpiCard
+          indice={3}
+          icon={Wallet}
+          label="Valor en pipeline"
+          value={m.valorTotal}
+          formato={fmtCOP}
+          contexto={m.total > 0 ? `Promedio ${fmtCOP(m.valorTotal / m.total)} por proyecto` : 'Sin proyectos'}
+        />
+      </KpiGrid>
 
-        <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-          <SelectTrigger className="w-[110px] bg-card shadow-sm">
-            <SelectValue placeholder="Etapa" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas</SelectItem>
-            <SelectItem value="START">START</SelectItem>
-            <SelectItem value="DEVELOP">DEVELOP</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      {m.total === 0 ? (
+        <EmptyState
+          icon={<FolderKanban />}
+          title="No hay proyectos con estos filtros"
+          description="Quita o cambia los filtros para ver las métricas."
+          className="min-h-[320px] rounded-xl"
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <MetricPanel
+            indice={0}
+            icon={Layers}
+            title="Por fase"
+            description="Dónde está cada proyecto en el flujo START → DEVELOP"
+            resumen={`${m.porFase.length} fases`}
+            className="lg:col-span-7"
+            hallazgo={
+              faseLider && (
+                <>
+                  <Destacado>{faseLider.etiqueta}</Destacado> es la fase con más proyectos:{' '}
+                  <Destacado>{fmtPct(pct(faseLider.valor, m.total))}</Destacado> del portafolio.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porFase} modo={modo} ordenar={false} maxFilas={m.porFase.length} unidad="proyectos" />}
+          </MetricPanel>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:flex-1 lg:min-h-0">
-        <ChartPanel
-          title="Distribución por Fase"
-          icon={<TrendingUp className="h-4 w-4 text-primary shrink-0" />}
-          description="Cantidad de proyectos en cada etapa operativa"
-          className="h-[340px] lg:col-span-2 bg-white dark:bg-card/50"
-          headerExtra={
-            stats.porEtapa.length > 0 && (
-              <div className="flex flex-wrap justify-end gap-1">
-                {stats.porEtapa.map(item => (
-                  <span key={item.name} className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-foreground whitespace-nowrap">
-                    {item.name}: {item.value}
-                  </span>
-                ))}
-              </div>
-            )
-          }
-        >
-          {formattedFaseData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={formattedFaseData} margin={{ top: 8, right: 16, left: -12, bottom: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="displayName"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11, fontWeight: 600 }}
-                  angle={-15}
-                  textAnchor="end"
-                />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} width={28} />
-                <RechartsTooltip
-                  cursor={{ fill: 'hsl(var(--muted))' }}
-                  contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={34}>
-                  {formattedFaseData.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyState
-              icon={<BarChart3 />}
-              title="No hay datos para mostrar"
-              description="Ajusta los filtros para ver la distribución de proyectos por fase."
-            />
-          )}
-        </ChartPanel>
+          <MetricPanel
+            indice={1}
+            icon={ListChecks}
+            title="Por estado"
+            description="Estado comercial en orden de avance"
+            resumen={`${m.porEstado.length} estados`}
+            className="lg:col-span-5"
+            hallazgo={
+              estadoLider && (
+                <>
+                  <Destacado>{fmtPct(pct(estadoLider.valor, m.total))}</Destacado> de los proyectos está en{' '}
+                  <Destacado>{estadoLider.etiqueta.toLowerCase()}</Destacado>.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porEstado} modo={modo} ordenar={false} maxFilas={m.porEstado.length} unidad="proyectos" />}
+          </MetricPanel>
 
-        <ChartPanel
-          title="Estado del Portafolio"
-          icon={<PieChartIcon className="h-4 w-4 text-primary shrink-0" />}
-          description="Resumen porcentual de estados"
-          className="h-[340px] bg-white dark:bg-card/50"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={stats.porEstado}
-                cx="50%"
-                cy="50%"
-                innerRadius="40%"
-                outerRadius="65%"
-                paddingAngle={5}
-                dataKey="value"
-                stroke="none"
-              >
-                {stats.porEstado.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={getEstadoColorHex(entry.name)} />
-                ))}
-              </Pie>
-              <RechartsTooltip
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-              />
-              <Legend verticalAlign="bottom" iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartPanel>
-      </div>
+          <MetricPanel
+            indice={2}
+            icon={Trophy}
+            title="Proyectos de mayor valor"
+            description="Valor final, o aproximado si aún no hay final"
+            resumen={fmtCOP(m.valorTotal)}
+            className="lg:col-span-7"
+            vacio={m.topValor.length === 0 ? { titulo: 'Sin valores registrados', descripcion: 'Ningún proyecto filtrado tiene valor final ni aproximado.' } : undefined}
+            hallazgo={
+              m.topValor.length > 3 && (
+                <>
+                  Los <Destacado>3 primeros</Destacado> suman el <Destacado>{fmtPct(pct(top3, m.valorTotal))}</Destacado> del valor del
+                  pipeline.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.topValor} modo={modo} total={m.valorTotal} formatoValor={fmtCOP} />}
+          </MetricPanel>
+
+          <MetricPanel
+            indice={3}
+            icon={Building2}
+            title="Valor por empresa"
+            description="Concentración del pipeline por cliente"
+            resumen={`${m.porEmpresa.length} empresas`}
+            className="lg:col-span-5"
+            vacio={m.porEmpresa.length === 0 ? { titulo: 'Sin valores registrados' } : undefined}
+            hallazgo={
+              empresaLider && (
+                <>
+                  <Destacado>{empresaLider.etiqueta}</Destacado> concentra el{' '}
+                  <Destacado>{fmtPct(pct(empresaLider.valor, m.valorTotal))}</Destacado> del valor.
+                </>
+              )
+            }
+          >
+            {(modo) => <RankingBarras items={m.porEmpresa} modo={modo} total={m.valorTotal} formatoValor={fmtCOP} />}
+          </MetricPanel>
+        </div>
+      )}
     </div>
   );
 }
+

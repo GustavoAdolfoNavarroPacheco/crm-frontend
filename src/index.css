@@ -43,6 +43,16 @@
     --module: 207 71% 42%;
     --module-foreground: 0 0% 100%;
 
+    /* Gráficas de Métricas (ver components/shared/metricas). Serie única = azul de marca un
+       paso más oscuro que --primary para superar 3:1 sobre la tarjeta blanca (3,87:1);
+       "Otros" en gris neutro. Los estados (bien / atención / crítico) quedan reservados para
+       significado real, nunca como "serie 4". */
+    --chart-1: 203 88% 44%;
+    --chart-otros: 215 16% 55%;
+    --chart-bien: 152 62% 36%;
+    --chart-atencion: 38 92% 44%;
+    --chart-critico: 350 72% 50%;
+
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 20%;
     --sidebar-primary: 203 96% 57%;      /* #29abfb — alineado con --primary (antes 207 71% 42% / #1f73b7) */
@@ -106,6 +116,13 @@
 
     --module: 203 96% 57%;             /* #29abfb — acento de cifras y métricas, mismo azul que --primary */
     --module-foreground: 0 0% 100%;
+
+    /* Gráficas de Métricas — pasos propios para superficie oscura (6,95:1 el azul). */
+    --chart-1: 203 96% 57%;
+    --chart-otros: 240 5% 46%;
+    --chart-bien: 152 55% 48%;
+    --chart-atencion: 38 92% 55%;
+    --chart-critico: 350 85% 64%;
 
     --sidebar-background: 240 5% 7%;   /* #111114 — barra lateral neutra oscura */
     --sidebar-foreground: 0 0% 98%;
@@ -440,4 +457,20 @@
     -webkit-mask-image: none;
     mask-image: none;
   }
+}
+
+/* Métricas y Reportes (components/shared/metricas): trazo de la sparkline, crecimiento de
+   barras/columnas desde su base. Todos se anulan con prefers-reduced-motion desde cada
+   componente (motion-reduce:animate-none). */
+@keyframes metrica-trazo {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes metrica-crecer-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes metrica-crecer-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
