@@ -225,7 +225,9 @@ const App = () => {
                             hubux_oportunidades, sin datos ni colección compartidos. Guía es el único apartado
                             que no viene del plan original: se agregó para la ronda de demos a otras áreas. */}
                         <Route path="/hubux/guia" element={<RequireModuleAccess module="guia-hubux"><GuiaHubuxPage /></RequireModuleAccess>} />
-                        <Route path="/hubux/dashboard" element={<RequireModuleAccess module="dashboard-hubux"><DashboardHubuxPage /></RequireModuleAccess>} />
+                        <Route path="/hubux" element={<RequireModuleAccess module="dashboard-hubux"><DashboardHubuxPage /></RequireModuleAccess>} />
+                        {/* Dirección anterior del Dashboard: los Dashboards de todas las áreas viven en /{área}. */}
+                        <Route path="/hubux/dashboard" element={<Navigate to="/hubux" replace />} />
                         <Route path="/hubux/oportunidades" element={<RequireModuleAccess module="oportunidades-hubux"><OportunidadesHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />

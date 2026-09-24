@@ -101,7 +101,7 @@ const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuar
 // Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — es lo
 // primero que alguien nuevo en Hubux debería leer, no un apartado más a descubrir después.
 const hubuxGuiaItem: NavItem = { key: 'guia-hubux', title: 'Guía', url: '/hubux/guia', icon: BookOpen };
-const hubuxDashboardItem: NavItem = { key: 'dashboard-hubux', title: 'Dashboard', url: '/hubux/dashboard', icon: LayoutDashboard };
+const hubuxDashboardItem: NavItem = { key: 'dashboard-hubux', title: 'Dashboard', url: '/hubux', icon: LayoutDashboard };
 const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
 const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agendamiento', url: '/hubux/agendamiento', icon: CalendarDays };
 // NO tiene relación con la Facturación de FullService (colección Firestore "facturas", bot de
@@ -152,6 +152,11 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
 // común a todos los roles). Se agrupan bajo "FullService ▾" dentro de "Áreas" para quienes
 // supervisan (DEV/CEO/Coordinador de Operaciones), o aplanados bajo su propia sección
 // "FullService" para el rol fullservice mismo.
+/** Dashboards cuya ruta es la raíz de su área ("/fullservice", "/tech-leap", "/ia-academy"): su
+ * NavLink lleva `end` para que React Router no los marque como página actual (aria-current) en
+ * las demás rutas del área, que empiezan igual. */
+const RUTAS_RAIZ_DE_AREA = new Set(['/fullservice', '/tech-leap', '/ia-academy', '/hubux']);
+
 const fullServiceMainItems: NavItem[] = [
   { key: 'dashboard-fullservice', title: 'Dashboard', url: '/fullservice', icon: LayoutDashboard },
   { key: 'proyectos', title: 'Proyectos', url: '/fullservice/proyectos', icon: FolderKanban },
@@ -511,7 +516,7 @@ function NavMenuItem({
         className={cn('relative z-10 transition-colors duration-300 group-data-[collapsible=icon]:justify-center', activeBg)}
         ref={itemRef}
       >
-        <NavLink to={item.url} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} aria-label={item.title} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
           <item.icon className={cn('h-5 w-5 shrink-0', !isActive && 'text-sidebar-primary')} />
           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
         </NavLink>
@@ -706,7 +711,9 @@ export function AppSidebar() {
     if (isAdminSupervisor) {
       if (isFullServiceAreaRoute) {
         if (collapsed || !fullServiceOpen) return 'fullservice';
-        const sub = filteredFullServiceItems.find((i) => isActivePath(i.url));
+        // mostSpecificMatch: el Dashboard ("/fullservice") es prefijo de todas las demás rutas
+        // del área, y con un .find() simple ganaba siempre por ser el primero de la lista.
+        const sub = mostSpecificMatch(filteredFullServiceItems);
         return sub ? sub.key : 'fullservice';
       }
       if (isMetricasEmpresasRoute) return metricasGeneralesItem.key;
@@ -717,7 +724,7 @@ export function AppSidebar() {
       // Vista propia de fullservice: sus métricas viven en su propio desplegable anidado.
       if (isFullServiceOwnView && isFullServiceMetricsRoute) {
         if (collapsed || !fullServiceMetricasOpen) return 'fullservice-metricas';
-        const sub = fullServiceOwnMetricasItems.find((i) => isActivePath(i.url));
+        const sub = mostSpecificMatch(fullServiceOwnMetricasItems);
         return sub ? sub.key : 'fullservice-metricas';
       }
       const match = mostSpecificMatch(generalMatchItems);
@@ -848,7 +855,7 @@ export function AppSidebar() {
                                         className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                                         ref={registerRef(item.key)}
                                       >
-                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                                         </NavLink>
                                       </SidebarMenuButton>
@@ -900,7 +907,7 @@ export function AppSidebar() {
                                         className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                                         ref={registerRef(item.key)}
                                       >
-                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                                         </NavLink>
                                       </SidebarMenuButton>
@@ -952,7 +959,7 @@ export function AppSidebar() {
                                         className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                                         ref={registerRef(item.key)}
                                       >
-                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                                         </NavLink>
                                       </SidebarMenuButton>
@@ -1004,7 +1011,7 @@ export function AppSidebar() {
                                         className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                                         ref={registerRef(item.key)}
                                       >
-                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                                         </NavLink>
                                       </SidebarMenuButton>
@@ -1079,7 +1086,7 @@ export function AppSidebar() {
                                         className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                                         ref={registerRef(item.key)}
                                       >
-                                        <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                                        <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                                           <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                                         </NavLink>
                                       </SidebarMenuButton>
@@ -1185,7 +1192,7 @@ export function AppSidebar() {
                             className={cn('relative z-10 pl-8 transition-colors duration-300 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:pl-0', activeBg)}
                             ref={registerRef(item.key)}
                           >
-                            <NavLink to={item.url} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
+                            <NavLink to={item.url} end={RUTAS_RAIZ_DE_AREA.has(item.url)} className="flex items-center justify-start group-data-[collapsible=icon]:justify-center w-full">
                               <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
                             </NavLink>
                           </SidebarMenuButton>

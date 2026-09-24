@@ -8,6 +8,9 @@ export interface AccionRapida {
   onClick: () => void;
 }
 
+/** Las acciones reparten todo el ancho: 2 → mitad y mitad, 3 → tercios; 4 o más, de a 4. */
+const COLUMNAS_ESCRITORIO: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' };
+
 /**
  * "Acciones rápidas" de los Dashboards: tarjetas del mismo tamaño que crean un registro sin
  * salir del inicio. Una fila en escritorio (tantas columnas como acciones), 2 por fila en móvil.
@@ -16,7 +19,7 @@ export function AccionesRapidas({ acciones }: { acciones: AccionRapida[] }) {
   return (
     <section aria-labelledby="acciones-rapidas-titulo">
       <h2 id="acciones-rapidas-titulo" className="mb-2 text-sm font-semibold text-foreground">Acciones rápidas</h2>
-      <div className={cn('grid grid-cols-2 gap-3', acciones.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4')}>
+      <div className={cn('grid grid-cols-2 gap-3', COLUMNAS_ESCRITORIO[acciones.length] ?? 'lg:grid-cols-4')}>
         {acciones.map(({ id, etiqueta, icon: Icon, onClick }) => (
           <button
             key={id}

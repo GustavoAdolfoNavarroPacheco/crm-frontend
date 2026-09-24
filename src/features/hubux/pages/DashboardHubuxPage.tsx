@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, CalendarDays, Clock, Receipt, ListChecks, AlertTriangle, History, ArrowRight, Handshake, Zap } from 'lucide-react';
+import { CalendarDays, ChevronRight, Clock, Receipt, ListChecks, AlertTriangle, History, Handshake, type LucideIcon } from 'lucide-react';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { EncabezadoDashboard } from '@/components/shared/dashboard/EncabezadoDashboard';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
-import { useData } from '@/contexts/DataContext';
+import { AccionesRapidas, type AccionRapida } from '@/components/shared/dashboard/AccionesRapidas';
+import { PanelDashboard, EncabezadoGrupo } from '@/components/shared/dashboard/PanelDashboard';
+import { useColumnasDashboard } from '@/components/shared/dashboard/useColumnasDashboard';
 import { cn } from '@/lib/utils';
+import { etiquetaDia } from '@/features/fullservice/data/dashboardFullServiceData';
 import {
   OportunidadHubux,
+  type NotaBitacoraHubux,
   ETAPAS_OPORTUNIDAD_HUBUX_FINALES,
   calcularMetricasHubux,
   formatMonedaCop,
@@ -22,13 +23,13 @@ import { useEspaciosHubux } from '../data/espaciosHubuxStore';
 import { useAgendamientosHubux } from '../data/agendamientosHubuxStore';
 import { FRANJAS_HORA_HUBUX, calcularOcupacionEspacio, formatHora12h } from '../data/agendamientosHubuxData';
 import { CrearOportunidadHubuxDialog } from '../components/CrearOportunidadHubuxDialog';
+import { NuevoAgendamientoManualHubuxDialog } from '../components/NuevoAgendamientoManualHubuxDialog';
 
 /** Umbral de "sin movimiento" para Hubux — más corto que el de Tech Leap (5 días, no semanas):
  * Paola revisa el módulo cada sábado (ver plan de desarrollo, §01), así que una oportunidad
  * activa que lleve más de una semana intacta ya es una señal real, no ruido. */
 const DIAS_SIN_MOVIMIENTO_HUBUX = 5;
-const ATENCION_MAX = 8;
-const ACTIVIDAD_MAX = 8;
+const ACTIVIDAD_MAX = 15;
 
 type TipoAtencionHubux = 'Oportunidad' | 'Facturar' | 'Agendamiento';
 
@@ -37,11 +38,20 @@ interface ItemAtencionHubux {
   tipo: TipoAtencionHubux;
   titulo: string;
   detalle: string;
+  /** Dato corto a la derecha de la fila (horario, valor o días sin movimiento). */
+  meta: string;
   href: string;
   urgente?: boolean;
 }
 
-const ICONO_ATENCION: Record<TipoAtencionHubux, typeof Handshake> = {
+/** Orden y título de los grupos de "Requiere tu atención". */
+const GRUPOS_ATENCION: { tipo: TipoAtencionHubux; titulo: string }[] = [
+  { tipo: 'Agendamiento', titulo: 'Agendamientos sin confirmar' },
+  { tipo: 'Facturar', titulo: 'Listas para facturar' },
+  { tipo: 'Oportunidad', titulo: 'Sin movimiento' },
+];
+
+const ICONO_ATENCION: Record<TipoAtencionHubux, LucideIcon> = {
   Oportunidad: Handshake,
   Facturar: Receipt,
   Agendamiento: CalendarDays,
@@ -56,22 +66,20 @@ function diasDesde(fechaIso: string): number {
   return Math.floor((Date.now() - new Date(fechaIso).getTime()) / (24 * 60 * 60 * 1000));
 }
 
-function formatTiempoRelativo(fechaIso: string): string {
-  const fecha = new Date(fechaIso);
+/** Hora del evento: relativa si es de la última hora, si no la hora del día (el día ya lo da
+ * el encabezado del grupo). Igual que en el Dashboard de FullService. */
+function horaEvento(fecha: Date): string {
   const minutos = Math.floor((Date.now() - fecha.getTime()) / 60000);
-  if (minutos < 1) return 'ahora mismo';
+  if (minutos < 1) return 'ahora';
   if (minutos < 60) return `hace ${minutos} min`;
-  const horas = Math.floor(minutos / 60);
-  if (horas < 24) return `hace ${horas} h`;
-  const dias = Math.floor(horas / 24);
-  if (dias < 7) return `hace ${dias} día${dias === 1 ? '' : 's'}`;
-  return fecha.toLocaleDateString('es-CO');
+  return fecha.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 }
 
 /**
- * Dashboard de Hubux — punto de entrada del módulo (§04 del plan de desarrollo). No repite lo
- * que ya hace Oportunidades (pipeline completo) ni Agendamiento (grilla del día): responde "qué
- * necesita mi atención hoy", con accesos rápidos de creación y el pulso de actividad reciente.
+ * Dashboard de Hubux — punto de entrada del módulo (§04 del plan de desarrollo). Mismo esquema que
+ * el de FullService: encabezado común, acciones rápidas, la franja de KPIs estándar y dos columnas
+ * ("Requiere tu atención" y "Actividad reciente") con "Mostrar todo" cuando su contenido no cabe.
+ * No repite lo que ya hace Oportunidades (pipeline completo) ni Agendamiento (grilla del día).
  *
  * No existe (todavía) una colección `hubux_historial` general — "Actividad reciente" se arma
  * aplanando la `bitacora` que cada oportunidad ya trae (creación + notas manuales), en vez de
@@ -80,11 +88,13 @@ function formatTiempoRelativo(fechaIso: string): string {
  */
 export default function DashboardHubuxPage() {
   const navigate = useNavigate();
+  const { gridRef, panel } = useColumnasDashboard();
 
   const oportunidades = useOportunidadesHubux();
   const espacios = useEspaciosHubux();
   const agendamientos = useAgendamientosHubux();
   const [crearOportunidadOpen, setCrearOportunidadOpen] = useState(false);
+  const [agendamientoOpen, setAgendamientoOpen] = useState(false);
 
   const metricas = useMemo(() => calcularMetricasHubux(oportunidades), [oportunidades]);
 
@@ -111,12 +121,14 @@ export default function DashboardHubuxPage() {
 
     agendamientos
       .filter((a) => a.fecha === fechaHoy && a.estado === 'Reservado')
+      .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio))
       .forEach((a) => {
         items.push({
           id: `agenda-${a.id}`,
           tipo: 'Agendamiento',
           titulo: a.cliente || espacioPorId.get(a.espacioId) || 'Espacio',
-          detalle: `${espacioPorId.get(a.espacioId) || 'Espacio'} · ${formatHora12h(a.horaInicio)}-${formatHora12h(a.horaFin)} · falta confirmar`,
+          detalle: `${espacioPorId.get(a.espacioId) || 'Espacio'} · falta confirmar`,
+          meta: `${formatHora12h(a.horaInicio)} - ${formatHora12h(a.horaFin)}`,
           href: '/hubux/agendamiento',
           urgente: true,
         });
@@ -129,40 +141,59 @@ export default function DashboardHubuxPage() {
           id: `facturar-${op.id}`,
           tipo: 'Facturar',
           titulo: op.cliente,
-          detalle: `${formatMonedaCop(op.valor)} · listo para facturar`,
+          detalle: `${op.tipoEspacio} · lista para facturar`,
+          meta: formatMonedaCop(op.valor),
           href: '/hubux/facturacion',
         });
       });
 
-    oportunidadesStale
+    [...oportunidadesStale]
       .sort((a, b) => diasDesde(b.updatedAt || b.createdAt) - diasDesde(a.updatedAt || a.createdAt))
       .forEach((op) => {
-        const dias = diasDesde(op.updatedAt || op.createdAt);
         items.push({
           id: `op-${op.id}`,
           tipo: 'Oportunidad',
           titulo: op.cliente,
-          detalle: `${op.tipoEspacio} · sin movimiento hace ${dias} días (${op.etapa})`,
+          detalle: `${op.tipoEspacio} · ${op.etapa}`,
+          meta: `${diasDesde(op.updatedAt || op.createdAt)} d`,
           href: '/hubux/oportunidades',
         });
       });
 
-    return items.slice(0, ATENCION_MAX);
+    return items;
   }, [agendamientos, oportunidades, oportunidadesStale, espacios, fechaHoy]);
 
-  const actividadReciente = useMemo(() => {
-    return oportunidades
+  // Bitácora de las oportunidades (creación + notas), de la más nueva a la más vieja y por día.
+  const actividadPorDia = useMemo(() => {
+    const hoy = new Date();
+    const grupos: { dia: string; notas: (NotaBitacoraHubux & { oportunidadCliente: string })[] }[] = [];
+    oportunidades
       .flatMap((op: OportunidadHubux) => op.bitacora.map((nota) => ({ ...nota, oportunidadCliente: op.cliente })))
       .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
-      .slice(0, ACTIVIDAD_MAX);
+      .slice(0, ACTIVIDAD_MAX)
+      .forEach((nota) => {
+        const dia = etiquetaDia(new Date(nota.fecha), hoy);
+        const ultimo = grupos[grupos.length - 1];
+        if (ultimo?.dia === dia) ultimo.notas.push(nota);
+        else grupos.push({ dia, notas: [nota] });
+      });
+    return grupos;
   }, [oportunidades]);
+  const totalActividad = actividadPorDia.reduce((s, g) => s + g.notas.length, 0);
+
+  const acciones: AccionRapida[] = [
+    { id: 'oportunidad', etiqueta: 'Nueva Oportunidad', icon: Handshake, onClick: () => setCrearOportunidadOpen(true) },
+    { id: 'agendamiento', etiqueta: 'Nuevo Agendamiento', icon: CalendarDays, onClick: () => setAgendamientoOpen(true) },
+  ];
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-hidden">
-      {/* El título "Dashboard" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <div className="shrink-0">
-        <EncabezadoDashboard area="Hubux · Espacios del Ecosistema" />
-      </div>
+    <div className="flex flex-col gap-4">
+      {/* El título "Dashboard" lo muestra la barra superior (TopNavbar). En escritorio las 2
+          columnas llenan el resto de la pantalla y, si su contenido no cabe, muestran "Mostrar
+          todo"; en móvil crecen con su contenido y solo hace scroll la página. */}
+      <EncabezadoDashboard area="Hubux · Espacios del Ecosistema" />
+
+      <AccionesRapidas acciones={acciones} />
 
       <KpiGrid>
         <KpiCard
@@ -207,106 +238,88 @@ export default function DashboardHubuxPage() {
         />
       </KpiGrid>
 
-      <Card className="shrink-0">
-        <CardHeader className="p-3 pb-2">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Zap className="h-4 w-4 text-primary" />
-            Acciones Rápidas
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-3 pt-0">
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" size="sm" onClick={() => setCrearOportunidadOpen(true)}>
-              <Plus className="h-3.5 w-3.5 mr-1.5" /> Nueva Oportunidad
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="bg-card" onClick={() => navigate('/hubux/agendamiento')}>
-              <CalendarDays className="h-3.5 w-3.5 mr-1.5" /> Nuevo Agendamiento
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div ref={gridRef} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+        <PanelDashboard titulo="Requiere tu atención" total={itemsAtencion.length} {...panel('atencion')}>
+          {itemsAtencion.length === 0 ? (
+            <EmptyState icon={<AlertTriangle />} title="Todo al día" description="No hay agendamientos sin confirmar, cierres por facturar ni oportunidades detenidas." />
+          ) : (
+            GRUPOS_ATENCION.map(({ tipo, titulo }) => {
+              const items = itemsAtencion.filter((i) => i.tipo === tipo);
+              if (items.length === 0) return null;
+              const Icon = ICONO_ATENCION[tipo];
+              return (
+                <div key={tipo}>
+                  <EncabezadoGrupo titulo={titulo} cantidad={items.length} />
+                  <ul>
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(item.href)}
+                          className="group flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', item.urgente ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}>
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium text-foreground">{item.titulo}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{item.detalle}</span>
+                          </span>
+                          <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'font-medium text-destructive' : 'text-muted-foreground')}>{item.meta}</span>
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })
+          )}
+        </PanelDashboard>
 
-      <div className="grid flex-1 min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
-        <Card className="flex min-h-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 p-3 pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-primary" />
-              Requiere tu atención
-            </CardTitle>
-            <CardDescription className="text-[11px]">
-              Agendamientos de hoy sin confirmar, oportunidades listas para facturar y sin movimiento hace {DIAS_SIN_MOVIMIENTO_HUBUX}+ días.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex-1 min-h-0 overflow-y-auto p-3 pt-0">
-            {itemsAtencion.length === 0 ? (
-              <EmptyState icon={<AlertTriangle />} title="Todo al día" description="No hay nada urgente por ahora." />
-            ) : (
-              <div className="flex flex-col gap-2">
-                {itemsAtencion.map((item) => {
-                  const Icon = ICONO_ATENCION[item.tipo];
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => navigate(item.href)}
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs shadow-sm transition-colors hover:bg-accent',
-                        item.urgente ? 'border-sky-400/40 bg-sky-500/5' : 'border-border bg-card',
-                      )}
-                    >
-                      <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-md', item.urgente ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400')}>
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-foreground truncate">{item.titulo}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">{item.detalle}</p>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[9px] font-bold uppercase text-muted-foreground">{item.tipo}</span>
-                    </button>
-                  );
-                })}
+        <PanelDashboard titulo="Actividad reciente" total={totalActividad} {...panel('actividad')}>
+          {actividadPorDia.length === 0 ? (
+            <EmptyState icon={<History />} title="Todavía no hay actividad" description="Los cambios que hagas en Oportunidades aparecerán aquí." />
+          ) : (
+            actividadPorDia.map(({ dia, notas }) => (
+              <div key={dia}>
+                <EncabezadoGrupo titulo={dia} cantidad={notas.length} />
+                <ol className="relative ml-[1.35rem] border-l border-border">
+                  {notas.map((nota) => (
+                    <li key={nota.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/hubux/oportunidades')}
+                        className="block w-full rounded-r-lg py-2 pl-5 pr-2.5 text-left transition-colors hover:bg-muted/40"
+                      >
+                        <span className="absolute -left-3 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-primary">
+                          <ListChecks className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate text-[13px] font-medium text-foreground">{nota.oportunidadCliente}</span>
+                          <time className="shrink-0 text-[11px] tabular-nums text-muted-foreground" dateTime={nota.fecha}>
+                            {horaEvento(new Date(nota.fecha))}
+                          </time>
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">{nota.comentario}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
               </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="flex min-h-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 flex flex-row items-start justify-between space-y-0 gap-2 p-3 pb-2">
-            <div>
-              <CardTitle className="text-sm flex items-center gap-2">
-                <History className="h-4 w-4 text-primary" />
-                Actividad reciente
-              </CardTitle>
-              <CardDescription className="text-[11px]">Últimas notas y creaciones en Oportunidades.</CardDescription>
-            </div>
-            <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 gap-1.5 text-xs" onClick={() => navigate('/hubux/oportunidades')}>
-              Ver todas <ArrowRight className="h-3 w-3" />
-            </Button>
-          </CardHeader>
-          <CardContent className="flex-1 min-h-0 overflow-y-auto p-3 pt-0">
-            {actividadReciente.length === 0 ? (
-              <EmptyState icon={<History />} title="Todavía no hay actividad" description="Los cambios que hagas en Oportunidades aparecerán aquí." />
-            ) : (
-              <div className="flex flex-col gap-2">
-                {actividadReciente.map((nota) => (
-                  <div key={nota.id} className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-sm">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <ListChecks className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{nota.oportunidadCliente}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{nota.comentario}</p>
-                    </div>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{formatTiempoRelativo(nota.fecha)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            ))
+          )}
+        </PanelDashboard>
       </div>
 
       <CrearOportunidadHubuxDialog open={crearOportunidadOpen} onOpenChange={setCrearOportunidadOpen} />
+      <NuevoAgendamientoManualHubuxDialog
+        open={agendamientoOpen}
+        onOpenChange={setAgendamientoOpen}
+        espacios={espacios}
+        agendamientos={agendamientos}
+        fechaInicial={fechaHoy}
+      />
     </div>
   );
 }

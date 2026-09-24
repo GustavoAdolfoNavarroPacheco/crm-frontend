@@ -11,7 +11,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
   {
     codigo: 'H·01',
     titulo: 'Dashboard',
-    url: '/hubux/dashboard',
+    url: '/hubux',
     icon: LayoutDashboard,
     etiqueta: 'En Vivo',
     destacado: true,
