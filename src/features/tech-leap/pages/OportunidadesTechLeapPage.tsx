@@ -106,7 +106,7 @@ export default function OportunidadesTechLeapPage() {
       {/* El título "Oportunidades de Vinculación" ya no se repite aquí: lo muestra la barra
           superior (TopNavbar). Switch, desplegable, buscador y acciones quedan en una sola fila,
           todos al mismo alto (h-9), con el switch a la izquierda y el resto agrupado a la derecha. */}
-      <TechLeapSummaryKpis metricas={metricas} />
+      <TechLeapSummaryKpis metricas={metricas} puedeVerValores={puedeVerValores} />
 
       <StickyToolbar>
         <div className="flex flex-wrap items-center justify-between gap-2">
