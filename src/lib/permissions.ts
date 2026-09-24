@@ -113,6 +113,7 @@ export const FUNCIONES_TECH_LEAP: FuncionTechLeap[] = ['Comercial', 'Operativo',
 
 export type ModuleKey =
   | 'empresas'
+  | 'dashboard-fullservice'
   | 'proyectos'
   | 'facturacion'
   | 'cartera'
@@ -165,6 +166,7 @@ const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'clientes', 'metricas-
 /** Módulos propios del área FullService (no acceso total): Proyectos, Facturación, Cartera,
  * Proyección, ChatBot, sus métricas y sus catálogos de Configuración. */
 const FULLSERVICE_MODULES: ModuleKey[] = [
+  'dashboard-fullservice',
   'proyectos',
   'facturacion',
   'cartera',

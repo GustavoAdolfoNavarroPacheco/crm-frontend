@@ -5,6 +5,7 @@ import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { EncabezadoDashboard } from '@/components/shared/dashboard/EncabezadoDashboard';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -78,18 +79,7 @@ function formatTiempoRelativo(fechaIso: string): string {
  * sección puede apuntar ahí sin cambiar el resto de la pantalla.
  */
 export default function DashboardHubuxPage() {
-  const { currentUser } = useAuth();
-  const { allowedUsers } = useData();
   const navigate = useNavigate();
-
-  const primerNombre = useMemo(() => {
-    const nombreCompleto =
-      allowedUsers.find((u) => u.email === currentUser?.email)?.nombre ||
-      currentUser?.displayName ||
-      currentUser?.email?.split('@')[0] ||
-      '';
-    return nombreCompleto.trim().split(' ')[0];
-  }, [allowedUsers, currentUser]);
 
   const oportunidades = useOportunidadesHubux();
   const espacios = useEspaciosHubux();
@@ -170,9 +160,9 @@ export default function DashboardHubuxPage() {
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
       {/* El título "Dashboard" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <h1 className="shrink-0 text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-        Buenos días{primerNombre ? <>, <span className="text-primary">{primerNombre}</span></> : ''}
-      </h1>
+      <div className="shrink-0">
+        <EncabezadoDashboard area="Hubux · Espacios del Ecosistema" />
+      </div>
 
       <KpiGrid>
         <KpiCard

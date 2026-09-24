@@ -177,11 +177,14 @@ export default function ProyectosPage() {
         </span>
       ),
       headerLabel: 'Estado',
+      // Ancho fijo para la etiqueta más larga ("1. Identificación"): la columna mide lo mismo sea
+      // cual sea el estado y ninguna etiqueta se parte en dos líneas.
+      width: '170px',
       render: (value: EstadoProyecto) => {
         const config = getEstadoProyectoConfig(value);
         return (
           <Badge
-            className={cn(config.badgeColor, "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit")}
+            className={cn(config.badgeColor, "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit whitespace-nowrap")}
             variant="outline"
           >
             <div className={cn("h-1.5 w-1.5 rounded-full", config.dotColor)} />

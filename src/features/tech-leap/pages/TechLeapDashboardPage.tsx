@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus, Handshake, Briefcase, IdCard, ListChecks, UserCheck, ArrowRight, Check, History, AlertTriangle,
-  FileClock, CalendarClock, ChevronRight, ChevronDown, type LucideIcon,
+  FileClock, CalendarClock, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { EncabezadoDashboard } from '@/components/shared/dashboard/EncabezadoDashboard';
+import { AccionesRapidas, type AccionRapida } from '@/components/shared/dashboard/AccionesRapidas';
+import { PanelDashboard, EncabezadoGrupo } from '@/components/shared/dashboard/PanelDashboard';
+import { useColumnasDashboard } from '@/components/shared/dashboard/useColumnasDashboard';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -29,52 +33,6 @@ import { TareaDialog } from '../components/TareaDialog';
 
 const ACTIVIDAD_MAX = 12;
 
-/** Acciones rápidas: crean un registro sin salir del inicio. */
-const ACCIONES_RAPIDAS = [
-  { id: 'oportunidad', etiqueta: 'Nueva Oportunidad', icon: Handshake },
-  { id: 'vacante', etiqueta: 'Nueva Vacante', icon: Briefcase },
-  { id: 'candidato', etiqueta: 'Nuevo Candidato', icon: IdCard },
-  { id: 'tarea', etiqueta: 'Nueva Tarea', icon: ListChecks },
-] as const;
-
-const formatoHora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
-const formatoFecha = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
-const formatoMes = new Intl.DateTimeFormat('es-CO', { month: 'short' });
-
-/** Fecha y hora actuales, en vivo: un calendario en miniatura con el día y, al lado, la hora
- * (segundos y a. m./p. m. en tono suave) y la fecha. Es un componente aparte para que el tic de
- * cada segundo solo vuelva a dibujar el reloj, no todo el tablero. */
-function RelojHoy() {
-  const [ahora, setAhora] = useState(() => new Date());
-  useEffect(() => {
-    const intervalo = setInterval(() => setAhora(new Date()), 1000);
-    return () => clearInterval(intervalo);
-  }, []);
-
-  const partes = Object.fromEntries(formatoHora.formatToParts(ahora).map((p) => [p.type, p.value]));
-  const mes = formatoMes.format(ahora).replace('.', '');
-
-  return (
-    <time
-      dateTime={ahora.toISOString()}
-      className="flex items-center gap-3 rounded-xl border border-border bg-card py-2 pl-2 pr-4 shadow-sm"
-    >
-      <span className="flex w-11 shrink-0 flex-col overflow-hidden rounded-lg border border-border text-center" aria-hidden="true">
-        <span className="bg-primary py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">{mes}</span>
-        <span className="py-0.5 text-lg font-bold leading-6 tabular-nums text-foreground">{ahora.getDate()}</span>
-      </span>
-      <span className="flex flex-col leading-tight">
-        <span className="flex items-baseline gap-1 tabular-nums">
-          <span className="text-xl font-semibold text-foreground">{partes.hour}:{partes.minute}</span>
-          <span className="text-xs font-medium text-muted-foreground">:{partes.second}</span>
-          <span className="ml-0.5 text-xs font-medium text-muted-foreground">{partes.dayPeriod}</span>
-        </span>
-        <span className="text-xs text-muted-foreground first-letter:uppercase">{formatoFecha.format(ahora)}</span>
-      </span>
-    </time>
-  );
-}
-
 const ICONO_TIPO: Record<TipoElementoTechLeap, LucideIcon> = {
   Tarea: ListChecks,
   Oportunidad: Handshake,
@@ -94,107 +52,6 @@ function horaEvento(fecha: Date): string {
   return fecha.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 }
 
-const MEDIA_ESCRITORIO = '(min-width: 1024px)';
-
-/** En escritorio las columnas se recortan al alto de la página; en móvil fluyen completas. */
-function useEsEscritorio(): boolean {
-  const [esEscritorio, setEsEscritorio] = useState(() => window.matchMedia(MEDIA_ESCRITORIO).matches);
-  useEffect(() => {
-    const media = window.matchMedia(MEDIA_ESCRITORIO);
-    const actualizar = () => setEsEscritorio(media.matches);
-    media.addEventListener('change', actualizar);
-    return () => media.removeEventListener('change', actualizar);
-  }, []);
-  return esEscritorio;
-}
-
-/** Alto real (con padding) de un elemento, siguiendo sus cambios. Usa un ref de callback para
- * engancharse aunque el elemento aparezca después del primer render (p. ej. el botón, que solo
- * existe cuando hay contenido que no cabe). */
-function useAltoMedido<T extends HTMLElement>(): [(el: T | null) => void, number | null] {
-  const [elemento, setElemento] = useState<T | null>(null);
-  const [alto, setAlto] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!elemento) {
-      setAlto(null);
-      return;
-    }
-    const medir = () => setAlto(elemento.getBoundingClientRect().height);
-    medir();
-    const observer = new ResizeObserver(medir);
-    observer.observe(elemento);
-    return () => observer.disconnect();
-  }, [elemento]);
-  return [setElemento, alto];
-}
-
-/** Columna del tablero, con el mismo comportamiento que las columnas de Tareas: en escritorio
- * ocupa exactamente el alto disponible de la página (`alturaBase`); si su contenido no cabe, se
- * recorta y aparece "Mostrar todo (N)", que la expande a su alto natural. Solo crece la columna
- * expandida, las demás conservan su alto. */
-function Panel({ titulo, accion, total, expandido, onToggleExpandido, alturaBase, children }: {
-  titulo: string;
-  accion?: ReactNode;
-  /** Cantidad de elementos, para el texto del botón. */
-  total: number;
-  expandido: boolean;
-  onToggleExpandido: () => void;
-  alturaBase: number | null;
-  children: ReactNode;
-}) {
-  const esEscritorio = useEsEscritorio();
-  const [refEncabezado, altoEncabezado] = useAltoMedido<HTMLElement>();
-  const [refContenido, altoContenido] = useAltoMedido<HTMLDivElement>();
-  const [refBoton, altoBoton] = useAltoMedido<HTMLButtonElement>();
-
-  // 2px: el borde superior e inferior de la tarjeta.
-  const disponible = esEscritorio && alturaBase !== null && altoEncabezado !== null ? alturaBase - altoEncabezado - 2 : null;
-  // Un par de píxeles de tolerancia para que un empate por subpíxeles no haga parpadear el botón.
-  const hayMas = disponible !== null && altoContenido !== null && altoContenido > disponible + 2;
-  const altoColapsado = disponible !== null ? disponible - (altoBoton ?? 0) : null;
-
-  return (
-    <section
-      style={esEscritorio && alturaBase !== null ? { minHeight: alturaBase } : undefined}
-      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-    >
-      <header ref={refEncabezado} className="flex min-h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 className="truncate text-base font-semibold text-foreground">{titulo}</h2>
-        {accion}
-      </header>
-      <div className="flex flex-1 flex-col">
-        <div
-          style={hayMas ? { maxHeight: (expandido ? altoContenido : altoColapsado) ?? undefined } : undefined}
-          className={cn(!hayMas && 'flex-1', hayMas && 'overflow-hidden transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none')}
-        >
-          <div ref={refContenido} className="p-2">{children}</div>
-        </div>
-        {hayMas && (
-          <button
-            ref={refBoton}
-            type="button"
-            onClick={onToggleExpandido}
-            aria-expanded={expandido}
-            className="flex shrink-0 items-center justify-center gap-1.5 bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} aria-hidden="true" />
-            {expandido ? 'Mostrar menos' : `Mostrar todo (${total})`}
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function EncabezadoGrupo({ titulo, cantidad }: { titulo: string; cantidad: number }) {
-  return (
-    <p className="flex items-center gap-1.5 px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-muted-foreground first:pt-1">
-      {titulo}
-      <span className="tabular-nums font-normal">· {cantidad}</span>
-    </p>
-  );
-}
-
 /**
  * Dashboard de Tech Leap — segunda versión (la primera se sentía "Reportes en miniatura":
  * mismos KPIs y gráficas agregadas que ya existen ahí). Este rediseño le da un rol distinto:
@@ -208,18 +65,6 @@ export default function TechLeapDashboardPage() {
   const { currentUser } = useAuth();
   const { allowedUsers } = useData();
   const navigate = useNavigate();
-
-  // Primer nombre de la persona logueada, para el saludo. Prioriza el nombre curado en
-  // `allowed_users` (más confiable/consistente que el `displayName` de Google/Microsoft, que a
-  // veces trae el nombre completo o viene vacío en cuentas de prueba) y cae en cascada hasta el
-  // usuario de correo si no hay nada mejor.
-  const miUsuario = useMemo(
-    () => allowedUsers.find((u) => u.email.toLowerCase() === currentUser?.email?.toLowerCase()),
-    [allowedUsers, currentUser],
-  );
-  const nombreCompleto = (miUsuario?.nombre || currentUser?.displayName || currentUser?.email?.split('@')[0] || '').trim();
-  const primerNombre = nombreCompleto.split(' ')[0];
-  const inicialesUsuario = nombreCompleto.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
 
   const oportunidades = useOportunidadesTechLeap();
   const vacantes = useVacantesTechLeap();
@@ -236,51 +81,7 @@ export default function TechLeapDashboardPage() {
   const [crearTareaOpen, setCrearTareaOpen] = useState(false);
   const [completando, setCompletando] = useState<Set<string>>(new Set());
 
-  // Qué columnas tienen "Mostrar todo" abierto, independientes entre sí.
-  const [expandidas, setExpandidas] = useState<Set<string>>(new Set());
-  const hayExpandida = expandidas.size > 0;
-  const toggleExpandida = (columna: string) => {
-    setExpandidas((prev) => {
-      const siguiente = new Set(prev);
-      if (siguiente.has(columna)) siguiente.delete(columna);
-      else siguiente.add(columna);
-      return siguiente;
-    });
-  };
-
-  // Alto disponible para las columnas: el alto visible del contenedor con scroll de MainLayout,
-  // menos lo que hay encima de la grilla y el padding inferior (16px). Se mide respecto al
-  // CONTENIDO del contenedor (restando su scrollTop), no al viewport, para que no cambie con el
-  // scroll. Se congela mientras haya una columna expandida: medirla entonces daría el alto de la
-  // página ya crecida (mismo criterio que TareasTechLeapPage).
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [alturaBase, setAlturaBase] = useState<number | null>(null);
-  const medicionCongeladaRef = useRef(false);
-  if (hayExpandida) medicionCongeladaRef.current = true;
-
-  const recalcularAlturaBase = useCallback(() => {
-    if (medicionCongeladaRef.current) return;
-    const grid = gridRef.current;
-    const contenedor = grid?.closest<HTMLElement>('.overflow-y-auto');
-    if (!grid || !contenedor) return;
-    const topEnContenido = grid.getBoundingClientRect().top - contenedor.getBoundingClientRect().top + contenedor.scrollTop;
-    setAlturaBase(Math.max(contenedor.clientHeight - topEnContenido - 16, 240));
-  }, []);
-
-  useEffect(() => {
-    if (hayExpandida) return;
-    const timeout = setTimeout(() => {
-      medicionCongeladaRef.current = false;
-      recalcularAlturaBase();
-    }, 320);
-    return () => clearTimeout(timeout);
-  }, [hayExpandida, recalcularAlturaBase]);
-
-  useLayoutEffect(() => {
-    recalcularAlturaBase();
-    window.addEventListener('resize', recalcularAlturaBase);
-    return () => window.removeEventListener('resize', recalcularAlturaBase);
-  }, [recalcularAlturaBase]);
+  const { gridRef, panel } = useColumnasDashboard();
 
   const usuario = currentUser?.email?.toLowerCase() || '';
 
@@ -299,12 +100,12 @@ export default function TechLeapDashboardPage() {
   const misTareas = useMemo(() => agruparMisTareas(tareas, usuario, new Date()), [tareas, usuario]);
   const totalMisTareas = misTareas.reduce((s, g) => s + g.tareas.length, 0);
 
-  const abrirAccion: Record<(typeof ACCIONES_RAPIDAS)[number]['id'], (open: boolean) => void> = {
-    oportunidad: setCrearOportunidadOpen,
-    vacante: setCrearVacanteOpen,
-    candidato: setCrearCandidatoOpen,
-    tarea: setCrearTareaOpen,
-  };
+  const acciones: AccionRapida[] = [
+    { id: 'oportunidad', etiqueta: 'Nueva Oportunidad', icon: Handshake, onClick: () => setCrearOportunidadOpen(true) },
+    { id: 'vacante', etiqueta: 'Nueva Vacante', icon: Briefcase, onClick: () => setCrearVacanteOpen(true) },
+    { id: 'candidato', etiqueta: 'Nuevo Candidato', icon: IdCard, onClick: () => setCrearCandidatoOpen(true) },
+    { id: 'tarea', etiqueta: 'Nueva Tarea', icon: ListChecks, onClick: () => setCrearTareaOpen(true) },
+  ];
 
   const handleCompletarTarea = async (id: string) => {
     setCompletando((prev) => new Set(prev).add(id));
@@ -348,63 +149,15 @@ export default function TechLeapDashboardPage() {
           En escritorio las 3 columnas llenan el resto de la pantalla (alturaBase) y, si su
           contenido no cabe, muestran "Mostrar todo" como las columnas de Tareas. En móvil
           crecen con su contenido y solo hace scroll la página. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 items-center gap-4">
-          {miUsuario?.fotoUrl ? (
-            <img
-              src={miUsuario.fotoUrl}
-              alt=""
-              className="h-14 w-14 shrink-0 rounded-full object-cover shadow-sm ring-4 ring-card"
-            />
-          ) : (
-            <span
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary shadow-sm ring-4 ring-card"
-              aria-hidden="true"
-            >
-              {inicialesUsuario}
-            </span>
-          )}
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tech Leap · Empleabilidad</p>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Bienvenido(a) de nuevo{primerNombre ? <>, <span className="text-primary">{primerNombre}</span></> : ''}
-            </h1>
-          </div>
-        </div>
-        <RelojHoy />
-      </div>
+      <EncabezadoDashboard area="Tech Leap · Empleabilidad" />
 
-      <section aria-labelledby="acciones-rapidas-titulo">
-        <h2 id="acciones-rapidas-titulo" className="mb-2 text-sm font-semibold text-foreground">Acciones rápidas</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {ACCIONES_RAPIDAS.map(({ id, etiqueta, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => abrirAccion[id](true)}
-              // Tres columnas (ícono · título · "+"): el título a la izquierda, junto al ícono, y
-              // centrado en vertical. En móvil: ícono arriba y título centrado debajo.
-              // Al pasar el cursor todo el botón se vuelve azul. El color cambia sin animación a
-              // propósito: animar el fondo cruza colores al cambiar de tema claro/oscuro.
-              className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-sm transition-[transform,box-shadow,border-color] sm:px-3 sm:py-2 duration-200 hover:-translate-y-px hover:border-primary hover:bg-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:hover:translate-y-0 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_2rem] sm:items-center sm:gap-3"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary-foreground/20 group-hover:text-primary-foreground sm:h-8 sm:w-8">
-                <Icon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 truncate text-center text-sm font-semibold text-foreground group-hover:text-primary-foreground sm:text-left">{etiqueta}</span>
-              <Plus className="hidden h-4 w-4 justify-self-center text-muted-foreground group-hover:text-primary-foreground sm:block" aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-      </section>
+      <AccionesRapidas acciones={acciones} />
 
       <div ref={gridRef} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
-        <Panel
+        <PanelDashboard
           titulo="Requiere tu atención"
           total={atencion.length}
-          expandido={expandidas.has('atencion')}
-          onToggleExpandido={() => toggleExpandida('atencion')}
-          alturaBase={alturaBase}
+          {...panel('atencion')}
         >
           {atencion.length === 0 ? (
             <EmptyState icon={<AlertTriangle />} title="Todo al día" description="No hay entrevistas próximas, documentos pendientes ni procesos detenidos." />
@@ -450,14 +203,12 @@ export default function TechLeapDashboardPage() {
               );
             })
           )}
-        </Panel>
+        </PanelDashboard>
 
-        <Panel
+        <PanelDashboard
           titulo="Mis tareas"
           total={totalMisTareas}
-          expandido={expandidas.has('tareas')}
-          onToggleExpandido={() => toggleExpandida('tareas')}
-          alturaBase={alturaBase}
+          {...panel('tareas')}
           accion={
             <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground" onClick={() => navigate('/tech-leap/tareas')}>
               Ver todas <ArrowRight className="h-3 w-3" />
@@ -508,14 +259,12 @@ export default function TechLeapDashboardPage() {
               </div>
             ))
           )}
-        </Panel>
+        </PanelDashboard>
 
-        <Panel
+        <PanelDashboard
           titulo="Actividad reciente"
           total={actividadReciente.length}
-          expandido={expandidas.has('actividad')}
-          onToggleExpandido={() => toggleExpandida('actividad')}
-          alturaBase={alturaBase}
+          {...panel('actividad')}
         >
           {actividadPorDia.length === 0 ? (
             <EmptyState icon={<History />} title="Todavía no hay actividad" description="Los cambios que hagas en el módulo aparecerán aquí." />
@@ -549,7 +298,7 @@ export default function TechLeapDashboardPage() {
               </div>
             ))
           )}
-        </Panel>
+        </PanelDashboard>
       </div>
 
       <CrearOportunidadTechLeapDialog open={crearOportunidadOpen} onOpenChange={setCrearOportunidadOpen} />

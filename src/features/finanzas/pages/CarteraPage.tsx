@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig, CarteraEmpresaResumen, EstadoFinalCartera } from '@/types';
-import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2, Wallet } from 'lucide-react';
+import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2, Wallet, Receipt } from 'lucide-react';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
 import { formatCurrency } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -33,6 +35,9 @@ export default function CarteraPage() {
     valorRecaudadoTotal: rows.reduce((sum, r) => sum + r.valorRecaudadoTotal, 0),
     carteraPendienteTotal: rows.reduce((sum, r) => sum + r.carteraPendienteTotal, 0),
   }), [rows]);
+
+  const porcentajeRecaudado = pct(totales.valorRecaudadoTotal, totales.valorFacturadoTotal);
+  const empresasEnMora = rows.filter(r => r.estadoFinal === 'En mora').length;
 
   const columns: ColumnConfig<CarteraRow>[] = [
     {
@@ -110,38 +115,32 @@ export default function CarteraPage() {
         description={`Vista por empresa. Haga clic en una fila para ver el detalle de sus facturas. Solo incluye facturas de ${new Date().getFullYear()}.`}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Total Facturado
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-primary">{formatCurrency(totales.valorFacturadoTotal)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Total Recaudado
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-500">{formatCurrency(totales.valorRecaudadoTotal)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-              Cartera Pendiente
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-400">{formatCurrency(totales.carteraPendienteTotal)}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={Receipt}
+          label="Total facturado"
+          value={totales.valorFacturadoTotal}
+          formato={fmtCOP}
+          contexto={plural(rows.length, 'empresa', 'empresas')}
+        />
+        <KpiCard
+          indice={1}
+          icon={CheckCircle2}
+          label="Total recaudado"
+          value={totales.valorRecaudadoTotal}
+          formato={fmtCOP}
+          progreso={{ porcentaje: porcentajeRecaudado, etiqueta: `${fmtPct(porcentajeRecaudado)} de lo facturado` }}
+        />
+        <KpiCard
+          indice={2}
+          icon={AlertCircle}
+          label="Cartera pendiente"
+          value={totales.carteraPendienteTotal}
+          formato={fmtCOP}
+          contexto={empresasEnMora > 0 ? plural(empresasEnMora, 'empresa en mora', 'empresas en mora') : 'Sin empresas en mora'}
+        />
+      </KpiGrid>
 
       <div className="flex-1 min-h-0">
         <ExcelTable

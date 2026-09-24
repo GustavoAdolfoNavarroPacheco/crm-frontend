@@ -88,6 +88,22 @@ interface FilterConfig {
   [key: string]: string[];
 }
 
+/** El encabezado es fijo (sticky): al pasar el cursor, un fondo translúcido ("hover:bg-primary/90")
+ * dejaba ver las filas que pasan por detrás al hacer scroll. Se reemplaza por un fondo opaco
+ * (`bg-card`) con el mismo color al mismo porcentaje encima: se ve igual, pero no transparenta.
+ * Las clases van escritas completas para que Tailwind las genere. */
+const HOVER_ENCABEZADO_OPACO: Record<string, string> = {
+  'hover:bg-primary/90': 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--primary)/0.9),hsl(var(--primary)/0.9))]',
+  'hover:bg-popover/90': 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--popover)/0.9),hsl(var(--popover)/0.9))]',
+};
+
+function encabezadoOpaco(clases: string): string {
+  return clases
+    .split(/\s+/)
+    .map((clase) => HOVER_ENCABEZADO_OPACO[clase] ?? clase)
+    .join(' ');
+}
+
 export function ExcelTable<T extends { id: string }>({
   data,
   columns,
@@ -665,7 +681,7 @@ export function ExcelTable<T extends { id: string }>({
                     index === 0 && isSticky && firstColEdgeClass,
                     index === 0 && firstHeaderCornerClass,
                     isLastHeader && lastHeaderCornerClass,
-                    headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground",
+                    encabezadoOpaco(headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground"),
                     isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-border/50"
                   )}
                 >

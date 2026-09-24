@@ -27,6 +27,7 @@ import DevLoginPage from "@/features/auth/pages/DevLoginPage";
 import EmpresasPage from "@/features/empresas/pages/EmpresasPage";
 import ClientesGlobalPage from "@/features/clientes/pages/ClientesGlobalPage";
 import ProyectosPage from "@/features/proyectos/pages/ProyectosPage";
+import DashboardFullServicePage from "@/features/fullservice/pages/DashboardFullServicePage";
 import SeguimientoPage from "@/features/proyectos/pages/SeguimientoPage";
 import FacturacionPage from "@/features/finanzas/pages/FacturacionPage";
 import CarteraPage from "@/features/finanzas/pages/CarteraPage";
@@ -170,6 +171,7 @@ const App = () => {
 
                         {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que
                             /tech-leap/... — no incluye Empresas/Clientes/Métricas Empresas (generales, arriba). */}
+                        <Route path="/fullservice" element={<RequireModuleAccess module="dashboard-fullservice"><DashboardFullServicePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/proyeccion" element={<RequireModuleAccess module="proyeccion"><ProyeccionPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/proyectos" element={<RequireModuleAccess module="proyectos"><ProyectosPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/proyectos/:proyectoId/seguimiento" element={<RequireModuleAccess module="proyectos"><SeguimientoPage /></RequireModuleAccess>} />

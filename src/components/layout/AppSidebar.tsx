@@ -153,6 +153,7 @@ const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
 // supervisan (DEV/CEO/Coordinador de Operaciones), o aplanados bajo su propia sección
 // "FullService" para el rol fullservice mismo.
 const fullServiceMainItems: NavItem[] = [
+  { key: 'dashboard-fullservice', title: 'Dashboard', url: '/fullservice', icon: LayoutDashboard },
   { key: 'proyectos', title: 'Proyectos', url: '/fullservice/proyectos', icon: FolderKanban },
   { key: 'facturacion', title: 'Facturación', url: '/fullservice/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/fullservice/cartera', icon: Wallet },
@@ -646,7 +647,7 @@ export function AppSidebar() {
   // subconjunto del rol fullservice). Las métricas NO van aquí — se renderizan aparte, en su
   // propio desplegable anidado "Métricas ▾" (ver isFullServiceOwnView más abajo en el JSX).
   const fullServiceOwnItems: NavItem[] = fullServiceMainItems.filter(
-    (i) => !isCotizador || ['proyectos', 'facturacion', 'proyeccion'].includes(i.key),
+    (i) => !isCotizador || ['dashboard-fullservice', 'proyectos', 'facturacion', 'proyeccion'].includes(i.key),
   );
 
   const dynamicAreaItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {

@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calendar, Clock, CheckCircle2, DollarSign, AlertCircle, Plus, Hash, Wallet } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, CheckCircle2, DollarSign, AlertCircle, Plus, Hash, Wallet, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig, CarteraFacturaDetalle, EstadoFinalCartera, Recaudo } from '@/types';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
@@ -31,7 +33,7 @@ export default function CarteraEmpresaDetallePage() {
   const { empresaId } = useParams<{ empresaId: string }>();
   const navigate = useNavigate();
   const resumenPorEmpresa = useCartera();
-  const { recaudos, updateRecaudo, deleteRecaudo } = useData();
+  const { recaudos, facturas, empresas, updateRecaudo, deleteRecaudo } = useData();
   const { canModify } = useAuth();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -42,16 +44,26 @@ export default function CarteraEmpresaDetallePage() {
     [resumenPorEmpresa, empresaId]
   );
 
-  // Recaudos registrados manualmente/por el bot a nombre de esta empresa (por texto,
-  // igual que funcionaba antes en la página "Recaudos" — no todos necesariamente
-  // quedan atribuidos a una factura de esta empresa si el número no coincide).
+  // Nombre de la ficha de la empresa (Empresas): las facturas y recaudos del bot pueden traer
+  // variantes del nombre ("MPI" / razón social), así que no se toma el de la primera factura.
+  const nombreEmpresa = empresas.find(e => e.id === empresaId)?.nombre || empresa?.empresaNombre || '';
+
+  // Recaudos de esta empresa: los de cualquiera de sus números de factura (el mismo criterio con
+  // el que Cartera los aplica a cada factura) más los registrados con cualquiera de los nombres
+  // con que aparece la empresa en sus facturas. Antes se filtraba solo por el nombre de la
+  // primera factura, y si el bot guardó el recaudo con otra variante del nombre la tabla quedaba
+  // vacía aunque el recaudo sí estuviera aplicado arriba.
   const recaudosDeEstaEmpresa = useMemo(() => {
     if (!empresa) return [];
-    const nombreNormalizado = normalizar(empresa.empresaNombre);
+    const numeros = new Set(empresa.facturas.map(f => normalizar(String(f.numeroFactura))));
+    const nombres = new Set(
+      facturas.filter(f => f.empresaId === empresa.empresaId).map(f => normalizar(f.empresaNombre)).filter(Boolean),
+    );
+    if (nombreEmpresa) nombres.add(normalizar(nombreEmpresa));
     return recaudos
-      .filter(r => normalizar(r.empresaNombre) === nombreNormalizado)
+      .filter(r => numeros.has(normalizar(String(r.numeroFactura))) || nombres.has(normalizar(r.empresaNombre)))
       .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-  }, [recaudos, empresa]);
+  }, [recaudos, facturas, empresa, nombreEmpresa]);
 
   if (!empresa) {
     return (
@@ -67,8 +79,11 @@ export default function CarteraEmpresaDetallePage() {
     );
   }
 
+  const porcentajeRecaudado = pct(empresa.valorRecaudadoTotal, empresa.valorFacturadoTotal);
+  const facturasVencidas = empresa.facturas.filter(f => f.diasMora > 0 && f.saldoPendiente > 0).length;
+
   const columnasFacturas: ColumnConfig<CarteraFacturaDetalle>[] = [
-    { key: 'numeroFactura', header: '# Factura', headerLabel: '# Factura' },
+    { key: 'numeroFactura', header: '# Factura', headerLabel: '# Factura', format: (value) => String(value ?? '') },
     {
       key: 'fechaEmision',
       header: <span className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5 opacity-70" />Fecha de Emisión</span>,
@@ -123,11 +138,17 @@ export default function CarteraEmpresaDetallePage() {
       headerLabel: 'Saldo Pendiente',
       type: 'number',
       format: (value) => formatCurrency(value),
-      render: (value) => (
-        <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
-          {formatCurrency(value)}
-        </span>
-      ),
+      render: (value: number) =>
+        value < 0 ? (
+          <span className="flex flex-col leading-tight">
+            <span className="text-muted-foreground">{formatCurrency(0)}</span>
+            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">a favor {formatCurrency(-value)}</span>
+          </span>
+        ) : (
+          <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
+            {formatCurrency(value)}
+          </span>
+        ),
     },
   ];
 
@@ -144,12 +165,14 @@ export default function CarteraEmpresaDetallePage() {
       header: <span className="flex items-center gap-2"><Hash className="h-3.5 w-3.5 opacity-70" /># Recaudo</span>,
       headerLabel: '# Recaudo',
       editable: canModify,
+      format: (value) => String(value ?? ''),
     },
     {
       key: 'numeroFactura',
       header: <span className="flex items-center gap-2"><Hash className="h-3.5 w-3.5 opacity-70" /># Factura</span>,
       headerLabel: '# Factura',
       editable: canModify,
+      format: (value) => String(value ?? ''),
     },
     {
       key: 'valor',
@@ -181,7 +204,7 @@ export default function CarteraEmpresaDetallePage() {
   };
 
   return (
-    <div className="flex flex-col h-full gap-4 overflow-y-auto">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 shrink-0">
         <Button variant="ghost" size="sm" className="w-fit -ml-2 h-8 text-xs" onClick={() => navigate('/fullservice/cartera')}>
           <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
@@ -189,7 +212,7 @@ export default function CarteraEmpresaDetallePage() {
         </Button>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
           <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
-            <h2 className="text-xl md:text-2xl font-bold text-foreground">{empresa.empresaNombre}</h2>
+            <h2 className="text-xl md:text-2xl font-bold text-foreground">{nombreEmpresa}</h2>
             <Badge variant="outline" className={`w-fit ${ESTADO_FINAL_BADGE[empresa.estadoFinal]}`}>
               Estado Final: {empresa.estadoFinal}
             </Badge>
@@ -206,38 +229,36 @@ export default function CarteraEmpresaDetallePage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Facturado</CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-primary">{formatCurrency(empresa.valorFacturadoTotal)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Valor Recaudado</CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-500">{formatCurrency(empresa.valorRecaudadoTotal)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border shadow-sm border-border bg-card">
-          <CardHeader className="p-3 pb-1">
-            <CardTitle className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cartera Pendiente</CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 pt-0">
-            <p className="text-lg font-black text-blue-400">{formatCurrency(empresa.carteraPendienteTotal)}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={Receipt}
+          label="Valor facturado"
+          value={empresa.valorFacturadoTotal}
+          formato={fmtCOP}
+          contexto={`${plural(empresa.facturas.length, 'factura', 'facturas')} en ${new Date().getFullYear()}`}
+        />
+        <KpiCard
+          indice={1}
+          icon={CheckCircle2}
+          label="Valor recaudado"
+          value={empresa.valorRecaudadoTotal}
+          formato={fmtCOP}
+          progreso={{ porcentaje: porcentajeRecaudado, etiqueta: `${fmtPct(porcentajeRecaudado)} de lo facturado` }}
+        />
+        <KpiCard
+          indice={2}
+          icon={AlertCircle}
+          label="Cartera pendiente"
+          value={empresa.carteraPendienteTotal}
+          formato={fmtCOP}
+          contexto={facturasVencidas > 0 ? plural(facturasVencidas, 'factura vencida', 'facturas vencidas') : 'Sin facturas vencidas'}
+        />
+      </KpiGrid>
 
       <div className="shrink-0">
         <h3 className="text-sm font-semibold text-foreground mb-2">Facturas</h3>
-        <div className="rounded-lg bg-card border border-border overflow-hidden" style={{ maxHeight: '45vh' }}>
-          <ExcelTable data={empresa.facturas} columns={columnasFacturas} />
-        </div>
+        <ExcelTable data={empresa.facturas} columns={columnasFacturas} />
       </div>
 
       <div className="shrink-0 pb-4">
@@ -245,17 +266,15 @@ export default function CarteraEmpresaDetallePage() {
           <Wallet className="h-3.5 w-3.5 opacity-70" />
           Recaudos registrados a nombre de esta empresa
         </h3>
-        <div className="rounded-lg bg-card border border-border overflow-hidden" style={{ maxHeight: '35vh' }}>
-          <ExcelTable
-            data={recaudosDeEstaEmpresa}
-            columns={columnasRecaudos}
-            onEdit={canModify ? handleEditRecaudo : undefined}
-            onDelete={canModify ? handleDeleteRecaudo : undefined}
-            deleteConfirmTitle="Eliminar recaudo"
-            deleteConfirmDescription={(recaudo) => `¿Está seguro de eliminar el recaudo "${recaudo.numeroRecaudo}"?`}
-            onCellEdit={canModify ? handleCellEditRecaudo : undefined}
-          />
-        </div>
+        <ExcelTable
+          data={recaudosDeEstaEmpresa}
+          columns={columnasRecaudos}
+          onEdit={canModify ? handleEditRecaudo : undefined}
+          onDelete={canModify ? handleDeleteRecaudo : undefined}
+          deleteConfirmTitle="Eliminar recaudo"
+          deleteConfirmDescription={(recaudo) => `¿Está seguro de eliminar el recaudo "${recaudo.numeroRecaudo}"?`}
+          onCellEdit={canModify ? handleCellEditRecaudo : undefined}
+        />
       </div>
 
       <RecaudoDialog

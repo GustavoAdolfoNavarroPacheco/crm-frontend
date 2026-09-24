@@ -312,9 +312,9 @@ export function MatrizAsistenciaFormacion({
         <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto max-h-[600px] scrollbar-thin">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 z-20 bg-muted/80 backdrop-blur-md border-b border-border">
+              <thead className="sticky top-0 z-20 bg-muted border-b border-border">
                 <tr>
-                  <th className="sticky left-0 z-30 bg-muted/95 backdrop-blur-md px-4 py-3 font-semibold text-foreground min-w-[220px] max-w-[260px] border-r border-border">
+                  <th className="sticky left-0 z-30 bg-muted px-4 py-3 font-semibold text-foreground min-w-[220px] max-w-[260px] border-r border-border">
                     Estudiante ({estudiantesFiltrados.length})
                   </th>
                   {sesionesOrdenadas.map((s, idx) => (
@@ -353,7 +353,7 @@ export function MatrizAsistenciaFormacion({
                       </div>
                     </th>
                   ))}
-                  <th className="sticky right-0 z-30 bg-muted/95 backdrop-blur-md px-4 py-3 text-center min-w-[140px] font-semibold text-foreground border-l border-border">
+                  <th className="sticky right-0 z-30 bg-muted px-4 py-3 text-center min-w-[140px] font-semibold text-foreground border-l border-border">
                     Cumplimiento
                   </th>
                 </tr>
@@ -365,7 +365,7 @@ export function MatrizAsistenciaFormacion({
                     className="hover:bg-muted/30 transition-colors group"
                   >
                     {/* Columna fija de estudiante */}
-                    <td className="sticky left-0 z-10 bg-card group-hover:bg-muted/40 px-4 py-2.5 border-r border-border min-w-[220px]">
+                    <td className="sticky left-0 z-10 bg-card group-hover:[background-image:linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] px-4 py-2.5 border-r border-border min-w-[220px]">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold text-foreground truncate">{estudiante.nombre}</p>
@@ -431,7 +431,7 @@ export function MatrizAsistenciaFormacion({
                     })}
 
                     {/* Columna de Resumen individual */}
-                    <td className="sticky right-0 z-10 bg-card group-hover:bg-muted/40 px-4 py-2.5 text-center border-l border-border min-w-[140px]">
+                    <td className="sticky right-0 z-10 bg-card group-hover:[background-image:linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] px-4 py-2.5 text-center border-l border-border min-w-[140px]">
                       <div className="flex flex-col items-center gap-1">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-foreground">
