@@ -9,6 +9,7 @@ import {
   arrayUnion,
   writeBatch,
   Timestamp,
+  runTransaction,
 } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { addItem, setItem, convertDoc } from '@/services/firebaseService';
@@ -29,6 +30,21 @@ export const crearNotificacion = async (
 ): Promise<string> => {
   const ref = await addItem(COLLECTION, { ...data, leidoPor: [] });
   return ref.id;
+};
+
+/** Crea la notificación solo si todavía no existe (comprobado en el servidor, no contra la
+ * lista en memoria, que solo trae las últimas MAX_NOTIFICACIONES). Así una alerta que ya fue
+ * leída nunca vuelve a aparecer como nueva aunque otro usuario la genere de nuevo. */
+export const crearNotificacionSiNoExiste = async (
+  id: string,
+  data: Omit<Notificacion, 'id' | 'createdAt' | 'leidoPor'>
+): Promise<void> => {
+  const ref = doc(db, COLLECTION, id);
+  await runTransaction(db, async (tx) => {
+    const actual = await tx.get(ref);
+    if (actual.exists()) return;
+    tx.set(ref, { ...data, leidoPor: [], createdAt: Timestamp.now() });
+  });
 };
 
 /** Crea (o re-confirma, vía merge) una notificación con id determinístico — usado para

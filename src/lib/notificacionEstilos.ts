@@ -1,4 +1,4 @@
-import { Building2, FolderKanban, FileText, Users, CalendarClock, Wallet, Handshake, UserCheck, ListChecks, AlertTriangle, Clock } from 'lucide-react';
+import { Building2, FolderKanban, FileText, Users, CalendarClock, Wallet, Handshake, UserCheck, ListChecks, AlertTriangle, Clock, FileClock } from 'lucide-react';
 import { TipoNotificacion } from '@/types/notificacion';
 
 export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
@@ -20,6 +20,8 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
   tech_leap_vinculacion_inicio_proximo: CalendarClock,
   tech_leap_proceso_sin_movimiento: Clock,
   tech_leap_factura_generada: Wallet,
+  tech_leap_entrevista_proxima: CalendarClock,
+  tech_leap_documento_pendiente: FileClock,
 };
 
 // Tipos "de alerta" (recordatorio/urgencia) — se muestran en ámbar, igual que reunion_cercana
@@ -28,7 +30,7 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
 const TIPOS_ALERTA: TipoNotificacion[] = [
   'reunion_cercana', 'factura_cercana',
   'tech_leap_tarea_proxima', 'tech_leap_vinculacion_inicio_proximo', 'tech_leap_proceso_sin_movimiento',
-  'tech_leap_factura_generada',
+  'tech_leap_factura_generada', 'tech_leap_entrevista_proxima', 'tech_leap_documento_pendiente',
 ];
 
 export function colorPorTipo(tipo: TipoNotificacion): string {

@@ -6,6 +6,7 @@ import { Notificacion } from '@/types/notificacion';
 import {
   subscribeToNotificaciones,
   crearNotificacionConId,
+  crearNotificacionSiNoExiste,
   marcarLeida as marcarLeidaService,
   marcarVariasLeidas,
   restaurarEntidad,
@@ -15,6 +16,9 @@ import { useVacantesTechLeap } from '@/features/tech-leap/data/vacantesStore';
 import { useVinculacionesTechLeap } from '@/features/tech-leap/data/vinculacionesStore';
 import { useTareasTechLeap } from '@/features/tech-leap/data/tareasTechLeapStore';
 import { fechaSoloDiaALocal } from '@/features/tech-leap/data/fechaUtils';
+import { usePostulacionesTechLeap } from '@/features/tech-leap/data/postulacionesStore';
+import { useDocumentosFormalizacionPendientes } from '@/features/tech-leap/data/documentosFormalizacionStore';
+import { alertasDocumentosTechLeap, alertasEntrevistasTechLeap } from '@/features/tech-leap/data/alertasTechLeapData';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
@@ -74,7 +78,7 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { currentUser, isAuthorized, roles } = useAuth();
-  const { empresas, facturas, recaudos } = useData();
+  const { empresas, facturas, recaudos, allowedUsers } = useData();
   const [raw, setRaw] = useState<Notificacion[]>([]);
   const cargadasRef = useRef(false);
   const [cargadas, setCargadas] = useState(false);
@@ -91,6 +95,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const vacantesTechLeap = useVacantesTechLeap(canSeeTechLeap);
   const vinculacionesTechLeap = useVinculacionesTechLeap(canSeeTechLeap);
   const tareasTechLeap = useTareasTechLeap(canSeeTechLeap);
+  const postulacionesTechLeap = usePostulacionesTechLeap(canSeeTechLeap);
+  const documentosPendientesTechLeap = useDocumentosFormalizacionPendientes(canSeeTechLeap);
 
   useEffect(() => {
     if (!isAuthorized) {
@@ -276,6 +282,28 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }).catch((err) => console.error('Error creando notificación de vacante sin movimiento:', err));
     });
   }, [canSeeTechLeap, cargadas, raw, tareasTechLeap, vinculacionesTechLeap, oportunidadesTechLeap, vacantesTechLeap]);
+
+  // Entrevistas/pruebas de hoy o mañana y documentos pendientes (En revisión, pendiente de
+  // firma, vinculaciones esperando documentos). La lógica vive en alertasTechLeapData.ts y la
+  // espeja functions/index.js con los mismos ids, así que ninguno de los dos duplica.
+  useEffect(() => {
+    if (!canSeeTechLeap || !cargadas) return;
+
+    const idsExistentes = new Set(raw.map((n) => n.id));
+    const hoy = new Date();
+    const aprobadores = allowedUsers
+      .filter((u) => u.roles.includes('tech-leap') && u.funcionTechLeap)
+      .map((u) => ({ email: u.email, funcionTechLeap: u.funcionTechLeap }));
+
+    [
+      ...alertasEntrevistasTechLeap(postulacionesTechLeap, vacantesTechLeap, hoy),
+      ...alertasDocumentosTechLeap(documentosPendientesTechLeap, vinculacionesTechLeap, aprobadores, hoy),
+    ].forEach(({ id, ...alerta }) => {
+      if (idsExistentes.has(id)) return;
+      crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })
+        .catch((err) => console.error('Error creando alerta de Tech Leap:', err));
+    });
+  }, [canSeeTechLeap, cargadas, raw, allowedUsers, postulacionesTechLeap, vacantesTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
 
   const notificaciones = useMemo(() => {
     if (!userEmail) return [];

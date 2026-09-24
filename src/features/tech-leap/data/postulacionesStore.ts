@@ -3,16 +3,23 @@ import { collection, query, where, getDocs, writeBatch } from 'firebase/firestor
 import { db } from '@/firebase';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
-import { Postulacion, EstadoPostulacion } from './postulacionesData';
+import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION_CON_AGENDA } from './postulacionesData';
+
+/** Fecha y hora de la entrevista o prueba técnica. */
+export interface AgendaPostulacion {
+  fecha: string;
+  hora?: string;
+}
 
 const COLLECTION = 'tech_leap_postulaciones';
 
-export function usePostulacionesTechLeap(): Postulacion[] {
+export function usePostulacionesTechLeap(enabled = true): Postulacion[] {
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     return subscribeToCollection<Postulacion>(COLLECTION, setPostulaciones, 'createdAt');
-  }, []);
+  }, [enabled]);
 
   return postulaciones;
 }
@@ -38,12 +45,14 @@ export async function cambiarEstadoPostulacionTechLeap(
   nuevoEstado: EstadoPostulacion,
   responsable: string,
   motivo?: string,
+  agenda?: AgendaPostulacion,
 ): Promise<void> {
   const now = new Date().toISOString();
   const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivo?.trim() || undefined };
   await updateItem(COLLECTION, postulacion.id, {
     estado: nuevoEstado,
     historialEstados: [evento, ...(postulacion.historialEstados || [])],
+    ...(ESTADOS_POSTULACION_CON_AGENDA.has(nuevoEstado) && agenda ? agendaAFirestore(agenda) : {}),
     updatedAt: now,
   });
 
@@ -67,6 +76,16 @@ export async function cambiarEstadoPostulacionTechLeap(
       accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
     }).catch((err) => console.error('Error creando notificación de cambio de estado de postulación:', err));
   }
+}
+
+function agendaAFirestore(agenda: AgendaPostulacion) {
+  return { fechaEntrevista: agenda.fecha, horaEntrevista: agenda.hora || null };
+}
+
+/** Reagenda la entrevista/prueba sin cambiar el estado (y sin sumar un evento al historial de
+ * estados, que es para cambios de estado). */
+export async function actualizarAgendaPostulacionTechLeap(postulacion: Postulacion, agenda: AgendaPostulacion): Promise<void> {
+  await updateItem(COLLECTION, postulacion.id, { ...agendaAFirestore(agenda), updatedAt: new Date().toISOString() });
 }
 
 export async function eliminarPostulacionTechLeap(id: string): Promise<void> {

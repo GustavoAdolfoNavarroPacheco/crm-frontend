@@ -56,6 +56,24 @@ export function useDocumentosFormalizacionEnRevision(): DocumentoFormalizacion[]
   return items;
 }
 
+/** Documentos que esperan una acción de otra persona ("En revisión" o "Pendiente de firma"), de
+ * todas las entidades — alimenta las alertas de documentos pendientes (NotificationContext). */
+export function useDocumentosFormalizacionPendientes(enabled = true): DocumentoFormalizacion[] {
+  const [items, setItems] = useState<DocumentoFormalizacion[]>([]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const q = query(collection(db, COLLECTION), where('estado', 'in', ['En revisión', 'Pendiente de firma']));
+    return onSnapshot(
+      q,
+      (snap) => setItems(snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d))),
+      (err) => console.error('Error escuchando documentos pendientes de Tech Leap:', err),
+    );
+  }, [enabled]);
+
+  return items;
+}
+
 async function subirArchivoVersion(entidadId: string, version: number, file: File): Promise<string> {
   const path = `tech-leap/documentos-formalizacion/${entidadId}/v${version}_${Date.now()}_${file.name}`;
   const storageRef = ref(storage, path);

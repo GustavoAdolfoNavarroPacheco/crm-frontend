@@ -4,15 +4,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, Pencil, UserRound, UserCheck } from 'lucide-react';
+import { Plus, Trash2, Pencil, UserRound, UserCheck, CalendarClock } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { Vacante } from '../data/vacantesData';
-import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES } from '../data/postulacionesData';
-import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap } from '../data/postulacionesStore';
+import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES, ESTADOS_POSTULACION_CON_AGENDA } from '../data/postulacionesData';
+import { horaLegible } from '../data/alertasTechLeapData';
+import { fechaSoloDiaALocal } from '../data/fechaUtils';
+import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap, actualizarAgendaPostulacionTechLeap } from '../data/postulacionesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { useVinculacionesTechLeap, crearVinculacionTechLeap } from '../data/vinculacionesStore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -37,6 +41,9 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [nuevoEstado, setNuevoEstado] = useState<EstadoPostulacion>('Identificado');
   const [motivo, setMotivo] = useState('');
+  const [fechaEntrevista, setFechaEntrevista] = useState('');
+  const [horaEntrevista, setHoraEntrevista] = useState('');
+  const [intentado, setIntentado] = useState(false);
   const [guardandoEstado, setGuardandoEstado] = useState(false);
 
   const [eliminarTarget, setEliminarTarget] = useState<Postulacion | null>(null);
@@ -85,13 +92,27 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
     setEditandoId(postulacion.id);
     setNuevoEstado(postulacion.estado);
     setMotivo('');
+    setFechaEntrevista(postulacion.fechaEntrevista || '');
+    setHoraEntrevista(postulacion.horaEntrevista || '');
+    setIntentado(false);
   };
 
+  const requiereAgenda = ESTADOS_POSTULACION_CON_AGENDA.has(nuevoEstado);
+
   const handleGuardarEstado = async (postulacion: Postulacion) => {
+    setIntentado(true);
+    // La fecha es obligatoria en entrevista/prueba: sin ella no hay recordatorio previo.
+    if (requiereAgenda && !fechaEntrevista) return;
+    const agenda = requiereAgenda ? { fecha: fechaEntrevista, hora: horaEntrevista || undefined } : undefined;
     setGuardandoEstado(true);
     try {
-      await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo);
-      toast.success('Estado de la postulación actualizado');
+      if (nuevoEstado === postulacion.estado && agenda) {
+        await actualizarAgendaPostulacionTechLeap(postulacion, agenda);
+        toast.success(`${nuevoEstado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'} agendada`);
+      } else {
+        await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo, agenda);
+        toast.success('Estado de la postulación actualizado');
+      }
       setEditandoId(null);
       setMotivo('');
     } catch (err) {
@@ -216,6 +237,38 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             {ESTADOS_POSTULACION.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}
                           </SelectContent>
                         </Select>
+                        {requiereAgenda && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div className="space-y-1">
+                              <Label htmlFor={`fecha-entrevista-${p.id}`} className="text-[11px] font-semibold">
+                                Fecha de la {nuevoEstado === 'En prueba técnica' ? 'prueba' : 'entrevista'} <span className="text-destructive">*</span>
+                              </Label>
+                              <InputFecha
+                                id={`fecha-entrevista-${p.id}`}
+                                value={fechaEntrevista}
+                                onChange={(e) => setFechaEntrevista(e.target.value)}
+                                aria-invalid={intentado && !fechaEntrevista}
+                                className="h-8 text-xs"
+                              />
+                              {intentado && !fechaEntrevista && (
+                                <p className="text-[11px] text-destructive">Indica la fecha para poder recordarla.</p>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`hora-entrevista-${p.id}`} className="text-[11px] font-semibold">Hora</Label>
+                              <Input
+                                id={`hora-entrevista-${p.id}`}
+                                type="time"
+                                value={horaEntrevista}
+                                onChange={(e) => setHoraEntrevista(e.target.value)}
+                                className="h-8 text-xs"
+                              />
+                            </div>
+                            <p className="text-[11px] text-muted-foreground sm:col-span-2">
+                              El responsable de la vacante recibirá un recordatorio el día anterior y el mismo día.
+                            </p>
+                          </div>
+                        )}
                         <Textarea
                           value={motivo}
                           onChange={(e) => setMotivo(e.target.value)}
@@ -230,6 +283,17 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                           </Button>
                         </div>
                       </div>
+                    )}
+
+                    {!editando && ESTADOS_POSTULACION_CON_AGENDA.has(p.estado) && p.fechaEntrevista && (
+                      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <span className="first-letter:uppercase">
+                          {p.estado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'}:{' '}
+                          {fechaSoloDiaALocal(p.fechaEntrevista).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
+                          {p.horaEntrevista ? ` · ${horaLegible(p.horaEntrevista)}` : ''}
+                        </span>
+                      </p>
                     )}
 
                     {!editando && p.historialEstados?.[0] && (

@@ -37,6 +37,10 @@ export const ESTADOS_POSTULACION_PRESENTADO_O_MAS = new Set<EstadoPostulacion>([
   'Presentado a empresa', 'En entrevista', 'En prueba técnica', 'Seleccionado', 'Vinculado', 'No seleccionado',
 ]);
 
+/** Estados en los que el candidato tiene una cita con la empresa (entrevista o prueba técnica):
+ * solo en estos se pide/muestra la fecha y hora, y solo estos generan el recordatorio previo. */
+export const ESTADOS_POSTULACION_CON_AGENDA = new Set<EstadoPostulacion>(['En entrevista', 'En prueba técnica']);
+
 export const ESTADO_POSTULACION_STYLES: Record<EstadoPostulacion, { badge: string }> = {
   Identificado: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300' },
   Preseleccionado: { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400' },
@@ -77,6 +81,10 @@ export interface Postulacion {
   estado: EstadoPostulacion;
   fechaPostulacion: string;
   observaciones?: string;
+  /** Fecha (YYYY-MM-DD) y hora (HH:mm) de la entrevista o prueba técnica en curso — ver
+   * ESTADOS_POSTULACION_CON_AGENDA. Alimenta el recordatorio "Entrevista hoy/mañana". */
+  fechaEntrevista?: string;
+  horaEntrevista?: string | null;
   historialEstados: EventoEstadoPostulacion[];
   createdAt: string;
   updatedAt?: string;

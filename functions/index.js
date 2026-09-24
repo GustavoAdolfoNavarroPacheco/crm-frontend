@@ -1,6 +1,7 @@
 // Alertas Tech Leap (§5.9 y §10 de la especificación funcional del módulo): tarea próxima a
-// vencer/vencida, fecha de inicio de facturación próxima (Staffing) y oportunidades/vacantes
-// sin movimiento reciente. Corre programada (aunque nadie tenga el CRM abierto — exactamente
+// vencer/vencida, fecha de inicio de facturación próxima (Staffing), oportunidades/vacantes
+// sin movimiento reciente, entrevistas/pruebas de hoy o mañana y documentos pendientes
+// (en revisión, pendientes de firma, vinculaciones esperando documentos). Corre programada (aunque nadie tenga el CRM abierto — exactamente
 // lo que pide la especificación) como respaldo del efecto equivalente en el cliente
 // (NotificationContext.tsx), que sigue corriendo también para dar feedback inmediato mientras
 // alguien navega la app. AMBOS usan el mismo esquema de id determinístico
@@ -21,6 +22,21 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_TAREA_TECH_LEAP = 2;
 const DIAS_ALERTA_INICIO_VINCULACION = 5;
 const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
+
+// Espejo de alertasTechLeapData.ts (frontend/src/features/tech-leap/data) — entrevistas y
+// documentos pendientes. Mismos umbrales, mensajes e ids que el cliente.
+const DIAS_ALERTA_ENTREVISTA = 1;
+const DIAS_ALERTA_DOCUMENTO_PENDIENTE = 3;
+const ESTADOS_POSTULACION_CON_AGENDA = new Set(['En entrevista', 'En prueba técnica']);
+const ESTADOS_VINCULACION_ESPERANDO_DOCUMENTOS = new Set(['Pendiente de documentos', 'Pendiente de acuerdo o contrato']);
+const AREA_APROBADORA_POR_TIPO = {
+  Cotización: 'Comercial',
+  'Propuesta comercial': 'Comercial',
+  'Acuerdo comercial': 'Administrativa/Jurídica',
+  Contrato: 'Administrativa/Jurídica',
+  'Formato de vinculación': 'Administrativa/Jurídica',
+  Otro: 'Líderes',
+};
 
 const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set([
   'Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación',
@@ -69,6 +85,93 @@ function cuandoTexto(dias) {
 
 function formatearFecha(fecha) {
   return fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function horaLegible(hora) {
+  const [h, m] = hora.split(':').map(Number);
+  if (Number.isNaN(h)) return hora;
+  return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h >= 12 ? 'p. m.' : 'a. m.'}`;
+}
+
+/** Espejo de marcaId() en alertasTechLeapData.ts: usa el valor guardado tal cual. */
+function marcaId(valor) {
+  return String(valor || 'inicial').replace(/[^0-9A-Za-z_-]/g, '');
+}
+
+/** Espejo de alertasEntrevistasTechLeap(). */
+function alertasEntrevistas(postulaciones, responsablePorVacante, hoy) {
+  const alertas = [];
+  postulaciones.forEach((p) => {
+    if (!ESTADOS_POSTULACION_CON_AGENDA.has(p.estado) || !p.fechaEntrevista) return;
+    const dias = diasEntre(hoy, fechaSoloDiaALocal(p.fechaEntrevista));
+    if (dias < 0 || dias > DIAS_ALERTA_ENTREVISTA) return;
+    const esPrueba = p.estado === 'En prueba técnica';
+    const hora = p.horaEntrevista ? ` a las ${horaLegible(p.horaEntrevista)}` : '';
+    alertas.push({
+      id: `tl_entrevista_${p.id}_${p.fechaEntrevista}_${esPrueba ? 'prueba' : 'entrevista'}`,
+      tipo: 'tech_leap_entrevista_proxima',
+      mensaje: `${esPrueba ? 'Prueba técnica' : 'Entrevista'} ${dias === 0 ? 'hoy' : 'mañana'}${hora}: ${p.candidatoNombre} · "${p.vacanteTitulo}" (${p.empresaNombre})`,
+      visibilidad: (responsablePorVacante.get(p.vacanteId) || 'todos').toLowerCase(),
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
+    });
+  });
+  return alertas;
+}
+
+/** Espejo de alertasDocumentosTechLeap(). */
+function alertasDocumentos(documentos, vinculaciones, aprobadores, hoy) {
+  const alertas = [];
+  const rutaDe = (doc) => (doc.entidadTipo === 'Vinculacion' ? '/tech-leap/vinculaciones' : '/tech-leap/oportunidades');
+  const origenDe = (doc) => `${doc.entidadTipo === 'Vinculacion' ? 'Vinculación' : 'Oportunidad'} · ${doc.entidadNombre}`;
+
+  documentos.forEach((doc) => {
+    if (doc.estado === 'En revisión') {
+      const funcion = AREA_APROBADORA_POR_TIPO[doc.tipo];
+      const destinatarios = aprobadores.filter((a) => a.funcionTechLeap === funcion).map((a) => a.email.toLowerCase());
+      const version = (doc.versiones && doc.versiones.length) || 1;
+      (destinatarios.length > 0 ? destinatarios : ['todos']).forEach((visibilidad) => {
+        alertas.push({
+          id: `tl_doc_revision_${doc.id}_v${version}_${visibilidad}`,
+          tipo: 'tech_leap_documento_pendiente',
+          mensaje: `Documento por aprobar (${funcion}): ${doc.tipo} "${doc.nombre}" — ${origenDe(doc)}`,
+          visibilidad,
+          accion: { label: 'Ver', tipo: 'ver', ruta: rutaDe(doc) },
+        });
+      });
+      return;
+    }
+    if (doc.estado === 'Pendiente de firma') {
+      const referencia = doc.updatedAt ? new Date(doc.updatedAt) : comoFecha(doc.createdAt);
+      if (Number.isNaN(referencia.getTime())) return;
+      const dias = diasEntre(referencia, hoy);
+      if (dias < DIAS_ALERTA_DOCUMENTO_PENDIENTE) return;
+      alertas.push({
+        id: `tl_doc_firma_${doc.id}_${marcaId(doc.updatedAt)}`,
+        tipo: 'tech_leap_documento_pendiente',
+        mensaje: `${doc.tipo} "${doc.nombre}" lleva ${dias} días pendiente de firma — ${origenDe(doc)}`,
+        visibilidad: 'todos',
+        accion: { label: 'Ver', tipo: 'ver', ruta: rutaDe(doc) },
+      });
+    }
+  });
+
+  vinculaciones.forEach((v) => {
+    if (!ESTADOS_VINCULACION_ESPERANDO_DOCUMENTOS.has(v.estado)) return;
+    const ultimo = v.historialEstados && v.historialEstados[0];
+    const referencia = ultimo && ultimo.fecha ? new Date(ultimo.fecha) : comoFecha(v.createdAt);
+    if (Number.isNaN(referencia.getTime())) return;
+    const dias = diasEntre(referencia, hoy);
+    if (dias < DIAS_ALERTA_DOCUMENTO_PENDIENTE) return;
+    const falta = v.estado === 'Pendiente de documentos' ? 'documentos' : 'el acuerdo o contrato';
+    alertas.push({
+      id: `tl_vinc_docs_${v.id}_${marcaId(ultimo && ultimo.id)}`,
+      tipo: 'tech_leap_documento_pendiente',
+      mensaje: `La vinculación de ${v.candidatoNombre} con ${v.empresaNombre} lleva ${dias} días esperando ${falta}`,
+      visibilidad: 'todos',
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
+    });
+  });
+  return alertas;
 }
 
 /** Idempotente por id determinístico — a diferencia de crearNotificacionConId() en
@@ -164,4 +267,22 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
       accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
     });
   }));
+
+  // Entrevistas/pruebas de hoy o mañana y documentos pendientes.
+  const [postulacionesSnap, documentosSnap, aprobadoresSnap] = await Promise.all([
+    db.collection('tech_leap_postulaciones').get(),
+    db.collection('tech_leap_documentos_formalizacion').where('estado', 'in', ['En revisión', 'Pendiente de firma']).get(),
+    db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get(),
+  ]);
+  const responsablePorVacante = new Map(vacantesSnap.docs.map((d) => [d.id, d.data().responsable]));
+  const aprobadores = aprobadoresSnap.docs
+    .map((d) => ({ email: d.data().email || d.id, funcionTechLeap: d.data().funcionTechLeap }))
+    .filter((a) => a.funcionTechLeap);
+  const conId = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  const alertas = [
+    ...alertasEntrevistas(conId(postulacionesSnap), responsablePorVacante, hoy),
+    ...alertasDocumentos(conId(documentosSnap), conId(vinculacionesSnap), aprobadores, hoy),
+  ];
+  await Promise.all(alertas.map(({ id, ...alerta }) => crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })));
 });

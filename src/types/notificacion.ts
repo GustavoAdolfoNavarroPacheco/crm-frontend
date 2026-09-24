@@ -17,7 +17,9 @@ export type TipoNotificacion =
   | 'tech_leap_tarea_vencida'
   | 'tech_leap_vinculacion_inicio_proximo'
   | 'tech_leap_proceso_sin_movimiento'
-  | 'tech_leap_factura_generada';
+  | 'tech_leap_factura_generada'
+  | 'tech_leap_entrevista_proxima'
+  | 'tech_leap_documento_pendiente';
 
 export interface AccionNotificacion {
   label: string;
