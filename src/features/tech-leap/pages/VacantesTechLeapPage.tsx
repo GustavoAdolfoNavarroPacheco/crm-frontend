@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, Building2, Users } from 'lucide-react';
+import { Plus, Search, Building2, ChevronRight, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -14,10 +14,61 @@ import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { useVacantesTechLeap, eliminarVacanteTechLeap } from '../data/vacantesStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
+import { resumirPostulados, type ResumenPostulados } from '../data/postulacionesData';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { VacanteDialog } from '../components/VacanteDialog';
 import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+
+/** Fila de la tabla: la vacante más el número de postulados, para que esa columna se pueda
+ * ordenar y filtrar como cualquier otra. */
+type FilaVacante = Vacante & { postulados: number };
+
+/** Celda "Postulados": iniciales de los candidatos, total y el avance más relevante. */
+function CeldaPostulados({ resumen, onAbrir }: { resumen: ResumenPostulados | undefined; onAbrir: () => void }) {
+  if (!resumen || resumen.total === 0) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onAbrir(); }}
+        className="flex w-full min-w-[220px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+      >
+        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        Postular candidato
+      </button>
+    );
+  }
+
+  const extra = resumen.total - resumen.iniciales.length;
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onAbrir(); }}
+      title="Ver candidatos postulados"
+      className="group flex w-full min-w-[220px] items-center gap-2.5 whitespace-nowrap rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-2 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+    >
+      <span className="flex -space-x-1.5" aria-hidden="true">
+        {resumen.iniciales.map((ini, i) => (
+          <span key={i} className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary ring-2 ring-card">
+            {ini}
+          </span>
+        ))}
+        {extra > 0 && (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-card">
+            +{extra}
+          </span>
+        )}
+      </span>
+      <span className="flex flex-col leading-tight">
+        <span className="text-xs font-semibold text-foreground">
+          {resumen.total} {resumen.total === 1 ? 'postulado' : 'postulados'}
+        </span>
+        <span className="text-[11px] text-muted-foreground">{resumen.avance}</span>
+      </span>
+      <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
+    </button>
+  );
+}
 
 export default function VacantesTechLeapPage() {
   const vacantes = useVacantesTechLeap();
@@ -34,11 +85,7 @@ export default function VacantesTechLeapPage() {
   const [vacanteEditar, setVacanteEditar] = useState<Vacante | null>(null);
   const [vacantePostulaciones, setVacantePostulaciones] = useState<Vacante | null>(null);
 
-  const postulacionesPorVacante = useMemo(() => {
-    const map = new Map<string, number>();
-    postulaciones.forEach((p) => map.set(p.vacanteId, (map.get(p.vacanteId) || 0) + 1));
-    return map;
-  }, [postulaciones]);
+  const resumenPorVacante = useMemo(() => resumirPostulados(postulaciones), [postulaciones]);
 
   const vacantesFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -49,6 +96,18 @@ export default function VacantesTechLeapPage() {
       return matchEstado && matchTexto;
     });
   }, [vacantes, busqueda, filtroEstado]);
+
+  const filas = useMemo<FilaVacante[]>(
+    () => vacantesFiltradas.map((v) => ({ ...v, postulados: resumenPorVacante.get(v.id)?.total ?? 0 })),
+    [vacantesFiltradas, resumenPorVacante],
+  );
+
+  // La tabla trabaja con FilaVacante; al editar o eliminar se entrega la vacante original, sin el
+  // campo calculado `postulados`, para que nunca termine guardado en Firestore.
+  const vacanteDe = (fila: FilaVacante): Vacante => {
+    const { postulados: _postulados, ...vacante } = fila;
+    return vacante;
+  };
 
   const handleEliminarVacante = async (v: Vacante) => {
     try {
@@ -62,7 +121,7 @@ export default function VacantesTechLeapPage() {
 
   // Mismas columnas/filas que tenía la tabla nativa de este apartado, con el estilo de
   // ExcelTable (el mismo componente/diseño que usan Empresas y Clientes).
-  const columns: ColumnConfig<Vacante>[] = [
+  const columns: ColumnConfig<FilaVacante>[] = [
     {
       key: 'titulo',
       header: 'Vacante',
@@ -129,24 +188,10 @@ export default function VacantesTechLeapPage() {
       key: 'postulados',
       header: 'Postulados',
       headerLabel: 'Postulados',
-      render: (_value, row) => {
-        const count = postulacionesPorVacante.get(row.id) || 0;
-        return (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); setVacantePostulaciones(row); }}
-            className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-            title="Ver candidatos postulados"
-          >
-            <Users className="h-3.5 w-3.5" />
-            {!!count && (
-              <span className="absolute -top-1 -right-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground">
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      },
+      type: 'number',
+      render: (_value, row) => (
+        <CeldaPostulados resumen={resumenPorVacante.get(row.id)} onAbrir={() => setVacantePostulaciones(vacanteDe(row))} />
+      ),
     },
   ];
 
@@ -189,11 +234,11 @@ export default function VacantesTechLeapPage() {
 
       <div className="flex-1 min-h-0">
         <ExcelTable
-          data={vacantesFiltradas}
+          data={filas}
           columns={columns}
-          onRowClick={(v) => setVacanteEditar(v)}
-          onEdit={(v) => setVacanteEditar(v)}
-          onDelete={puedeEliminar ? handleEliminarVacante : undefined}
+          onRowClick={(v) => setVacanteEditar(vacanteDe(v))}
+          onEdit={(v) => setVacanteEditar(vacanteDe(v))}
+          onDelete={puedeEliminar ? (v) => handleEliminarVacante(vacanteDe(v)) : undefined}
           deleteConfirmTitle="Eliminar vacante"
           deleteConfirmDescription={(v) => `¿Está seguro de eliminar la vacante "${v.titulo}"? Esta acción no se puede deshacer.`}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"

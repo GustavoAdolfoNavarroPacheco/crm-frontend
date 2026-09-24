@@ -1,25 +1,41 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, Pencil, UserRound, UserCheck, CalendarClock } from 'lucide-react';
+import { Plus, Trash2, Pencil, UserCheck, CalendarClock, Users, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { EmptyState } from '@/components/shared/EmptyState';
 import { Vacante } from '../data/vacantesData';
-import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES, ESTADOS_POSTULACION_CON_AGENDA } from '../data/postulacionesData';
+import {
+  Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES, ESTADOS_POSTULACION_CON_AGENDA,
+  inicialesCandidato, nivelAvancePostulacion,
+} from '../data/postulacionesData';
 import { horaLegible } from '../data/alertasTechLeapData';
 import { fechaSoloDiaALocal } from '../data/fechaUtils';
 import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap, actualizarAgendaPostulacionTechLeap } from '../data/postulacionesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { useVinculacionesTechLeap, crearVinculacionTechLeap } from '../data/vinculacionesStore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+
+/** "hace 3 días", "hoy", "ayer" — para el último movimiento de cada candidato. */
+function haceCuanto(fechaIso: string): string {
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return '';
+  const inicio = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((inicio(new Date()) - inicio(fecha)) / 86_400_000);
+  if (dias <= 0) return 'hoy';
+  if (dias === 1) return 'ayer';
+  return `hace ${dias} días`;
+}
 
 interface PostulacionesVacanteDialogProps {
   open: boolean;
@@ -30,6 +46,7 @@ interface PostulacionesVacanteDialogProps {
 export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: PostulacionesVacanteDialogProps) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { allowedUsers } = useData();
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
@@ -49,10 +66,17 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const [eliminarTarget, setEliminarTarget] = useState<Postulacion | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
 
+  // Del más avanzado (vinculado) al menos avanzado; los descartados al final.
   const postulacionesDeEstaVacante = useMemo(
-    () => (vacante ? postulaciones.filter((p) => p.vacanteId === vacante.id) : []),
+    () =>
+      (vacante ? postulaciones.filter((p) => p.vacanteId === vacante.id) : [])
+        .sort((a, b) => nivelAvancePostulacion(a.estado) - nivelAvancePostulacion(b.estado)),
     [postulaciones, vacante],
   );
+
+
+  const nombreDe = (email: string) =>
+    allowedUsers.find((u) => u.email.toLowerCase() === email.toLowerCase())?.nombre?.trim() || email;
 
   const candidatosDisponibles = useMemo(() => {
     const yaPostuladoIds = new Set(postulacionesDeEstaVacante.map((p) => p.candidatoId));
@@ -170,73 +194,138 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-foreground">Candidatos postulados</DialogTitle>
-          <p className="text-xs text-muted-foreground">{vacante.titulo} · {vacante.empresaNombre}</p>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-4 mt-2 text-xs">
-          <div className="flex items-end gap-2 rounded-lg border border-border bg-card p-3 shadow-sm">
-            <div className="flex-1 space-y-1.5">
-              <Label className="text-xs font-semibold">Postular candidato del banco de talento</Label>
-              <Select value={candidatoIdNuevo} onValueChange={setCandidatoIdNuevo}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecciona un candidato..." /></SelectTrigger>
-                <SelectContent>
-                  {candidatosDisponibles.length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-muted-foreground">No hay candidatos disponibles para postular.</div>
-                  ) : (
-                    candidatosDisponibles.map((c) => (
-                      <SelectItem key={c.id} value={c.id} className="text-xs">{c.nombreCompleto} — Doc. {c.documento}</SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="button" size="sm" className="h-9 gap-1.5 text-xs shrink-0" disabled={!candidatoIdNuevo || agregando} onClick={handleAgregarCandidato}>
-              <Plus className="h-3.5 w-3.5" />
-              {agregando ? 'Postulando...' : 'Postular'}
-            </Button>
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-6 text-left">
+          <div className="min-w-0 pr-6">
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+              Candidatos postulados
+              {postulacionesDeEstaVacante.length > 0 && (
+                <span className="rounded-full bg-muted px-2 py-px text-xs font-medium tabular-nums text-muted-foreground">
+                  {postulacionesDeEstaVacante.length}
+                </span>
+              )}
+            </DialogTitle>
+            <DialogDescription className="truncate text-xs">
+              {vacante.titulo} · {vacante.empresaNombre}
+            </DialogDescription>
           </div>
 
+          <div className="flex items-center gap-2">
+            <Label htmlFor="postular-candidato" className="sr-only">Postular candidato del banco de talento</Label>
+            <Select value={candidatoIdNuevo} onValueChange={setCandidatoIdNuevo}>
+              <SelectTrigger id="postular-candidato" className="h-9 flex-1 text-xs">
+                <SelectValue placeholder="Postular un candidato del banco de talento…" />
+              </SelectTrigger>
+              <SelectContent>
+                {candidatosDisponibles.length === 0 ? (
+                  <div className="px-3 py-2 text-xs text-muted-foreground">No hay candidatos disponibles para postular.</div>
+                ) : (
+                  candidatosDisponibles.map((c) => (
+                    <SelectItem key={c.id} value={c.id} className="text-xs">{c.nombreCompleto} — Doc. {c.documento}</SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+            <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 text-xs" disabled={!candidatoIdNuevo || agregando} onClick={handleAgregarCandidato}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {agregando ? 'Postulando…' : 'Postular'}
+            </Button>
+          </div>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {postulacionesDeEstaVacante.length === 0 ? (
-            <p className="text-center py-8 text-muted-foreground text-xs">Todavía no hay candidatos postulados a esta vacante.</p>
+            <EmptyState
+              icon={<Users />}
+              title="Todavía no hay candidatos postulados"
+              description="Elige un candidato del banco de talento en la parte de arriba para postularlo a esta vacante."
+            />
           ) : (
-            <div className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {postulacionesDeEstaVacante.map((p) => {
                 const estilo = ESTADO_POSTULACION_STYLES[p.estado];
                 const editando = editandoId === p.id;
+                const ultimo = p.historialEstados?.[0];
+                const descartado = p.estado === 'No seleccionado' || p.estado === 'Retirado';
+                const conCita = ESTADOS_POSTULACION_CON_AGENDA.has(p.estado) && !!p.fechaEntrevista;
+                const vinculacionExistente = p.estado === 'Seleccionado' ? vinculaciones.find((v) => v.postulacionId === p.id) : undefined;
                 return (
-                  <div key={p.id} className="rounded-lg border border-border bg-card p-3 shadow-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <UserRound className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">{p.candidatoNombre}</p>
-                          <p className="text-[10px] text-muted-foreground">Doc. {p.candidatoDocumento}</p>
-                        </div>
+                  <li key={p.id} className="py-1">
+                    <div className={cn('group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors', editando ? 'bg-muted/50' : 'hover:bg-muted/40')}>
+                      <span
+                        className={cn(
+                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                          descartado ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
+                        )}
+                        aria-hidden="true"
+                      >
+                        {inicialesCandidato(p.candidatoNombre)}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('truncate text-sm font-medium', descartado ? 'text-muted-foreground' : 'text-foreground')}>{p.candidatoNombre}</p>
+                        {conCita ? (
+                          <p className="flex min-w-0 items-center gap-1 text-xs font-medium text-primary">
+                            <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate first-letter:uppercase">
+                              {p.estado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'}:{' '}
+                              {fechaSoloDiaALocal(p.fechaEntrevista!).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
+                              {p.horaEntrevista ? ` · ${horaLegible(p.horaEntrevista)}` : ''}
+                            </span>
+                          </p>
+                        ) : (
+                          <p
+                            className="truncate text-xs text-muted-foreground"
+                            title={ultimo?.motivo && ultimo.motivo !== 'Postulación creada' ? `“${ultimo.motivo}” — ${nombreDe(ultimo.responsable)}` : undefined}
+                          >
+                            Doc. {p.candidatoDocumento}
+                            {ultimo && ` · ${haceCuanto(ultimo.fecha) === 'hoy' ? 'movido hoy' : `movido ${haceCuanto(ultimo.fecha)}`}`}
+                          </p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>
-                          {p.estado}
-                        </span>
-                        <button type="button" onClick={() => (editando ? setEditandoId(null) : handleAbrirCambioEstado(p))} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" title="Cambiar estado">
+
+                      <span className={cn('hidden shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex', estilo.badge)}>
+                        {p.estado}
+                      </span>
+
+                      <div className={cn('flex shrink-0 items-center transition-opacity', editando ? 'opacity-100' : 'opacity-60 group-hover:opacity-100 focus-within:opacity-100')}>
+                        <button
+                          type="button"
+                          onClick={() => (editando ? setEditandoId(null) : handleAbrirCambioEstado(p))}
+                          className={cn(
+                            'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
+                            editando ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                          )}
+                          title="Cambiar estado"
+                          aria-label={`Cambiar estado de ${p.candidatoNombre}`}
+                          aria-expanded={editando}
+                        >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
-                        <button type="button" onClick={() => handleEliminar(p)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors" title="Eliminar postulación">
+                        <button
+                          type="button"
+                          onClick={() => handleEliminar(p)}
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          title="Eliminar postulación"
+                          aria-label={`Eliminar postulación de ${p.candidatoNombre}`}
+                        >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
 
                     {editando && (
-                      <div className="mt-3 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-2.5">
-                        <Select value={nuevoEstado} onValueChange={(v) => setNuevoEstado(v as EstadoPostulacion)}>
-                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {ESTADOS_POSTULACION.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
+                      <div className="mx-2 mb-2 mt-1 flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
+                        <div className="space-y-1">
+                          <Label htmlFor={`estado-${p.id}`} className="text-[11px] font-semibold">Nuevo estado</Label>
+                          <Select value={nuevoEstado} onValueChange={(v) => setNuevoEstado(v as EstadoPostulacion)}>
+                            <SelectTrigger id={`estado-${p.id}`} className="h-9 bg-card text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {ESTADOS_POSTULACION.map((e) => <SelectItem key={e} value={e} className="text-xs">{e}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
                         {requiereAgenda && (
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div className="space-y-1">
@@ -248,7 +337,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                                 value={fechaEntrevista}
                                 onChange={(e) => setFechaEntrevista(e.target.value)}
                                 aria-invalid={intentado && !fechaEntrevista}
-                                className="h-8 text-xs"
+                                className="h-9 bg-card text-xs"
                               />
                               {intentado && !fechaEntrevista && (
                                 <p className="text-[11px] text-destructive">Indica la fecha para poder recordarla.</p>
@@ -261,7 +350,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                                 type="time"
                                 value={horaEntrevista}
                                 onChange={(e) => setHoraEntrevista(e.target.value)}
-                                className="h-8 text-xs"
+                                className="h-9 bg-card text-xs"
                               />
                             </div>
                             <p className="text-[11px] text-muted-foreground sm:col-span-2">
@@ -269,73 +358,63 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             </p>
                           </div>
                         )}
-                        <Textarea
-                          value={motivo}
-                          onChange={(e) => setMotivo(e.target.value)}
-                          placeholder="Motivo del cambio (recomendado)..."
-                          maxLength={TEXT_LIMITS.comentarioCorto}
-                          className="text-xs min-h-[50px]"
-                        />
+
+                        <div className="space-y-1">
+                          <Label htmlFor={`motivo-${p.id}`} className="text-[11px] font-semibold">
+                            Motivo <span className="font-normal text-muted-foreground">(recomendado)</span>
+                          </Label>
+                          <Textarea
+                            id={`motivo-${p.id}`}
+                            value={motivo}
+                            onChange={(e) => setMotivo(e.target.value)}
+                            placeholder="Por qué cambia el estado; queda en el historial."
+                            maxLength={TEXT_LIMITS.comentarioCorto}
+                            className="min-h-[56px] bg-card text-xs"
+                          />
+                        </div>
+
                         <div className="flex justify-end gap-2">
-                          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setEditandoId(null)}>Cancelar</Button>
-                          <Button type="button" size="sm" className="h-7 text-xs" disabled={guardandoEstado} onClick={() => handleGuardarEstado(p)}>
+                          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditandoId(null)}>Cancelar</Button>
+                          <Button type="button" size="sm" className="h-8 text-xs" disabled={guardandoEstado} onClick={() => handleGuardarEstado(p)}>
                             {guardandoEstado ? 'Guardando...' : 'Guardar estado'}
                           </Button>
                         </div>
                       </div>
                     )}
 
-                    {!editando && ESTADOS_POSTULACION_CON_AGENDA.has(p.estado) && p.fechaEntrevista && (
-                      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                        <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                        <span className="first-letter:uppercase">
-                          {p.estado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'}:{' '}
-                          {fechaSoloDiaALocal(p.fechaEntrevista).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
-                          {p.horaEntrevista ? ` · ${horaLegible(p.horaEntrevista)}` : ''}
-                        </span>
-                      </p>
+                    {!editando && p.estado === 'Seleccionado' && (
+                      <div className="ml-[3.25rem] mr-2 pb-1">
+                        {vinculacionExistente ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate('/tech-leap/vinculaciones')}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                          >
+                            <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Vinculación en proceso <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 gap-1.5 text-xs"
+                            disabled={iniciandoVinculacionId === p.id}
+                            onClick={() => handleIniciarVinculacion(p)}
+                          >
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            {iniciandoVinculacionId === p.id ? 'Iniciando...' : 'Iniciar vinculación'}
+                          </Button>
+                        )}
+                      </div>
                     )}
-
-                    {!editando && p.historialEstados?.[0] && (
-                      <p className="mt-2 text-[11px] text-muted-foreground truncate">
-                        {p.historialEstados[0].motivo && <span className="italic">"{p.historialEstados[0].motivo}" — </span>}
-                        Por {p.historialEstados[0].responsable}
-                      </p>
-                    )}
-
-                    {!editando && p.estado === 'Seleccionado' && (() => {
-                      const vinculacionExistente = vinculaciones.find((v) => v.postulacionId === p.id);
-                      return vinculacionExistente ? (
-                        <button
-                          type="button"
-                          onClick={() => navigate('/tech-leap/vinculaciones')}
-                          className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                        >
-                          <UserCheck className="h-3 w-3 shrink-0" />
-                          Vinculación en proceso — ver en Vinculaciones
-                        </button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="mt-2.5 h-7 gap-1.5 border-primary/30 text-primary hover:bg-primary/10 text-xs"
-                          disabled={iniciandoVinculacionId === p.id}
-                          onClick={() => handleIniciarVinculacion(p)}
-                        >
-                          <UserCheck className="h-3.5 w-3.5" />
-                          {iniciandoVinculacionId === p.id ? 'Iniciando...' : 'Iniciar proceso de vinculación'}
-                        </Button>
-                      );
-                    })()}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
 
-        <DialogFooter className="mt-4">
+        <DialogFooter className="shrink-0 border-t border-border px-6 py-3">
           <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cerrar</Button>
         </DialogFooter>
       </DialogContent>

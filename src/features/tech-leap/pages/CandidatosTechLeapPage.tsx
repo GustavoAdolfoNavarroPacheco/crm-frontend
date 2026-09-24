@@ -14,6 +14,7 @@ import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Candidato } from '../data/candidatosData';
 import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
+import { resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
 import { CandidatoDialog } from '../components/CandidatoDialog';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
@@ -45,6 +46,37 @@ const matchCandidatoField = (header: string): CandidatoImportField | undefined =
   return (Object.entries(CANDIDATO_FIELD_ALIASES) as [CandidatoImportField, string[]][])
     .find(([, aliases]) => aliases.includes(normalized))?.[0];
 };
+
+/** Fila de la tabla: el candidato más su número de procesos activos, para que esa columna se
+ * pueda ordenar y filtrar como cualquier otra. */
+type FilaCandidato = Candidato & { postulacionesActivas: number };
+
+/** Celda "Postulaciones activas", en una línea: cuántas tiene en curso y la etapa más avanzada
+ * ("2 activas · En entrevista"). Las vacantes van en el texto emergente para no recargar la tabla. */
+function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }) {
+  const activas = procesos?.activas ?? [];
+
+  if (activas.length === 0) {
+    return procesos?.vinculada ? (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-emerald-700 dark:text-emerald-400" title={`Vinculado a ${procesos.vinculada.vacanteTitulo}`}>
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+        Vinculado
+      </span>
+    ) : (
+      <span className="text-xs text-muted-foreground" title="Sin procesos activos">—</span>
+    );
+  }
+
+  const detalle = activas.map((p) => `${p.vacanteTitulo} (${p.estado})`).join('\n');
+  return (
+    <span className="whitespace-nowrap text-xs" title={detalle}>
+      <span className="font-semibold tabular-nums text-foreground">
+        {activas.length} {activas.length === 1 ? 'activa' : 'activas'}
+      </span>
+      <span className="text-muted-foreground"> · {activas[0].estado}</span>
+    </span>
+  );
+}
 
 export default function CandidatosTechLeapPage() {
   const candidatos = useCandidatosTechLeap();
@@ -208,14 +240,7 @@ export default function CandidatosTechLeapPage() {
     setPreviewRows([]);
   };
 
-  const postulacionesActivasPorCandidato = useMemo(() => {
-    const map = new Map<string, number>();
-    postulaciones.forEach((p) => {
-      if (p.estado === 'Vinculado' || p.estado === 'No seleccionado' || p.estado === 'Retirado') return;
-      map.set(p.candidatoId, (map.get(p.candidatoId) || 0) + 1);
-    });
-    return map;
-  }, [postulaciones]);
+  const procesosPorCandidato = useMemo(() => resumirProcesosCandidato(postulaciones), [postulaciones]);
 
   const candidatosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -224,6 +249,18 @@ export default function CandidatosTechLeapPage() {
       (c) => c.nombreCompleto.toLowerCase().includes(q) || c.documento.includes(q) || c.habilidadesTecnicas.toLowerCase().includes(q),
     );
   }, [candidatos, busqueda]);
+
+  const filas = useMemo<FilaCandidato[]>(
+    () => candidatosFiltrados.map((c) => ({ ...c, postulacionesActivas: procesosPorCandidato.get(c.id)?.activas.length ?? 0 })),
+    [candidatosFiltrados, procesosPorCandidato],
+  );
+
+  // La tabla trabaja con FilaCandidato; al editar o eliminar se entrega el candidato original, sin
+  // el campo calculado, para que nunca termine guardado en Firestore.
+  const candidatoDe = (fila: FilaCandidato): Candidato => {
+    const { postulacionesActivas: _postulacionesActivas, ...candidato } = fila;
+    return candidato;
+  };
 
   const handleEliminarCandidato = async (c: Candidato) => {
     try {
@@ -237,7 +274,7 @@ export default function CandidatosTechLeapPage() {
 
   // Mismas columnas/filas que tenía la tabla nativa de este apartado, con el estilo de
   // ExcelTable (el mismo componente/diseño que usan Empresas y Clientes).
-  const columns: ColumnConfig<Candidato>[] = [
+  const columns: ColumnConfig<FilaCandidato>[] = [
     {
       key: 'nombreCompleto',
       header: 'Candidato',
@@ -280,14 +317,8 @@ export default function CandidatosTechLeapPage() {
       key: 'postulacionesActivas',
       header: 'Postulaciones activas',
       headerLabel: 'Postulaciones activas',
-      render: (_value, row) => {
-        const activas = postulacionesActivasPorCandidato.get(row.id) || 0;
-        return (
-          <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-            {activas}
-          </span>
-        );
-      },
+      type: 'number',
+      render: (_value, row) => <CeldaProcesos procesos={procesosPorCandidato.get(row.id)} />,
     },
   ];
 
@@ -338,11 +369,11 @@ export default function CandidatosTechLeapPage() {
 
       <div className="flex-1 min-h-0">
         <ExcelTable
-          data={candidatosFiltrados}
+          data={filas}
           columns={columns}
-          onRowClick={(c) => setCandidatoEditar(c)}
-          onEdit={(c) => setCandidatoEditar(c)}
-          onDelete={puedeEliminar ? handleEliminarCandidato : undefined}
+          onRowClick={(c) => setCandidatoEditar(candidatoDe(c))}
+          onEdit={(c) => setCandidatoEditar(candidatoDe(c))}
+          onDelete={puedeEliminar ? (c) => handleEliminarCandidato(candidatoDe(c)) : undefined}
           deleteConfirmTitle="Eliminar candidato"
           deleteConfirmDescription={(c) => `¿Estás seguro de eliminar a "${c.nombreCompleto}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"

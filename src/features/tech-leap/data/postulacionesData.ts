@@ -110,3 +110,75 @@ export function tiempoRespuestaCandidatoDias(postulacion: Postulacion): number |
   const dias = (new Date(eventoEntrevista.fecha).getTime() - fechaPresentado) / (24 * 60 * 60 * 1000);
   return dias >= 0 ? dias : null;
 }
+
+export interface ResumenPostulados {
+  total: number;
+  /** Iniciales de hasta 3 candidatos (los más avanzados primero). */
+  iniciales: string[];
+  /** Avance más relevante: "1 en entrevista", "2 seleccionados", "Sin candidatos activos"… */
+  avance: string;
+}
+
+/** Del más avanzado al menos avanzado, con cómo se nombra cada grupo (singular, plural). Los
+ * estados previos a presentar a la empresa se agrupan como "en preselección". */
+const AVANCE_POSTULACION: { estados: EstadoPostulacion[]; singular: string; plural: string }[] = [
+  { estados: ['Vinculado'], singular: 'vinculado', plural: 'vinculados' },
+  { estados: ['Seleccionado'], singular: 'seleccionado', plural: 'seleccionados' },
+  { estados: ['En prueba técnica'], singular: 'en prueba técnica', plural: 'en prueba técnica' },
+  { estados: ['En entrevista'], singular: 'en entrevista', plural: 'en entrevista' },
+  { estados: ['Presentado a empresa'], singular: 'presentado', plural: 'presentados' },
+  { estados: ['Identificado', 'Preseleccionado', 'Validado'], singular: 'en preselección', plural: 'en preselección' },
+];
+
+/** Iniciales para el avatar del candidato (ignora anotaciones entre paréntesis). */
+export function inicialesCandidato(nombre: string): string {
+  const palabras = nombre.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  return ((palabras[0]?.[0] ?? '') + (palabras[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
+/** 0 = más avanzado (Vinculado); los descartados (No seleccionado, Retirado) van al final. */
+export function nivelAvancePostulacion(estado: EstadoPostulacion): number {
+  const i = AVANCE_POSTULACION.findIndex((g) => g.estados.includes(estado));
+  return i === -1 ? AVANCE_POSTULACION.length : i;
+}
+
+/** Resumen de postulados por vacante, para la columna "Postulados" de Vacantes. */
+export function resumirPostulados(postulaciones: Postulacion[]): Map<string, ResumenPostulados> {
+  const porVacante = new Map<string, Postulacion[]>();
+  postulaciones.forEach((p) => porVacante.set(p.vacanteId, [...(porVacante.get(p.vacanteId) ?? []), p]));
+
+  const resumen = new Map<string, ResumenPostulados>();
+  porVacante.forEach((lista, vacanteId) => {
+    const ordenadas = [...lista].sort((a, b) => nivelAvancePostulacion(a.estado) - nivelAvancePostulacion(b.estado));
+    const grupo = AVANCE_POSTULACION.find((g) => lista.some((p) => g.estados.includes(p.estado)));
+    const enGrupo = grupo ? lista.filter((p) => grupo.estados.includes(p.estado)).length : 0;
+    resumen.set(vacanteId, {
+      total: lista.length,
+      iniciales: ordenadas.slice(0, 3).map((p) => inicialesCandidato(p.candidatoNombre)),
+      avance: grupo ? `${enGrupo} ${enGrupo === 1 ? grupo.singular : grupo.plural}` : 'Sin candidatos activos',
+    });
+  });
+  return resumen;
+}
+
+export interface ProcesosCandidato {
+  /** Postulaciones en curso (ni vinculadas ni descartadas), de la más avanzada a la menos. */
+  activas: Postulacion[];
+  /** Postulación con la que el candidato quedó vinculado, si la hay. */
+  vinculada?: Postulacion;
+}
+
+const ESTADOS_POSTULACION_CERRADOS = new Set<EstadoPostulacion>(['Vinculado', 'No seleccionado', 'Retirado']);
+
+/** Procesos de cada candidato, para la columna "Postulaciones activas" de Candidatos. */
+export function resumirProcesosCandidato(postulaciones: Postulacion[]): Map<string, ProcesosCandidato> {
+  const resumen = new Map<string, ProcesosCandidato>();
+  postulaciones.forEach((p) => {
+    const actual = resumen.get(p.candidatoId) ?? { activas: [] };
+    if (p.estado === 'Vinculado') actual.vinculada = p;
+    else if (!ESTADOS_POSTULACION_CERRADOS.has(p.estado)) actual.activas.push(p);
+    resumen.set(p.candidatoId, actual);
+  });
+  resumen.forEach((r) => r.activas.sort((a, b) => nivelAvancePostulacion(a.estado) - nivelAvancePostulacion(b.estado)));
+  return resumen;
+}
