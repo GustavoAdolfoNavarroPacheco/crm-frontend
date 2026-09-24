@@ -28,6 +28,8 @@ import EmpresasPage from "@/features/empresas/pages/EmpresasPage";
 import ClientesGlobalPage from "@/features/clientes/pages/ClientesGlobalPage";
 import ProyectosPage from "@/features/proyectos/pages/ProyectosPage";
 import DashboardFullServicePage from "@/features/fullservice/pages/DashboardFullServicePage";
+import MetasFullServicePage from "@/features/fullservice/pages/MetasFullServicePage";
+import { CategoriasFullServicePage, ComercialesFullServicePage, LineasFullServicePage } from "@/features/fullservice/pages/CatalogosFullServicePages";
 import SeguimientoPage from "@/features/proyectos/pages/SeguimientoPage";
 import FacturacionPage from "@/features/finanzas/pages/FacturacionPage";
 import CarteraPage from "@/features/finanzas/pages/CarteraPage";
@@ -179,6 +181,11 @@ const App = () => {
                         <Route path="/fullservice/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
+                        {/* Catálogos y metas de FullService (antes en Configuración). */}
+                        <Route path="/fullservice/categorias" element={<RequireModuleAccess module="config-categorias"><CategoriasFullServicePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/comerciales" element={<RequireModuleAccess module="config-comerciales"><ComercialesFullServicePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/lineas" element={<RequireModuleAccess module="config-lineas"><LineasFullServicePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/metas" element={<RequireModuleAccess module="config-metas"><MetasFullServicePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/proyectos" element={<RequireModuleAccess module="metricas-proyectos"><MetricasProyectosPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
@@ -233,7 +240,12 @@ const App = () => {
                         <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/reportes" element={<RequireModuleAccess module="reportes-hubux"><ReportesHubuxPage /></RequireModuleAccess>} />
 
-                        <Route path="/configuracion" element={<Navigate to="/configuracion/categorias" replace />} />
+                        <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />
+                        {/* Direcciones anteriores de los catálogos que se trasladaron a FullService. */}
+                        <Route path="/configuracion/categorias" element={<Navigate to="/fullservice/categorias" replace />} />
+                        <Route path="/configuracion/comerciales" element={<Navigate to="/fullservice/comerciales" replace />} />
+                        <Route path="/configuracion/lineas" element={<Navigate to="/fullservice/lineas" replace />} />
+                        <Route path="/configuracion/metas" element={<Navigate to="/fullservice/metas" replace />} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
                             aquí solo se exige poder entrar a la sección (acceso a sus propios
                             catálogos, incluido FullService, o solo-vista de Usuarios). */}

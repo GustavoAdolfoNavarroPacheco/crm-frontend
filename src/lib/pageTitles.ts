@@ -23,6 +23,10 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/fullservice/metricas/proyectos', title: 'Métricas · Proyectos' },
   { path: '/fullservice/metricas/cartera', title: 'Métricas · Facturación' },
   { path: '/fullservice/metricas/comercial', title: 'Métricas · Comercial' },
+  { path: '/fullservice/categorias', title: 'Categorías' },
+  { path: '/fullservice/comerciales', title: 'Comerciales' },
+  { path: '/fullservice/lineas', title: 'Líneas' },
+  { path: '/fullservice/metas', title: 'Metas' },
   { path: '/fullservice', title: 'Dashboard' },
 
   { path: '/ia-academy/formaciones', title: 'Formaciones' },
@@ -53,10 +57,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/hubux/reportes', title: 'Reportes' },
   { path: '/hubux', title: 'Dashboard' },
 
-  { path: '/configuracion/categorias', title: 'Categorías y Sectores' },
-  { path: '/configuracion/comerciales', title: 'Comerciales' },
-  { path: '/configuracion/lineas', title: 'Líneas' },
-  { path: '/configuracion/metas', title: 'Metas' },
+  { path: '/configuracion/sectores', title: 'Sectores' },
   { path: '/configuracion/usuarios', title: 'Usuarios' },
   { path: '/configuracion', title: 'Configuración' },
 

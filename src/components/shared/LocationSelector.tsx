@@ -22,6 +22,11 @@ import { loadWorldCountries, getMajorCities, COLOMBIA_ISO, WorldCountriesApi, Wo
 import { MapPin, Search, X, Globe, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+
+/** Mismo label que CampoFormulario (formularios estándar), el único lugar donde se usa este selector. */
+const LABEL = 'flex min-h-5 items-center gap-0.5 text-[13px] font-medium leading-none text-foreground';
+const ASTERISCO = 'text-primary';
 
 // Países sugeridos por defecto en el typeahead (mercados donde más operamos), antes de escribir una búsqueda.
 const DEFAULT_PAIS_CODES = ['CO', 'US', 'MX', 'ES', 'PA', 'PE', 'EC', 'CL', 'AR', 'BR'];
@@ -402,10 +407,10 @@ export function LocationSelector({
   return (
     <div className={cn("grid grid-cols-1 gap-4", className)}>
       {/* 0. Selector de País (typeahead) */}
-      <div className="grid gap-2 relative">
-        <Label htmlFor="pais-typeahead" className="flex items-center gap-1">
+      <div className="relative flex min-w-0 flex-col gap-1.5">
+        <Label htmlFor="pais-typeahead" className={LABEL}>
           <span>País</span>
-          {required && <span className="text-destructive">*</span>}
+          {required && <span className={ASTERISCO}>*</span>}
         </Label>
         <div ref={paisContainerRef} className="relative">
           <div className="relative">
@@ -420,7 +425,7 @@ export function LocationSelector({
               onKeyDown={handlePaisKeyDown}
               disabled={disabled || paisLoading}
               maxLength={TEXT_LIMITS.busqueda}
-              className="bg-background text-xs md:text-sm pl-8 cursor-pointer"
+              className={cn(CONTROL, 'cursor-pointer pl-8')}
               autoComplete="off"
             />
             {paisLoading ? (
@@ -467,17 +472,17 @@ export function LocationSelector({
       {isColombia ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* 1. Selector de Departamento */}
-          <div className="grid gap-2">
-            <Label htmlFor="departamento-select" className="flex items-center gap-1">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="departamento-select" className={LABEL}>
               <span>Departamento</span>
-              {required && <span className="text-destructive">*</span>}
+              {required && <span className={ASTERISCO}>*</span>}
             </Label>
             <Select
               value={activeDepartamentoId || 'all'}
               onValueChange={handleDepartamentoChange}
               disabled={disabled}
             >
-              <SelectTrigger id="departamento-select" className="bg-background text-xs md:text-sm">
+              <SelectTrigger id="departamento-select" className={CONTROL_SELECT}>
                 <SelectValue placeholder="Todos los departamentos" />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -494,11 +499,11 @@ export function LocationSelector({
           </div>
 
           {/* 2. Selector de Ciudad con Autocompletado (Typeahead) */}
-          <div className="grid gap-2 relative">
-            <Label htmlFor="ciudad-typeahead" className="flex items-center justify-between">
-              <span className="flex items-center gap-1">
+          <div className="relative flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="ciudad-typeahead" className={cn(LABEL, 'justify-between')}>
+              <span className="flex items-center gap-0.5">
                 <span>Ciudad / Municipio</span>
-                {required && <span className="text-destructive">*</span>}
+                {required && <span className={ASTERISCO}>*</span>}
               </span>
               {resolvedCiudad && (
                 <span className="text-[10px] text-muted-foreground font-mono">
@@ -529,7 +534,7 @@ export function LocationSelector({
                   required={required && !ciudadValue}
                   maxLength={TEXT_LIMITS.busqueda}
                   className={cn(
-                    "bg-background text-xs md:text-sm pl-8 pr-7 cursor-pointer",
+                    CONTROL, "cursor-pointer pl-8 pr-7",
                     resolvedCiudad ? "border-primary/50" : ""
                   )}
                   autoComplete="off"
@@ -618,8 +623,8 @@ export function LocationSelector({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* 1. Departamento / Estado / Provincia: se completa al elegir la ciudad o se puede escribir libremente */}
-          <div className="grid gap-2">
-            <Label htmlFor="estado-input">Departamento / Estado / Provincia</Label>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="estado-input" className={LABEL}>Departamento / Estado / Provincia</Label>
             <Input
               id="estado-input"
               value={departamentoValue}
@@ -628,14 +633,14 @@ export function LocationSelector({
               placeholder="Ej: Florida, Texas, Aragón..."
               title="Departamento, Estado o Provincia"
               maxLength={TEXT_LIMITS.ubicacionLibre}
-              className="bg-background text-xs md:text-sm"
+              className={CONTROL}
             />
           </div>
 
           {/* 2. Ciudad: typeahead respaldado por una lista curada de ciudades principales, con texto libre como respaldo */}
-          <div className="grid gap-2 relative">
-            <Label htmlFor="ciudad-libre">
-              Ciudad {required && <span className="text-destructive">*</span>}
+          <div className="relative flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="ciudad-libre" className={LABEL}>
+              Ciudad {required && <span className={ASTERISCO}>*</span>}
             </Label>
             <div ref={cityContainerRef} className="relative">
               <div className="relative">
@@ -650,7 +655,7 @@ export function LocationSelector({
                   disabled={disabled}
                   required={required}
                   maxLength={TEXT_LIMITS.ubicacionLibre}
-                  className="pl-8"
+                  className={cn(CONTROL, 'pl-8')}
                   autoComplete="off"
                 />
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />

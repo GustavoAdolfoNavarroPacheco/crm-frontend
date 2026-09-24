@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Trash2, Loader2, Target, Pencil, UserCog,
+  Plus, Trash2, Loader2, Pencil, UserCog,
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
-  Settings, Check,
+  Settings, Check, Building2,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/contexts/DataContext';
-import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { CatalogManager } from '@/features/configuracion/components/CatalogManager';
-import { CategoriasSectoresManager } from '@/features/configuracion/components/CategoriasSectoresManager';
+import { GestorCatalogo } from '@/components/shared/catalogo/GestorCatalogo';
+import { usoPorId } from '@/components/shared/catalogo/usoCatalogo';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -33,13 +31,6 @@ import {
   RoleSlug, ROLE_LABELS, ALL_ROLES,
   canEditUser, isCoordinadorOperacionesOnly
 } from '@/lib/permissions';
-
-const meses = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-];
-
-const availableYears = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
 interface UserPermission {
     id: string;
@@ -84,7 +75,8 @@ function suggestEmailLocalPart(nombreCompleto: string): string {
 
 type SortOption = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
 
-const VALID_TABS = ['categorias', 'sectores', 'ciudades', 'estados', 'comerciales', 'lineas', 'metas', 'usuarios'] as const;
+// Categorías, Comerciales, Líneas y Metas se trasladaron a FullService (/fullservice/...).
+const VALID_TABS = ['sectores', 'ciudades', 'estados', 'usuarios'] as const;
 
 // "john.doe@example.com" -> "John Doe"
 function getDisplayName(email: string): string {
@@ -172,15 +164,11 @@ function RolePicker({
 
 export default function ConfiguracionPage() {
   const {
-    categorias, addCategoria, updateCategoria, deleteCategoria,
     sectores, addSector, updateSector, deleteSector,
     ciudades, addCiudad, updateCiudad, deleteCiudad,
     estados, addEstado, updateEstado, deleteEstado,
-    comerciales, addComercial, updateComercial, deleteComercial,
-    lineas, addLinea, updateLinea, deleteLinea,
-    metas, addMeta, deleteMeta,
     allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
-    proyectos, empresas
+    empresas
   } = useData();
   const { canModify, canManageUsers, hasRestrictedView, roles: currentUserRoles } = useAuth();
   const { toast } = useToast();
@@ -190,7 +178,7 @@ export default function ConfiguracionPage() {
   // "usuarios" es visible para quien gestiona usuarios o tiene un rol de solo-vista
   // (lectura); el resto de las pestañas (catálogos) son exclusivas de acceso total.
   const canAccessTab = (t: string) => (t === 'usuarios' ? (canManageUsers || hasRestrictedView) : canModify);
-  const defaultTab = canModify ? 'categorias' : 'usuarios';
+  const defaultTab = canModify ? 'sectores' : 'usuarios';
   const activeTab = requestedTabIsValid && canAccessTab(tab || '') ? (tab as string) : defaultTab;
 
   // Redirige la URL (no solo el contenido mostrado) si el usuario actual no puede
@@ -202,29 +190,8 @@ export default function ConfiguracionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, canModify, canManageUsers, hasRestrictedView, navigate]);
 
-  // Conteo de uso en tiempo real para Categorías y Sectores
-  const proyectosCountByCategoria = useMemo(() => {
-    const map: Record<string, number> = {};
-    proyectos.forEach(p => {
-      if (p.categoriaId) map[p.categoriaId] = (map[p.categoriaId] || 0) + 1;
-    });
-    return map;
-  }, [proyectos]);
-
-  const empresasCountBySector = useMemo(() => {
-    const map: Record<string, number> = {};
-    empresas.forEach(e => {
-      if (e.sector) map[e.sector] = (map[e.sector] || 0) + 1;
-    });
-    return map;
-  }, [empresas]);
-
-  // Estados para Nueva Meta
-  const [newMetaMes, setNewMetaMes] = useState('1'); // Febrero por defecto
-  const [newMetaAnio, setNewMetaAnio] = useState('2026');
-  const [newMetaTipo, setNewMetaTipo] = useState<'facturacion' | 'recaudo'>('facturacion');
-  const [newMetaValor, setNewMetaValor] = useState(0);
-  const [deleteMetaTarget, setDeleteMetaTarget] = useState<{ id: string; label: string } | null>(null);
+  // Uso de cada sector: empresas que lo tienen asignado.
+  const usoSectores = useMemo(() => usoPorId(empresas, (e) => e.sector), [empresas]);
 
   const [newUserNombre, setNewUserNombre] = useState('');
   const [newPermissions, setNewPermissions] = useState<{ roles: RoleSlug[], isCotizador: boolean }>({
@@ -277,25 +244,6 @@ export default function ConfiguracionPage() {
       });
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo autorizar al usuario.") });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleAddMeta = async () => {
-    if (newMetaValor <= 0) return;
-    setIsSaving(true);
-    try {
-      await addMeta({
-        mes: newMetaMes,
-        anio: newMetaAnio,
-        tipo: newMetaTipo,
-        valor: newMetaValor
-      });
-      setNewMetaValor(0);
-      toast({ title: "Agregado", description: "La meta ha sido guardada." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo agregar la meta." });
     } finally {
       setIsSaving(false);
     }
@@ -429,35 +377,20 @@ export default function ConfiguracionPage() {
         className="flex-1 min-h-0 flex flex-col"
       >
         <div className="flex-1 min-h-0 overflow-hidden">
-          <TabsContent value="categorias" className="h-full m-0">
-            <CategoriasSectoresManager
-              categorias={categorias}
-              sectores={sectores}
-              proyectosCountByCategoria={proyectosCountByCategoria}
-              empresasCountBySector={empresasCountBySector}
-              onAddCategoria={addCategoria}
-              onUpdateCategoria={updateCategoria}
-              onDeleteCategoria={deleteCategoria}
-              onAddSector={addSector}
-              onUpdateSector={updateSector}
-              onDeleteSector={deleteSector}
-              isReadOnly={!canModify}
-            />
-          </TabsContent>
-
-          <TabsContent value="sectores" className="h-full m-0">
-            <CategoriasSectoresManager
-              categorias={categorias}
-              sectores={sectores}
-              proyectosCountByCategoria={proyectosCountByCategoria}
-              empresasCountBySector={empresasCountBySector}
-              onAddCategoria={addCategoria}
-              onUpdateCategoria={updateCategoria}
-              onDeleteCategoria={deleteCategoria}
-              onAddSector={addSector}
-              onUpdateSector={updateSector}
-              onDeleteSector={deleteSector}
-              isReadOnly={!canModify}
+          {/* Sectores: único catálogo que queda en Configuración (lo usan Empresas de todas
+              las áreas). El contenido desplaza dentro de la pestaña: la página no tiene scroll. */}
+          <TabsContent value="sectores" className="h-full m-0 overflow-y-auto custom-scrollbar">
+            <GestorCatalogo
+              items={sectores}
+              uso={usoSectores}
+              icon={Building2}
+              textos={{ singular: 'sector', plural: 'sectores', nuevo: 'Nuevo sector', ejemplo: 'Ej: Tecnología' }}
+              unidadUso={['empresa', 'empresas']}
+              consecuenciaEliminar={() => 'Si lo eliminas, esas empresas quedarán sin sector.'}
+              onAdd={addSector}
+              onUpdate={updateSector}
+              onDelete={deleteSector}
+              soloLectura={!canModify}
             />
           </TabsContent>
 
@@ -481,30 +414,6 @@ export default function ConfiguracionPage() {
               onAdd={addEstado}
               onUpdate={updateEstado}
               onDelete={deleteEstado}
-              isReadOnly={!canModify}
-            />
-          </TabsContent>
-
-          <TabsContent value="comerciales" className="h-full m-0">
-            <CatalogManager
-              title="Comerciales"
-              placeholder="Nuevo comercial..."
-              items={comerciales}
-              onAdd={addComercial}
-              onUpdate={updateComercial}
-              onDelete={deleteComercial}
-              isReadOnly={!canModify}
-            />
-          </TabsContent>
-
-          <TabsContent value="lineas" className="h-full m-0">
-            <CatalogManager
-              title="Líneas de Negocio"
-              placeholder="Nueva línea..."
-              items={lineas}
-              onAdd={addLinea}
-              onUpdate={updateLinea}
-              onDelete={deleteLinea}
               isReadOnly={!canModify}
             />
           </TabsContent>
@@ -859,119 +768,6 @@ export default function ConfiguracionPage() {
                 onConfirm={confirmRemoveUser}
               />
             </div>
-          </TabsContent>
-
-          <TabsContent value="metas" className="h-full m-0">
-            <Card className="h-full flex flex-col">
-              <CardHeader className="py-3 px-6 shrink-0 border-b">
-                <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                  <Target className="h-4 w-4 text-primary" />
-                  Gestión de Metas
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex-1 min-h-0 space-y-6 p-6 overflow-hidden flex flex-col">
-                {canModify && (
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end bg-muted/30 p-4 rounded-lg border shrink-0">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase text-muted-foreground">Año</label>
-                      <Select value={newMetaAnio} onValueChange={setNewMetaAnio}>
-                        <SelectTrigger className="bg-background h-9 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase text-muted-foreground">Mes</label>
-                      <Select value={newMetaMes} onValueChange={setNewMetaMes}>
-                        <SelectTrigger className="bg-background h-9 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {meses.map((m, i) => <SelectItem key={i} value={i.toString()}>{m}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase text-muted-foreground">Tipo</label>
-                      <Select value={newMetaTipo} onValueChange={(v: any) => setNewMetaTipo(v)}>
-                        <SelectTrigger className="bg-background h-9 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="facturacion">Facturación</SelectItem>
-                          <SelectItem value="recaudo">Recaudo</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold uppercase text-muted-foreground">Valor</label>
-                      <CurrencyInput
-                        value={newMetaValor}
-                        onChange={setNewMetaValor}
-                        className="bg-background h-9 text-xs"
-                      />
-                    </div>
-                    <Button size="sm" onClick={handleAddMeta} disabled={newMetaValor <= 0 || isSaving} className="w-full h-9">
-                      {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
-                      Definir
-                    </Button>
-                  </div>
-                )}
-
-                <div className="flex-1 min-h-0 flex flex-col gap-2">
-                  <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest shrink-0">Metas Definidas</h4>
-                  <div className="flex-1 min-h-0 overflow-y-auto pr-2 custom-scrollbar">
-                    {metas.length === 0 ? (
-                      <p className="text-center py-8 text-muted-foreground bg-muted/10 rounded-lg border border-dashed text-sm">No hay metas definidas aún.</p>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-4">
-                        {metas.sort((a, b) => {
-                          if (a.anio !== b.anio) return b.anio.localeCompare(a.anio);
-                          return parseInt(b.mes) - parseInt(a.mes);
-                        }).map(meta => (
-                          <div key={meta.id} className="flex items-center justify-between p-3 border rounded-lg bg-background hover:shadow-sm transition-all group">
-                            <div>
-                              <p className="font-bold text-sm capitalize">
-                                {meses[parseInt(meta.mes)]} {meta.anio}
-                              </p>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className={cn(
-                                  "text-[9px] uppercase font-bold px-1.5 py-0.5 rounded",
-                                  meta.tipo === 'facturacion' ? "bg-primary/20 text-primary" : "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                                )}>
-                                  {meta.tipo === 'facturacion' ? 'Facturación' : 'Recaudo'}
-                                </span>
-                                <span className="text-sm font-mono font-medium">
-                                  ${meta.valor.toLocaleString('es-CO')}
-                                </span>
-                              </div>
-                            </div>
-                            {canModify && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                                onClick={() => setDeleteMetaTarget({ id: meta.id, label: `${meses[parseInt(meta.mes)]} ${meta.anio} (${meta.tipo === 'facturacion' ? 'Facturación' : 'Recaudo'})` })}
-                                title="Eliminar meta"
-                                aria-label="Eliminar meta"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-
-              <ConfirmDialog
-                open={!!deleteMetaTarget}
-                onOpenChange={(open) => { if (!open) setDeleteMetaTarget(null); }}
-                title="Eliminar meta"
-                description={`¿Está seguro de eliminar la meta "${deleteMetaTarget?.label}"?`}
-                confirmLabel="Eliminar"
-                onConfirm={() => { if (deleteMetaTarget) deleteMeta(deleteMetaTarget.id); }}
-              />
-            </Card>
           </TabsContent>
         </div>
       </Tabs>

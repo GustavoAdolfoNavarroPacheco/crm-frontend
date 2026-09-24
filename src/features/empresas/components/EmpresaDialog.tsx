@@ -1,17 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PercentageInput } from '@/components/ui/PercentageInput';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -20,10 +11,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { LocationSelector } from '@/components/shared/LocationSelector';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { useData } from '@/contexts/DataContext';
 import { Empresa } from '@/types';
-import { Loader2, AlertTriangle } from 'lucide-react';
-import { isDuplicateValue } from '@/lib/utils';
+import { AlertTriangle, Building2 } from 'lucide-react';
+import { cn, isDuplicateValue } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { toast } from 'sonner';
 
@@ -49,6 +42,8 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     cantidadEmpleados: 0,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Errores de "obligatorio" solo tras el primer intento de guardar.
+  const [intentado, setIntentado] = useState(false);
 
   const nitDuplicado = useMemo(
     () => isDuplicateValue(empresas, e => e.nit || '', formData.nit, empresa?.id),
@@ -61,6 +56,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
   }, [empresas, formData.nombre, empresa?.id]);
 
   useEffect(() => {
+    if (open) setIntentado(false);
     if (empresa) {
       setFormData({
         nombre: empresa.nombre,
@@ -90,8 +86,15 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     }
   }, [empresa, open]);
 
+  const errores = {
+    nombre: intentado && !formData.nombre.trim() && 'Este campo es obligatorio.',
+    razonSocial: intentado && !formData.razonSocial.trim() && 'Este campo es obligatorio.',
+    nit: nitDuplicado && 'Ya existe una empresa con este NIT.',
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     if (!formData.nombre.trim() || !formData.razonSocial.trim()) return;
     if (nitDuplicado) return;
 
@@ -116,160 +119,158 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[550px]">
-        <DialogHeader>
-          <DialogTitle>
-            {empresa ? 'Editar Empresa' : 'Nueva Empresa'}
-          </DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="nombre">Nombre Comercial *</Label>
-              <Input
-                id="nombre"
-                value={formData.nombre}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setFormData(prev => {
-                    const shouldAutoFill = !prev.razonSocial || prev.razonSocial === prev.nombre;
-                    return {
-                      ...prev,
-                      nombre: val,
-                      razonSocial: shouldAutoFill ? val : prev.razonSocial
-                    };
-                  });
-                }}
-                maxLength={TEXT_LIMITS.nombreCorto}
-                required
-              />
-              {nombreExistente && (
-                <p className="text-xs text-blue-400 flex items-center gap-1 flex-wrap">
-                  <AlertTriangle className="h-3 w-3 shrink-0" />
-                  Ya existe una empresa con un nombre igual o muy similar.
-                  <button
-                    type="button"
-                    className="underline font-medium hover:text-blue-300"
-                    onClick={() => { onClose(); navigate(`/empresas/${nombreExistente.id}`); }}
-                  >
-                    Ver empresa existente
-                  </button>
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="razonSocial">Razón Social (Facturación) *</Label>
-              <Input
-                id="razonSocial"
-                value={formData.razonSocial}
-                onChange={(e) => setFormData(prev => ({ ...prev, razonSocial: e.target.value }))}
-                maxLength={TEXT_LIMITS.nombreLargo}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="nit">NIT</Label>
-                <Input
-                  id="nit"
-                  value={formData.nit}
-                  onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
-                  maxLength={TEXT_LIMITS.identificador}
-                  className={nitDuplicado ? 'border-destructive focus-visible:ring-destructive' : undefined}
-                />
-                {nitDuplicado && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" />
-                    Ya existe una empresa con este NIT.
-                  </p>
-                )}
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="sector">Sector</Label>
-                <Select
-                  value={formData.sector}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, sector: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar sector" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sectores.map(sector => (
-                      <SelectItem key={sector.id} value={sector.id}>
-                        {sector.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Selector de País, Departamento/Estado y Ciudad */}
-            <LocationSelector
-              paisValue={formData.pais}
-              departamentoValue={formData.departamento}
-              ciudadValue={formData.ciudad}
-              onLocationChange={({ pais, ciudadId, departamentoId }) => {
-                setFormData(prev => ({
+    <FormularioDialogo
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      icon={Building2}
+      titulo={empresa ? 'Editar empresa' : 'Nueva empresa'}
+      descripcion={empresa ? empresa.nombre : 'Registra una empresa del directorio general; sus contactos se agregan después como clientes.'}
+      onSubmit={handleSubmit}
+      textoEnviar={empresa ? 'Guardar cambios' : 'Crear empresa'}
+      textoEnviando={empresa ? 'Guardando…' : 'Creando…'}
+      enviando={isSubmitting}
+      deshabilitado={nitDuplicado}
+    >
+      <SeccionFormulario titulo="Identificación">
+        <CampoFormulario id="emp-nombre" label="Nombre comercial" requerido error={errores.nombre}>
+          <Input
+            id="emp-nombre"
+            value={formData.nombre}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFormData(prev => {
+                const shouldAutoFill = !prev.razonSocial || prev.razonSocial === prev.nombre;
+                return {
                   ...prev,
-                  pais,
-                  ciudad: ciudadId,
-                  departamento: departamentoId,
-                }));
-              }}
+                  nombre: val,
+                  razonSocial: shouldAutoFill ? val : prev.razonSocial
+                };
+              });
+            }}
+            maxLength={TEXT_LIMITS.nombreCorto}
+            placeholder="Como se conoce la empresa"
+            aria-invalid={!!errores.nombre}
+            className={CONTROL}
+          />
+          {nombreExistente && (
+            <p className="flex flex-wrap items-center gap-1 text-xs leading-snug text-primary">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Ya existe una empresa con un nombre igual o muy similar.
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2 hover:no-underline"
+                onClick={() => { onClose(); navigate(`/empresas/${nombreExistente.id}`); }}
+              >
+                Ver empresa existente
+              </button>
+            </p>
+          )}
+        </CampoFormulario>
+
+        <CampoFormulario
+          id="emp-razon-social"
+          label="Razón social"
+          requerido
+          ayuda="Nombre con el que se factura. Se llena con el nombre comercial hasta que lo cambies."
+          error={errores.razonSocial}
+        >
+          <Input
+            id="emp-razon-social"
+            value={formData.razonSocial}
+            onChange={(e) => setFormData(prev => ({ ...prev, razonSocial: e.target.value }))}
+            maxLength={TEXT_LIMITS.nombreLargo}
+            aria-invalid={!!errores.razonSocial}
+            className={CONTROL}
+          />
+        </CampoFormulario>
+
+        <FilaFormulario>
+          <CampoFormulario id="emp-nit" label="NIT" error={errores.nit}>
+            <Input
+              id="emp-nit"
+              value={formData.nit}
+              onChange={(e) => setFormData(prev => ({ ...prev, nit: e.target.value }))}
+              maxLength={TEXT_LIMITS.identificador}
+              placeholder="Ej: 900123456-7"
+              aria-invalid={!!errores.nit}
+              className={cn(CONTROL, 'tabular-nums')}
             />
+          </CampoFormulario>
+          <CampoFormulario id="emp-sector" label="Sector">
+            <Select
+              value={formData.sector}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, sector: value }))}
+            >
+              <SelectTrigger id="emp-sector" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Seleccionar sector" />
+              </SelectTrigger>
+              <SelectContent>
+                {sectores.map(sector => (
+                  <SelectItem key={sector.id} value={sector.id}>
+                    {sector.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="facturacionAnual">Facturación Anual Aprox.</Label>
-                <CurrencyInput
-                  id="facturacionAnual"
-                  value={formData.facturacionAnual}
-                  onChange={(val) => setFormData(prev => ({ ...prev, facturacionAnual: val }))}
-                  currency="COP"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="porcentajeTecnologia">Utilidad Neta</Label>
-                <PercentageInput
-                  id="porcentajeTecnologia"
-                  value={formData.porcentajeTecnologia}
-                  onChange={(val) => setFormData(prev => ({ ...prev, porcentajeTecnologia: val }))}
-                />
-              </div>
-            </div>
+      <SeccionFormulario titulo="Ubicación">
+        <LocationSelector
+          paisValue={formData.pais}
+          departamentoValue={formData.departamento}
+          ciudadValue={formData.ciudad}
+          onLocationChange={({ pais, ciudadId, departamentoId }) => {
+            setFormData(prev => ({
+              ...prev,
+              pais,
+              ciudad: ciudadId,
+              departamento: departamentoId,
+            }));
+          }}
+        />
+      </SeccionFormulario>
 
-            <div className="grid gap-2">
-              <Label htmlFor="cantidadEmpleados">Cant. Empleados</Label>
-              <Input
-                id="cantidadEmpleados"
-                type="number"
-                min={0}
-                max={NUMERIC_LIMITS.empleadosMaximo}
-                value={formData.cantidadEmpleados || ''}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  cantidadEmpleados: clampNumber(parseInt(e.target.value, 10) || 0, 0, NUMERIC_LIMITS.empleadosMaximo),
-                }))}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSubmitting || nitDuplicado}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {empresa ? 'Guardar' : 'Crear'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <SeccionFormulario titulo="Perfil de la empresa">
+        <FilaFormulario columnas={3}>
+          <CampoFormulario id="emp-facturacion" label="Facturación anual aprox.">
+            <CurrencyInput
+              id="emp-facturacion"
+              value={formData.facturacionAnual}
+              onChange={(val) => setFormData(prev => ({ ...prev, facturacionAnual: val }))}
+              currency="COP"
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="emp-utilidad" label="Utilidad neta">
+            <PercentageInput
+              id="emp-utilidad"
+              value={formData.porcentajeTecnologia}
+              onChange={(val) => setFormData(prev => ({ ...prev, porcentajeTecnologia: val }))}
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+          <CampoFormulario id="emp-empleados" label="Cant. empleados">
+            <Input
+              id="emp-empleados"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={NUMERIC_LIMITS.empleadosMaximo}
+              value={formData.cantidadEmpleados || ''}
+              onChange={(e) => setFormData(prev => ({
+                ...prev,
+                cantidadEmpleados: clampNumber(parseInt(e.target.value, 10) || 0, 0, NUMERIC_LIMITS.empleadosMaximo),
+              }))}
+              placeholder="0"
+              className={cn(CONTROL, 'tabular-nums')}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+    </FormularioDialogo>
   );
 }

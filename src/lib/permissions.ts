@@ -205,8 +205,9 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
 }
 
 export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: string | null): boolean {
-  // "Cascarón" de /configuracion/:tab: la ruta es una sola para las 8 pestañas (categorías,
-  // sectores, ciudades, estados, comerciales, líneas, metas, usuarios), y ConfiguracionPage ya
+  // "Cascarón" de /configuracion/:tab: la ruta es una sola para sus pestañas (sectores,
+  // ciudades, estados, usuarios — categorías, comerciales, líneas y metas se trasladaron a
+  // /fullservice/..., con su propio módulo config-*), y ConfiguracionPage ya
   // hace su propio control fino por pestaña (canAccessTab) y redirige si la pestaña puntual no
   // corresponde. Esta regla solo decide si puede entrar al cascarón: cualquiera que vaya a ver
   // AL MENOS una pestaña (sus propios catálogos vía hasFullServiceAccess, o "Usuarios" en modo

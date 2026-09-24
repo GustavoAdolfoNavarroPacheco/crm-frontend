@@ -26,6 +26,10 @@ import {
   UserCheck,
   ListChecks,
   BookOpen,
+  Layers,
+  UserRound,
+  GitBranch,
+  Target,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -166,6 +170,16 @@ const fullServiceMainItems: NavItem[] = [
   { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
 ];
 
+// Catálogos y metas propios de FullService (antes en Configuración). Van al final del
+// desplegable "FullService ▾" (DEV/CEO/Coordinador de Operaciones) y de la sección propia del
+// rol fullservice.
+const fullServiceCatalogoItems: NavItem[] = [
+  { key: 'config-categorias', title: 'Categorías', url: '/fullservice/categorias', icon: Layers },
+  { key: 'config-comerciales', title: 'Comerciales', url: '/fullservice/comerciales', icon: UserRound },
+  { key: 'config-lineas', title: 'Líneas', url: '/fullservice/lineas', icon: GitBranch },
+  { key: 'config-metas', title: 'Metas', url: '/fullservice/metas', icon: Target },
+];
+
 const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };
 
 // Métrica de Empresas: la única que vive en "Métricas Generales", igual para todos los roles
@@ -193,10 +207,7 @@ const fullServiceOwnMetricasItems: NavItem[] = [
 const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
 
 const configuracionItems = [
-  { key: 'config-categorias', title: 'Categorías y Sectores', url: '/configuracion/categorias' },
-  { key: 'config-comerciales', title: 'Comerciales', url: '/configuracion/comerciales' },
-  { key: 'config-lineas', title: 'Líneas', url: '/configuracion/lineas' },
-  { key: 'config-metas', title: 'Metas', url: '/configuracion/metas' },
+  { key: 'config-sectores', title: 'Sectores', url: '/configuracion/sectores' },
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
   techLeapUsuariosItem,
@@ -607,11 +618,11 @@ export function AppSidebar() {
   // Operaciones — el propio rol ia-academy ya los ve aplanados en su sección de área.
   const filteredIaAcademyAdminItems = isAdminSupervisor ? iaAcademyAdminItems : [];
 
-  // Ítems del desplegable "FullService ▾" dentro de "Áreas": los 5 módulos exclusivos + sus 3
-  // métricas anidadas. Sin filtro de Cotizador — ese rol es exclusivo de fullservice, nunca de
-  // un admin.
+  // Ítems del desplegable "FullService ▾" dentro de "Áreas": los módulos exclusivos, sus 3
+  // métricas anidadas y sus catálogos (Categorías, Comerciales, Líneas, Metas). Sin filtro de
+  // Cotizador — ese rol es exclusivo de fullservice, nunca de un admin.
   const filteredFullServiceItems = isAdminSupervisor
-    ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled]
+    ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled, ...fullServiceCatalogoItems]
     : [];
 
   // Permisos (revisión de solicitudes de trainers) es exclusivo de IA Academy y de quienes
@@ -651,7 +662,7 @@ export function AppSidebar() {
   // supervisión admin): los módulos principales respetan la restricción de Cotizador (un
   // subconjunto del rol fullservice). Las métricas NO van aquí — se renderizan aparte, en su
   // propio desplegable anidado "Métricas ▾" (ver isFullServiceOwnView más abajo en el JSX).
-  const fullServiceOwnItems: NavItem[] = fullServiceMainItems.filter(
+  const fullServiceOwnItems: NavItem[] = [...fullServiceMainItems, ...fullServiceCatalogoItems].filter(
     (i) => !isCotizador || ['dashboard-fullservice', 'proyectos', 'facturacion', 'proyeccion'].includes(i.key),
   );
 
@@ -703,9 +714,7 @@ export function AppSidebar() {
     // también baje ahí (p. ej. a "Usuarios") igual que ya hace con DEV/CEO/etc.
     if (isConfiguracionRoute) {
       if (collapsed || !configOpen) return 'configuracion';
-      const sub = filteredConfiguracionItems.find((c) =>
-        isActivePath(c.url) || (c.key === 'config-categorias' && location.pathname === '/configuracion/sectores')
-      );
+      const sub = mostSpecificMatch(filteredConfiguracionItems);
       return sub ? sub.key : 'configuracion';
     }
     if (isAdminSupervisor) {
