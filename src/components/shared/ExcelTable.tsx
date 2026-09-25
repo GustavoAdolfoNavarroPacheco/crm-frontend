@@ -55,6 +55,9 @@ interface ExcelTableProps<T extends { id: string }> {
   headerInverted?: boolean;
   stickyColumnCount?: number;
   compact?: boolean;
+  /** Relleno de celdas y encabezados en modo `compact` (por defecto `py-1 px-1` y `h-8 px-1`).
+   * Permite a una tabla densa dar más aire a sus textos sin cambiar las demás tablas compactas. */
+  espaciadoCompacto?: { celda?: string; encabezado?: string };
   /** Filas que representan un resumen (p. ej. "TOTAL GENERAL"): se excluyen del conteo/paginación
    *  y se renderizan siempre visibles, fijas al fondo del área de scroll de la tabla. */
   isSummaryRow?: (row: T) => boolean;
@@ -118,6 +121,7 @@ export function ExcelTable<T extends { id: string }>({
   headerInverted = false,
   stickyColumnCount = 1,
   compact = false,
+  espaciadoCompacto,
   isSummaryRow,
   boundedHeight = false,
   iconOnlyActions = false,
@@ -474,7 +478,7 @@ export function ExcelTable<T extends { id: string }>({
               isSummary && "bottom-0",
               cellShadow,
               column.className,
-              compact ? "py-1 px-1" : "p-4",
+              compact ? (espaciadoCompacto?.celda ?? "py-1 px-1") : "p-4",
               isEditing && !isSticky && "relative"
             )}
             onClick={(e) => {
@@ -677,7 +681,7 @@ export function ExcelTable<T extends { id: string }>({
                     "border-r border-border last:border-r-0 font-bold sticky",
                     headerStickyTop,
                     headerCorners,
-                    compact ? "h-8 px-1" : "h-14 p-4",
+                    compact ? (espaciadoCompacto?.encabezado ?? "h-8 px-1") : "h-14 p-4",
                     index === 0 && isSticky && firstColEdgeClass,
                     index === 0 && firstHeaderCornerClass,
                     isLastHeader && lastHeaderCornerClass,

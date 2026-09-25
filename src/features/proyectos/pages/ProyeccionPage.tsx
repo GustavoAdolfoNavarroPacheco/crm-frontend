@@ -4,7 +4,6 @@ import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import {
     Download,
@@ -13,6 +12,7 @@ import {
     Plus,
     ChevronRight,
     ChevronDown,
+    ChevronLeft,
     Settings2,
     LayoutGrid,
     Sparkles,
@@ -21,7 +21,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ProbabilityLegend, getProbabilityStyle, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
+import { ProbabilityLegend, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
 import { NuevoProductoProyeccionDialog } from '@/features/proyectos/components/NuevoProductoProyeccionDialog';
@@ -69,6 +69,80 @@ function ProbabilityEditPicker({
     );
 }
 
+const formatoCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+// En las celdas de mes el valor va sin "$" (la tabla indica "Valores en COP"): ahorra ancho en
+// las 12 columnas para que la matriz quepa sin scroll horizontal.
+const formatoNumero = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+
+/** Tinte suave por probabilidad (el color pleno de la leyenda saturaba la tabla). */
+const TINTE_PROBABILIDAD: Record<number, string> = {
+    100: 'bg-green-500/15',
+    80: 'bg-lime-500/15',
+    50: 'bg-yellow-400/20',
+    20: 'bg-orange-500/15',
+    0: 'bg-red-500/10',
+};
+
+/** Relleno de celdas de esta tabla (ver `espaciadoCompacto` de ExcelTable): más aire que el
+ * compacto por defecto para que los textos no queden pegados a los bordes. */
+const ESPACIADO_CELDAS = { celda: 'px-3 py-2', encabezado: 'h-10 px-2' };
+
+/**
+ * Celda de un mes: una sola línea con el punto de probabilidad (que abre su selector) a la
+ * izquierda y el valor a la derecha, con un tinte suave según la probabilidad. Un mes en cero se
+ * muestra como "—" para que resalte lo que sí tiene valor. El tinte ocupa toda la celda (los
+ * márgenes negativos compensan el relleno de ESPACIADO_CELDAS).
+ */
+function CeldaMes({
+    valor,
+    probabilidad,
+    facturado = false,
+    esTotal = false,
+    esOverride = false,
+    onProbabilidad,
+}: {
+    valor: number;
+    probabilidad: number | undefined;
+    facturado?: boolean;
+    esTotal?: boolean;
+    esOverride?: boolean;
+    onProbabilidad?: (valor: number) => void;
+}) {
+    const tinte = esTotal ? '' : facturado ? 'bg-primary/10' : probabilidad !== undefined ? TINTE_PROBABILIDAD[probabilidad] ?? '' : '';
+    const conMarca = facturado || probabilidad !== undefined;
+    return (
+        <div className={cn('group/celda -mx-3 -my-2 flex min-h-[40px] items-center justify-between gap-0.5 px-2 py-2 transition-colors', tinte)}>
+            {!esTotal && onProbabilidad ? (
+                <span
+                    className={cn('shrink-0 transition-opacity', !conMarca && 'opacity-0 group-hover/celda:opacity-100')}
+                    onClick={(e) => e.stopPropagation()}
+                    title={facturado ? 'Facturado (100 % automático)' : 'Probabilidad'}
+                >
+                    <ProbabilitySelect value={probabilidad} onChange={onProbabilidad} isFacturado={facturado} />
+                </span>
+            ) : (
+                <span className="w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span
+                className={cn(
+                    'min-w-0 truncate text-right text-xs tabular-nums',
+                    valor === 0
+                        ? 'text-muted-foreground/40'
+                        : facturado
+                            ? 'font-semibold text-primary'
+                            : esTotal
+                                ? 'font-semibold text-foreground'
+                                : 'font-medium text-foreground',
+                    esTotal && esOverride && valor !== 0 && 'text-primary underline decoration-dotted underline-offset-4',
+                )}
+                title={valor === 0 ? undefined : formatoCOP.format(valor)}
+            >
+                {valor === 0 ? '—' : formatoNumero.format(valor)}
+            </span>
+        </div>
+    );
+}
+
 export default function ProyeccionPage() {
     const {
         selectedYear, setSelectedYear,
@@ -95,31 +169,37 @@ export default function ProyeccionPage() {
     const viewModeIndicator = useHorizontalSlidingIndicator(viewModeSwitchRef, viewMode);
 
     const columns: ColumnConfig<ProyeccionRow>[] = useMemo(() => {
+        const mesesVisibles = meses.filter(m => !hiddenColumns.includes(m));
         const all = [
             {
                 key: 'empresa',
                 header: 'Empresa',
-                width: '120px',
+                width: '220px',
                 sticky: true,
+                // Nombres largos pasan a 2 líneas en vez de ensanchar la columna (sin scroll horizontal).
                 render: (value: any, row: ProyeccionRow) => (
-                    <span className={row.isTotal ? "font-black text-primary text-base uppercase" : "font-semibold truncate block"}>
-                        {value}
-                    </span>
+                    row.isTotal ? (
+                        <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total general</span>
+                    ) : (
+                        <span className="line-clamp-2 block min-w-[170px] break-words text-[13px] font-medium leading-snug text-foreground" title={String(value)}>
+                            {value}
+                        </span>
+                    )
                 )
             },
             {
                 key: 'proyecto',
                 header: 'Proyecto',
-                width: '150px',
+                width: '180px',
                 sticky: true,
-                render: (value: any, row: ProyeccionRow) => (
-                    <span className={cn("truncate block", row.isTotal ? "font-bold" : "")}>{value}</span>
+                render: (value: unknown) => (
+                    <span className="line-clamp-2 block min-w-[140px] break-words text-[13px] leading-snug text-muted-foreground" title={String(value ?? '')}>{String(value ?? "")}</span>
                 )
             },
             ...meses.map((mes): ColumnConfig<ProyeccionRow> => ({
                 key: mes,
                 header: mes.substring(0, 3),
-                width: '100px',
+                width: '104px',
                 editable: true,
                 type: 'number' as const,
                 editExtra: (row: ProyeccionRow) => (
@@ -129,61 +209,36 @@ export default function ProyeccionPage() {
                         onChange={(val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
                     />
                 ),
-                render: (value: any, row: ProyeccionRow) => {
-                    const facturado = row[mes + '_facturado'] as number;
-                    const isMatch = facturado > 0;
-                    const isOverride = row[mes + '_is_override'];
-                    const probabilidad = row[mes + '_probabilidad'] as number | undefined;
-                    const probStyle = getProbabilityStyle(probabilidad, isMatch);
-
-                    const formatted = new Intl.NumberFormat('es-CO', {
-                        style: 'currency',
-                        currency: 'COP',
-                        maximumFractionDigits: 0
-                    }).format(value || 0);
-
-                    return (
-                        <div className={cn(
-                            "flex flex-col h-full w-full p-2 min-h-[48px] justify-between group transition-colors",
-                            row.isTotal ? "" : (probStyle?.color || "bg-transparent"),
-                            isMatch ? "bg-primary/20" : ""
-                        )}>
-                            <span className={cn(
-                                "text-[10px] leading-tight",
-                                row.isTotal ? "font-bold text-[11px]" : "font-semibold tracking-tight",
-                                row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : row.isTotal ? "text-foreground" : "",
-                                isMatch ? "text-primary font-black" : (probStyle?.textColor || "")
-                            )}>
-                                {formatted}
-                            </span>
-                            
-                            {!row.isTotal && (
-                                <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                                    <ProbabilitySelect 
-                                        value={probabilidad} 
-                                        onChange={(val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
-                                        isFacturado={isMatch}
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    );
-                }
+                render: (value: any, row: ProyeccionRow) => (
+                    <CeldaMes
+                        valor={Number(value) || 0}
+                        probabilidad={row[mes + '_probabilidad'] as number | undefined}
+                        facturado={(row[mes + '_facturado'] as number) > 0}
+                        esTotal={!!row.isTotal}
+                        esOverride={!!row[mes + '_is_override']}
+                        onProbabilidad={row.isTotal ? undefined : (val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
+                    />
+                )
             })),
             {
                 key: 'total',
-                header: 'Total',
-                width: '110px',
-                className: 'font-bold text-primary',
+                // Suma solo los meses visibles: al ocultar un mes en "Columnas", el total baja (y
+                // sube al volver a mostrarlo). El encabezado dice cuántos meses suma si no son 12.
+                header: mesesVisibles.length === meses.length
+                    ? 'Total'
+                    : (
+                        <span title={`Suma de ${mesesVisibles.length} de 12 meses`}>
+                            Total <span className="font-normal opacity-80">· {mesesVisibles.length} {mesesVisibles.length === 1 ? 'mes' : 'meses'}</span>
+                        </span>
+                    ),
+                headerLabel: 'Total',
+                width: '132px',
+                className: 'text-right',
                 render: (_: any, row: ProyeccionRow) => {
-                    const total = meses.reduce((acc, mes) => acc + (row[mes] as number), 0);
+                    const total = mesesVisibles.reduce((acc, mes) => acc + (Number(row[mes]) || 0), 0);
                     return (
-                        <span className={row.isTotal ? "font-black text-lg border-t-2 border-primary pt-1" : ""}>
-                            {new Intl.NumberFormat('es-CO', {
-                                style: 'currency',
-                                currency: 'COP',
-                                maximumFractionDigits: 0
-                            }).format(total)}
+                        <span className={cn('block text-right tabular-nums', row.isTotal ? 'text-sm font-bold text-primary' : 'text-xs font-semibold text-foreground')}>
+                            {formatoCOP.format(total)}
                         </span>
                     );
                 }
@@ -197,17 +252,27 @@ export default function ProyeccionPage() {
             {
                 key: 'nombre',
                 header: 'Producto',
-                width: '150px',
+                width: '190px',
                 editable: true,
-                className: 'font-semibold',
+                render: (value: unknown, row: ProductoRow) => (
+                    row.isTotal ? (
+                        <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total general</span>
+                    ) : (
+                        <span className="line-clamp-2 block min-w-[130px] cursor-text break-words text-[13px] font-medium leading-snug text-foreground" title={String(value)}>{String(value ?? "")}</span>
+                    )
+                ),
             },
             {
                 key: 'ticketPromedio',
-                header: 'Ticket $',
-                width: '110px',
+                header: 'Ticket',
+                width: '116px',
                 editable: true,
                 type: 'number' as const,
-                format: (val: any) => `$ ${val?.toLocaleString('es-CO') || 0}`
+                render: (val: unknown, row: ProductoRow) => (
+                    row.isTotal ? null : (
+                        <span className="block cursor-text text-right text-xs tabular-nums text-muted-foreground">{formatoCOP.format(Number(val) || 0)}</span>
+                    )
+                ),
             }
         ];
 
@@ -246,18 +311,16 @@ export default function ProyeccionPage() {
                                 onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
                             />
                         ),
-                        render: (val: any, row: ProductoRow) => {
-                            const isOverride = row[`${mes}_is_override`];
-                            return (
-                                <span className={cn(
-                                    "font-bold",
-                                    row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : "text-foreground"
-                                )}>
-                                    $ {Number(val)?.toLocaleString('es-CO') || 0}
-                                </span>
-                            );
-                        },
-                        className: 'font-bold text-foreground bg-muted cursor-pointer',
+                        render: (val: any, row: ProductoRow) => (
+                            <CeldaMes
+                                valor={Number(val) || 0}
+                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
+                                esTotal={!!row.isTotal}
+                                esOverride={!!row[`${mes}_is_override`]}
+                                onProbabilidad={row.isTotal ? undefined : (newProb) => handleProductCellEdit(row.id, `${mes}_probabilidad`, newProb)}
+                            />
+                        ),
+                        className: 'cursor-pointer',
                     }];
                 }
 
@@ -279,7 +342,7 @@ export default function ProyeccionPage() {
                         width: '70px',
                         editable: true,
                         type: 'number' as const,
-                        className: 'bg-primary/5 border-l-2 border-primary/20 font-medium text-center'
+                        className: 'bg-primary/5 border-l-2 border-primary/20 text-center tabular-nums'
                     },
                     {
                         key: `${mes}_real`,
@@ -287,7 +350,7 @@ export default function ProyeccionPage() {
                         width: '70px',
                         editable: true,
                         type: 'number' as const,
-                        className: 'bg-primary/10 text-primary font-medium text-center'
+                        className: 'bg-primary/10 text-primary text-center tabular-nums'
                     },
                     {
                         key: `${mes}_total`,
@@ -313,36 +376,16 @@ export default function ProyeccionPage() {
                                 onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
                             />
                         ),
-                        render: (val: any, row: ProductoRow) => {
-                            const isOverride = row[`${mes}_is_override`];
-                            const probabilidad = row[`${mes}_probabilidad`] as number | undefined;
-                            const probStyle = getProbabilityStyle(probabilidad);
-
-                            return (
-                                <div className={cn(
-                                    "flex flex-col h-full w-full p-2 min-h-[48px] justify-between group transition-colors",
-                                    row.isTotal ? "bg-primary/5" : (probStyle?.color || "bg-transparent")
-                                )}>
-                                    <span className={cn(
-                                        "font-bold text-[10px] leading-tight",
-                                        row.isTotal && isOverride ? "text-primary underline decoration-dotted underline-offset-4" : "text-foreground",
-                                        !row.isTotal && (probStyle?.textColor || "")
-                                    )}>
-                                        $ {Number(val)?.toLocaleString('es-CO') || 0}
-                                    </span>
-
-                                    {!row.isTotal && (
-                                        <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                                            <ProbabilitySelect 
-                                                value={probabilidad} 
-                                                onChange={(newProb) => handleProductCellEdit(row.id, `${mes}_probabilidad`, newProb)}
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        },
-                        className: 'font-bold text-foreground border-r-2 border-primary/20'
+                        render: (val: any, row: ProductoRow) => (
+                            <CeldaMes
+                                valor={Number(val) || 0}
+                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
+                                esTotal={!!row.isTotal}
+                                esOverride={!!row[`${mes}_is_override`]}
+                                onProbabilidad={row.isTotal ? undefined : (newProb) => handleProductCellEdit(row.id, `${mes}_probabilidad`, newProb)}
+                            />
+                        ),
+                        className: 'border-r-2 border-primary/20'
                     },
                 ];
             });
@@ -353,9 +396,9 @@ export default function ProyeccionPage() {
             ...monthCols,
             {
                 key: 'total_anual',
-                header: 'Sumatoria Anual',
-                width: '120px',
-                className: 'font-bold text-primary border-l-2 text-right',
+                header: 'Total anual',
+                width: '132px',
+                className: 'text-right',
                 render: (_: any, row: ProductoRow) => {
                     let total = 0;
                     meses.forEach(mes => {
@@ -364,12 +407,8 @@ export default function ProyeccionPage() {
                     });
 
                     return (
-                        <span className={row.isTotal ? "font-black text-lg" : ""}>
-                            {new Intl.NumberFormat('es-CO', {
-                                style: 'currency',
-                                currency: 'COP',
-                                maximumFractionDigits: 0
-                            }).format(total)}
+                        <span className={cn('block text-right tabular-nums', row.isTotal ? 'text-sm font-bold text-primary' : 'text-xs font-semibold text-foreground')}>
+                            {formatoCOP.format(total)}
                         </span>
                     );
                 }
@@ -391,7 +430,7 @@ export default function ProyeccionPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
                 {/* Modo de vista + Filtros */}
                 <div className="flex items-center gap-2 flex-wrap">
-                    <div ref={viewModeSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+                    <div ref={viewModeSwitchRef} className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1">
                         <span
                             aria-hidden="true"
                             className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
@@ -402,7 +441,7 @@ export default function ProyeccionPage() {
                             ref={(el) => viewModeIndicator.registerItem('project', el)}
                             onClick={() => setViewMode('project')}
                             className={cn(
-                                'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+                                'relative z-10 flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
                                 viewMode === 'project' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
@@ -414,7 +453,7 @@ export default function ProyeccionPage() {
                             ref={(el) => viewModeIndicator.registerItem('product', el)}
                             onClick={() => setViewMode('product')}
                             className={cn(
-                                'relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
+                                'relative z-10 flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
                                 viewMode === 'product' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                             )}
                         >
@@ -423,27 +462,44 @@ export default function ProyeccionPage() {
                         </button>
                     </div>
 
-                    {/* Selector de Año */}
-                    <Select value={selectedYear} onValueChange={setSelectedYear}>
-                        <SelectTrigger className="w-[100px] bg-card shadow-xs">
-                            <SelectValue placeholder="Año" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {availableYears.map(y => (
-                                <SelectItem key={y} value={y} className="text-xs">{y}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    {/* Año: flechas, mismo control que Metas y la fase Proyección. */}
+                    <div className="flex h-10 items-center rounded-lg border border-border bg-card p-1" role="group" aria-label="Año">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setSelectedYear(availableYears[availableYears.indexOf(selectedYear) - 1])}
+                            disabled={availableYears.indexOf(selectedYear) <= 0}
+                            aria-label="Año anterior"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span key={selectedYear} className="w-12 text-center text-sm font-semibold tabular-nums text-foreground animate-in fade-in-0 zoom-in-95 duration-200" aria-live="polite">
+                            {selectedYear}
+                        </span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setSelectedYear(availableYears[availableYears.indexOf(selectedYear) + 1])}
+                            disabled={availableYears.indexOf(selectedYear) === -1 || availableYears.indexOf(selectedYear) >= availableYears.length - 1}
+                            aria-label="Año siguiente"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
 
                     {/* Personalización de Columnas Visibles */}
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" className="bg-card shadow-xs">
-                                <LayoutGrid className="h-4 w-4 mr-2 text-muted-foreground" />
+                            <Button variant="outline" className="h-10 gap-2 bg-card">
+                                <LayoutGrid className="h-4 w-4 text-muted-foreground" />
                                 Columnas
                                 {hiddenColumns.length > 0 && (
-                                    <span className="ml-1.5 px-1.5 py-0.2 text-[9px] font-bold bg-primary/15 text-primary rounded-full">
-                                        -{hiddenColumns.length}
+                                    <span className="rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold tabular-nums text-primary" title="Columnas ocultas">
+                                        {hiddenColumns.length} ocultas
                                     </span>
                                 )}
                             </Button>
@@ -523,31 +579,38 @@ export default function ProyeccionPage() {
                 {/* Leyenda de Probabilidades (funciona también como filtro) + Acciones */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <ProbabilityLegend selectedValue={selectedColorFilter} onSelect={setSelectedColorFilter} />
-                    {viewMode === 'product' && (
-                        <Button onClick={() => setIsCreateOpen(true)} className="shrink-0 shadow-xs">
-                            <Plus className="h-4 w-4 mr-2" />
-                            Agregar Producto
-                        </Button>
-                    )}
-                    <Button variant="outline" className="bg-card shrink-0 shadow-xs" onClick={handleExportExcel}>
-                        <Download className="h-4 w-4 mr-2" />
+                    <Button variant="outline" className="h-10 shrink-0 gap-2 bg-card" onClick={handleExportExcel}>
+                        <Download className="h-4 w-4" />
                         Exportar Excel
                     </Button>
+                    {viewMode === 'product' && (
+                        <Button onClick={() => setIsCreateOpen(true)} className="h-10 shrink-0 gap-2 animate-in fade-in-0 zoom-in-95 duration-200">
+                            <Plus className="h-4 w-4" />
+                            Agregar producto
+                        </Button>
+                    )}
                 </div>
             </div>
 
             {/* 3. Contenedor de la Tabla Principal */}
             <Card className="flex-1 min-h-0 border border-border/70 shadow-sm bg-card overflow-hidden flex flex-col rounded-xl">
-                <CardHeader className="py-2.5 px-4 shrink-0 border-b border-border/60 bg-muted/20 flex flex-row items-center justify-between">
-                    <CardTitle className="text-xs md:text-sm font-semibold flex items-center gap-2">
-                        <span>{viewMode === 'project' ? 'Matriz de Proyecciones por Proyecto' : 'Matriz de Proyecciones por Producto'}</span>
-                        <span className="text-muted-foreground font-normal text-xs">
-                            ({activeItemCount} {activeItemCount === 1 ? 'registro' : 'registros'})
+                <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-4 space-y-0 border-b border-border/60 px-5 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            {viewMode === 'project' ? <Layers className="h-4 w-4" aria-hidden="true" /> : <Package className="h-4 w-4" aria-hidden="true" />}
                         </span>
-                    </CardTitle>
-                    <span className="text-[11px] text-muted-foreground hidden sm:inline-flex items-center gap-1.5">
-                        <Sparkles className="h-3.5 w-3.5 text-primary/70" />
-                        Haz clic en celdas numéricas para editar valor o probabilidad
+                        <div className="min-w-0">
+                            <CardTitle className="text-sm font-semibold leading-tight">
+                                {viewMode === 'project' ? 'Proyección por proyecto' : 'Proyección por producto'}
+                            </CardTitle>
+                            <p className="text-xs text-muted-foreground">
+                                {activeItemCount} {activeItemCount === 1 ? 'registro' : 'registros'} · {selectedYear} · valores en COP
+                            </p>
+                        </div>
+                    </div>
+                    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:inline-flex">
+                        <Sparkles className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                        Clic en un valor para editarlo · el punto de color cambia la probabilidad
                     </span>
                 </CardHeader>
                 <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
@@ -560,6 +623,7 @@ export default function ProyeccionPage() {
                         headerInverted
                         stickyColumnCount={2}
                         compact={true}
+                        espaciadoCompacto={ESPACIADO_CELDAS}
                         isSummaryRow={(row) => !!row.isTotal}
                         boundedHeight
                     />

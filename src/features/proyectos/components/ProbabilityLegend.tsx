@@ -1,5 +1,6 @@
-import React from 'react';
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 
 export const PROBABILITIES = [
     { value: 100, label: '100% - Seguro', color: 'bg-green-500', textColor: 'text-green-950 dark:text-green-50', border: 'border-green-500' },
@@ -20,60 +21,59 @@ interface ProbabilityLegendProps {
 
 export function ProbabilityLegend({ className, selectedValue, onSelect }: ProbabilityLegendProps) {
     const interactive = !!onSelect;
+    const grupoRef = useRef<HTMLDivElement>(null);
+    const indicador = useHorizontalSlidingIndicator(grupoRef, interactive ? (selectedValue ?? null) : null);
 
+    const opciones: { valor: string; etiqueta: string; titulo: string; color?: string }[] = [
+        ...(interactive ? [{ valor: 'all', etiqueta: 'Todas', titulo: 'Todas las probabilidades' }] : []),
+        ...PROBABILITIES.map((p) => ({ valor: String(p.value), etiqueta: `${p.value}%`, titulo: p.label, color: p.color })),
+    ];
+
+    // Un solo grupo segmentado del mismo alto que el resto de la barra (h-10): punto de color +
+    // "%" por nivel, con el rótulo completo como tooltip. Como filtro, un fondo se desliza a la
+    // opción elegida (mismo patrón que Proyectos/Productos).
     return (
-        // Versión compacta: solo punto de color + "%", con el rótulo completo (p.ej. "100% -
-        // Seguro") como tooltip. La lista con el texto completo de cada nivel sobrecargaba la
-        // fila de filtros; el color ya es reconocible desde la tabla, así que aquí basta el dato.
-        <div className={cn("flex flex-wrap items-center gap-1", className)}>
+        <div
+            ref={grupoRef}
+            role={interactive ? 'radiogroup' : undefined}
+            aria-label="Filtrar por probabilidad"
+            className={cn('relative flex h-10 items-center gap-0.5 rounded-lg border border-border bg-card p-1', className)}
+        >
             {interactive && (
-                <button
-                    type="button"
-                    onClick={() => onSelect?.('all')}
-                    aria-pressed={selectedValue === 'all'}
-                    title="Todas las probabilidades"
-                    className={cn(
-                        "px-2 py-1 rounded-md border text-[10px] font-semibold transition-colors",
-                        selectedValue === 'all'
-                            ? "border-primary bg-primary/15 text-primary"
-                            : "border-border/70 bg-card text-foreground/90 hover:bg-muted/60"
-                    )}
-                >
-                    Todas
-                </button>
+                <span
+                    aria-hidden="true"
+                    className="absolute bottom-1 top-1 rounded-md bg-primary/10 transition-[left,width,opacity] duration-300 ease-out motion-reduce:transition-none"
+                    style={{ left: indicador.style.left, width: indicador.style.width, opacity: indicador.style.opacity }}
+                />
             )}
-            {PROBABILITIES.map((p) => {
-                const value = String(p.value);
-                const isActive = interactive && selectedValue === value;
-                const sharedClassName = cn(
-                    "flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-md border text-[10px] font-semibold transition-colors",
-                    isActive
-                        ? "border-primary bg-primary/15 text-primary"
-                        : "border-border/70 bg-card text-foreground/90",
-                    interactive && !isActive && "hover:bg-muted/60"
-                );
-                const dotAndLabel = (
+            {opciones.map((o) => {
+                const activo = interactive && selectedValue === o.valor;
+                const contenido = (
                     <>
-                        <div className={cn("w-2 h-2 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/10", p.color)} />
-                        <span>{p.value}%</span>
+                        {o.color && <span className={cn('h-2 w-2 shrink-0 rounded-full', o.color)} aria-hidden="true" />}
+                        {o.etiqueta}
                     </>
                 );
-
+                const clases = cn(
+                    'relative z-10 flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium tabular-nums transition-colors',
+                    activo ? 'text-primary' : 'text-muted-foreground',
+                    interactive && !activo && 'hover:text-foreground',
+                );
                 return interactive ? (
                     <button
-                        key={p.value}
+                        key={o.valor}
+                        ref={(el) => indicador.registerItem(o.valor, el)}
                         type="button"
-                        title={p.label}
-                        aria-pressed={isActive}
-                        onClick={() => onSelect?.(value)}
-                        className={sharedClassName}
+                        role="radio"
+                        aria-checked={activo}
+                        title={o.titulo}
+                        onClick={() => onSelect?.(o.valor)}
+                        className={cn(clases, 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
                     >
-                        {dotAndLabel}
+                        {contenido}
                     </button>
                 ) : (
-                    <div key={p.value} className={sharedClassName} title={p.label}>
-                        {dotAndLabel}
-                    </div>
+                    <span key={o.valor} title={o.titulo} className={clases}>{contenido}</span>
                 );
             })}
         </div>

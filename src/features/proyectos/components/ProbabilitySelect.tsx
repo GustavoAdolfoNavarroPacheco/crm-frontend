@@ -34,13 +34,17 @@ export function ProbabilitySelect({ value, onChange, disabled, isFacturado }: Pr
             disabled={disabled}
         >
             <SelectTrigger
+                aria-label="Probabilidad"
+                title="Cambiar probabilidad"
+                // Solo el punto de color: sin la flecha del desplegable (que en 16px se veía como un
+                // círculo gris con una flecha) y, al pasar el cursor, un anillo fino en vez de fondo.
                 className={cn(
-                    "h-4 w-4 border-none bg-transparent hover:bg-muted p-0 shadow-none focus:ring-0 focus:ring-offset-0 rounded-full flex items-center justify-center",
-                    "transition-all"
+                    "h-3.5 w-3.5 border-none bg-transparent p-0 shadow-none rounded-full flex items-center justify-center [&>svg]:hidden",
+                    "transition-shadow hover:ring-2 hover:ring-foreground/15 focus:ring-2 focus:ring-primary/40 focus:ring-offset-0 data-[state=open]:ring-2 data-[state=open]:ring-primary/40"
                 )}
             >
                 <div className={cn(
-                    "w-2 h-2 rounded-full shrink-0 shadow-sm",
+                    "w-2.5 h-2.5 rounded-full shrink-0",
                     currentProbValue === -1
                         ? "bg-muted border border-border"
                         : (PROBABILITIES.find(p => p.value === currentProbValue)?.color || "bg-muted-foreground/40")
