@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto } from '@/types';
-import { Save, Loader2 } from 'lucide-react';
+import { ScanSearch } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { cn } from '@/lib/utils';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL_AREA } from '@/components/shared/formulario/estilos';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FaseIdentificacionProps {
   proyecto: Proyecto;
@@ -80,47 +80,47 @@ export function FaseIdentificacion({ proyecto }: FaseIdentificacionProps) {
     }
   };
 
+  const caracteres = identificacion.length;
+  const limite = TEXT_LIMITS.comentarioLargo;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Identificación del Proyecto</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-2">
-          <Label htmlFor="identificacion">Descripción del Proyecto</Label>
-          <Textarea
-            id="identificacion"
-            placeholder="Describa el proyecto, sus objetivos y alcance general..."
-            value={identificacion}
-            onChange={(e) => setIdentificacion(e.target.value)}
-            maxLength={TEXT_LIMITS.comentarioLargo}
-            rows={6}
-          />
-        </div>
-
-        <div className="flex items-end gap-4 pt-4 border-t">
-          <div className="grid gap-2 flex-1">
-            <Label>Fecha de Realización</Label>
-            <Input
-              type="date"
-              value={phaseDate}
-              onChange={(e) => setPhaseDate(e.target.value)}
-              min={FECHA_HISTORICA_MIN}
-              max={dateInputMaxYearsFromNow(2)}
-            />
-          </div>
-          <Button onClick={handleSave} className="flex-1" disabled={isSaving}>
-            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-            Guardar Fase
-          </Button>
-        </div>
-
-        {proyecto.metadataFases?.['identificacion']?.lastUpdated && (
-          <div className="pt-2 text-xs text-muted-foreground italic flex justify-end">
-            Último guardado: {new Date(proyecto.metadataFases['identificacion'].lastUpdated).toLocaleString('es-CO')}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <TarjetaFase
+      icon={ScanSearch}
+      titulo="Identificación del proyecto"
+      descripcion="Describe qué necesita el cliente: objetivos, alcance general y contexto."
+      pie={
+        <PieFase
+          idFecha="fecha-identificacion"
+          fecha={phaseDate}
+          onFecha={setPhaseDate}
+          fechaMin={FECHA_HISTORICA_MIN}
+          fechaMax={dateInputMaxYearsFromNow(2)}
+          ultimoGuardado={proyecto.metadataFases?.['identificacion']?.lastUpdated}
+          onGuardar={handleSave}
+          guardando={isSaving}
+        />
+      }
+    >
+      <CampoFormulario
+        id="identificacion"
+        label="Descripción del proyecto"
+        accionLabel={
+          <span className={cn('text-[11px] tabular-nums', caracteres > limite * 0.9 ? 'text-destructive' : 'text-muted-foreground')}>
+            {caracteres.toLocaleString('es-CO')} / {limite.toLocaleString('es-CO')}
+          </span>
+        }
+        ayuda="Tip: separa en párrafos el objetivo, el alcance general y el contexto del cliente para que el equipo lo lea rápido."
+      >
+        <Textarea
+          id="identificacion"
+          placeholder="Describa el proyecto, sus objetivos y alcance general…"
+          value={identificacion}
+          onChange={(e) => setIdentificacion(e.target.value)}
+          maxLength={limite}
+          rows={8}
+          className={cn(CONTROL_AREA, 'min-h-[180px]')}
+        />
+      </CampoFormulario>
+    </TarjetaFase>
   );
 }

@@ -1,16 +1,11 @@
 import { useState } from 'react';
-import { Plus, Trash2, Save, Clock, Loader2, ChevronsUpDown, Check } from 'lucide-react';
+import { Plus, Trash2, Loader2, ChevronsUpDown, Check, Receipt, Target, TrendingUp } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, FacturaProyecto, RecaudoProyecto } from '@/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import {
   Popover,
   PopoverContent,
@@ -25,6 +20,14 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { fmtCOP, fmtPct } from '@/components/shared/metricas/formatos';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FaseFacturaProps {
   proyecto: Proyecto;
@@ -42,6 +45,7 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
   const [newFactura, setNewFactura] = useState({ fecha: '', valor: 0, numeroFactura: '' });
   const [isSaving, setIsSaving] = useState(false);
   const [openFacturaSearch, setOpenFacturaSearch] = useState(false);
+  const [eliminar, setEliminar] = useState<FacturaProyecto | null>(null);
 
   const initialDate = proyecto.fechasFases?.[faseId]
     ? new Date(proyecto.fechasFases[faseId]).toISOString().split('T')[0]
@@ -180,169 +184,231 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
     return 'Factura';
   }
 
+  // Números ya vinculados a cualquier fase de este proyecto: no se pueden repetir.
+  const numerosVinculados = new Set(facturasDelProyecto.map(f => String(f.numeroFactura)));
+  const numeroRepetido = !!newFactura.numeroFactura && numerosVinculados.has(String(newFactura.numeroFactura));
+  const opcionesFactura = [...facturasDisponibles].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+
+  // Lo esperado para esta factura según el Cierre (precio final × % de la entrega N).
+  const numeroFase = Number(faseId.match(/^factura(\d+)$/)?.[1] ?? NaN);
+  const porcentajeEsperado = Number.isFinite(numeroFase) ? proyecto.cierre?.porcentajesDistribucion?.[numeroFase - 1] : undefined;
+  const precioFinal = proyecto.cierre?.precioFinal || proyecto.valorFinal || 0;
+  const esperado = porcentajeEsperado !== undefined && precioFinal > 0 ? (precioFinal * porcentajeEsperado) / 100 : null;
+  const totalFacturado = filteredFacturas.reduce((acc, f) => acc + (f.valor || 0), 0);
+  const avance = esperado ? Math.round((totalFacturado / esperado) * 100) : null;
+
   return (
-    <div className="space-y-6">
-      {/* Tabla Factura */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{getTitle()}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg bg-muted/30">
-            <div className="grid gap-2">
-              <Label>Fecha</Label>
-              <Input
-                type="date"
-                value={newFactura.fecha || ''}
-                onChange={(e) => setNewFactura(prev => ({ ...prev, fecha: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Valor</Label>
-              <CurrencyInput
-                placeholder="$ 0"
-                value={newFactura.valor || 0}
-                onChange={(val) => setNewFactura(prev => ({ ...prev, valor: val }))}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label># Factura</Label>
-              <Popover open={openFacturaSearch} onOpenChange={setOpenFacturaSearch}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    className="w-full justify-between font-normal"
-                  >
-                    {newFactura.numeroFactura || "Seleccionar..."}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[300px] p-0">
-                  <Command>
-                    <CommandInput placeholder="Buscar factura..." maxLength={TEXT_LIMITS.busqueda} />
-                    <CommandList>
-                      <CommandEmpty>No se encontró.</CommandEmpty>
-                      <CommandGroup>
-                        {facturasDisponibles.length === 0 ? (
-                          <div className="py-6 text-center text-sm">No hay facturas para esta empresa</div>
-                        ) : (
-                          facturasDisponibles.map(f => (
-                            <CommandItem
-                              key={f.id}
-                              value={f.numeroFactura}
-                              onSelect={() => {
-                                const fechaStr = new Date(f.fecha).toISOString().split('T')[0];
-                                setNewFactura(prev => ({
-                                  ...prev,
-                                  numeroFactura: f.numeroFactura,
-                                  valor: f.valorTotal,
-                                  fecha: fechaStr
-                                }));
-                                setOpenFacturaSearch(false);
-                              }}
-                            >
-                              <Check
-                                className={cn(
-                                  "mr-2 h-4 w-4",
-                                  newFactura.numeroFactura === f.numeroFactura ? "opacity-100" : "opacity-0"
-                                )}
-                              />
-                              <div className="flex flex-col">
-                                <span>{f.numeroFactura}</span>
-                                <span className="text-xs text-muted-foreground">${(f.valorTotal || 0).toLocaleString('es-CO')}</span>
-                              </div>
-                            </CommandItem>
-                          ))
-                        )}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="flex items-end">
-              <Button onClick={handleAddFactura} className="w-full" disabled={isSaving}>
-                {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
-                Agregar
-              </Button>
+    <div className="flex w-full flex-col gap-4">
+      {/* Estadísticas de la fase, fuera de la tarjeta (bajo las pestañas), igual que Proyección. */}
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={Receipt}
+          label="Facturado en esta fase"
+          value={totalFacturado}
+          formato={fmtCOP}
+          contexto={`${filteredFacturas.length === 1 ? '1 factura' : `${filteredFacturas.length} facturas`} · ${formatCurrency(totalFacturado)}`}
+        />
+        <KpiCard
+          indice={1}
+          icon={Target}
+          label="Esperado según el cierre"
+          value={esperado ?? '—'}
+          formato={fmtCOP}
+          contexto={esperado !== null ? `${porcentajeEsperado} % del precio final` : 'Sin distribución definida en Cierre'}
+        />
+        <KpiCard
+          indice={2}
+          icon={TrendingUp}
+          label="Avance"
+          value={avance ?? '—'}
+          formato={fmtPct}
+          progreso={avance !== null ? { porcentaje: Math.min(avance, 100), etiqueta: avance > 100 ? 'Supera lo esperado' : avance >= 100 ? 'Completa' : `Faltan ${formatCurrency(Math.max((esperado ?? 0) - totalFacturado, 0))}` } : undefined}
+          contexto={avance === null ? 'Se calcula con la distribución del Cierre' : undefined}
+        />
+      </KpiGrid>
+
+      <TarjetaFase
+        icon={Receipt}
+        titulo={getTitle()}
+        descripcion="Vincula las facturas emitidas para esta entrega. Al elegir el número se llenan la fecha y el valor."
+        pie={
+          <PieFase
+            idFecha={`fecha-${faseId}`}
+            fecha={phaseDate}
+            onFecha={setPhaseDate}
+            fechaMin={FECHA_HISTORICA_MIN}
+            fechaMax={dateInputMaxYearsFromNow(2)}
+            ultimoGuardado={proyecto.metadataFases?.[faseId]?.lastUpdated}
+            onGuardar={handleSavePhase}
+            guardando={isSaving}
+          />
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {/* Vincular factura */}
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Vincular factura</p>
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <CampoFormulario
+                id={`${faseId}-numero`}
+                label="# Factura"
+                requerido
+                error={numeroRepetido && 'Esta factura ya está vinculada al proyecto.'}
+              >
+                <Popover open={openFacturaSearch} onOpenChange={setOpenFacturaSearch}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id={`${faseId}-numero`}
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={openFacturaSearch}
+                      aria-invalid={numeroRepetido}
+                      className={cn(CONTROL, 'w-full justify-between px-3 font-normal hover:bg-card', !newFactura.numeroFactura && 'text-muted-foreground')}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Receipt className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{newFactura.numeroFactura ? `N° ${newFactura.numeroFactura}` : 'Buscar factura…'}</span>
+                      </span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[300px] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Buscar por número…" maxLength={TEXT_LIMITS.busqueda} />
+                      <CommandList>
+                        <CommandEmpty className="py-6 text-center text-sm text-muted-foreground">No se encontró.</CommandEmpty>
+                        <CommandGroup heading={`Facturas de ${proyecto.empresaNombre || 'la empresa'}`}>
+                          {opcionesFactura.length === 0 ? (
+                            <div className="py-6 text-center text-sm text-muted-foreground">No hay facturas para esta empresa</div>
+                          ) : (
+                            opcionesFactura.map(f => {
+                              const vinculada = numerosVinculados.has(String(f.numeroFactura));
+                              return (
+                                <CommandItem
+                                  key={f.id}
+                                  value={`${f.numeroFactura}`}
+                                  disabled={vinculada}
+                                  onSelect={() => {
+                                    const fechaStr = new Date(f.fecha).toISOString().split('T')[0];
+                                    setNewFactura(prev => ({
+                                      ...prev,
+                                      numeroFactura: f.numeroFactura,
+                                      valor: f.valorTotal,
+                                      fecha: fechaStr
+                                    }));
+                                    setOpenFacturaSearch(false);
+                                  }}
+                                >
+                                  <Check className={cn("mr-2 h-4 w-4 shrink-0", newFactura.numeroFactura === f.numeroFactura ? "opacity-100" : "opacity-0")} />
+                                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                    <div className="flex min-w-0 flex-col">
+                                      <span className="font-medium">N° {f.numeroFactura}</span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {new Date(f.fecha).toLocaleDateString('es-CO')} · {formatCurrency(f.valorTotal || 0)}
+                                      </span>
+                                    </div>
+                                    {vinculada && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Ya vinculada</span>}
+                                  </div>
+                                </CommandItem>
+                              );
+                            })
+                          )}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </CampoFormulario>
+              <CampoFormulario id={`${faseId}-fecha`} label="Fecha" requerido>
+                <InputFecha
+                  id={`${faseId}-fecha`}
+                  value={newFactura.fecha || ''}
+                  onChange={(e) => setNewFactura(prev => ({ ...prev, fecha: e.target.value }))}
+                />
+              </CampoFormulario>
+              <CampoFormulario id={`${faseId}-valor`} label="Valor">
+                <CurrencyInput
+                  id={`${faseId}-valor`}
+                  value={newFactura.valor || 0}
+                  onChange={(val) => setNewFactura(prev => ({ ...prev, valor: val }))}
+                  className={cn(CONTROL, 'tabular-nums')}
+                />
+              </CampoFormulario>
+              <div className="flex flex-col gap-1.5">
+                <span className="hidden min-h-5 md:block" aria-hidden="true" />
+                <Button onClick={handleAddFactura} className="h-10 gap-2" disabled={isSaving || numeroRepetido}>
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  Vincular
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead># Factura</TableHead>
-                  <TableHead className="w-20">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredFacturas.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                      No hay facturas registradas
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredFacturas.map(factura => (
-                    <TableRow key={factura.id}>
-                      <TableCell>{new Date(factura.fecha).toLocaleDateString('es-CO')}</TableCell>
-                      <TableCell>${(factura.valor || 0).toLocaleString('es-CO')}</TableCell>
-                      <TableCell>{factura.numeroFactura}</TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive"
-                          onClick={() => handleDeleteFactura(factura.id)}
-                          disabled={isSaving}
-                          title="Eliminar"
-                          aria-label="Eliminar"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+          {/* Facturas vinculadas */}
+          <div className="overflow-hidden rounded-xl border border-border">
+            {filteredFacturas.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                <Receipt className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+                <p className="text-sm font-medium text-foreground">Aún no hay facturas en esta fase</p>
+                <p className="text-xs text-muted-foreground">Busca el número de la factura emitida y vincúlala.</p>
+              </div>
+            ) : (
+              <>
+                <div className="hidden grid-cols-[minmax(0,1fr)_10rem_10rem_2.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
+                  <span># Factura</span>
+                  <span>Fecha</span>
+                  <span className="text-right">Valor</span>
+                  <span className="sr-only">Acciones</span>
+                </div>
+                <ul className="divide-y divide-border/70">
+                  {filteredFacturas.map((factura, indice) => (
+                    <li
+                      key={factura.id}
+                      className="group grid grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none sm:grid-cols-[minmax(0,1fr)_10rem_10rem_2.5rem]"
+                      style={{ animationDelay: `${Math.min(indice, 10) * 30}ms`, animationDuration: '300ms' }}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                          <Receipt className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-foreground">N° {factura.numeroFactura}</span>
+                          <span className="block text-xs text-muted-foreground sm:hidden">{new Date(factura.fecha).toLocaleDateString('es-CO')}</span>
+                        </span>
+                      </span>
+                      <span className="hidden text-sm tabular-nums text-muted-foreground sm:block">
+                        {new Date(factura.fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                      <span className="text-right text-sm font-medium tabular-nums text-foreground">{formatCurrency(factura.valor || 0)}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                        onClick={() => setEliminar(factura)}
+                        disabled={isSaving}
+                        title="Desvincular factura"
+                        aria-label={`Desvincular factura ${factura.numeroFactura}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Cierre de Fase */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-end gap-4">
-            <div className="grid gap-2 flex-1">
-              <Label>Fecha de Realización de Fase</Label>
-              <Input
-                type="date"
-                value={phaseDate}
-                onChange={(e) => setPhaseDate(e.target.value)}
-                min={FECHA_HISTORICA_MIN}
-                max={dateInputMaxYearsFromNow(2)}
-              />
-            </div>
-            <Button onClick={handleSavePhase} className="flex-1" disabled={isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-              Guardar Fase
-            </Button>
-          </div>
-
-          {proyecto.metadataFases?.[faseId]?.lastUpdated && (
-            <div className="pt-2 text-xs text-muted-foreground italic flex justify-end items-center gap-1">
-              <Clock className="h-3 w-3" />
-              Último guardado: {new Date(proyecto.metadataFases[faseId].lastUpdated).toLocaleString('es-CO')}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div >
+        <ConfirmDialog
+          open={!!eliminar}
+          onOpenChange={(open) => { if (!open) setEliminar(null); }}
+          title="Desvincular factura"
+          description={eliminar ? `¿Quitar la factura N° ${eliminar.numeroFactura} (${formatCurrency(eliminar.valor || 0)}) de esta fase? Se eliminan también sus recaudos asociados en el proyecto.` : ''}
+          confirmLabel="Desvincular"
+          onConfirm={() => { if (eliminar) handleDeleteFactura(eliminar.id); }}
+        />
+      </TarjetaFase>
+    </div>
   );
 }
-

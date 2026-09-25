@@ -1,16 +1,17 @@
-import { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, Clock } from 'lucide-react';
-import { FilePreview } from '@/components/shared/FilePreview';
+import { useState, useEffect, useRef } from 'react';
+import { Plus, Trash2, Loader2, ListChecks, FileText, Paperclip, X, ExternalLink, AlertCircle } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL } from '@/components/shared/formulario/estilos';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, AlcanceItem } from '@/types';
-import { Loader2 } from 'lucide-react';
-import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { cn, formatCurrency } from '@/lib/utils';
+import { TEXT_LIMITS, NUMERIC_LIMITS, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FaseAlcancesProps {
   proyecto: Proyecto;
@@ -23,6 +24,12 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [addingAlcance, setAddingAlcance] = useState(false);
   const [isSavingPhase, setIsSavingPhase] = useState(false);
+  // "Falta la descripción" solo después de intentar agregar.
+  const [intentado, setIntentado] = useState(false);
+  const [eliminar, setEliminar] = useState<AlcanceItem | null>(null);
+  const [recienAgregado, setRecienAgregado] = useState<string | null>(null);
+  const archivoRef = useRef<HTMLInputElement>(null);
+  const descripcionRef = useRef<HTMLInputElement>(null);
 
   const initialDate = proyecto.fechasFases?.['alcances']
     ? new Date(proyecto.fechasFases['alcances']).toISOString().split('T')[0]
@@ -36,6 +43,13 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
       : '';
     setPhaseDate(newDate);
   }, [proyecto.id, proyecto.fechasFases]);
+
+  // El resaltado del alcance recién agregado se apaga solo.
+  useEffect(() => {
+    if (!recienAgregado) return;
+    const t = setTimeout(() => setRecienAgregado(null), 2400);
+    return () => clearTimeout(t);
+  }, [recienAgregado]);
 
   const handleSavePhase = async () => {
     const dateToSave = phaseDate ? (() => {
@@ -83,7 +97,11 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
   };
 
   const handleAddAlcance = async () => {
-    if (!newAlcance.descripcion.trim()) return;
+    setIntentado(true);
+    if (!newAlcance.descripcion.trim()) {
+      descripcionRef.current?.focus();
+      return;
+    }
 
     setAddingAlcance(true);
     try {
@@ -103,6 +121,9 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
       await updateProyecto(proyecto.id, { alcances: [...(proyecto.alcances || []), alcance] });
       setNewAlcance({ descripcion: '', costo: 0, pdfArchivo: '' });
       setSelectedFile(null);
+      setIntentado(false);
+      setRecienAgregado(alcance.id);
+      descripcionRef.current?.focus();
     } catch (error) {
       console.error('Error adding alcance:', error);
       toast({
@@ -134,131 +155,210 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
     setNewAlcance(prev => ({ ...prev, pdfArchivo: file.name }));
   };
 
+  const quitarArchivo = () => {
+    setSelectedFile(null);
+    setNewAlcance(prev => ({ ...prev, pdfArchivo: '' }));
+    if (archivoRef.current) archivoRef.current.value = '';
+  };
+
   const alcances = proyecto.alcances || [];
+  const total = alcances.reduce((sum, a) => sum + (a.costo || 0), 0);
+  const faltaDescripcion = intentado && !newAlcance.descripcion.trim();
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Alcances del Proyecto</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Formulario nuevo alcance */}
-        <div className="grid gap-4 p-4 border rounded-lg bg-muted/30">
-          <h4 className="font-medium">Agregar Alcance</h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="grid gap-2">
-              <Label>Descripción</Label>
+    <TarjetaFase
+      icon={ListChecks}
+      titulo="Alcances del proyecto"
+      descripcion="Lista lo que incluye el proyecto, con su costo y, si aplica, el PDF de soporte."
+      pie={
+        <PieFase
+          idFecha="fecha-alcances"
+          fecha={phaseDate}
+          onFecha={setPhaseDate}
+          fechaMin={FECHA_HISTORICA_MIN}
+          fechaMax={dateInputMaxYearsFromNow(2)}
+          ultimoGuardado={proyecto.metadataFases?.['alcances']?.lastUpdated}
+          onGuardar={handleSavePhase}
+          guardando={isSavingPhase}
+        />
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {/* Agregar alcance: una sola fila (Enter en la descripción también agrega). */}
+        <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Agregar alcance</p>
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_12rem_auto_auto]">
+            <CampoFormulario id="alcance-descripcion" label="Descripción" requerido error={faltaDescripcion && 'Escribe qué incluye este alcance.'}>
               <Input
-                placeholder="Descripción del alcance"
+                ref={descripcionRef}
+                id="alcance-descripcion"
+                placeholder="Ej: Módulo de reportes"
                 value={newAlcance.descripcion}
                 onChange={(e) => setNewAlcance(prev => ({ ...prev, descripcion: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddAlcance();
+                  }
+                }}
                 maxLength={TEXT_LIMITS.comentarioCorto}
+                aria-invalid={faltaDescripcion}
+                disabled={addingAlcance}
+                className={CONTROL}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label>Costo</Label>
-              <Input
-                type="number"
-                placeholder="0"
-                min={0}
+            </CampoFormulario>
+            <CampoFormulario id="alcance-costo" label="Costo">
+              <CurrencyInput
+                id="alcance-costo"
+                value={newAlcance.costo}
+                onChange={(val) => setNewAlcance(prev => ({ ...prev, costo: val }))}
                 max={NUMERIC_LIMITS.montoMaximo}
-                value={newAlcance.costo || ''}
-                onChange={(e) => setNewAlcance(prev => ({ ...prev, costo: clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo) }))}
+                disabled={addingAlcance}
+                className={cn(CONTROL, 'tabular-nums')}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label>PDF (opcional)</Label>
-              <Input
-                type="file"
-                accept=".pdf"
-                onChange={handleFileChange}
-              />
+            </CampoFormulario>
+            <CampoFormulario id="alcance-pdf" label="PDF (opcional)">
+              <input ref={archivoRef} type="file" accept=".pdf" className="hidden" onChange={handleFileChange} />
+              {selectedFile ? (
+                <div className="flex h-10 max-w-[220px] items-center gap-2 rounded-md border border-primary/30 bg-primary/5 pl-3 pr-1 animate-in fade-in-0 zoom-in-95 duration-150">
+                  <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground" title={selectedFile.name}>{selectedFile.name}</span>
+                  <button
+                    type="button"
+                    onClick={quitarArchivo}
+                    aria-label={`Quitar ${selectedFile.name}`}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <Button
+                  id="alcance-pdf"
+                  type="button"
+                  variant="outline"
+                  onClick={() => archivoRef.current?.click()}
+                  disabled={addingAlcance}
+                  className="h-10 gap-2 bg-card font-normal text-muted-foreground"
+                >
+                  <Paperclip className="h-4 w-4" />
+                  Adjuntar PDF
+                </Button>
+              )}
+            </CampoFormulario>
+            {/* Mismo alto de etiqueta que los campos, para que el botón quede alineado. */}
+            <div className="flex flex-col gap-1.5">
+              <span className="hidden min-h-5 md:block" aria-hidden="true" />
+              <Button onClick={handleAddAlcance} disabled={addingAlcance} className="h-10 gap-2">
+                {addingAlcance ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Agregar
+              </Button>
             </div>
           </div>
-          <Button onClick={handleAddAlcance} className="w-fit" disabled={addingAlcance}>
-            {addingAlcance ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
-            Agregar Alcance
-          </Button>
         </div>
 
-        {/* Tabla de alcances */}
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Descripción</TableHead>
-                <TableHead>Costo</TableHead>
-                <TableHead>PDF</TableHead>
-                <TableHead className="w-20">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {alcances.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    No hay alcances registrados
-                  </TableCell>
-                </TableRow>
-              ) : (
-                alcances.map(alcance => (
-                  <TableRow key={alcance.id}>
-                    <TableCell>{alcance.descripcion}</TableCell>
-                    <TableCell>${(alcance.costo || 0).toLocaleString('es-CO')}</TableCell>
-                    <TableCell>
-                      {alcance.pdfArchivo ? (
-                        <FilePreview filename={alcance.pdfArchivo} />
-                      ) : '-'}
-                    </TableCell>
-                    <TableCell>
+        {/* Lista de alcances con su peso en el total. */}
+        <div className="overflow-hidden rounded-xl border border-border">
+          {alcances.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+              <ListChecks className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+              <p className="text-sm font-medium text-foreground">Aún no hay alcances</p>
+              <p className="text-xs text-muted-foreground">Agrega el primero con el formulario de arriba.</p>
+            </div>
+          ) : (
+            <>
+              <div className="hidden grid-cols-[2rem_minmax(0,1fr)_8rem_9rem_2.5rem] gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-xs font-medium text-muted-foreground sm:grid">
+                <span>#</span>
+                <span>Descripción</span>
+                <span>Soporte</span>
+                <span className="text-right">Costo</span>
+                <span className="sr-only">Acciones</span>
+              </div>
+              <ul className="divide-y divide-border/70">
+                {alcances.map((alcance, indice) => {
+                  const peso = total > 0 ? ((alcance.costo || 0) / total) * 100 : 0;
+                  return (
+                    <li
+                      key={alcance.id}
+                      className={cn(
+                        'group grid grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-center gap-3 px-4 py-3 transition-colors duration-500 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none sm:grid-cols-[2rem_minmax(0,1fr)_8rem_9rem_2.5rem]',
+                        recienAgregado === alcance.id ? 'bg-primary/[0.06]' : 'hover:bg-muted/30',
+                      )}
+                      style={{ animationDelay: `${Math.min(indice, 10) * 30}ms`, animationDuration: '300ms' }}
+                    >
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-muted-foreground">
+                        {indice + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground" title={alcance.descripcion}>{alcance.descripcion}</p>
+                        {total > 0 && (
+                          <div className="mt-1.5 flex items-center gap-2" title={`${Math.round(peso)} % del total`}>
+                            <div className="h-1 w-full max-w-[220px] overflow-hidden rounded-full bg-muted">
+                              <div className="h-full rounded-full bg-primary/40 transition-[width] duration-700 ease-out" style={{ width: `${peso}%` }} />
+                            </div>
+                            <span className="text-[11px] tabular-nums text-muted-foreground">{Math.round(peso)}%</span>
+                          </div>
+                        )}
+                        {/* En móvil, soporte y costo van bajo la descripción. */}
+                        <p className="mt-1 text-xs tabular-nums text-muted-foreground sm:hidden">{formatCurrency(alcance.costo || 0)}</p>
+                      </div>
+                      <div className="hidden sm:block">
+                        {alcance.pdfArchivo ? (
+                          <a
+                            href={alcance.pdfArchivo}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            Ver PDF
+                            <ExternalLink className="h-3 w-3 opacity-60" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground/60">Sin PDF</span>
+                        )}
+                      </div>
+                      <span className="hidden text-right text-sm font-medium tabular-nums text-foreground sm:block">{formatCurrency(alcance.costo || 0)}</span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-destructive"
-                        onClick={() => handleDeleteAlcance(alcance.id)}
-                        title="Eliminar"
-                        aria-label="Eliminar"
+                        className="h-8 w-8 text-muted-foreground opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                        onClick={() => setEliminar(alcance)}
+                        title="Eliminar alcance"
+                        aria-label={`Eliminar ${alcance.descripcion}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex items-center justify-between gap-3 border-t border-border bg-primary/[0.04] px-4 py-3">
+                <span className="text-sm text-muted-foreground">
+                  Total · {alcances.length === 1 ? '1 alcance' : `${alcances.length} alcances`}
+                </span>
+                <span className="text-lg font-semibold tabular-nums text-primary">{formatCurrency(total)}</span>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Total */}
-        {alcances.length > 0 && (
-          <div className="text-right font-semibold">
-            Total: ${alcances.reduce((sum, a) => sum + (a.costo || 0), 0).toLocaleString('es-CO')}
-          </div>
+        {alcances.some(a => !a.costo) && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Hay alcances sin costo: no suman al total.
+          </p>
         )}
+      </div>
 
-        <div className="flex items-end gap-4 pt-4 border-t">
-          <div className="grid gap-2 flex-1">
-            <Label>Fecha de Realización</Label>
-            <Input
-              type="date"
-              value={phaseDate}
-              onChange={(e) => setPhaseDate(e.target.value)}
-              min={FECHA_HISTORICA_MIN}
-              max={dateInputMaxYearsFromNow(2)}
-            />
-          </div>
-          <Button onClick={handleSavePhase} className="flex-1" disabled={isSavingPhase}>
-            {isSavingPhase ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-            Guardar Fase
-          </Button>
-        </div>
-
-        {proyecto.metadataFases?.['alcances']?.lastUpdated && (
-          <div className="pt-2 text-xs text-muted-foreground italic flex justify-end items-center gap-1">
-            <Clock className="h-3 w-3" />
-            Último guardado: {new Date(proyecto.metadataFases['alcances'].lastUpdated).toLocaleString('es-CO')}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      <ConfirmDialog
+        open={!!eliminar}
+        onOpenChange={(open) => { if (!open) setEliminar(null); }}
+        title="Eliminar alcance"
+        description={eliminar ? `¿Eliminar «${eliminar.descripcion}»${eliminar.costo ? ` (${formatCurrency(eliminar.costo)})` : ''}?` : ''}
+        confirmLabel="Eliminar"
+        onConfirm={() => { if (eliminar) handleDeleteAlcance(eliminar.id); }}
+      />
+    </TarjetaFase>
   );
 }

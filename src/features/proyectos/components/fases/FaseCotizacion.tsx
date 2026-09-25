@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Proyecto, CotizacionItem, EstadoCotizacion } from '@/types';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock } from 'lucide-react';
+import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
+import { CONTROL_AREA } from '@/components/shared/formulario/estilos';
 
 interface FaseCotizacionProps {
   proyecto: Proyecto;
@@ -99,6 +100,9 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     ];
   });
   const [margen, setMargen] = useState<number>(proyecto.margenCotizacion || 40);
+  // Texto del campo Margen mientras se escribe: puede quedar vacío (antes el 0 no se podía borrar
+  // porque el campo convertía "" en 0 al instante). Al salir vacío, vuelve al margen vigente.
+  const [margenTexto, setMargenTexto] = useState(String(proyecto.margenCotizacion || 40));
   const [observaciones, setObservaciones] = useState(proyecto.observacionesCotizacion || '');
 
   // PDF Export States
@@ -549,100 +553,159 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     doc.save(`Cotizacion_${proyecto.nombre.replace(/\s+/g, '_')}.pdf`);
   };
 
+  // Estado de la cotización: punto de color + texto (antes emojis).
+  const ESTADOS_COTIZACION: { valor: EstadoCotizacion; etiqueta: string; punto: string }[] = [
+    { valor: 'sin_cotizar', etiqueta: 'Sin cotizar', punto: 'bg-rose-500' },
+    { valor: 'solo_estructura', etiqueta: 'Solo estructura', punto: 'bg-amber-400' },
+    { valor: 'en_proceso', etiqueta: 'En proceso', punto: 'bg-orange-500' },
+    { valor: 'cotizado', etiqueta: 'Cotizado', punto: 'bg-emerald-500' },
+  ];
+  // Las opciones "En proceso" y "Cotizado" siguen restringidas a quien tiene acceso total, salvo
+  // que el estado actual ya sea uno de ellos (mismo criterio de antes).
+  const estadosVisibles = ESTADOS_COTIZACION.filter(
+    (e) => (e.valor !== 'en_proceso' && e.valor !== 'cotizado') || canModify || estadoCotizacion === e.valor,
+  );
+
+  // Tabla de tiempos: meses con algún módulo asignado y duración (del primer al último mes).
+  const indicesMeses = MONTH_COLS.map((m, i) => (flattenedRows.some((r) => r.meses?.[m]) ? i : -1)).filter((i) => i >= 0);
+  const duracionMeses = indicesMeses.length > 0 ? indicesMeses[indicesMeses.length - 1] - indicesMeses[0] + 1 : 0;
+
   return (
-    <div className="flex flex-col h-full bg-card rounded-md border shadow-sm p-4 animate-in fade-in duration-300">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-lg font-bold">Cotizador</h3>
-          <p className="text-sm text-muted-foreground">Calcula el costo por especialidad y el precio final según el margen.</p>
+    <div className="flex flex-col gap-4">
+      {/* ── Cotizador: encabezado, controles y tabla de costos ── */}
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <Calculator className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold leading-tight text-foreground">Cotizador</h2>
+              <p className="mt-1 text-[13px] text-muted-foreground">Calcula el costo por especialidad y el precio final según el margen.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => openExportModal()}>
+              <FileDown className="h-4 w-4" />
+              Exportar PDF
+            </Button>
+            <Button variant="outline" onClick={() => handleAddItem(null)} className="h-10 gap-2 bg-card">
+              <Plus className="h-4 w-4" />
+              Módulo principal
+            </Button>
+            <Button onClick={handleSave} disabled={isSaving} className="h-10 min-w-[120px] gap-2 shadow-sm">
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {isSaving ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </div>
+        </header>
+
+        {/* Controles de la cotización + resumen de precio, en una franja. */}
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border bg-muted/20 px-6 py-4">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Estado</span>
+              <Select value={estadoCotizacion} onValueChange={(val: EstadoCotizacion) => setEstadoCotizacion(val)}>
+                <SelectTrigger className="h-10 w-48 bg-card font-medium" aria-label="Estado de la cotización">
+                  <SelectValue placeholder="Estado…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {estadosVisibles.map((e) => (
+                    <SelectItem key={e.valor} value={e.valor}>
+                      <span className="flex items-center gap-2">
+                        <span className={cn('h-2 w-2 shrink-0 rounded-full', e.punto)} aria-hidden="true" />
+                        {e.etiqueta}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Unidad</span>
+              {/* Días / Horas: el fondo se desliza a la opción elegida. */}
+              <div role="radiogroup" aria-label="Unidad de tiempo" className="relative grid h-10 w-40 grid-cols-2 rounded-lg border border-border bg-card p-1">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary/10 transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                  style={{ transform: viewUnit === 'horas' ? 'translateX(100%)' : 'none' }}
+                />
+                {(['dias', 'horas'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    role="radio"
+                    aria-checked={viewUnit === u}
+                    onClick={() => setViewUnit(u)}
+                    className={cn(
+                      'relative z-10 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      viewUnit === u ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {u === 'dias' ? 'Días' : 'Horas'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="cotizacion-margen" className="text-xs font-medium text-muted-foreground">Margen</label>
+              <div className="relative w-28">
+                <Input
+                  id="cotizacion-margen"
+                  // Texto con teclado numérico en vez de type="number": se puede borrar por completo
+                  // y la rueda del mouse no cambia el valor al desplazar la página.
+                  type="text"
+                  inputMode="numeric"
+                  value={margenTexto}
+                  onChange={(e) => {
+                    const limpio = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                    setMargenTexto(limpio);
+                    if (limpio !== '') setMargen(clampNumber(parseInt(limpio, 10), 0, 99));
+                  }}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onBlur={() => setMargenTexto(String(margen))}
+                  className="h-10 bg-card pr-8 text-right font-semibold tabular-nums"
+                  disabled={!canEditRolesAndPhases}
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Resumen: lo mismo que el pie de la tabla, siempre a la vista. */}
+          <dl className="flex items-end gap-6">
+            <div className="text-right">
+              <dt className="text-xs text-muted-foreground">Costo interno</dt>
+              <dd className="text-lg font-semibold tabular-nums text-foreground">{formatCurrency(totales.totalCosto)}</dd>
+            </div>
+            <div className="text-right">
+              <dt className="text-xs text-muted-foreground">Precio sugerido</dt>
+              <dd className="text-lg font-semibold tabular-nums text-primary">{formatCurrency(totales.precioEstimado)}</dd>
+            </div>
+          </dl>
         </div>
-        <div className="flex items-center gap-3">
-          {/* Estado de Cotización Selector (Visible a todos, opciones restringidas para no cotizadores) */}
-          <div className="flex items-center gap-2 bg-muted/50 p-1.5 px-3 rounded-md border min-w-44">
-            <label className="text-sm font-semibold flex items-center text-muted-foreground">
-              Estado:
-            </label>
-            <Select value={estadoCotizacion} onValueChange={(val: EstadoCotizacion) => setEstadoCotizacion(val)}>
-              <SelectTrigger className="h-8 font-bold border-0 bg-transparent text-foreground shadow-none focus:ring-0">
-                <SelectValue placeholder="Estado..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="sin_cotizar" className="font-bold">🔴 Sin Cotizar</SelectItem>
-                <SelectItem value="solo_estructura" className="font-bold">🟡 Solo Estructura</SelectItem>
 
-                {/* Opciones restringidas a Mariana, Hector o Gabriela, a menos que el estado actual ya sea uno de estos */}
-                {(canModify || estadoCotizacion === 'en_proceso') && (
-                  <SelectItem value="en_proceso" className="font-bold">🟠 En Proceso</SelectItem>
-                )}
-                {(canModify || estadoCotizacion === 'cotizado') && (
-                  <SelectItem value="cotizado" className="font-bold">🟢 Cotizado</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2 bg-muted/50 p-1.5 px-3 rounded-md border">
-            <label className="text-sm font-semibold flex items-center gap-1.5 text-muted-foreground">
-              <Clock className="h-4 w-4" /> Unidad
-            </label>
-            <Select value={viewUnit} onValueChange={(val: 'dias' | 'horas') => setViewUnit(val)}>
-              <SelectTrigger className="h-8 w-24 font-bold border-0 bg-transparent text-foreground shadow-none focus:ring-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="dias">Días</SelectItem>
-                <SelectItem value="horas">Horas</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2 bg-muted/50 p-1.5 px-3 rounded-md border">
-            <label className="text-sm font-semibold flex items-center gap-1.5 text-muted-foreground">
-              <Calculator className="h-4 w-4" /> Margen (%)
-            </label>
-            <Input
-              type="number"
-              value={margen}
-              onChange={(e) => setMargen(clampNumber(parseFloat(e.target.value) || 0, 0, 99))}
-              className="h-8 w-20 text-right font-bold"
-              min="0"
-              max="99"
-              disabled={!canEditRolesAndPhases}
-            />
-          </div>
-
-          <Button variant="outline" className="gap-2 border-primary text-primary hover:bg-primary/5" onClick={() => openExportModal()}>
-            <FileDown className="h-4 w-4" />
-            Exportar PDF
-          </Button>
-          <Button variant="outline" onClick={() => handleAddItem(null)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Módulo Principal
-          </Button>
-          <Button onClick={handleSave} disabled={isSaving} className="gap-2">
-            <Save className="h-4 w-4" />
-            {isSaving ? 'Guardando...' : 'Guardar'}
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-auto rounded-md border relative">
+        {/* Tabla de costos: misma estructura; solo ajustes visuales. */}
+        <div className="p-4">
+      <div className="flex-1 overflow-auto rounded-lg border border-border relative">
         <Table>
-          <TableHeader className="bg-muted sticky top-0 z-10 shadow-sm">
+          <TableHeader className="bg-muted/60 sticky top-0 z-10">
             <TableRow>
-              <TableHead className="w-[350px] align-middle border-r font-bold">Nombre de Tarea / Módulo</TableHead>
+              <TableHead className="w-[350px] align-middle border-r text-xs font-semibold text-muted-foreground">Nombre de tarea / módulo</TableHead>
               {ROLES_COTIZACION.map(rol => (
                 <TableHead
                   key={rol.id}
-                  className="bg-primary text-primary-foreground text-center w-14 px-1 text-xs border-r border-primary/30"
+                  className="bg-primary text-primary-foreground text-center w-14 px-1 text-xs font-semibold border-r border-primary-foreground/15"
                   title={rol.fullLabel}
                 >
                   {rol.label}
                 </TableHead>
               ))}
-              <TableHead className="w-24 text-center align-middle border-l font-bold">Fase</TableHead>
-              <TableHead className="w-32 text-right align-middle border-l font-bold">Costo COP</TableHead>
-              <TableHead className="w-24 text-center align-middle border-l font-bold">Acciones</TableHead>
+              <TableHead className="w-24 text-center align-middle border-l text-xs font-semibold text-muted-foreground">Fase</TableHead>
+              <TableHead className="w-32 text-right align-middle border-l text-xs font-semibold text-muted-foreground">Costo COP</TableHead>
+              <TableHead className="w-24 text-center align-middle border-l text-xs font-semibold text-muted-foreground">Acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -652,13 +715,14 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               const paddingLeft = item.level * 24 + 10;
 
               return (
-                <TableRow key={item.id} className={hasChildren ? 'bg-muted/10' : ''}>
+                <TableRow key={item.id} className={cn('group transition-colors hover:bg-muted/30', hasChildren && 'bg-muted/20')}>
                   <TableCell className="p-2" style={{ paddingLeft: `${paddingLeft}px` }}>
                     <div className="flex items-center gap-2">
                       {hasChildren ? (
                         <button
                           onClick={() => handleUpdateItem(item.id, 'isOpen', !item.isOpen)}
                           className="h-5 w-5 rounded hover:bg-muted flex items-center justify-center shrink-0"
+                          aria-label={item.isOpen ? 'Contraer' : 'Expandir'}
                         >
                           {item.isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         </button>
@@ -669,7 +733,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                         value={item.nombre}
                         onChange={(e) => handleUpdateItem(item.id, 'nombre', e.target.value)}
                         maxLength={TEXT_LIMITS.titulo}
-                        className={`h-8 w-full border-0 focus-visible:ring-1 bg-transparent px-1 ${hasChildren ? 'font-bold' : 'font-medium'}`}
+                        className={`h-8 w-full border-0 focus-visible:ring-1 focus-visible:ring-primary/40 bg-transparent px-1 ${hasChildren ? 'font-semibold' : 'font-medium'}`}
                         placeholder="Nombre..."
                       />
                     </div>
@@ -689,7 +753,8 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                           disabled={!canEditRolesAndPhases}
                           value={displayVal > 0 ? parseFloat(displayVal.toFixed(2)) : ''}
                           onChange={(e) => handleUpdateItem(item.id, rol.id, e.target.value)}
-                          className={`h-8 w-12 text-center mx-auto transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${storedVal > 0 ? 'bg-primary/10 border-primary/30 font-semibold text-primary' : 'bg-transparent border-dashed border-muted/60'}`}
+                          aria-label={`${rol.fullLabel} · ${item.nombre || 'sin nombre'}`}
+                          className={`h-8 w-12 text-center mx-auto tabular-nums transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus-visible:ring-1 focus-visible:ring-primary/50 ${storedVal > 0 ? 'bg-primary/10 border-primary/30 font-semibold text-primary' : 'bg-card border-dashed border-border hover:border-primary/40'}`}
                         />
                       </TableCell>
                     );
@@ -700,14 +765,14 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                       value={item.fase || ''}
                       onChange={(e) => handleUpdateItem(item.id, 'fase', e.target.value)}
                       maxLength={TEXT_LIMITS.identificador}
-                      className="h-8 text-center bg-transparent"
+                      className="h-8 text-center bg-card tabular-nums"
                       placeholder="Fase"
                       disabled={!canEditRolesAndPhases}
                     />
                   </TableCell>
 
-                  <TableCell className="p-2 text-right font-semibold bg-muted/20">
-                    {stats.costo > 0 ? formatCurrency(stats.costo) : '-'}
+                  <TableCell className="p-2 text-right font-semibold tabular-nums bg-muted/20">
+                    {stats.costo > 0 ? formatCurrency(stats.costo) : <span className="text-muted-foreground/60">—</span>}
                   </TableCell>
 
                   <TableCell className="p-2">
@@ -726,7 +791,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             {items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={ROLES_COTIZACION.length + 4} className="h-32 text-center text-muted-foreground">
-                  No hay módulos ni tareas. Haz clic en "Módulo Principal" para comenzar a cotizar.
+                  No hay módulos ni tareas. Haz clic en "Módulo principal" para comenzar a cotizar.
                 </TableCell>
               </TableRow>
             )}
@@ -734,30 +799,30 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             {/* Totales Row */}
             {items.length > 0 && (
               <>
-                <TableRow className="bg-muted hover:bg-muted font-bold text-[13px]">
-                  <TableCell className="text-right p-3">Total {viewUnit === 'horas' ? 'Horas' : 'Días'} Estimados</TableCell>
+                <TableRow className="bg-muted/60 hover:bg-muted/60 font-semibold text-[13px]">
+                  <TableCell className="text-right p-3">Total {viewUnit === 'horas' ? 'horas' : 'días'} estimados</TableCell>
                   {ROLES_COTIZACION.map(rol => {
                     const totalStored = totales.totalesRoles[rol.id] || 0;
                     const totalDisplay = viewUnit === 'horas' ? (totalStored / HOUR_FACTOR) : totalStored;
 
                     return (
-                      <TableCell key={`total-${rol.id}`} className="p-3 text-center text-primary">
-                        {totalDisplay > 0 ? parseFloat(totalDisplay.toFixed(2)) : '-'}
+                      <TableCell key={`total-${rol.id}`} className="p-3 text-center tabular-nums text-primary">
+                        {totalDisplay > 0 ? parseFloat(totalDisplay.toFixed(2)) : <span className="text-muted-foreground/50">—</span>}
                       </TableCell>
                     );
                   })}
-                  <TableCell className="p-3 text-right">Costo Interno:</TableCell>
-                  <TableCell className="p-3 text-right text-primary font-bold bg-primary/10 text-sm">
+                  <TableCell className="p-3 text-right text-muted-foreground">Costo interno</TableCell>
+                  <TableCell className="p-3 text-right text-primary font-bold bg-primary/10 text-sm tabular-nums">
                     {formatCurrency(totales.totalCosto)}
                   </TableCell>
                   <TableCell className="p-3"></TableCell>
                 </TableRow>
 
-                <TableRow className="bg-primary text-primary-foreground font-bold">
+                <TableRow className="bg-primary text-primary-foreground font-bold hover:bg-primary">
                   <TableCell colSpan={ROLES_COTIZACION.length + 2} className="bg-primary text-right p-4 uppercase tracking-wider text-sm">
-                    Precio Sugerido Venta ({margen}% Margen)
+                    Precio sugerido de venta ({margen}% margen)
                   </TableCell>
-                  <TableCell className="bg-primary p-4 text-right text-base border-l border-primary-foreground/20">
+                  <TableCell className="bg-primary p-4 text-right text-base tabular-nums border-l border-primary-foreground/20">
                     <div className="flex flex-col items-end">
                       <span>{formatCurrency(totales.precioEstimado)}</span>
                     </div>
@@ -769,84 +834,135 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
           </TableBody>
         </Table>
       </div>
+        </div>
+      </section>
 
-      <div className="mt-6 flex flex-col gap-2">
-        <label className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-          <FilePlus className="h-4 w-4" /> Observaciones y Notas de la Cotización
-        </label>
+      {/* ── Observaciones ── */}
+      <section className="rounded-xl border border-border bg-card px-6 py-5 shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <FilePlus className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <label htmlFor="cotizacion-observaciones" className="text-sm font-semibold text-foreground">Observaciones y notas</label>
+              <p className="text-xs text-muted-foreground">Notas internas, supuestos y consideraciones especiales de la cotización.</p>
+            </div>
+          </div>
+          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            {observaciones.length.toLocaleString('es-CO')} / {TEXT_LIMITS.comentarioLargo.toLocaleString('es-CO')}
+          </span>
+        </div>
         <Textarea
-          placeholder="Escribe aquí notas internas, consideraciones especiales o detalles del alcance..."
+          id="cotizacion-observaciones"
+          placeholder="Escribe aquí notas internas, consideraciones especiales o detalles del alcance…"
           value={observaciones}
           onChange={(e) => setObservaciones(e.target.value)}
           maxLength={TEXT_LIMITS.comentarioLargo}
-          className="min-h-[100px] bg-muted/20 border-muted-foreground/20 focus-visible:ring-primary"
+          className={cn(CONTROL_AREA, 'min-h-[110px]')}
           disabled={!canEditRolesAndPhases}
         />
-      </div>
+      </section>
 
-      {/* Tabla de Tiempos */}
-      <div className="mt-8 flex flex-col gap-4">
-        <div>
-          <h3 className="text-lg font-bold flex items-center gap-2">
-            <Clock className="h-5 w-5 text-muted-foreground" />
-            Tabla de Tiempos
-          </h3>
-          <p className="text-sm text-muted-foreground">Estima la duración en meses y distribuye los módulos en el tiempo.</p>
-        </div>
-        <div className="flex-1 overflow-auto rounded-md border relative bg-card">
-          <Table>
-            <TableHeader className="bg-muted sticky top-0 z-10 shadow-sm">
-              <TableRow>
-                <TableHead className="w-[350px] align-middle border-r font-bold">Módulo / Tarea</TableHead>
-                {MONTH_COLS.map(m => (
-                  <TableHead key={m} className="w-10 text-center font-bold px-1 border-r border-muted/50 text-xs">
-                    {m}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {flattenedRows.map((item) => {
-                const paddingLeft = item.level * 24 + 10;
-                return (
-                  <TableRow key={`timeline-${item.id}`} className={item.children && item.children.length > 0 ? 'bg-muted/10' : ''}>
-                    <TableCell className="p-2 border-r font-medium border-muted/50" style={{ paddingLeft: `${paddingLeft}px` }}>
-                      {item.nombre || 'Sin nombre'}
-                    </TableCell>
-                    {MONTH_COLS.map(m => {
-                      const isAssigned = item.meses?.[m];
-                      return (
-                        <TableCell
-                          key={m}
-                          className={cn(
-                            "p-0 border-r border-muted/50 text-center transition-colors cursor-pointer",
-                            isAssigned ? "bg-primary/20" : "hover:bg-muted/30"
-                          )}
-                          onClick={() => handleUpdateMonth(item.id, m)}
-                        >
-                          <div className={cn(
-                            "w-full h-8 flex items-center justify-center",
-                            canEditRolesAndPhases ? "" : "pointer-events-none"
-                          )}>
-                            {isAssigned && <div className="w-full h-full bg-primary rounded-sm scale-90 transition-transform" />}
-                          </div>
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })}
-              {items.length === 0 && (
+      {/* ── Tabla de tiempos ── */}
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <Clock className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold leading-tight text-foreground">Tabla de tiempos</h2>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                Distribuye los módulos en los meses del proyecto{canEditRolesAndPhases ? ': haz clic en una celda para marcarla o desmarcarla.' : '.'}
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Duración estimada</p>
+            <p className="text-lg font-semibold tabular-nums text-foreground">
+              {duracionMeses > 0 ? `${duracionMeses} ${duracionMeses === 1 ? 'mes' : 'meses'}` : '—'}
+            </p>
+          </div>
+        </header>
+        <div className="p-4">
+          <div className="overflow-auto rounded-lg border border-border">
+            <Table>
+              <TableHeader className="bg-muted/60 sticky top-0 z-10">
                 <TableRow>
-                  <TableCell colSpan={MONTH_COLS.length + 1} className="h-32 text-center text-muted-foreground">
-                    No hay módulos. Agrega elementos a la cotización primero.
-                  </TableCell>
+                  <TableHead className="w-[350px] align-middle border-r text-xs font-semibold text-muted-foreground">Módulo / tarea</TableHead>
+                  {MONTH_COLS.map((m, i) => (
+                    <TableHead
+                      key={m}
+                      className={cn(
+                        'w-10 text-center px-1 border-r border-border/60 text-xs font-semibold',
+                        indicesMeses.includes(i) ? 'text-primary' : 'text-muted-foreground',
+                      )}
+                    >
+                      {m}
+                    </TableHead>
+                  ))}
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {flattenedRows.map((item) => {
+                  const paddingLeft = item.level * 24 + 10;
+                  const esPadre = !!(item.children && item.children.length > 0);
+                  return (
+                    <TableRow key={`timeline-${item.id}`} className={cn('transition-colors hover:bg-muted/20', esPadre && 'bg-muted/20')}>
+                      <TableCell
+                        className={cn('p-2 border-r border-border/60 text-sm', esPadre ? 'font-semibold' : 'font-medium')}
+                        style={{ paddingLeft: `${paddingLeft}px` }}
+                      >
+                        {item.nombre || <span className="text-muted-foreground">Sin nombre</span>}
+                      </TableCell>
+                      {MONTH_COLS.map((m, i) => {
+                        const isAssigned = item.meses?.[m];
+                        // Meses seguidos se ven como una sola barra (estilo Gantt): se redondean
+                        // solo los extremos de cada tramo.
+                        const prev = i > 0 && item.meses?.[MONTH_COLS[i - 1]];
+                        const next = i < MONTH_COLS.length - 1 && item.meses?.[MONTH_COLS[i + 1]];
+                        return (
+                          <TableCell
+                            key={m}
+                            className={cn(
+                              'p-0 border-r border-border/40 text-center',
+                              canEditRolesAndPhases ? 'cursor-pointer' : 'cursor-default',
+                              !isAssigned && canEditRolesAndPhases && 'hover:bg-primary/5',
+                            )}
+                            onClick={() => handleUpdateMonth(item.id, m)}
+                            title={`${item.nombre || 'Sin nombre'} · ${m}${isAssigned ? ' (asignado)' : ''}`}
+                          >
+                            <div className={cn('flex h-9 w-full items-center', canEditRolesAndPhases ? '' : 'pointer-events-none')}>
+                              {isAssigned && (
+                                <div
+                                  className={cn(
+                                    'h-5 w-full animate-in fade-in-0 zoom-in-95 duration-200 motion-reduce:animate-none',
+                                    esPadre ? 'bg-primary' : 'bg-primary/70',
+                                    !prev && 'ml-1 rounded-l-full',
+                                    !next && 'mr-1 rounded-r-full',
+                                  )}
+                                />
+                              )}
+                            </div>
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  );
+                })}
+                {items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={MONTH_COLS.length + 1} className="h-32 text-center text-muted-foreground">
+                      No hay módulos. Agrega elementos a la cotización primero.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Export Module Selection Modal */}
       <Dialog open={isExportModalOpen} onOpenChange={setIsExportModalOpen}>

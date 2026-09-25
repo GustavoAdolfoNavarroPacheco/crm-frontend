@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react';
-import { FileText, Save, Clock } from 'lucide-react';
-import { FilePreview } from '@/components/shared/FilePreview';
+import { Handshake, Scale, Plus, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, CierreData } from '@/types';
-import { Loader2 } from 'lucide-react';
 import { clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { cn, formatCurrency } from '@/lib/utils';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL } from '@/components/shared/formulario/estilos';
+import { ZonaArchivo } from '@/components/shared/formulario/ZonaArchivo';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FaseCierreProps {
   proyecto: Proyecto;
@@ -110,26 +111,9 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const error = validarArchivoPdf(file);
-    if (error) {
-      toast({ variant: "destructive", title: "Archivo no válido", description: error });
-      e.target.value = '';
-      return;
-    }
-    setSelectedFile(file);
-    setContratoPdf(file.name);
-  };
-
-  const total = facturasPorcentaje.reduce((a, b) => a + b, 0);
-
-  const actualizarPorcentaje = (index: number, value: string) => {
-    const nuevoValor = clampNumber(parseFloat(value) || 0, 0, 100);
-
+  const actualizarPorcentaje = (index: number, valor: number) => {
     const nuevos = [...facturasPorcentaje];
-    nuevos[index] = nuevoValor;
+    nuevos[index] = clampNumber(valor, 0, 100);
     setFacturasPorcentaje(nuevos);
   };
 
@@ -138,137 +122,206 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
   };
 
   const eliminarFactura = (index: number) => {
-    const nuevos = facturasPorcentaje.filter((_, i) => i !== index);
-    setFacturasPorcentaje(nuevos);
+    setFacturasPorcentaje(facturasPorcentaje.filter((_, i) => i !== index));
   };
 
+  // Reparte el 100 % en partes iguales (enteras); el residuo va a la última factura.
+  const repartirIgual = () => {
+    const n = facturasPorcentaje.length;
+    const base = Math.floor(100 / n);
+    setFacturasPorcentaje(Array.from({ length: n }, (_, i) => (i === n - 1 ? 100 - base * (n - 1) : base)));
+  };
+
+  const quitarContrato = () => {
+    setSelectedFile(null);
+    setContratoPdf('');
+  };
+
+  const diferencia = Math.round((100 - totalPorcentaje) * 100) / 100;
+  // Contrato mostrado: el recién elegido (pendiente) o el ya guardado (URL).
+  const contratoMostrado = selectedFile
+    ? { nombre: selectedFile.name, detalle: `Se subirá al guardar · ${(selectedFile.size / 1024 / 1024).toLocaleString('es-CO', { maximumFractionDigits: 1 })} MB` }
+    : contratoPdf
+      ? { nombre: 'Contrato del proyecto', detalle: 'Guardado · clic para abrir', url: contratoPdf.startsWith('http') ? contratoPdf : undefined }
+      : null;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Cierre del Proyecto</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="grid gap-2">
-            <Label htmlFor="precioFinal">Precio Final</Label>
+    <TarjetaFase
+      icon={Handshake}
+      titulo="Cierre del proyecto"
+      descripcion="Precio final pactado, contrato firmado y cómo se factura por entregas."
+      pie={
+        <PieFase
+          idFecha="fecha-cierre"
+          fecha={phaseDate}
+          onFecha={setPhaseDate}
+          fechaMin={FECHA_HISTORICA_MIN}
+          fechaMax={dateInputMaxYearsFromNow(2)}
+          ultimoGuardado={proyecto.metadataFases?.['cierre']?.lastUpdated}
+          onGuardar={handleSave}
+          guardando={isSaving}
+          deshabilitado={!porcentajeValido}
+          textoGuardar="Guardar cierre"
+        />
+      }
+    >
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        {/* Precio y contrato */}
+        <div className="flex flex-col gap-5">
+          <CampoFormulario id="precioFinal" label="Precio final" ayuda="Precio pactado con el cliente; queda como valor final del proyecto.">
             <CurrencyInput
               id="precioFinal"
               value={precioFinal || 0}
               onChange={(val) => setPrecioFinal(val)}
+              className={cn(CONTROL, 'h-12 text-lg font-semibold tabular-nums md:text-lg')}
             />
+          </CampoFormulario>
+
+          <CampoFormulario id="contrato-cierre" label="Contrato (PDF)">
+            <ZonaArchivo
+              id="contrato-cierre"
+              archivo={contratoMostrado}
+              onSeleccionar={(file) => {
+                const error = validarArchivoPdf(file);
+                if (error) {
+                  toast({ variant: "destructive", title: "Archivo no válido", description: error });
+                  return;
+                }
+                setSelectedFile(file);
+                setContratoPdf(file.name);
+              }}
+              onQuitar={quitarContrato}
+              accept=".pdf"
+              formatos="Solo PDF"
+              disabled={isSaving}
+            />
+          </CampoFormulario>
+        </div>
+
+        {/* Facturación por entregas */}
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/10 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Facturación por entregas</h3>
+              <p className="text-xs text-muted-foreground">Qué porcentaje del precio final se factura en cada entrega.</p>
+            </div>
+            {facturasPorcentaje.length > 1 && (
+              <Button type="button" variant="ghost" size="sm" onClick={repartirIgual} className="h-8 gap-1.5 text-xs text-primary hover:bg-primary/10 hover:text-primary">
+                <Scale className="h-3.5 w-3.5" />
+                Repartir en partes iguales
+              </Button>
+            )}
           </div>
 
-          <div className="space-y-3">
-            <Label>% Facturación por Entregas</Label>
-
+          {/* Barra con el reparto: un tramo por factura. */}
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
             {facturasPorcentaje.map((porcentaje, index) => (
-              <div key={index} className="flex gap-2 items-center">
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={porcentaje}
-                  onChange={(e) => actualizarPorcentaje(index, e.target.value)}
-                />
-                <span>%</span>
-
-                {facturasPorcentaje.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => eliminarFactura(index)}
-                    className="text-red-500 text-sm"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+              <div
+                key={index}
+                className="h-full border-r-2 border-card transition-[width] duration-500 ease-out last:border-r-0 motion-reduce:transition-none"
+                style={{ width: `${Math.min(porcentaje, 100)}%`, backgroundColor: `hsl(var(--primary) / ${Math.max(1 - index * 0.2, 0.35)})` }}
+              />
             ))}
-
-            <p className={`text-sm mt-2 ${porcentajeValido ? "text-green-600" : "text-red-500"}`}>
-              {porcentajeValido
-                ? "✔ Los porcentajes suman 100%"
-                : `Faltan ${(100 - totalPorcentaje).toFixed(2)}% para completar 100%`}
-            </p>
-
-            <button
-              type="button"
-              onClick={agregarFactura}
-              className="text-sm text-primary"
-            >
-              + Agregar otra factura
-            </button>
-
-            <p className="text-sm mt-2">
-              Total: <strong>{facturasPorcentaje.reduce((a, b) => a + b, 0)}%</strong>
-            </p>
           </div>
 
-        </div>
-
-        <div className="grid gap-2">
-          <Label>Contrato (PDF)</Label>
-          <Input
-            type="file"
-            accept=".pdf"
-            onChange={handleFileChange}
-          />
-          {contratoPdf && (
-            <FilePreview
-              filename={contratoPdf}
-              label="Contrato Digital"
-            />
-          )}
-        </div>
-
-        <div className="p-4 bg-muted/30 rounded-lg space-y-2">
-          <p className="text-sm text-muted-foreground">
-            Distribución de facturación por entregas:
-          </p>
-
-          {facturasPorcentaje.map((porcentaje, index) => {
-            const valorFactura = (precioFinal * porcentaje) / 100;
-
-            return (
-              <div key={index} className="flex justify-between text-sm">
-                <span>Factura {index + 1} ({porcentaje}%)</span>
-                <span className="font-medium">
-                  ${valorFactura.toLocaleString('es-CO')}
+          <ul className="flex flex-col gap-2">
+            {facturasPorcentaje.map((porcentaje, index) => (
+              <li key={index} className="flex items-center gap-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: `hsl(var(--primary) / ${Math.max(1 - index * 0.2, 0.35)})` }}
+                  aria-hidden="true"
+                />
+                <span className="w-20 shrink-0 text-sm font-medium text-foreground">Factura {index + 1}</span>
+                <CampoPorcentaje
+                  valor={porcentaje}
+                  onChange={(v) => actualizarPorcentaje(index, v)}
+                  etiqueta={`Porcentaje de la factura ${index + 1}`}
+                />
+                <span className="min-w-0 flex-1 truncate text-right text-sm tabular-nums text-muted-foreground" title={formatCurrency((precioFinal * porcentaje) / 100)}>
+                  {formatCurrency((precioFinal * porcentaje) / 100)}
                 </span>
-              </div>
-            );
-          })}
+                {facturasPorcentaje.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => eliminarFactura(index)}
+                    className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={`Quitar factura ${index + 1}`}
+                    title="Quitar factura"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <span className="w-8 shrink-0" aria-hidden="true" />
+                )}
+              </li>
+            ))}
+          </ul>
 
-          <div className="border-t pt-2 flex justify-between font-semibold">
-            <span>Total</span>
-            <span>${precioFinal.toLocaleString('es-CO')}</span>
-          </div>
-        </div>
-
-
-        <div className="flex items-end gap-4 pt-4 border-t">
-          <div className="grid gap-2 flex-1">
-            <Label>Fecha de Realización</Label>
-            <Input
-              type="date"
-              value={phaseDate}
-              onChange={(e) => setPhaseDate(e.target.value)}
-              min={FECHA_HISTORICA_MIN}
-              max={dateInputMaxYearsFromNow(2)}
-            />
-          </div>
-          <Button onClick={handleSave} className="flex-1" disabled={!porcentajeValido || isSaving}>
-            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-            Guardar Cierre
+          <Button type="button" variant="outline" onClick={agregarFactura} className="h-9 w-fit gap-1.5 border-dashed bg-card text-xs">
+            <Plus className="h-3.5 w-3.5" />
+            Agregar factura
           </Button>
-        </div>
 
-        {proyecto.metadataFases?.['cierre']?.lastUpdated && (
-          <div className="pt-2 text-xs text-muted-foreground italic flex justify-end items-center gap-1">
-            <Clock className="h-3 w-3" />
-            Último guardado: {new Date(proyecto.metadataFases['cierre'].lastUpdated).toLocaleString('es-CO')}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <p
+              role="status"
+              className={cn(
+                'flex items-center gap-1.5 text-xs font-medium',
+                porcentajeValido ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
+              )}
+            >
+              {porcentajeValido ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+              {porcentajeValido
+                ? 'Los porcentajes suman 100 %'
+                : diferencia > 0
+                  ? `Faltan ${diferencia} % para completar el 100 %`
+                  : `Sobran ${Math.abs(diferencia)} %: el total debe ser 100 %`}
+            </p>
+            <p className="text-sm">
+              <span className="text-muted-foreground">Total </span>
+              <span className="font-semibold tabular-nums text-foreground">{formatCurrency(precioFinal)}</span>
+            </p>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      </div>
+    </TarjetaFase>
+  );
+}
+
+/** Porcentaje de una factura: se puede borrar mientras se escribe (sin el 0 pegado) y al salir
+ * vacío queda en 0. Acepta decimales con punto o coma. */
+function CampoPorcentaje({ valor, onChange, etiqueta }: { valor: number; onChange: (v: number) => void; etiqueta: string }) {
+  const [texto, setTexto] = useState(String(valor));
+  // El texto solo se reemplaza cuando el valor cambia desde fuera ("Repartir en partes iguales",
+  // o el tope de 100 %): si lo escrito ya equivale al valor (incluido "" = 0), se deja tal cual,
+  // así el campo se puede vaciar sin que reaparezca el 0.
+  useEffect(() => {
+    setTexto((actual) => {
+      const escrito = actual === '' || actual === '.' ? 0 : parseFloat(actual);
+      return escrito === valor ? actual : String(valor);
+    });
+  }, [valor]);
+
+  return (
+    <div className="relative w-24 shrink-0">
+      <Input
+        type="text"
+        inputMode="decimal"
+        value={texto}
+        aria-label={etiqueta}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={() => setTexto(String(valor))}
+        onChange={(e) => {
+          const limpio = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+          setTexto(limpio);
+          onChange(limpio === '' || limpio === '.' ? 0 : parseFloat(limpio));
+        }}
+        className={cn(CONTROL, 'h-9 pr-7 text-right tabular-nums')}
+      />
+      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
+    </div>
   );
 }

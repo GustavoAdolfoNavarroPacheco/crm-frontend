@@ -1,16 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Save, Clock, Trash2, FileText, CheckCircle2 } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { Trash2, FileText, CheckCircle2, Presentation, HandCoins, UploadCloud, ExternalLink, X, type LucideIcon } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, PropuestaData } from '@/types';
-import { Loader2 } from 'lucide-react';
 import { NUMERIC_LIMITS, clampNumber, validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL } from '@/components/shared/formulario/estilos';
+import { cn } from '@/lib/utils';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FasePropuestaProps {
   proyecto: Proyecto;
@@ -138,34 +137,6 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const newFiles = Array.from(e.target.files);
-      const invalido = newFiles.map(f => validarArchivoPdf(f)).find(Boolean);
-      if (invalido) {
-        toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
-        e.target.value = '';
-        return;
-      }
-      setSelectedFiles(prev => [...prev, ...newFiles]);
-      e.target.value = '';
-    }
-  };
-
-  const handleComercialFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const newFiles = Array.from(e.target.files);
-      const invalido = newFiles.map(f => validarArchivoPdf(f)).find(Boolean);
-      if (invalido) {
-        toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
-        e.target.value = '';
-        return;
-      }
-      setSelectedComercialFiles(prev => [...prev, ...newFiles]);
-      e.target.value = '';
-    }
-  };
-
   const handleRemoveSavedFile = (index: number) => {
     setPdfArchivos(prev => prev.filter((_, i) => i !== index));
   };
@@ -182,218 +153,213 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
     setSelectedComercialFiles(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Valida y agrega PDFs (del selector o arrastrados) a los pendientes de un grupo.
+  const agregarArchivos = (files: File[], grupo: 'tecnica' | 'comercial') => {
+    if (files.length === 0) return;
+    const invalido = files.map(f => validarArchivoPdf(f)).find(Boolean);
+    if (invalido) {
+      toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
+      return;
+    }
+    if (grupo === 'tecnica') setSelectedFiles(prev => [...prev, ...files]);
+    else setSelectedComercialFiles(prev => [...prev, ...files]);
+  };
+
+  const pendientes = selectedFiles.length + selectedComercialFiles.length;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Propuesta</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-4 border p-4 rounded-lg">
-            <h3 className="font-semibold text-lg flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Propuesta Técnica
-            </h3>
-            <div className="grid gap-2">
-              <Label>Documentos (PDF)</Label>
-              <Input
-                type="file"
-                accept=".pdf"
-                multiple
-                onChange={handleFileChange}
-              />
+    <TarjetaFase
+      icon={Presentation}
+      titulo="Propuesta"
+      descripcion="Documentos de la propuesta técnica y comercial, y el costo aproximado presentado al cliente."
+      pie={
+        <PieFase
+          idFecha="fecha-propuesta"
+          fecha={phaseDate}
+          onFecha={setPhaseDate}
+          fechaMin={FECHA_HISTORICA_MIN}
+          fechaMax={dateInputMaxYearsFromNow(2)}
+          ultimoGuardado={proyecto.metadataFases?.['propuesta']?.lastUpdated}
+          onGuardar={handleSave}
+          guardando={isSaving}
+          textoGuardar={pendientes > 0 ? `Guardar y subir ${pendientes === 1 ? '1 archivo' : `${pendientes} archivos`}` : 'Guardar propuesta'}
+        />
+      }
+    >
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <BloquePropuesta icon={FileText} titulo="Propuesta técnica" descripcion="Documento con la solución, arquitectura y alcance técnico.">
+          <ListaDocumentos
+            id="propuesta-tecnica"
+            etiqueta="Documentos (PDF)"
+            guardados={pdfArchivos}
+            pendientes={selectedFiles}
+            nombreDe={cleanFileName}
+            onAgregar={(files) => agregarArchivos(files, 'tecnica')}
+            onQuitarGuardado={handleRemoveSavedFile}
+            onQuitarPendiente={handleRemoveSelectedFile}
+            deshabilitado={isSaving}
+          />
+        </BloquePropuesta>
 
-              {(pdfArchivos.length > 0 || selectedFiles.length > 0) && (
-                <div className="border rounded-md mt-2">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Archivo</TableHead>
-                        <TableHead className="w-[50px]"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pdfArchivos.map((archivo, index) => (
-                        <TableRow key={`saved-${index}`}>
-                          <TableCell className="font-medium p-2">
-                            <a
-                              href={archivo}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary hover:underline flex items-center gap-2 text-sm"
-                            >
-                              {cleanFileName(archivo)}
-                            </a>
-                            <span className="text-xs text-green-600 flex items-center gap-1 mt-1">
-                              <CheckCircle2 className="h-3 w-3" /> Guardado
-                            </span>
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={() => handleRemoveSavedFile(index)}
-                              title="Eliminar archivo"
-                              aria-label="Eliminar archivo"
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                      {selectedFiles.map((file, index) => (
-                        <TableRow key={`new-${index}`}>
-                          <TableCell className="font-medium p-2">
-                            <span className="flex items-center gap-2 text-sm">
-                              {file.name}
-                            </span>
-                            <span className="text-xs text-blue-400 mt-1 block">Pendiente</span>
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => handleRemoveSelectedFile(index)}
-                              title="Quitar archivo seleccionado"
-                              aria-label="Quitar archivo seleccionado"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-4 border p-4 rounded-lg">
-            <h3 className="font-semibold text-lg flex items-center gap-2">
-              <div className="bg-green-100 dark:bg-green-950/30 p-1 rounded-full text-green-700 dark:text-green-400">
-                <FileText className="h-4 w-4" />
-              </div>
-              Propuesta Comercial
-            </h3>
-
-            <div className="grid gap-2">
-              <Label htmlFor="costoAproximado">Costo Aproximado</Label>
-              <Input
-                id="costoAproximado"
-                type="number"
-                min={0}
-                max={NUMERIC_LIMITS.montoMaximo}
-                value={costoAproximado || ''}
-                onChange={(e) => setCostoAproximado(clampNumber(parseFloat(e.target.value) || 0, 0, NUMERIC_LIMITS.montoMaximo))}
-                placeholder="Ingrese el valor..."
-              />
-            </div>
-
-            <div className="grid gap-2 pt-2 border-t">
-              <Label>Documentos Comerciales (PDF)</Label>
-              <Input
-                type="file"
-                accept=".pdf"
-                multiple
-                onChange={handleComercialFileChange}
-              />
-
-              {(comercialArchivos.length > 0 || selectedComercialFiles.length > 0) && (
-                <div className="border rounded-md mt-2">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Archivo</TableHead>
-                        <TableHead className="w-[50px]"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {comercialArchivos.map((archivo, index) => (
-                        <TableRow key={`saved-com-${index}`}>
-                          <TableCell className="font-medium p-2">
-                            <a
-                              href={archivo}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary hover:underline flex items-center gap-2 text-sm"
-                            >
-                              {cleanFileName(archivo)}
-                            </a>
-                            <span className="text-xs text-green-600 flex items-center gap-1 mt-1">
-                              <CheckCircle2 className="h-3 w-3" /> Guardado
-                            </span>
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={() => handleRemoveSavedComercialFile(index)}
-                              title="Eliminar archivo"
-                              aria-label="Eliminar archivo"
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                      {selectedComercialFiles.map((file, index) => (
-                        <TableRow key={`new-com-${index}`}>
-                          <TableCell className="font-medium p-2">
-                            <span className="flex items-center gap-2 text-sm">
-                              {file.name}
-                            </span>
-                            <span className="text-xs text-blue-400 mt-1 block">Pendiente</span>
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              onClick={() => handleRemoveSelectedComercialFile(index)}
-                              title="Quitar archivo seleccionado"
-                              aria-label="Quitar archivo seleccionado"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-end gap-4 pt-4 border-t">
-          <div className="grid gap-2 flex-1">
-            <Label>Fecha de Realización</Label>
-            <Input
-              type="date"
-              value={phaseDate}
-              onChange={(e) => setPhaseDate(e.target.value)}
-              min={FECHA_HISTORICA_MIN}
-              max={dateInputMaxYearsFromNow(2)}
+        <BloquePropuesta icon={HandCoins} titulo="Propuesta comercial" descripcion="Costo presentado al cliente y sus documentos comerciales.">
+          <CampoFormulario id="costoAproximado" label="Costo aproximado" ayuda="Se guarda también como valor aproximado del proyecto.">
+            <CurrencyInput
+              id="costoAproximado"
+              value={costoAproximado}
+              onChange={(val) => setCostoAproximado(clampNumber(val, 0, NUMERIC_LIMITS.montoMaximo))}
+              max={NUMERIC_LIMITS.montoMaximo}
+              className={cn(CONTROL, 'font-medium tabular-nums')}
             />
-          </div>
-          <Button onClick={handleSave} className="flex-1" disabled={isSaving}>
-            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-            Guardar Propuesta
-          </Button>
-        </div>
+          </CampoFormulario>
+          <ListaDocumentos
+            id="propuesta-comercial"
+            etiqueta="Documentos comerciales (PDF)"
+            guardados={comercialArchivos}
+            pendientes={selectedComercialFiles}
+            nombreDe={cleanFileName}
+            onAgregar={(files) => agregarArchivos(files, 'comercial')}
+            onQuitarGuardado={handleRemoveSavedComercialFile}
+            onQuitarPendiente={handleRemoveSelectedComercialFile}
+            deshabilitado={isSaving}
+          />
+        </BloquePropuesta>
+      </div>
+    </TarjetaFase>
+  );
+}
 
-        {proyecto.metadataFases?.['propuesta']?.lastUpdated && (
-          <div className="pt-2 text-xs text-muted-foreground italic flex justify-end items-center gap-1">
-            <Clock className="h-3 w-3" />
-            Último guardado: {new Date(proyecto.metadataFases['propuesta'].lastUpdated).toLocaleString('es-CO')}
-          </div>
+function BloquePropuesta({ icon: Icon, titulo, descripcion, children }: { icon: LucideIcon; titulo: string; descripcion: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/10 p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
+          <p className="text-xs text-muted-foreground">{descripcion}</p>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+interface ListaDocumentosProps {
+  id: string;
+  etiqueta: string;
+  guardados: string[];
+  pendientes: File[];
+  nombreDe: (url: string) => string;
+  onAgregar: (files: File[]) => void;
+  onQuitarGuardado: (indice: number) => void;
+  onQuitarPendiente: (indice: number) => void;
+  deshabilitado?: boolean;
+}
+
+/** Zona para arrastrar o elegir varios PDF, y la lista de lo guardado (abrir) y lo pendiente
+ * (se sube al guardar la fase). Quitar un guardado también se aplica al guardar. */
+function ListaDocumentos({ id, etiqueta, guardados, pendientes, nombreDe, onAgregar, onQuitarGuardado, onQuitarPendiente, deshabilitado }: ListaDocumentosProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [arrastrando, setArrastrando] = useState(false);
+  const total = guardados.length + pendientes.length;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-[13px] font-medium leading-none text-foreground">{etiqueta}</label>
+        {total > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">{total === 1 ? '1 archivo' : `${total} archivos`}</span>}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          onAgregar(Array.from(e.target.files ?? []));
+          e.target.value = '';
+        }}
+      />
+      <button
+        id={id}
+        type="button"
+        disabled={deshabilitado}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
+        onDragLeave={() => setArrastrando(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setArrastrando(false);
+          onAgregar(Array.from(e.dataTransfer.files ?? []));
+        }}
+        className={cn(
+          'group flex w-full items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+          arrastrando ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50 hover:bg-primary/[0.03]',
         )}
-      </CardContent>
-    </Card>
+      >
+        <UploadCloud className={cn('h-5 w-5 shrink-0 transition-colors', arrastrando ? 'text-primary' : 'text-muted-foreground group-hover:text-primary')} aria-hidden="true" />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-medium text-foreground">
+            Arrastra los PDF aquí o <span className="text-primary">selecciónalos</span>
+          </span>
+          <span className="text-xs text-muted-foreground">Puedes agregar varios a la vez</span>
+        </span>
+      </button>
+
+      {total > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {guardados.map((url, indice) => (
+            <li key={`g-${url}-${indice}`} className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary hover:underline">
+                  <span className="truncate" title={nombreDe(url)}>{nombreDe(url)}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
+                </a>
+                <p className="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Guardado
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onQuitarGuardado(indice)}
+                disabled={deshabilitado}
+                title="Quitar archivo (se aplica al guardar)"
+                aria-label={`Quitar ${nombreDe(url)}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </li>
+          ))}
+          {pendientes.map((file, indice) => (
+            <li key={`p-${file.name}-${indice}`} className="flex items-center gap-3 rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] px-3 py-2 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-foreground" title={file.name}>{file.name}</p>
+                <p className="text-[11px] text-primary">Pendiente · se sube al guardar · {(file.size / 1024 / 1024).toLocaleString('es-CO', { maximumFractionDigits: 1 })} MB</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onQuitarPendiente(indice)}
+                disabled={deshabilitado}
+                title="Quitar archivo seleccionado"
+                aria-label={`Quitar ${file.name}`}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

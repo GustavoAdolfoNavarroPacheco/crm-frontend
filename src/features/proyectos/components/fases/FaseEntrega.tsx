@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Calendar, Save, MessageSquare, Users, Clock, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Calendar, Users, ListChecks, CalendarClock, PackageCheck } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, EntregaItem } from '@/types';
-import { Label } from '@/components/ui/label';
 import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { cn } from '@/lib/utils';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA } from '@/components/shared/formulario/estilos';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { PieFase, TarjetaFase } from './TarjetaFase';
 
 interface FaseEntregaProps {
   proyecto: Proyecto;
@@ -185,150 +190,194 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
     return 'Entrega';
   }
 
+  // Estado del checklist para la franja de estadísticas.
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const fechaDe = (item: EntregaItem) => (item.fecha ? new Date(item.fecha) : null);
+  const pendientesConFecha = items
+    .filter(i => !i.completado && fechaDe(i))
+    .sort((a, b) => fechaDe(a)!.getTime() - fechaDe(b)!.getTime());
+  const vencidos = pendientesConFecha.filter(i => fechaDe(i)! < hoy).length;
+  const proximo = pendientesConFecha.find(i => fechaDe(i)! >= hoy);
+  const porcentaje = total > 0 ? Math.round((completados / total) * 100) : 0;
+  const formatoCorto = (d: Date) => d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>{getTitle()} - Checklist</CardTitle>
-            {total > 0 && (
-              <span className="text-sm text-muted-foreground">
-                {completados}/{total} completados ({Math.round((completados / total) * 100)}%)
-              </span>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Formulario nuevo item */}
-          <div className="flex gap-2">
-            <Input
-              placeholder="Agregar elemento al checklist..."
-              value={newItem}
-              onChange={(e) => setNewItem(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
-              maxLength={TEXT_LIMITS.titulo}
-            />
-            <Input
-              type="date"
-              value={newItemDate}
-              onChange={(e) => setNewItemDate(e.target.value)}
-              className="w-[180px]"
-            />
-            <Button onClick={handleAddItem}>
-              <Plus className="h-4 w-4 mr-2" />
-              Agregar
-            </Button>
-          </div>
+    <div className="flex w-full flex-col gap-4">
+      {/* Estadísticas de la entrega, fuera de la tarjeta (bajo las pestañas), igual que Factura. */}
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={ListChecks}
+          label="Checklist completado"
+          value={total > 0 ? `${completados} de ${total}` : '—'}
+          progreso={total > 0 ? { porcentaje, etiqueta: `${porcentaje} %${porcentaje === 100 ? ' · todo listo' : ''}` } : undefined}
+          contexto={total > 0 ? undefined : 'Aún no hay elementos'}
+        />
+        <KpiCard
+          indice={1}
+          icon={CalendarClock}
+          label="Próximo pendiente"
+          value={proximo ? formatoCorto(fechaDe(proximo)!) : '—'}
+          contexto={
+            vencidos > 0
+              ? `${vencidos} ${vencidos === 1 ? 'pendiente vencido' : 'pendientes vencidos'}`
+              : proximo ? proximo.descripcion : 'Sin pendientes con fecha'
+          }
+        />
+        <KpiCard
+          indice={2}
+          icon={Users}
+          label="Reunión de entrega"
+          value={meetingDate ? formatoCorto(new Date(`${meetingDate}T12:00:00`)) : '—'}
+          contexto={meetingDate ? 'Se guarda con «Guardar fase»' : 'Sin fecha de reunión'}
+        />
+      </KpiGrid>
 
-          {/* Lista de items */}
-          <div className="space-y-2">
-            {items.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">
-                No hay elementos en el checklist
-              </p>
-            ) : (
-              items.map(item => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/30 transition-colors"
-                >
-                  <Checkbox
-                    checked={item.completado}
-                    onCheckedChange={() => handleToggleItem(item.id)}
-                  />
-                  <div className="flex-1 flex flex-col">
-                    <span className={item.completado ? 'line-through text-muted-foreground' : ''}>
-                      {item.descripcion}
-                    </span>
-                    {item.fecha && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(item.fecha).toLocaleDateString()}
-                      </span>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive h-8 w-8"
-                    onClick={() => handleDeleteItem(item.id)}
-                    title="Eliminar"
-                    aria-label="Eliminar"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))
-            )}
-          </div>
-        </CardContent>
+      <TarjetaFase
+        icon={PackageCheck}
+        titulo={getTitle()}
+        descripcion="Checklist de lo que se entrega, la reunión con el cliente y sus observaciones."
+        pie={
+          <PieFase
+            idFecha={`fecha-${faseId}`}
+            fecha={phaseDate}
+            onFecha={setPhaseDate}
+            fechaMin={FECHA_HISTORICA_MIN}
+            fechaMax={dateInputMaxYearsFromNow(2)}
+            ultimoGuardado={proyecto.metadataFases?.[faseId]?.lastUpdated}
+            onGuardar={handleSavePhase}
+            guardando={isSaving}
+          />
+        }
+      >
+        <div className="flex flex-col gap-6">
+          {/* Checklist: cada cambio se guarda al instante (igual que antes). */}
+          <section className="flex flex-col gap-3" aria-labelledby={`${faseId}-checklist`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 id={`${faseId}-checklist`} className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Checklist</h3>
+              <span className="text-[11px] text-muted-foreground">Los cambios del checklist se guardan al instante</span>
+            </div>
 
-      </Card>
-
-      {/* Detalles de la Entrega */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Detalles de la Entrega</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-2">
-            <Label className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              Fecha de Reunión
-            </Label>
-            <Input
-              type="date"
-              value={meetingDate}
-              onChange={(e) => setMeetingDate(e.target.value)}
-              min={FECHA_HISTORICA_MIN}
-              max={dateInputMaxYearsFromNow(2)}
-              className="max-w-xs"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              Comentarios / Observaciones
-            </Label>
-            <Textarea
-              placeholder="Escribe aquí los comentarios sobre la entrega..."
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              maxLength={TEXT_LIMITS.comentarioLargo}
-              rows={4}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Cierre de Fase */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex items-end gap-4">
-            <div className="grid gap-2 flex-1">
-              <Label>Fecha de Realización de Fase</Label>
+            <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-3 sm:flex-row">
               <Input
-                type="date"
-                value={phaseDate}
-                onChange={(e) => setPhaseDate(e.target.value)}
-                min={FECHA_HISTORICA_MIN}
-                max={dateInputMaxYearsFromNow(2)}
+                placeholder="Agregar elemento al checklist…"
+                value={newItem}
+                onChange={(e) => setNewItem(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
+                maxLength={TEXT_LIMITS.titulo}
+                aria-label="Nuevo elemento del checklist"
+                className={cn(CONTROL, 'flex-1')}
               />
+              <InputFecha
+                value={newItemDate}
+                onChange={(e) => setNewItemDate(e.target.value)}
+                aria-label="Fecha límite del elemento (opcional)"
+                title="Fecha límite (opcional)"
+                className="sm:w-48"
+              />
+              <Button onClick={handleAddItem} disabled={!newItem.trim()} className="h-10 gap-2">
+                <Plus className="h-4 w-4" />
+                Agregar
+              </Button>
             </div>
-            <Button onClick={handleSavePhase} className="flex-1" disabled={isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-              Guardar Fase
-            </Button>
-          </div>
 
-          {proyecto.metadataFases?.[faseId]?.lastUpdated && (
-            <div className="pt-2 text-xs text-muted-foreground italic flex justify-end items-center gap-1">
-              <Clock className="h-3 w-3" />
-              Último guardado: {new Date(proyecto.metadataFases[faseId].lastUpdated).toLocaleString('es-CO')}
+            {items.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-border px-4 py-8 text-center">
+                <ListChecks className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+                <p className="text-sm font-medium text-foreground">No hay elementos en el checklist</p>
+                <p className="text-xs text-muted-foreground">Agrega lo que incluye esta entrega; Enter también agrega.</p>
+              </div>
+            ) : (
+              <ul className="overflow-hidden rounded-xl border border-border divide-y divide-border/70">
+                {items.map((item, indice) => {
+                  const fecha = fechaDe(item);
+                  const vencido = !item.completado && !!fecha && fecha < hoy;
+                  return (
+                    <li
+                      key={item.id}
+                      className={cn(
+                        'group flex items-center gap-3 px-4 py-3 transition-colors animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none',
+                        item.completado ? 'bg-muted/20' : 'hover:bg-muted/30',
+                      )}
+                      style={{ animationDelay: `${Math.min(indice, 10) * 30}ms`, animationDuration: '300ms' }}
+                    >
+                      <Checkbox
+                        id={`${faseId}-item-${item.id}`}
+                        checked={item.completado}
+                        onCheckedChange={() => handleToggleItem(item.id)}
+                        className="h-5 w-5"
+                      />
+                      <label htmlFor={`${faseId}-item-${item.id}`} className="min-w-0 flex-1 cursor-pointer">
+                        <span className={cn('block text-sm transition-colors', item.completado ? 'text-muted-foreground line-through' : 'font-medium text-foreground')}>
+                          {item.descripcion}
+                        </span>
+                      </label>
+                      {fecha && (
+                        <span
+                          className={cn(
+                            'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] tabular-nums',
+                            vencido ? 'bg-destructive/10 font-medium text-destructive' : 'bg-muted text-muted-foreground',
+                          )}
+                          title={vencido ? 'Vencido' : 'Fecha límite'}
+                        >
+                          <Calendar className="h-3 w-3" aria-hidden="true" />
+                          {formatoCorto(fecha)}
+                        </span>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                        onClick={() => handleDeleteItem(item.id)}
+                        title="Eliminar"
+                        aria-label={`Eliminar ${item.descripcion}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Detalles: se guardan con "Guardar fase". */}
+          <section className="flex flex-col gap-3 border-t border-border pt-6" aria-labelledby={`${faseId}-detalles`}>
+            <h3 id={`${faseId}-detalles`} className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Detalles de la entrega</h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+              <CampoFormulario id={`${faseId}-reunion`} label="Fecha de reunión">
+                <InputFecha
+                  id={`${faseId}-reunion`}
+                  value={meetingDate}
+                  onChange={(e) => setMeetingDate(e.target.value)}
+                  min={FECHA_HISTORICA_MIN}
+                  max={dateInputMaxYearsFromNow(2)}
+                />
+              </CampoFormulario>
+              <CampoFormulario
+                id={`${faseId}-comentario`}
+                label="Comentarios / observaciones"
+                accionLabel={
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    {comment.length.toLocaleString('es-CO')} / {TEXT_LIMITS.comentarioLargo.toLocaleString('es-CO')}
+                  </span>
+                }
+              >
+                <Textarea
+                  id={`${faseId}-comentario`}
+                  placeholder="Qué se entregó, acuerdos con el cliente y próximos pasos…"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  maxLength={TEXT_LIMITS.comentarioLargo}
+                  rows={4}
+                  className={CONTROL_AREA}
+                />
+              </CampoFormulario>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </section>
+        </div>
+      </TarjetaFase>
     </div>
   );
 }

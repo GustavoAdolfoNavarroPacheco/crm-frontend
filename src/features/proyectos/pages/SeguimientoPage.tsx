@@ -1,6 +1,6 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, CheckCircle2, Loader2, RefreshCw, Building2, Calculator, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -46,6 +46,8 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
+import { cn } from '@/lib/utils';
 
 const fasesStartDefault: { id: FaseStart; label: string }[] = [
   { id: 'proyeccion', label: 'Proyección' },
@@ -87,6 +89,9 @@ export default function SeguimientoPage() {
   const [pendingFase, setPendingFase] = useState<string | null>(null);
   const [pendingEtapa, setPendingEtapa] = useState<EtapaProyecto | null>(null);
   const [deleteFaseTarget, setDeleteFaseTarget] = useState<{ id: string; label: string } | null>(null);
+  // Indicador que se desliza entre las pestañas de fases (en vez del fondo que salta de golpe).
+  const pestanasRef = useRef<HTMLDivElement>(null);
+  const indicadorFase = useHorizontalSlidingIndicator(pestanasRef, `${activeEtapa}-${activeFase}`);
 
   useEffect(() => {
     setIsDirty(false);
@@ -198,6 +203,17 @@ export default function SeguimientoPage() {
 
 
   const kickoffExists = (proyecto.fasesOrden || fasesDevelopDefault).some(f => f.id === 'kickoff');
+
+  const listaFases: { id: string; label: string }[] = activeEtapa === 'START' ? fasesStart : fasesDevelop;
+  // Hasta qué fase de esta etapa llega el avance guardado (faseGuardada/etapaGuardada): esas
+  // fases se marcan con ✓. Si lo guardado ya está en DEVELOP, START está completa.
+  const indiceGuardado = (() => {
+    if (!proyecto.faseGuardada) return -1;
+    const etapaGuardada = proyecto.etapaGuardada ?? proyecto.etapaActual;
+    if (activeEtapa === 'START' && etapaGuardada === 'DEVELOP') return listaFases.length - 1;
+    if (etapaGuardada !== activeEtapa) return -1;
+    return listaFases.findIndex((f) => f.id === proyecto.faseGuardada);
+  })();
 
   const handleRestoreKickOff = async () => {
     const currentFases = proyecto.fasesOrden || [...fasesDevelopDefault];
@@ -340,109 +356,152 @@ export default function SeguimientoPage() {
 
   return (
     <div className="flex flex-col h-full gap-4 overflow-hidden">
-      <div className="shrink-0 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/fullservice/proyectos')} className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Volver a proyectos" aria-label="Volver a proyectos">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <Breadcrumb>
-              <BreadcrumbList className="text-[11px] sm:text-xs">
-                <BreadcrumbItem>
-                  <BreadcrumbLink href="/fullservice/proyectos" onClick={(e) => { e.preventDefault(); navigate('/fullservice/proyectos'); }}>
-                    Proyectos
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>{proyecto.nombre}</BreadcrumbPage>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>Seguimiento</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => setTimelineOpen(true)} className="h-7 text-[10px] px-2 shadow-sm">
-            <Clock className="h-3 w-3 mr-1.5" />
-            Línea del Tiempo
-          </Button>
-        </div>
-
-        <div className="flex items-center justify-between border-b pb-2">
-          <div className="flex items-baseline gap-3">
-            <h2 className="text-xl font-bold tracking-tight text-foreground truncate max-w-[250px] sm:max-w-[400px] leading-none mb-1">{proyecto.nombre}</h2>
-            <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-muted-foreground bg-muted/40 border px-2 py-0.5 rounded-full">
-              <span className="font-semibold text-primary">{proyecto.empresaNombre || empresas.find(e => e.id === proyecto.empresaId)?.nombre || 'Empresa'}</span>
-              <span>•</span>
-              <span>Seguimiento</span>
+      <div className="shrink-0 space-y-3">
+        {/* Encabezado del seguimiento: volver + ruta + nombre del proyecto y su empresa a la
+            izquierda; Línea del Tiempo y la etapa (START / DEVELOP) a la derecha. */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 shadow-sm animate-in fade-in-0 slide-in-from-top-1 duration-300 motion-reduce:animate-none sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/fullservice/proyectos')}
+              title="Volver a proyectos"
+              aria-label="Volver a proyectos"
+              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-none transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5 motion-reduce:transition-none" />
+            </button>
+            <div className="min-w-0">
+              <Breadcrumb>
+                <BreadcrumbList className="gap-1 text-xs sm:gap-1.5">
+                  <BreadcrumbItem>
+                    <BreadcrumbLink href="/fullservice/proyectos" onClick={(e) => { e.preventDefault(); navigate('/fullservice/proyectos'); }}>
+                      Proyectos
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage className="font-normal text-muted-foreground">Seguimiento</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="max-w-[260px] truncate text-lg font-semibold leading-tight tracking-tight text-foreground sm:max-w-[480px] sm:text-xl" title={proyecto.nombre}>
+                  {proyecto.nombre}
+                </h2>
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-[220px] truncate font-medium text-foreground">
+                    {proyecto.empresaNombre || empresas.find(e => e.id === proyecto.empresaId)?.nombre || 'Empresa'}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-1.5 bg-muted/30 p-1 rounded-md border">
-            {!isCotizador && (
-              <>
-                <Button
-                  variant={activeEtapa === 'START' ? 'default' : 'ghost'}
-                  onClick={() => handleEtapaChange('START')}
-                  className={`w-28 h-7 text-xs font-bold transition-all ${activeEtapa === 'START' ? 'shadow-sm' : ''}`}
-                >
-                  START
-                </Button>
-                <Button
-                  variant={activeEtapa === 'DEVELOP' ? 'default' : 'ghost'}
-                  onClick={() => handleEtapaChange('DEVELOP')}
-                  className={`w-28 h-7 text-xs font-bold transition-all ${activeEtapa === 'DEVELOP' ? 'shadow-sm' : ''}`}
-                >
-                  DEVELOP
-                </Button>
-              </>
-            )}
-            {isCotizador && (
-              <Badge variant="outline" className="px-4 py-1.5 bg-primary/20 text-primary border-primary/40">
-                ⭐ Modo de Estimación  
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setTimelineOpen(true)} className="h-10 gap-2 bg-card">
+              <Clock className="h-4 w-4" />
+              Línea del tiempo
+            </Button>
+            {!isCotizador ? (
+              // Etapa: el fondo azul se desliza entre START y DEVELOP.
+              <div role="radiogroup" aria-label="Etapa del proyecto" className="relative grid h-10 w-[232px] grid-cols-2 rounded-lg border border-border bg-muted/40 p-1">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                  style={{ transform: activeEtapa === 'DEVELOP' ? 'translateX(100%)' : 'none' }}
+                />
+                {([
+                  { etapa: 'START', detalle: 'Etapa comercial' },
+                  { etapa: 'DEVELOP', detalle: 'Etapa de ejecución' },
+                ] as const).map(({ etapa, detalle }) => (
+                  <button
+                    key={etapa}
+                    type="button"
+                    role="radio"
+                    aria-checked={activeEtapa === etapa}
+                    title={detalle}
+                    onClick={() => handleEtapaChange(etapa)}
+                    className={`relative z-10 rounded-md text-xs font-bold tracking-wide transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeEtapa === etapa ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {etapa}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <Badge variant="outline" className="h-10 gap-2 rounded-lg border-primary/30 bg-primary/10 px-4 text-xs font-semibold text-primary">
+                <Calculator className="h-4 w-4" aria-hidden="true" />
+                Modo de estimación
               </Badge>
             )}
           </div>
-        </div>
+        </header>
 
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pt-0.5">
-          <Tabs
-            value={activeFase}
-            onValueChange={handleFaseChange}
-            className="w-full"
-          >
-            <TabsList className="w-full h-11 gap-1 bg-muted/50 p-1 justify-start overflow-x-auto scrollbar-hide">
-              {(activeEtapa === 'START' ? fasesStart : fasesDevelop).map(fase => (
-                <ContextMenu key={fase.id}>
-                  <ContextMenuTrigger>
-                    <TabsTrigger
-                      value={fase.id}
-                      className="text-sm font-semibold h-9 px-4 whitespace-nowrap"
-                    >
-                      {fase.label}
-                    </TabsTrigger>
-                  </ContextMenuTrigger>
-                  {activeEtapa === 'DEVELOP' && (
-                    <ContextMenuContent>
-                      <ContextMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() => handleDeleteFase(fase.id, fase.label)}
+        {/* Fases de la etapa, en orden: nombre y un ✓ discreto si el avance guardado ya pasó por
+            ella (sin números: saturaban la barra). El fondo azul claro con su línea inferior se desliza a la fase activa. Clic
+            derecho sobre una fase de DEVELOP para eliminarla, igual que antes. */}
+        <Tabs value={activeFase} onValueChange={handleFaseChange} className="w-full">
+          <div className="overflow-x-auto scrollbar-hide rounded-xl border border-border bg-card shadow-sm">
+            <TabsList
+              ref={pestanasRef}
+              className="relative h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-1.5"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute bottom-1.5 top-1.5 overflow-hidden rounded-lg bg-primary/[0.08] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                style={{ left: indicadorFase.style.left, width: indicadorFase.style.width, opacity: indicadorFase.style.opacity }}
+              >
+                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" />
+              </span>
+              {listaFases.map((fase, indice) => {
+                const activa = fase.id === activeFase;
+                const guardada = indice <= indiceGuardado;
+                return (
+                  <ContextMenu key={fase.id}>
+                    <ContextMenuTrigger className="relative z-10 flex">
+                      <TabsTrigger
+                        value={fase.id}
+                        ref={(el) => indicadorFase.registerItem(`${activeEtapa}-${fase.id}`, el)}
+                        title={guardada ? 'Avance guardado hasta esta fase' : undefined}
+                        className={cn(
+                          'group relative z-10 h-10 gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-200',
+                          'data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent',
+                          'focus-visible:ring-offset-0',
+                          activa ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                        )}
                       >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Eliminar
-                      </ContextMenuItem>
-                    </ContextMenuContent>
-                  )}
-                </ContextMenu>
-              ))}
+                        {guardada && !activa && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.5} aria-hidden="true" />
+                        )}
+                        {fase.label}
+                      </TabsTrigger>
+                    </ContextMenuTrigger>
+                    {activeEtapa === 'DEVELOP' && (
+                      <ContextMenuContent>
+                        <ContextMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => handleDeleteFase(fase.id, fase.label)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Eliminar
+                        </ContextMenuItem>
+                      </ContextMenuContent>
+                    )}
+                  </ContextMenu>
+                );
+              })}
 
               {activeEtapa === 'DEVELOP' && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="ml-1 px-2 h-7" title="Agregar Fase">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="relative z-10 ml-1 h-10 gap-1.5 rounded-lg border border-dashed border-border px-3 text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+                      title="Agregar fase"
+                    >
                       <Plus className="h-4 w-4" />
+                      <span className="text-xs font-medium">Fase</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
@@ -464,8 +523,8 @@ export default function SeguimientoPage() {
                 </DropdownMenu>
               )}
             </TabsList>
-          </Tabs>
-        </div>
+          </div>
+        </Tabs>
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto pt-2 pr-2">
