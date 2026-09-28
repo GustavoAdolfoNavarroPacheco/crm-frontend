@@ -67,6 +67,8 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');
   const [form, setForm] = useState(EMPTY_FORM);
+  // Motivo del cambio de estado (solo al editar y si el estado cambia) — va al historial.
+  const [motivoEstado, setMotivoEstado] = useState('');
   const [loading, setLoading] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
   const [intentado, setIntentado] = useState(false);
@@ -81,6 +83,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   useEffect(() => {
     if (!open) return;
     setIntentado(false);
+    setMotivoEstado('');
     if (vacante) {
       setOportunidadId(vacante.oportunidadId);
       setForm({
@@ -111,11 +114,13 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     !isValidFechaDDMMYYYY(form.fechaEsperadaInicio);
 
   const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
+  const cambiaEstado = isEdit && !!vacante && form.estado !== vacante.estado;
   const errores = {
     oportunidad: obligatorio(!oportunidadSeleccionada),
     titulo: obligatorio(!form.titulo.trim()),
     responsable: obligatorio(!form.responsable),
     fecha: fechaInicioInvalida && 'Usa el formato DD/MM/AAAA.',
+    motivo: intentado && cambiaEstado && !motivoEstado.trim() && 'Escribe por qué cambia el estado.',
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -131,6 +136,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     }
     if (fechaInicioInvalida) {
       toast.error('La fecha esperada de inicio no tiene un formato válido (DD/MM/AAAA).');
+      return;
+    }
+    if (cambiaEstado && !motivoEstado.trim()) {
+      toast.error('Escribe el motivo del cambio de estado.');
       return;
     }
 
@@ -149,7 +158,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           estado: form.estado,
           responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
-        }, responsable);
+        }, responsable, motivoEstado);
         toast.success('Vacante actualizada');
       } else {
         await crearVacanteTechLeap({
@@ -244,6 +253,19 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
             </CampoFormulario>
           )}
         </FilaFormulario>
+        {cambiaEstado && (
+          <CampoFormulario id="vac-motivo-estado" label={`Motivo del cambio a «${form.estado}»`} requerido error={errores.motivo} className="animate-in fade-in-0 slide-in-from-top-1 duration-200">
+            <Textarea
+              id="vac-motivo-estado"
+              value={motivoEstado}
+              onChange={(e) => setMotivoEstado(e.target.value)}
+              placeholder="Por qué cambia; queda en el historial con tu nombre y la fecha."
+              maxLength={TEXT_LIMITS.comentarioCorto}
+              aria-invalid={!!errores.motivo}
+              className={CONTROL_AREA}
+            />
+          </CampoFormulario>
+        )}
 
         <FilaFormulario>
           <CampoFormulario id="vac-responsable" label="Responsable" requerido error={errores.responsable}>

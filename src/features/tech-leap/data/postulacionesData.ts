@@ -182,3 +182,28 @@ export function resumirProcesosCandidato(postulaciones: Postulacion[]): Map<stri
   resumen.forEach((r) => r.activas.sort((a, b) => nivelAvancePostulacion(a.estado) - nivelAvancePostulacion(b.estado)));
   return resumen;
 }
+
+export interface EmbudoSeleccion {
+  presentados: number;
+  entrevistados: number;
+  enPruebaTecnica: number;
+  seleccionados: number;
+  vinculados: number;
+}
+
+/** Cuántas postulaciones llegaron ALGUNA VEZ a cada etapa del proceso de selección (según su
+ * historial de estados, además del estado actual): un candidato entrevistado que después quedó
+ * "No seleccionado" o se retiró sigue contando como entrevistado. Alimenta Reportes
+ * (entrevistas realizadas y candidatos seleccionados, §8.1/§8.2 del levantamiento). */
+export function resumirEmbudoSeleccion(postulaciones: Postulacion[]): EmbudoSeleccion {
+  const llego = (p: Postulacion, estados: EstadoPostulacion[]) =>
+    estados.includes(p.estado) || (p.historialEstados ?? []).some((e) => estados.includes(e.estado));
+  const contar = (estados: EstadoPostulacion[]) => postulaciones.filter((p) => llego(p, estados)).length;
+  return {
+    presentados: contar(['Presentado a empresa', 'En entrevista', 'En prueba técnica', 'Seleccionado', 'Vinculado']),
+    entrevistados: contar(['En entrevista']),
+    enPruebaTecnica: contar(['En prueba técnica']),
+    seleccionados: contar(['Seleccionado', 'Vinculado']),
+    vinculados: contar(['Vinculado']),
+  };
+}

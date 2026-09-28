@@ -340,6 +340,16 @@ export function puedeVerValoresComercialesTechLeap(roles: RoleSlug[], funcion: F
   return funcion === 'Comercial' || funcion === 'Líderes';
 }
 
+/** Valores de una Vinculación y su facturación (valor acordado, facturas, pagos): además de
+ * Comercial y Líderes, los necesitan Financiera (registra facturas y pagos) y Administrativa/
+ * Jurídica (formaliza las condiciones) — levantamiento del área, §4.2/§4.3. Queda fuera solo
+ * Operativo, que trabaja candidatos y procesos de selección. Igual que los valores comerciales,
+ * es una restricción de pantalla y exportación: el dato sigue llegando al navegador. */
+export function puedeVerValoresVinculacionTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  if (hasFullAccess(roles)) return true;
+  return funcion === 'Comercial' || funcion === 'Líderes' || funcion === 'Financiera' || funcion === 'Administrativa/Jurídica';
+}
+
 /** Normaliza cualquier valor leído de Firestore a un array de slugs válidos conocidos. */
 export function normalizeRoles(value: unknown): RoleSlug[] {
   if (!Array.isArray(value)) return [];

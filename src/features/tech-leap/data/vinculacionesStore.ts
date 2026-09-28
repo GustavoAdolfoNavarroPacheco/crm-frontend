@@ -95,8 +95,10 @@ export async function eliminarVinculacionTechLeap(id: string): Promise<void> {
   await deleteItem(COLLECTION, id);
 }
 
-export function exportarVinculacionesTechLeapCSV(vinculaciones: Vinculacion[]) {
-  const headers = ['Candidato', 'Documento', 'Empresa', 'Vacante', 'Modalidad', 'Estado', 'Valor Acordado (COP)', 'Fecha Inicio Facturación', 'Creado'];
+/** `incluirValores`: la columna "Valor Acordado" solo para quien puede ver valores de vinculación
+ * (puedeVerValoresVinculacionTechLeap). */
+export function exportarVinculacionesTechLeapCSV(vinculaciones: Vinculacion[], incluirValores: boolean) {
+  const headers = ['Candidato', 'Documento', 'Empresa', 'Vacante', 'Modalidad', 'Estado', ...(incluirValores ? ['Valor Acordado (COP)'] : []), 'Fecha Inicio Facturación', 'Creado'];
 
   const rows = vinculaciones.map((v) => [
     csvSafe(v.candidatoNombre),
@@ -105,7 +107,7 @@ export function exportarVinculacionesTechLeapCSV(vinculaciones: Vinculacion[]) {
     csvSafe(v.vacanteTitulo),
     csvSafe(v.modalidad),
     csvSafe(v.estado),
-    csvSafe(v.valorAcordado ?? ''),
+    ...(incluirValores ? [csvSafe(v.valorAcordado ?? '')] : []),
     csvSafe(v.fechaInicioFacturacion || ''),
     csvSafe(new Date(v.createdAt).toLocaleDateString('es-CO')),
   ]);

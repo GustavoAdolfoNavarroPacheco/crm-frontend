@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { puedeEliminarTechLeap, puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
+import { puedeEliminarTechLeap, puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
 import {
   Vinculacion,
   EstadoVinculacion,
@@ -40,11 +40,13 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const responsable = currentUser?.email || 'Sistema';
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
   const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
-  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
+  // Valor acordado y facturación: todas las funciones menos Operativo (Financiera los necesita).
+  const puedeVerValores = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
 
   const [tab, setTab] = useState<'info' | 'facturacion' | 'actividades' | 'documentos' | 'historial'>('info');
   const [nuevoEstado, setNuevoEstado] = useState<EstadoVinculacion>('Pendiente de documentos');
   const [motivo, setMotivo] = useState('');
+  const [intentadoMotivo, setIntentadoMotivo] = useState(false);
   const [valorAcordado, setValorAcordado] = useState(0);
   const [fechaInicioFacturacion, setFechaInicioFacturacion] = useState('');
   const [periodicidad, setPeriodicidad] = useState<PeriodicidadFacturacion>('Mensual');
@@ -89,6 +91,11 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       });
       return;
     }
+    if (cambioDeEstadoPendiente && !motivo.trim()) {
+      setIntentadoMotivo(true);
+      toast.error('Escribe el motivo del cambio de estado.');
+      return;
+    }
 
     setGuardando(true);
     try {
@@ -109,6 +116,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         // van en el mismo updateItem (ver cambiarEstadoVinculacionTechLeap).
         await cambiarEstadoVinculacionTechLeap(vinculacion, nuevoEstado, responsable, motivo, camposFormulario);
         setMotivo('');
+        setIntentadoMotivo(false);
       } else {
         await actualizarVinculacionTechLeap(vinculacion.id, camposFormulario);
       }
@@ -230,13 +238,20 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                 </p>
               )}
               {cambioDeEstadoPendiente && !requiereClienteYNoExiste && (
-                <Textarea
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                  placeholder="Motivo del cambio de estado (recomendado)..."
-                  maxLength={TEXT_LIMITS.comentarioCorto}
-                  className="mt-2 text-xs min-h-[50px]"
-                />
+                <>
+                  <Textarea
+                    value={motivo}
+                    onChange={(e) => setMotivo(e.target.value)}
+                    placeholder="Motivo del cambio de estado (obligatorio): queda en el historial."
+                    maxLength={TEXT_LIMITS.comentarioCorto}
+                    aria-label="Motivo del cambio de estado"
+                    aria-invalid={intentadoMotivo && !motivo.trim()}
+                    className="mt-2 text-xs min-h-[50px] aria-[invalid=true]:border-destructive"
+                  />
+                  {intentadoMotivo && !motivo.trim() && (
+                    <p role="alert" className="mt-1 text-[11px] text-destructive">El motivo es obligatorio para cambiar el estado.</p>
+                  )}
+                </>
               )}
             </div>
 
@@ -299,7 +314,13 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
         {tab === 'facturacion' && esStaffing && (
           <div className="mt-3">
-            <FacturacionVinculacionPanel vinculacion={vinculacion} />
+            {puedeVerValores ? (
+              <FacturacionVinculacionPanel vinculacion={vinculacion} />
+            ) : (
+              <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
+                La facturación y los pagos de esta vinculación solo los ven Comercial, Líderes, Administrativa/Jurídica y Financiera.
+              </p>
+            )}
           </div>
         )}
 

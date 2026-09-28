@@ -113,7 +113,9 @@ export async function cambiarEtapaOportunidadTechLeap(
   oportunidad: OportunidadTechLeap,
   nuevaEtapa: EtapaOportunidadTechLeap,
   responsable: string,
-  motivoPerdida?: string,
+  /** Motivo del cambio (obligatorio en las pantallas): queda en el historial y, si la
+   * oportunidad pasa a "Perdida", también como motivo de pérdida. */
+  motivo?: string,
 ): Promise<void> {
   const updates: Partial<OportunidadTechLeap> = { etapa: nuevaEtapa, updatedAt: new Date().toISOString() };
 
@@ -121,7 +123,7 @@ export async function cambiarEtapaOportunidadTechLeap(
     updates.fechaCierreReal = new Date().toISOString();
   } else if (nuevaEtapa === 'Perdida') {
     updates.fechaCierreReal = new Date().toISOString();
-    if (motivoPerdida) updates.motivoPerdida = motivoPerdida;
+    if (motivo) updates.motivoPerdida = motivo;
   }
 
   await updateItem(COLLECTION, oportunidad.id, updates);
@@ -133,7 +135,7 @@ export async function cambiarEtapaOportunidadTechLeap(
     valorAnterior: oportunidad.etapa,
     valorNuevo: nuevaEtapa,
     responsable,
-    motivo: motivoPerdida,
+    motivo: motivo?.trim() || undefined,
   });
 
   // Solo si la etapa realmente cambió: evita crear tareas duplicadas si esta función se llama
@@ -186,10 +188,12 @@ export async function eliminarOportunidadTechLeap(id: string): Promise<void> {
   await deleteItem(COLLECTION, id);
 }
 
-export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechLeap[]) {
+/** `incluirValores`: la columna "Valor (COP)" solo va para quien puede ver valores comerciales
+ * (puedeVerValoresComercialesTechLeap) — sin ella, el CSV filtraba el dato que la pantalla oculta. */
+export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechLeap[], incluirValores: boolean) {
   const headers = [
     'Oportunidad', 'Empresa', 'Contacto', 'Correo', 'Teléfono', 'Responsable', 'Canal de Prospección', 'Modalidad',
-    'Valor (COP)', 'Etapa', 'Perfiles estimados', 'Fecha Cierre Estimada', 'Motivo Pérdida',
+    ...(incluirValores ? ['Valor (COP)'] : []), 'Etapa', 'Perfiles estimados', 'Fecha Cierre Estimada', 'Motivo Pérdida',
   ];
 
   const rows = oportunidades.map((op) => [
@@ -201,7 +205,7 @@ export function exportarOportunidadesTechLeapCSV(oportunidades: OportunidadTechL
     csvSafe(op.responsable),
     csvSafe(op.canalProspeccion || ''),
     csvSafe(op.modalidad),
-    csvSafe(op.valorEstimado),
+    ...(incluirValores ? [csvSafe(op.valorEstimado)] : []),
     csvSafe(op.etapa),
     csvSafe(op.cantidadPerfilesEstimada ?? ''),
     csvSafe(op.fechaEstimadaCierre),

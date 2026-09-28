@@ -127,6 +127,8 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
     setIntentado(true);
     // La fecha es obligatoria en entrevista/prueba: sin ella no hay recordatorio previo.
     if (requiereAgenda && !fechaEntrevista) return;
+    // Cambiar el estado exige motivo (queda en el historial); solo reagendar, no.
+    if (nuevoEstado !== postulacion.estado && !motivo.trim()) return;
     const agenda = requiereAgenda ? { fecha: fechaEntrevista, hora: horaEntrevista || undefined } : undefined;
     setGuardandoEstado(true);
     try {
@@ -361,7 +363,9 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
                         <div className="space-y-1">
                           <Label htmlFor={`motivo-${p.id}`} className="text-[11px] font-semibold">
-                            Motivo <span className="font-normal text-muted-foreground">(recomendado)</span>
+                            Motivo {nuevoEstado !== p.estado
+                              ? <span className="text-primary" aria-hidden="true">*</span>
+                              : <span className="font-normal text-muted-foreground">(opcional al solo reagendar)</span>}
                           </Label>
                           <Textarea
                             id={`motivo-${p.id}`}
@@ -369,8 +373,12 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             onChange={(e) => setMotivo(e.target.value)}
                             placeholder="Por qué cambia el estado; queda en el historial."
                             maxLength={TEXT_LIMITS.comentarioCorto}
-                            className="min-h-[56px] bg-card text-xs"
+                            aria-invalid={intentado && nuevoEstado !== p.estado && !motivo.trim()}
+                            className="min-h-[56px] bg-card text-xs aria-[invalid=true]:border-destructive"
                           />
+                          {intentado && nuevoEstado !== p.estado && !motivo.trim() && (
+                            <p role="alert" className="text-[11px] text-destructive">El motivo es obligatorio para cambiar el estado.</p>
+                          )}
                         </div>
 
                         <div className="flex justify-end gap-2">

@@ -13,6 +13,8 @@ interface KpisReporteTechLeap {
   oportunidadesGeneradas: number;
   vacantesActivas: number;
   candidatosPresentados: number;
+  entrevistasRealizadas: number;
+  candidatosSeleccionados: number;
   vinculacionesEfectivas: number;
   tasaConversion: number;
   procesosSinMovimiento: number;
@@ -60,10 +62,12 @@ export function exportarReportesTechLeapPDF(params: {
   resultadosPorResponsable: ResultadoResponsablePDF[];
   desempenoPorCanal: DesempenoCanalPDF[];
   filtros: FiltrosAplicadosReporte;
+  /** Sin permiso para ver valores comerciales, el PDF omite las columnas de dinero. */
+  mostrarValores: boolean;
 }) {
   const {
     kpis, cantidadGanadas, cantidadPerdidas, tiempoPromedioCubrirVacante, muestraTiempoCubrimiento,
-    tiempoRespuestaEmpresa, tiempoRespuestaCandidato, porEtapa, resultadosPorResponsable, desempenoPorCanal, filtros,
+    tiempoRespuestaEmpresa, tiempoRespuestaCandidato, porEtapa, resultadosPorResponsable, desempenoPorCanal, filtros, mostrarValores,
   } = params;
 
   const doc = new jsPDF();
@@ -109,6 +113,8 @@ export function exportarReportesTechLeapPDF(params: {
     ['Oportunidades generadas', `${kpis.oportunidadesGeneradas} (${cantidadGanadas} ganadas · ${cantidadPerdidas} perdidas)`],
     ['Vacantes activas', String(kpis.vacantesActivas)],
     ['Candidatos presentados', String(kpis.candidatosPresentados)],
+    ['Entrevistas realizadas', String(kpis.entrevistasRealizadas)],
+    ['Candidatos seleccionados', String(kpis.candidatosSeleccionados)],
     ['Vinculaciones efectivas', String(kpis.vinculacionesEfectivas)],
     ['Tasa de conversión', `${kpis.tasaConversion}%`],
     ['Procesos sin movimiento', String(kpis.procesosSinMovimiento)],
@@ -148,7 +154,7 @@ export function exportarReportesTechLeapPDF(params: {
   const pipelineRows = ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => [
     etapa,
     String(porEtapa[etapa]?.cantidad || 0),
-    formatMonedaCop(porEtapa[etapa]?.totalValor || 0),
+    ...(mostrarValores ? [formatMonedaCop(porEtapa[etapa]?.totalValor || 0)] : []),
   ]);
 
   doc.setFontSize(11);
@@ -158,7 +164,7 @@ export function exportarReportesTechLeapPDF(params: {
 
   autoTable(doc, {
     startY: y,
-    head: [['Etapa', 'Cantidad', 'Valor Total']],
+    head: [['Etapa', 'Cantidad', ...(mostrarValores ? ['Valor Total'] : [])]],
     body: pipelineRows,
     theme: 'grid',
     headStyles: headStyles(),
@@ -177,9 +183,9 @@ export function exportarReportesTechLeapPDF(params: {
 
     autoTable(doc, {
       startY: y,
-      head: [['Responsable', 'Total', 'Ganadas', 'Perdidas', 'Valor Ganado']],
+      head: [['Responsable', 'Total', 'Ganadas', 'Perdidas', ...(mostrarValores ? ['Valor Ganado'] : [])]],
       body: resultadosPorResponsable.map((r) => [
-        r.responsable, String(r.total), String(r.ganadas), String(r.perdidas), formatMonedaCop(r.valorGanado),
+        r.responsable, String(r.total), String(r.ganadas), String(r.perdidas), ...(mostrarValores ? [formatMonedaCop(r.valorGanado)] : []),
       ]),
       theme: 'grid',
       headStyles: headStyles(),

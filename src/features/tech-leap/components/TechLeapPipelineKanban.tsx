@@ -207,7 +207,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
               key={etapa}
               etapa={etapa}
               cantidad={opsEtapa.length}
-              total={formatMonedaCop(totalDinero)}
+              total={puedeVerValores ? formatMonedaCop(totalDinero) : undefined}
               estilo={ETAPA_TECH_LEAP_COLOR[etapa] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK}
               colapsada={colapsadas.has(etapa)}
               onAlternar={() => alternar(etapa)}

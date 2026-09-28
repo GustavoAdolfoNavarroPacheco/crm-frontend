@@ -29,7 +29,8 @@ export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt
 
 /** Recibe la Vacante previa (no solo su id) para poder registrar en el historial el valor
  * anterior cuando `updates.estado` cambia — una sola escritura a Firestore en cualquier caso. */
-export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Partial<Vacante>, responsable: string): Promise<void> {
+/** `motivo`: por qué cambia el estado (obligatorio en la pantalla cuando cambia) — va al historial. */
+export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Partial<Vacante>, responsable: string, motivo?: string): Promise<void> {
   await updateItem(COLLECTION, vacante.id, { ...updates, updatedAt: new Date().toISOString() });
   if (updates.estado && updates.estado !== vacante.estado) {
     await registrarEventoHistorial({
@@ -40,6 +41,7 @@ export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Parti
       valorAnterior: vacante.estado,
       valorNuevo: updates.estado,
       responsable,
+      motivo: motivo?.trim() || undefined,
     });
   }
 }

@@ -46,7 +46,8 @@ interface PipelineColumnaProps {
   etapa: string;
   cantidad: number;
   /** Total de la columna ya formateado (p. ej. "$ 12.000.000"). */
-  total: string;
+  /** Total en dinero de la columna; se omite si quien mira no tiene permiso para ver valores. */
+  total?: string;
   estilo: PipelineEstiloEtapa;
   colapsada: boolean;
   onAlternar: () => void;
@@ -160,7 +161,7 @@ export function PipelineColumna({
               </button>
             </div>
           </div>
-          <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{total}</p>
+          {total && <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{total}</p>}
         </div>
 
         <div

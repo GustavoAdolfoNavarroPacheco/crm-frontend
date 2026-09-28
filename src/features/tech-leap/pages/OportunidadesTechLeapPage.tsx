@@ -26,6 +26,7 @@ import { TechLeapSummaryKpis } from '../components/TechLeapSummaryKpis';
 import { TechLeapPipelineKanban } from '../components/TechLeapPipelineKanban';
 import { TechLeapOportunidadesTable } from '../components/TechLeapOportunidadesTable';
 import { CrearOportunidadTechLeapDialog } from '../components/CrearOportunidadTechLeapDialog';
+import { MotivoCambioEstadoDialog } from '../components/MotivoCambioEstadoDialog';
 import { DetalleOportunidadTechLeapDialog } from '../components/DetalleOportunidadTechLeapDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
@@ -89,15 +90,26 @@ export default function OportunidadesTechLeapPage() {
     }
   };
 
-  const handleCambiarEtapaKanban = async (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => {
+  // Arrastrar a otra columna no mueve la oportunidad de inmediato: primero pide el motivo del
+  // cambio (obligatorio, queda en el historial) y la mueve al confirmar.
+  const [cambioPendiente, setCambioPendiente] = useState<{ oportunidadId: string; etapa: EtapaOportunidadTechLeap } | null>(null);
+  const oportunidadPendiente = cambioPendiente ? oportunidades.find((o) => o.id === cambioPendiente.oportunidadId) : undefined;
+
+  const handleCambiarEtapaKanban = (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => {
     const oportunidad = oportunidades.find((o) => o.id === id);
-    if (!oportunidad) return;
+    if (!oportunidad || oportunidad.etapa === nuevaEtapa) return;
+    setCambioPendiente({ oportunidadId: id, etapa: nuevaEtapa });
+  };
+
+  const confirmarCambioEtapa = async (motivo: string) => {
+    if (!oportunidadPendiente || !cambioPendiente) return;
     try {
-      await cambiarEtapaOportunidadTechLeap(oportunidad, nuevaEtapa, responsable);
-      toast.success(`Movida a "${nuevaEtapa}"`);
+      await cambiarEtapaOportunidadTechLeap(oportunidadPendiente, cambioPendiente.etapa, responsable, motivo);
+      toast.success(`Movida a "${cambioPendiente.etapa}"`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo mover la oportunidad', { description: message });
+      throw err;
     }
   };
 
@@ -148,7 +160,7 @@ export default function OportunidadesTechLeapPage() {
               />
             </div>
 
-            <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} className="h-9 gap-1.5 text-xs shadow-sm">
               <Download className="h-4 w-4" />
               Exportar CSV
             </Button>
@@ -180,6 +192,14 @@ export default function OportunidadesTechLeapPage() {
       )}
 
       <CrearOportunidadTechLeapDialog open={crearOpen} onOpenChange={setCrearOpen} />
+      <MotivoCambioEstadoDialog
+        open={!!cambioPendiente && !!oportunidadPendiente}
+        onOpenChange={(o) => { if (!o) setCambioPendiente(null); }}
+        elemento={`la oportunidad «${oportunidadPendiente?.nombre ?? ''}»`}
+        estadoAnterior={oportunidadPendiente?.etapa ?? ''}
+        estadoNuevo={cambioPendiente?.etapa ?? ''}
+        onConfirmar={confirmarCambioEtapa}
+      />
       <DetalleOportunidadTechLeapDialog open={detalleOpen} onOpenChange={setDetalleOpen} oportunidad={oportunidadSeleccionada} />
     </div>
   );

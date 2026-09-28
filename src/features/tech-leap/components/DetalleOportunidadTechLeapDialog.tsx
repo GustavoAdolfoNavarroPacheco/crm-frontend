@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle2, Circle, User, Send, Briefcase, Plus, Eye, UserCheck, Mail } from 'lucide-react';
+import { Check, ChevronRight, Handshake, Loader2, Lock, Mail, Phone, Plus, Send, User, UserCheck, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -41,6 +41,21 @@ import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
+import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
+import { CampoFormulario, FilaFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+
+type PestanaOportunidad = 'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial';
+
+/** Título de sección dentro de una pestaña (mismo estilo que SeccionFormulario). */
+function TituloSeccion({ icon: Icon, children }: { icon?: LucideIcon; children: React.ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+      {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+      {children}
+    </h3>
+  );
+}
 
 interface DetalleOportunidadTechLeapDialogProps {
   open: boolean;
@@ -59,7 +74,10 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   // Mismo criterio que firestore.rules (oportunidadEstaCerrada): una vez Ganada/Perdida, el
   // valor estimado y la modalidad quedan bloqueados — la etapa en sí se puede seguir revirtiendo.
   const estaCerrada = oportunidad?.etapa === 'Ganada' || oportunidad?.etapa === 'Perdida';
-  const [tab, setTab] = useState<'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial'>('info');
+  const [tab, setTab] = useState<PestanaOportunidad>('info');
+  // Fondo de la pestaña activa que se desliza (mismo patrón que las demás pestañas del CRM).
+  const pestanasRef = useRef<HTMLDivElement>(null);
+  const indicadorPestana = useHorizontalSlidingIndicator(pestanasRef, open ? tab : null);
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -78,16 +96,25 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
   const [valorEstimado, setValorEstimado] = useState(oportunidad?.valorEstimado || 0);
   const [etapa, setEtapa] = useState<EtapaOportunidadTechLeap>(oportunidad?.etapa || 'Identificada');
+  const [motivoCambio, setMotivoCambio] = useState('');
+  const [intentadoMotivo, setIntentadoMotivo] = useState(false);
   const [modalidad, setModalidad] = useState<ModalidadVinculacion>(oportunidad?.modalidad || 'Staffing');
   const [estadoTechLeap, setEstadoTechLeap] = useState<EstadoTechLeap | 'none'>(oportunidad?.estadoTechLeap ?? 'none');
   const [observaciones, setObservaciones] = useState(oportunidad?.observaciones || '');
   const [responsableAsignado, setResponsableAsignado] = useState(oportunidad?.responsable || '');
   const [canalProspeccion, setCanalProspeccion] = useState<CanalProspeccionTechLeap | 'none'>(oportunidad?.canalProspeccion ?? 'none');
 
+  // Cada vez que se abre, empieza en "Información" (antes quedaba en la última pestaña vista).
+  useEffect(() => {
+    if (open) setTab('info');
+  }, [open, oportunidad?.id]);
+
   useEffect(() => {
     if (oportunidad) {
       setValorEstimado(oportunidad.valorEstimado);
       setEtapa(oportunidad.etapa);
+      setMotivoCambio('');
+      setIntentadoMotivo(false);
       setModalidad(oportunidad.modalidad);
       setEstadoTechLeap(oportunidad.estadoTechLeap ?? 'none');
       setObservaciones(oportunidad.observaciones || '');
@@ -100,10 +127,20 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
   const estiloEtapa = ETAPA_TECH_LEAP_COLOR[oportunidad.etapa] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK;
 
+  const nuevoEstadoTechLeapElegido = estadoTechLeap === 'none' ? undefined : estadoTechLeap;
+  // Cambiar la etapa o el estado de la empresa exige un motivo (queda en el historial).
+  const cambiaEstado = etapa !== oportunidad.etapa || nuevoEstadoTechLeapElegido !== oportunidad.estadoTechLeap;
+  const faltaMotivo = cambiaEstado && !motivoCambio.trim();
+
   const handleGuardarCambios = async () => {
+    setIntentadoMotivo(true);
+    if (faltaMotivo) {
+      toast.error('Escribe el motivo del cambio de estado.');
+      return;
+    }
     try {
       setIsSaving(true);
-      const nuevoEstadoTechLeap = estadoTechLeap === 'none' ? undefined : estadoTechLeap;
+      const nuevoEstadoTechLeap = nuevoEstadoTechLeapElegido;
       await actualizarOportunidadTechLeap(oportunidad.id, {
         valorEstimado: Number(valorEstimado) || 0,
         modalidad,
@@ -113,7 +150,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
         canalProspeccion: canalProspeccion === 'none' ? undefined : canalProspeccion,
       });
       if (etapa !== oportunidad.etapa) {
-        await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable);
+        await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable, motivoCambio.trim());
       }
       if (nuevoEstadoTechLeap !== oportunidad.estadoTechLeap) {
         await registrarEventoHistorial({
@@ -124,8 +161,11 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
           valorAnterior: oportunidad.estadoTechLeap ?? 'Sin estado',
           valorNuevo: nuevoEstadoTechLeap ?? 'Sin estado',
           responsable,
+          motivo: motivoCambio.trim(),
         });
       }
+      setMotivoCambio('');
+      setIntentadoMotivo(false);
       toast.success('Oportunidad actualizada');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -161,292 +201,456 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const checklistTotal = oportunidad.checklist?.length || 0;
   const pctChecklist = checklistTotal > 0 ? Math.round((checklistCompletados / checklistTotal) * 100) : 0;
 
+  // ¿Hay cambios sin guardar en la pestaña de información? (el pie lo indica).
+  const hayCambios =
+    cambiaEstado ||
+    (Number(valorEstimado) || 0) !== (oportunidad.valorEstimado || 0) ||
+    modalidad !== oportunidad.modalidad ||
+    observaciones.trim() !== (oportunidad.observaciones || '').trim() ||
+    (responsableAsignado || oportunidad.responsable) !== oportunidad.responsable ||
+    (canalProspeccion === 'none' ? undefined : canalProspeccion) !== oportunidad.canalProspeccion;
+
+  const nombreUsuario = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre || correo;
+
+  const pestanas: { clave: PestanaOportunidad; etiqueta: string; contador?: string | number; visible: boolean }[] = [
+    { clave: 'info', etiqueta: 'Información', visible: true },
+    { clave: 'checklist', etiqueta: 'Checklist', contador: `${pctChecklist}%`, visible: true },
+    { clave: 'bitacora', etiqueta: 'Bitácora', contador: oportunidad.bitacora?.length || 0, visible: true },
+    { clave: 'actividades', etiqueta: 'Actividades', visible: true },
+    { clave: 'documentos', etiqueta: 'Documentos', visible: true },
+    { clave: 'vacantes', etiqueta: 'Vacantes', contador: vacantesDeEstaOportunidad.length, visible: oportunidad.etapa === 'Ganada' },
+    { clave: 'vinculaciones', etiqueta: 'Vinculaciones', contador: vinculacionesDeEstaOportunidad.length, visible: vinculacionesDeEstaOportunidad.length > 0 },
+    { clave: 'historial', etiqueta: 'Historial', visible: true },
+  ];
+
+  // Checklist agrupado por etapa, en el orden del pipeline.
+  const checklistPorEtapa = ETAPAS_OPORTUNIDAD_TECH_LEAP
+    .map((et) => ({ etapa: et, items: (oportunidad.checklist ?? []).filter((c) => c.etapa === et) }))
+    .filter((g) => g.items.length > 0);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          {/* pr-8 en la fila: el valor estimado queda justify-between al borde derecho, justo
-              donde el DialogContent posiciona su X de cerrar (absolute right-4) — sin este
-              padding un monto largo se solapa visualmente con la X. */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-            <div className="flex items-center gap-2">
-              <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estiloEtapa.badge)}>
-                {oportunidad.etapa}
-              </span>
-              <span className="text-xs text-muted-foreground">• {oportunidad.empresaNombre}</span>
+      <DialogContent className="flex h-[min(880px,92vh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+        {/* Encabezado fijo: qué es, de qué empresa, en qué etapa y cuánto vale. */}
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-5 text-left">
+          <div className="flex items-start gap-3 pr-8">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+              <Handshake className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="truncate text-lg font-semibold leading-tight text-foreground" title={oportunidad.nombre}>
+                {oportunidad.nombre}
+              </DialogTitle>
+              <DialogDescription asChild>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                  <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', estiloEtapa.badge)}>
+                    {oportunidad.etapa}
+                  </span>
+                  <span className="truncate">{oportunidad.empresaNombre}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{oportunidad.modalidad}</span>
+                </div>
+              </DialogDescription>
             </div>
-            <span className="text-base font-bold text-foreground">{puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}</span>
+            <div className="shrink-0 text-right">
+              <p className="text-[11px] text-muted-foreground">Valor estimado</p>
+              <p className="text-lg font-semibold tabular-nums text-foreground">{puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}</p>
+            </div>
           </div>
-          <DialogTitle className="text-xl font-bold text-foreground mt-1">{oportunidad.nombre}</DialogTitle>
+
+          {/* Pestañas: el fondo se desliza a la activa. */}
+          <div className="-mx-6 mt-4 overflow-x-auto px-6 scrollbar-hide">
+            <div ref={pestanasRef} role="tablist" aria-label="Secciones de la oportunidad" className="relative flex min-w-max gap-1 pb-2">
+              <span
+                aria-hidden="true"
+                className="absolute bottom-2 top-0 rounded-md bg-primary/[0.08] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                style={{ left: indicadorPestana.style.left, width: indicadorPestana.style.width, opacity: indicadorPestana.style.opacity }}
+              >
+                <span className="absolute inset-x-2 -bottom-2 h-0.5 rounded-full bg-primary" />
+              </span>
+              {pestanas.filter((p) => p.visible).map((p) => {
+                const activa = tab === p.clave;
+                return (
+                  <button
+                    key={p.clave}
+                    ref={(el) => indicadorPestana.registerItem(p.clave, el)}
+                    type="button"
+                    role="tab"
+                    aria-selected={activa}
+                    onClick={() => setTab(p.clave)}
+                    className={cn(
+                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      activa ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {p.etiqueta}
+                    {p.contador !== undefined && (
+                      <span className={cn('rounded-full px-1.5 text-[10px] font-semibold tabular-nums', activa ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
+                        {p.contador}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </DialogHeader>
 
-        <div className="flex border-b border-border text-xs font-semibold gap-4 mt-2">
-          <button type="button" onClick={() => setTab('info')} className={cn('pb-2 border-b-2 transition-colors', tab === 'info' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Información & Cierre
-          </button>
-          <button type="button" onClick={() => setTab('checklist')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'checklist' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            <span>Checklist</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{pctChecklist}%</span>
-          </button>
-          <button type="button" onClick={() => setTab('bitacora')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'bitacora' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            <span>Bitácora</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{oportunidad.bitacora?.length || 0}</span>
-          </button>
-          <button type="button" onClick={() => setTab('actividades')} className={cn('pb-2 border-b-2 transition-colors', tab === 'actividades' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Actividades
-          </button>
-          <button type="button" onClick={() => setTab('documentos')} className={cn('pb-2 border-b-2 transition-colors', tab === 'documentos' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Documentos
-          </button>
-          {oportunidad.etapa === 'Ganada' && (
-            <button type="button" onClick={() => setTab('vacantes')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'vacantes' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-              <span>Vacantes</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vacantesDeEstaOportunidad.length}</span>
-            </button>
-          )}
-          {vinculacionesDeEstaOportunidad.length > 0 && (
-            <button type="button" onClick={() => setTab('vinculaciones')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'vinculaciones' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-              <span>Vinculaciones</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vinculacionesDeEstaOportunidad.length}</span>
-            </button>
-          )}
-          <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Historial
-          </button>
-        </div>
-
-        {tab === 'info' && (
-          <div className="flex flex-col gap-4 mt-3 text-xs">
-            <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-              <p className="font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                <User className="h-3.5 w-3.5 text-primary" />
-                Interlocutor
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-muted-foreground">
-                <div><span className="block text-[10px] font-semibold text-foreground">Nombre</span><span>{oportunidad.contactoNombre}</span></div>
-                <div>
-                  <span className="block text-[10px] font-semibold text-foreground">Correo</span>
-                  <span className="flex items-center gap-1.5">
-                    {oportunidad.contactoEmail}
-                    {oportunidad.contactoEmail && (
-                      <button type="button" onClick={() => setEnviarCorreoOpen(true)} className="text-primary hover:text-primary/80 transition-colors" title="Enviar correo por Gmail">
-                        <Mail className="h-3 w-3" />
+        {/* Cuerpo: solo esta parte desplaza. */}
+        <div key={tab} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+          {tab === 'info' && (
+            <div className="flex flex-col gap-6">
+              {/* Interlocutor */}
+              <section className="flex flex-col gap-3">
+                <TituloSeccion icon={User}>Interlocutor</TituloSeccion>
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">Nombre</p>
+                    <p className="truncate text-sm font-medium text-foreground">{oportunidad.contactoNombre || '—'}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">Correo</p>
+                    {oportunidad.contactoEmail ? (
+                      <button
+                        type="button"
+                        onClick={() => setEnviarCorreoOpen(true)}
+                        title="Enviar correo por Gmail"
+                        className="group flex max-w-full items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
+                      >
+                        <span className="truncate">{oportunidad.contactoEmail}</span>
+                        <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
                       </button>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">—</p>
                     )}
-                  </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">Teléfono</p>
+                    <p className="flex items-center gap-1.5 text-sm font-medium tabular-nums text-foreground">
+                      {oportunidad.contactoTelefono ? (
+                        <>
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          {oportunidad.contactoTelefono}
+                        </>
+                      ) : '—'}
+                    </p>
+                  </div>
                 </div>
-                <div><span className="block text-[10px] font-semibold text-foreground">Teléfono</span><span>{oportunidad.contactoTelefono || '—'}</span></div>
-              </div>
-            </div>
+              </section>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="font-semibold text-foreground">Etapa en Pipeline</label>
-                <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
-                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="font-semibold text-foreground">Modalidad</label>
-                <Select value={modalidad} onValueChange={(v) => setModalidad(v as ModalidadVinculacion)} disabled={estaCerrada}>
-                  <SelectTrigger className="mt-1 h-8 text-xs disabled:opacity-70"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="font-semibold text-foreground">Responsable</label>
-                <Select value={responsableAsignado} onValueChange={setResponsableAsignado}>
-                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue placeholder="Sin asignar" /></SelectTrigger>
-                  <SelectContent>
-                    {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="font-semibold text-foreground">Canal de prospección</label>
-                <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap | 'none')}>
-                  <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sin especificar</SelectItem>
-                    {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="font-semibold text-foreground">Valor Estimado (COP)</label>
-                {puedeVerValores ? (
-                  <>
-                    <CurrencyInput
-                      value={valorEstimado}
-                      onChange={setValorEstimado}
-                      disabled={estaCerrada}
-                      className="mt-1 h-8 text-xs font-bold disabled:opacity-70"
-                    />
-                    {estaCerrada && (
-                      <p className="mt-1 text-[10px] text-muted-foreground">Bloqueado: la oportunidad ya está {oportunidad.etapa.toLowerCase()}.</p>
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted/40 px-3 text-xs font-bold text-muted-foreground">•••••</p>
-                )}
-              </div>
-              <div>
-                <label className="font-semibold text-foreground">Estado de la empresa con Tech Leap</label>
-                <Select value={estadoTechLeap} onValueChange={(v) => setEstadoTechLeap(v as EstadoTechLeap | 'none')}>
-                  <SelectTrigger
-                    className={cn('mt-1 h-8 text-xs', estadoTechLeap !== 'none' && ESTADO_TECH_LEAP_STYLES[estadoTechLeap].badge)}
+              {/* Seguimiento: etapa, estado de la empresa, responsable y canal */}
+              <section className="flex flex-col gap-4 border-t border-border/70 pt-5">
+                <TituloSeccion>Seguimiento</TituloSeccion>
+                <FilaFormulario>
+                  <CampoFormulario id="op-etapa" label="Etapa en el pipeline">
+                    <Select value={etapa} onValueChange={(v) => setEtapa(v as EtapaOportunidadTechLeap)}>
+                      <SelectTrigger id="op-etapa" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </CampoFormulario>
+                  <CampoFormulario id="op-estado-empresa" label="Estado de la empresa con Tech Leap">
+                    <Select value={estadoTechLeap} onValueChange={(v) => setEstadoTechLeap(v as EstadoTechLeap | 'none')}>
+                      <SelectTrigger id="op-estado-empresa" className={CONTROL_SELECT}>
+                        <SelectValue placeholder="Sin estado" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sin estado</SelectItem>
+                        {ESTADOS_TECH_LEAP.map((e) => (
+                          <SelectItem key={e} value={e}>
+                            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_TECH_LEAP_STYLES[e].badge)}>{e}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </CampoFormulario>
+                  <CampoFormulario id="op-responsable" label="Responsable">
+                    <Select value={responsableAsignado} onValueChange={setResponsableAsignado}>
+                      <SelectTrigger id="op-responsable" className={CONTROL_SELECT}><SelectValue placeholder="Sin asignar" /></SelectTrigger>
+                      <SelectContent>
+                        {asignables.map((u) => <SelectItem key={u.id} value={u.email}>{u.nombre || u.email}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </CampoFormulario>
+                  <CampoFormulario id="op-canal" label="Canal de prospección">
+                    <Select value={canalProspeccion} onValueChange={(v) => setCanalProspeccion(v as CanalProspeccionTechLeap | 'none')}>
+                      <SelectTrigger id="op-canal" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sin especificar</SelectItem>
+                        {CANALES_PROSPECCION_TECH_LEAP.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </CampoFormulario>
+                </FilaFormulario>
+
+                {cambiaEstado && (
+                  <CampoFormulario
+                    id="motivo-cambio-oportunidad"
+                    label="Motivo del cambio de estado"
+                    requerido
+                    ayuda="Queda en el historial con tu nombre y la fecha."
+                    error={intentadoMotivo && faltaMotivo && 'El motivo es obligatorio para cambiar el estado.'}
+                    className="animate-in fade-in-0 slide-in-from-top-1 duration-200"
                   >
-                    <SelectValue placeholder="Sin estado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sin estado</SelectItem>
-                    {ESTADOS_TECH_LEAP.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                    <Textarea
+                      id="motivo-cambio-oportunidad"
+                      value={motivoCambio}
+                      onChange={(e) => setMotivoCambio(e.target.value)}
+                      placeholder={etapa === 'Perdida' ? 'Por qué se perdió la oportunidad…' : 'Por qué cambia la etapa o el estado de la empresa…'}
+                      maxLength={TEXT_LIMITS.comentarioCorto}
+                      aria-invalid={intentadoMotivo && faltaMotivo}
+                      className={cn(CONTROL_AREA, 'min-h-[72px]')}
+                    />
+                  </CampoFormulario>
+                )}
+              </section>
 
-            <div>
-              <label className="font-semibold text-foreground">Observaciones / Requerimientos</label>
-              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de negociación o acuerdos especiales..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
-            </div>
-          </div>
-        )}
-
-        {tab === 'checklist' && (
-          <div className="flex flex-col gap-3 mt-3 text-xs">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{checklistCompletados} de {checklistTotal} tareas completadas</span>
-              <span className="font-bold text-foreground">{pctChecklist}% avance</span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {oportunidad.checklist?.map((item) => (
-                <div key={item.id} onClick={() => handleToggleChecklist(item.id)} className={cn('flex items-center justify-between gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors', item.completada ? 'border-emerald-500/30 bg-emerald-500/5 text-muted-foreground' : 'border-border bg-card hover:bg-muted/30 text-foreground')}>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {item.completada ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" /> : <Circle className="h-4 w-4 text-muted-foreground shrink-0" />}
-                    <span className={cn('truncate font-medium', item.completada && 'line-through opacity-80')}>{item.tarea}</span>
-                  </div>
-                  <span className="text-[10px] font-semibold text-muted-foreground shrink-0 px-2 py-0.5 rounded-md bg-muted">{item.etapa}</span>
+              {/* Condiciones comerciales */}
+              <section className="flex flex-col gap-4 border-t border-border/70 pt-5">
+                <div className="flex items-center justify-between gap-2">
+                  <TituloSeccion>Condiciones comerciales</TituloSeccion>
+                  {estaCerrada && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      Bloqueadas: la oportunidad está {oportunidad.etapa.toLowerCase()}
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                <FilaFormulario>
+                  <CampoFormulario id="op-modalidad" label="Modalidad de vinculación">
+                    {estaCerrada ? (
+                      <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground">{modalidad}</p>
+                    ) : (
+                      <SelectorSegmentado<ModalidadVinculacion> id="op-modalidad" etiqueta="Modalidad de vinculación" opciones={MODALIDADES_VINCULACION} valor={modalidad} onChange={setModalidad} />
+                    )}
+                  </CampoFormulario>
+                  <CampoFormulario id="op-valor" label="Valor estimado (COP)">
+                    {puedeVerValores ? (
+                      <CurrencyInput
+                        id="op-valor"
+                        value={valorEstimado}
+                        onChange={setValorEstimado}
+                        disabled={estaCerrada}
+                        className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
+                      />
+                    ) : (
+                      <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="Solo Comercial y Líderes ven los valores">•••••</p>
+                    )}
+                  </CampoFormulario>
+                </FilaFormulario>
+              </section>
 
-        {tab === 'bitacora' && (
-          <div className="flex flex-col gap-3 mt-3 text-xs">
-            <form onSubmit={handleAgregarNota} className="flex gap-2">
-              <Input value={nuevaNota} onChange={(e) => setNuevaNota(e.target.value)} placeholder="Registrar llamada, acuerdo o avance..." maxLength={TEXT_LIMITS.comentarioCorto} className="h-8 text-xs flex-1" />
-              <Button type="submit" size="sm" className="h-8 gap-1 text-xs"><Send className="h-3 w-3" />Registrar</Button>
-            </form>
-            <div className="flex flex-col gap-2 mt-2 max-h-[250px] overflow-y-auto pr-1">
-              {(!oportunidad.bitacora || oportunidad.bitacora.length === 0) ? (
-                <p className="text-center py-6 text-muted-foreground text-xs">No hay notas en la bitácora aún.</p>
+              {/* Observaciones */}
+              <section className="flex flex-col gap-3 border-t border-border/70 pt-5">
+                <CampoFormulario
+                  id="op-observaciones"
+                  label="Observaciones y requerimientos"
+                  accionLabel={
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                      {observaciones.length.toLocaleString('es-CO')} / {TEXT_LIMITS.comentarioLargo.toLocaleString('es-CO')}
+                    </span>
+                  }
+                >
+                  <Textarea
+                    id="op-observaciones"
+                    value={observaciones}
+                    onChange={(e) => setObservaciones(e.target.value)}
+                    placeholder="Notas de negociación, acuerdos especiales o detalles del requerimiento…"
+                    maxLength={TEXT_LIMITS.comentarioLargo}
+                    className={cn(CONTROL_AREA, 'min-h-[96px]')}
+                  />
+                </CampoFormulario>
+              </section>
+            </div>
+          )}
+
+          {tab === 'checklist' && (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">{checklistCompletados}</span> de {checklistTotal} tareas completadas
+                  </p>
+                  <span className="text-sm font-semibold tabular-nums text-primary">{pctChecklist}%</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out" style={{ width: `${pctChecklist}%` }} />
+                </div>
+              </div>
+              {checklistPorEtapa.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">Esta oportunidad no tiene tareas de checklist.</p>
               ) : (
-                oportunidad.bitacora.map((nota) => (
-                  <div key={nota.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm text-xs">
-                    <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                      <span className="font-bold text-foreground">{nota.usuario}</span>
-                      <span>{new Date(nota.fecha).toLocaleString('es-CO')}</span>
-                    </div>
-                    <p className="mt-1 text-foreground">{nota.comentario}</p>
-                  </div>
-                ))
+                checklistPorEtapa.map((grupo) => {
+                  const hechas = grupo.items.filter((i) => i.completada).length;
+                  const esActual = grupo.etapa === oportunidad.etapa;
+                  return (
+                    <section key={grupo.etapa} className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                          {grupo.etapa}
+                          {esActual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Etapa actual</span>}
+                        </p>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">{hechas}/{grupo.items.length}</span>
+                      </div>
+                      <ul className="overflow-hidden rounded-xl border border-border divide-y divide-border/70">
+                        {grupo.items.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleChecklist(item.id)}
+                              aria-pressed={item.completada}
+                              className={cn(
+                                'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                item.completada ? 'bg-muted/20' : 'hover:bg-muted/30',
+                              )}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-200',
+                                  item.completada ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card',
+                                )}
+                              >
+                                {item.completada && <Check className="h-3.5 w-3.5 animate-in zoom-in-50 duration-150" strokeWidth={3} />}
+                              </span>
+                              <span className={cn('min-w-0 flex-1 truncate transition-colors', item.completada ? 'text-muted-foreground line-through' : 'font-medium text-foreground')}>
+                                {item.tarea}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {tab === 'vacantes' && (
-          <div className="flex flex-col gap-3 mt-3 text-xs">
-            <div className="flex items-center justify-between">
-              <p className="text-muted-foreground">Requerimientos puntuales derivados de esta oportunidad.</p>
-              <Button type="button" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setCrearVacanteOpen(true)}>
-                <Plus className="h-3.5 w-3.5" />
-                Nueva Vacante
-              </Button>
+          {tab === 'bitacora' && (
+            <div className="flex flex-col gap-5">
+              <form onSubmit={handleAgregarNota} className="flex gap-2">
+                <Input
+                  value={nuevaNota}
+                  onChange={(e) => setNuevaNota(e.target.value)}
+                  placeholder="Registrar llamada, acuerdo o avance…"
+                  maxLength={TEXT_LIMITS.comentarioCorto}
+                  aria-label="Nueva nota de bitácora"
+                  className={cn(CONTROL, 'flex-1')}
+                />
+                <Button type="submit" disabled={!nuevaNota.trim()} className="h-10 gap-2"><Send className="h-4 w-4" />Registrar</Button>
+              </form>
+              {(!oportunidad.bitacora || oportunidad.bitacora.length === 0) ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">No hay notas en la bitácora aún.</p>
+              ) : (
+                <ol className="relative ml-3 border-l border-border">
+                  {[...oportunidad.bitacora]
+                    .sort((x, y) => new Date(y.fecha).getTime() - new Date(x.fecha).getTime())
+                    .map((nota, indice) => (
+                      <li key={nota.id} className="relative pb-4 pl-6 last:pb-0 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards" style={{ animationDelay: `${Math.min(indice, 8) * 30}ms` }}>
+                        <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <span className="text-sm font-medium text-foreground">{nombreUsuario(nota.usuario)}</span>
+                          <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={nota.fecha}>
+                            {new Date(nota.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                          </time>
+                        </div>
+                        <p className="mt-0.5 whitespace-pre-line text-sm text-muted-foreground">{nota.comentario}</p>
+                      </li>
+                    ))}
+                </ol>
+              )}
             </div>
+          )}
 
-            {vacantesDeEstaOportunidad.length === 0 ? (
-              <p className="text-center py-6 text-muted-foreground text-xs">Todavía no se ha registrado ninguna vacante para esta oportunidad.</p>
-            ) : (
-              <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
-                {vacantesDeEstaOportunidad.map((v) => {
-                  const estilo = ESTADO_VACANTE_STYLES[v.estado];
-                  return (
-                    <button
-                      type="button"
-                      key={v.id}
-                      onClick={() => setVacanteEditar(v)}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 text-left shadow-sm transition-colors hover:bg-muted/30"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-foreground truncate">{v.titulo}</p>
-                        <p className="text-[10px] text-muted-foreground">{v.cantidadVacantes} vacante(s) · {v.modalidadTrabajo}</p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>
-                          {v.estado}
-                        </span>
-                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                      </div>
-                    </button>
-                  );
-                })}
+          {tab === 'vacantes' && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">Requerimientos puntuales derivados de esta oportunidad.</p>
+                <Button type="button" className="h-9 gap-1.5" onClick={() => setCrearVacanteOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Nueva vacante
+                </Button>
               </div>
-            )}
-          </div>
-        )}
+              {vacantesDeEstaOportunidad.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no se ha registrado ninguna vacante para esta oportunidad.</p>
+              ) : (
+                <ul className="overflow-hidden rounded-xl border border-border divide-y divide-border/70">
+                  {vacantesDeEstaOportunidad.map((v) => (
+                    <li key={v.id}>
+                      <button
+                        type="button"
+                        onClick={() => setVacanteEditar(v)}
+                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/30"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{v.titulo}</p>
+                          <p className="text-xs text-muted-foreground">{v.cantidadVacantes} {v.cantidadVacantes === 1 ? 'vacante' : 'vacantes'} · {v.modalidadTrabajo}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_VACANTE_STYLES[v.estado].badge)}>{v.estado}</span>
+                          <ChevronRight className="h-4 w-4 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
-        {tab === 'vinculaciones' && (
-          <div className="flex flex-col gap-2 mt-3 max-h-[280px] overflow-y-auto pr-1 text-xs">
-            {vinculacionesDeEstaOportunidad.map((v) => {
-              const estilo = ESTADO_VINCULACION_STYLES[v.estado];
-              return (
-                <div key={v.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
-                  <div className="min-w-0 flex items-center gap-2">
-                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
+          {tab === 'vinculaciones' && (
+            <ul className="overflow-hidden rounded-xl border border-border divide-y divide-border/70">
+              {vinculacionesDeEstaOportunidad.map((v) => (
+                <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <UserCheck className="h-4 w-4" aria-hidden="true" />
+                    </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-foreground truncate">{v.candidatoNombre}</p>
-                      <p className="text-[10px] text-muted-foreground truncate">{v.vacanteTitulo}</p>
+                      <p className="truncate text-sm font-medium text-foreground">{v.candidatoNombre}</p>
+                      <p className="truncate text-xs text-muted-foreground">{v.vacanteTitulo}</p>
                     </div>
                   </div>
-                  <span className={cn('shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>{v.estado}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === 'actividades' && (
-          <div className="mt-3">
-            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} invitadoSugerido={oportunidad.contactoEmail} />
-          </div>
-        )}
-
-        {tab === 'documentos' && (
-          <div className="mt-3">
-            <DocumentosFormalizacionPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
-          </div>
-        )}
-
-        {tab === 'historial' && (
-          <div className="mt-3">
-            <HistorialTimeline entidadId={oportunidad.id} emptyMessage="Todavía no hay eventos de auditoría para esta oportunidad." />
-          </div>
-        )}
-
-        <DialogFooter className="mt-4 gap-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cerrar</Button>
-          {tab === 'info' && (
-            <Button size="sm" disabled={isSaving} onClick={handleGuardarCambios}>{isSaving ? 'Guardando...' : 'Guardar Cambios'}</Button>
+                  <span className={cn('shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_VINCULACION_STYLES[v.estado].badge)}>{v.estado}</span>
+                </li>
+              ))}
+            </ul>
           )}
-        </DialogFooter>
+
+          {tab === 'actividades' && (
+            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} invitadoSugerido={oportunidad.contactoEmail} />
+          )}
+
+          {tab === 'documentos' && (
+            <DocumentosFormalizacionPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
+          )}
+
+          {tab === 'historial' && (
+            <HistorialTimeline entidadId={oportunidad.id} emptyMessage="Todavía no hay eventos de auditoría para esta oportunidad." />
+          )}
+        </div>
+
+        {/* Pie fijo */}
+        <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-muted/30 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            {tab === 'info'
+              ? hayCambios
+                ? <span className="font-medium text-foreground">Tienes cambios sin guardar</span>
+                : 'Sin cambios pendientes'
+              : 'Los cambios de esta pestaña se guardan al instante'}
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-10 px-4">Cerrar</Button>
+            {tab === 'info' && (
+              <Button type="button" disabled={isSaving || !hayCambios} onClick={handleGuardarCambios} className="h-10 min-w-[150px] gap-2 shadow-sm">
+                {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {isSaving ? 'Guardando…' : 'Guardar cambios'}
+              </Button>
+            )}
+          </div>
+        </footer>
       </DialogContent>
 
       <VacanteDialog open={crearVacanteOpen} onOpenChange={setCrearVacanteOpen} oportunidadFija={oportunidad} />

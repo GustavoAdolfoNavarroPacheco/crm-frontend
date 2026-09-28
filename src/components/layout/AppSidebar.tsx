@@ -170,9 +170,11 @@ const fullServiceMainItems: NavItem[] = [
   { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
 ];
 
-// Catálogos y metas propios de FullService (antes en Configuración). Van al final del
-// desplegable "FullService ▾" (DEV/CEO/Coordinador de Operaciones) y de la sección propia del
-// rol fullservice.
+// Catálogos y metas propios de FullService. Para quien supervisa (DEV/CEO/Coordinador de
+// Operaciones) van al final del desplegable "FullService ▾", sin cambios. Para el propio rol
+// fullservice (su vista, sin supervisión admin) viven dentro de "Configuración ▾" en vez de
+// aplanados en su sección de área — ver filteredConfiguracionItems e isConfiguracionRoute más
+// abajo, y fullServiceOwnItems, que ya NO los incluye.
 const fullServiceCatalogoItems: NavItem[] = [
   { key: 'config-categorias', title: 'Categorías', url: '/fullservice/categorias', icon: Layers },
   { key: 'config-comerciales', title: 'Comerciales', url: '/fullservice/comerciales', icon: UserRound },
@@ -205,9 +207,16 @@ const fullServiceOwnMetricasItems: NavItem[] = [
 ];
 
 const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
+// Rutas de los catálogos de FullService, para reconocerlas como ruta de Configuración cuando
+// corresponda (ver isConfiguracionRoute) sin importar cómo se filtren luego por rol.
+const FULL_SERVICE_CATALOGO_URLS = fullServiceCatalogoItems.map((i) => i.url);
 
 const configuracionItems = [
   { key: 'config-sectores', title: 'Sectores', url: '/configuracion/sectores' },
+  // Categorías/Comerciales/Líneas/Metas: solo se filtran adentro para la vista propia de
+  // fullservice (ver filteredConfiguracionItems) — para DEV/CEO/Coordinador de Operaciones se
+  // excluyen aquí, porque ya están en el desplegable "FullService ▾" y no deben duplicarse.
+  ...fullServiceCatalogoItems,
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
   techLeapUsuariosItem,
@@ -571,7 +580,14 @@ export function AppSidebar() {
   // se gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
   // ruta de Configuración aquí; para los roles admin, isIaAcademyAdminRoute (más abajo,
   // que también matchea "/ia-academy/usuarios") se revisa primero y gana.
-  const isConfiguracionRoute = location.pathname.startsWith('/configuracion') || location.pathname.startsWith('/ia-academy/usuarios');
+  // "/fullservice/categorias|comerciales|lineas|metas" se suman con la misma lógica, pero SOLO
+  // para quien NO supervisa (DEV/CEO/Coordinador de Operaciones): para esos roles esas rutas
+  // siguen siendo del desplegable "FullService ▾" de "Áreas", sin cambios — ver la nota en
+  // fullServiceCatalogoItems.
+  const isConfiguracionRoute =
+    location.pathname.startsWith('/configuracion') ||
+    location.pathname.startsWith('/ia-academy/usuarios') ||
+    (!isAdminSupervisor && FULL_SERVICE_CATALOGO_URLS.some((u) => location.pathname.startsWith(u)));
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = FULL_SERVICE_METRICAS_URLS.some((u) => location.pathname.startsWith(u));
   const isFullServiceAreaRoute = isFullServiceMainRoute || isFullServiceMetricsRoute;
@@ -648,6 +664,11 @@ export function AppSidebar() {
         if (i.key === 'config-permisos') return canSeePermisos && !isAdminSupervisor;
         if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminSupervisor;
         if (i.key === 'usuarios-tech-leap') return canSeeUsuariosTechLeap && !isAdminSupervisor;
+        // Categorías/Comerciales/Líneas/Metas: exclusivos de la vista propia de fullservice
+        // (sin supervisión admin, y sin Cotizador — igual que ya excluía a Cotizador
+        // fullServiceOwnItems). Para DEV/CEO/Coordinador de Operaciones ya están en
+        // "FullService ▾" (filteredFullServiceItems), así que aquí se excluyen.
+        if (fullServiceCatalogoItems.some((c) => c.key === i.key)) return !isAdminSupervisor && !isCotizador;
         return true;
       })
     : hasRestrictedView
@@ -661,8 +682,10 @@ export function AppSidebar() {
   // Ítems propios de FullService para su propia sección de área (rol fullservice, sin
   // supervisión admin): los módulos principales respetan la restricción de Cotizador (un
   // subconjunto del rol fullservice). Las métricas NO van aquí — se renderizan aparte, en su
-  // propio desplegable anidado "Métricas ▾" (ver isFullServiceOwnView más abajo en el JSX).
-  const fullServiceOwnItems: NavItem[] = [...fullServiceMainItems, ...fullServiceCatalogoItems].filter(
+  // propio desplegable anidado "Métricas ▾" (ver isFullServiceOwnView más abajo en el JSX). Los
+  // catálogos (Categorías/Comerciales/Líneas/Metas) tampoco van aquí — se movieron dentro de
+  // "Configuración ▾" (ver filteredConfiguracionItems).
+  const fullServiceOwnItems: NavItem[] = fullServiceMainItems.filter(
     (i) => !isCotizador || ['dashboard-fullservice', 'proyectos', 'facturacion', 'proyeccion'].includes(i.key),
   );
 

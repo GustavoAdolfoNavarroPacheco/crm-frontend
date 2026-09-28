@@ -32,17 +32,17 @@ import { useOportunidadesTechLeap, exportarOportunidadesTechLeapCSV } from '../d
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { ESTADOS_VACANTE_ACTIVOS } from '../data/vacantesData';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
-import { ESTADOS_POSTULACION_PRESENTADO_O_MAS, tiempoRespuestaCandidatoDias } from '../data/postulacionesData';
+import { resumirEmbudoSeleccion, tiempoRespuestaCandidatoDias } from '../data/postulacionesData';
 import { useVinculacionesTechLeap, exportarVinculacionesTechLeapCSV } from '../data/vinculacionesStore';
 import { useFechasVacanteCubierta, useTiempoRespuestaEmpresaPorOportunidad } from '../data/historialStore';
 import { exportarReportesTechLeapPDF } from '../data/reportesTechLeapExport';
 import { useDocumentosFormalizacionEnRevision } from '../data/documentosFormalizacionStore';
 import { AREA_APROBADORA_POR_TIPO } from '../data/documentosFormalizacionData';
 import { useFacturasTechLeap } from '../data/facturasTechLeapStore';
-import { FuncionTechLeap, FUNCIONES_TECH_LEAP } from '@/lib/permissions';
+import { FuncionTechLeap, FUNCIONES_TECH_LEAP, puedeVerValoresComercialesTechLeap, puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
+import { useAuth } from '@/contexts/AuthContext';
 
 const DIAS_SIN_MOVIMIENTO = DIAS_SIN_MOVIMIENTO_TECH_LEAP;
-const ESTADOS_POSTULACION_SELECCIONADO_O_MAS = new Set(['Seleccionado', 'Vinculado']);
 const ESTADOS_VINCULACION_EFECTIVOS = new Set(['Vinculado', 'Finalizado']);
 
 type PestanaDesglose = 'responsable' | 'canal' | 'pendientes';
@@ -80,6 +80,11 @@ export default function ReportesTechLeapPage() {
   const documentosEnRevision = useDocumentosFormalizacionEnRevision();
   const facturas = useFacturasTechLeap();
   const { empresas, allowedUsers, ciudades } = useData();
+  const { currentUser, roles } = useAuth();
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === (currentUser?.email || '').toLowerCase())?.funcionTechLeap;
+  // Dinero (valor ganado, valores del pipeline, columnas de valor en CSV/PDF) solo con permiso — §4.3.
+  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
+  const puedeVerValoresVinculacion = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
 
   const [periodo, setPeriodo] = useState<RangoFechas>(RANGO_VACIO);
   const [modalidadFiltro, setModalidadFiltro] = useState<string>(FILTRO_TODOS);
@@ -184,19 +189,34 @@ export default function ReportesTechLeapPage() {
     const tasaConversion = metricasPipeline.cantidadGanadas > 0 ? Math.round((idsGanadasConVinculacion.size / metricasPipeline.cantidadGanadas) * 100) : 0;
     const opSinMovimiento = f.oportunidades.filter((op) => ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa) && diasDesde(op.updatedAt || op.createdAt) >= DIAS_SIN_MOVIMIENTO).length;
     const vacSinMovimiento = f.vacantes.filter((v) => ESTADOS_VACANTE_ACTIVOS.has(v.estado) && diasDesde(v.updatedAt || v.createdAt) >= DIAS_SIN_MOVIMIENTO).length;
+    // Proceso de selección contado por historial: quien pasó por una etapa sigue contando aunque
+    // después haya salido del proceso (entrevistado y luego no seleccionado, etc.).
+    const embudo = resumirEmbudoSeleccion(f.postulaciones);
 
     return {
       empresasContactadas,
       oportunidadesGeneradas: f.oportunidades.length,
       vacantesActivas: f.vacantes.filter((v) => ESTADOS_VACANTE_ACTIVOS.has(v.estado)).length,
-      candidatosPresentados: f.postulaciones.filter((p) => ESTADOS_POSTULACION_PRESENTADO_O_MAS.has(p.estado)).length,
-      candidatosSeleccionados: f.postulaciones.filter((p) => ESTADOS_POSTULACION_SELECCIONADO_O_MAS.has(p.estado)).length,
+      candidatosPresentados: embudo.presentados,
+      entrevistasRealizadas: embudo.entrevistados,
+      pruebasTecnicas: embudo.enPruebaTecnica,
+      candidatosSeleccionados: embudo.seleccionados,
+      candidatosVinculados: embudo.vinculados,
       vinculacionesEfectivas,
       tasaConversion,
       procesosSinMovimiento: opSinMovimiento + vacSinMovimiento,
       ganadasConVinculacion: idsGanadasConVinculacion.size,
     };
   }, [f, metricasPipeline]);
+
+  // Embudo de selección, en orden de avance (Presentados → Vinculados).
+  const embudoSeleccion: RankingItem[] = [
+    { etiqueta: 'Presentados a empresa', valor: kpis.candidatosPresentados },
+    { etiqueta: 'Entrevistados', valor: kpis.entrevistasRealizadas },
+    { etiqueta: 'En prueba técnica', valor: kpis.pruebasTecnicas },
+    { etiqueta: 'Seleccionados', valor: kpis.candidatosSeleccionados },
+    { etiqueta: 'Vinculados', valor: kpis.candidatosVinculados },
+  ];
 
   const pipeline: RankingItem[] = ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => ({
     etiqueta: etapa,
@@ -283,6 +303,7 @@ export default function ReportesTechLeapPage() {
       porEtapa: metricasPipeline.porEtapa,
       resultadosPorResponsable,
       desempenoPorCanal,
+      mostrarValores: puedeVerValores,
       filtros: {
         fechaDesde: periodo.desde,
         fechaHasta: periodo.hasta,
@@ -357,10 +378,10 @@ export default function ReportesTechLeapPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem disabled={f.oportunidades.length === 0} onSelect={() => exportarOportunidadesTechLeapCSV(f.oportunidades)}>
+              <DropdownMenuItem disabled={f.oportunidades.length === 0} onSelect={() => exportarOportunidadesTechLeapCSV(f.oportunidades, puedeVerValores)}>
                 <Download className="mr-2 h-4 w-4" /> Oportunidades (CSV)
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={f.vinculaciones.length === 0} onSelect={() => exportarVinculacionesTechLeapCSV(f.vinculaciones)}>
+              <DropdownMenuItem disabled={f.vinculaciones.length === 0} onSelect={() => exportarVinculacionesTechLeapCSV(f.vinculaciones, puedeVerValoresVinculacion)}>
                 <Download className="mr-2 h-4 w-4" /> Vinculaciones (CSV)
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={handleExportarPDF}>
@@ -430,6 +451,29 @@ export default function ReportesTechLeapPage() {
 
         <MetricPanel
           indice={1}
+          icon={UserSearch}
+          title="Proceso de selección"
+          description="Candidatos que llegaron a cada etapa (según su historial), sobre los presentados"
+          resumen={plural(f.postulaciones.length, 'postulación', 'postulaciones')}
+          className="lg:col-span-5"
+          vacio={f.postulaciones.length === 0 ? { titulo: 'Sin postulaciones', descripcion: 'No hay candidatos postulados con los filtros actuales.' } : undefined}
+          hallazgo={
+            kpis.entrevistasRealizadas > 0 ? (
+              <>
+                <Destacado>{plural(kpis.entrevistasRealizadas, 'entrevista realizada', 'entrevistas realizadas')}</Destacado> y{' '}
+                <Destacado>{plural(kpis.candidatosSeleccionados, 'candidato seleccionado', 'candidatos seleccionados')}</Destacado>
+                {kpis.candidatosPresentados > 0 && <> ({fmtPct(pct(kpis.candidatosSeleccionados, kpis.candidatosPresentados))} de los presentados)</>}.
+              </>
+            ) : (
+              'Todavía no hay entrevistas registradas en el período.'
+            )
+          }
+        >
+          {(modo) => <RankingBarras items={embudoSeleccion} modo={modo} ordenar={false} maxFilas={embudoSeleccion.length} total={kpis.candidatosPresentados} unidad="candidatos" />}
+        </MetricPanel>
+
+        <MetricPanel
+          indice={2}
           icon={UserCheck}
           title="Vinculaciones por modalidad"
           description="Aprendiz SENA / Talent Pool / Staffing"
@@ -449,11 +493,11 @@ export default function ReportesTechLeapPage() {
         </MetricPanel>
 
         <MetricPanel
-          indice={2}
+          indice={3}
           icon={Clock}
           title="Tiempos de ciclo"
           description="Promedios en días calendario, sobre los procesos con historial"
-          className="lg:col-span-5"
+          className="lg:col-span-7"
           hallazgo={
             kpis.procesosSinMovimiento > 0 ? (
               <>
@@ -482,11 +526,11 @@ export default function ReportesTechLeapPage() {
         </MetricPanel>
 
         <MetricPanel
-          indice={3}
+          indice={4}
           icon={Users}
           title="Desglose del equipo"
           description="Por responsable y canal respetan los filtros; Pendientes muestra lo que hay ahora mismo"
-          className="lg:col-span-7"
+          className="lg:col-span-12"
           hallazgo={
             totalPendientes > 0 ? (
               <>
@@ -517,7 +561,7 @@ export default function ReportesTechLeapPage() {
                     { titulo: 'Total', alinear: 'derecha', celda: (r) => r.total },
                     { titulo: 'Ganadas', alinear: 'derecha', celda: (r) => r.ganadas },
                     { titulo: 'Perdidas', alinear: 'derecha', celda: (r) => r.perdidas, secundaria: true },
-                    { titulo: 'Valor ganado', alinear: 'derecha', celda: (r) => fmtCOP(r.valorGanado) },
+                    ...(puedeVerValores ? [{ titulo: 'Valor ganado', alinear: 'derecha' as const, celda: (r: (typeof resultadosPorResponsable)[number]) => fmtCOP(r.valorGanado) }] : []),
                   ]}
                 />
               )}

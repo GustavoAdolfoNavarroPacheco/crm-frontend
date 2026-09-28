@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, ChevronUp, HardDriveUpload } from 'lucide-react';
+import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, HardDriveUpload, FileText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
@@ -68,6 +68,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   // Función asignada a quien está logueado (§9.1/§9.2) — determina qué tipos de documento
   // puede aprobar/rechazar. Ver puedeAprobarDocumentoTechLeap() en lib/permissions.ts.
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  const nombreDe = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre || correo;
 
   const [tipo, setTipo] = useState<TipoDocumentoFormalizacion>('Cotización');
   const [nombre, setNombre] = useState('');
@@ -169,97 +170,154 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
     }
   };
 
+
+  const quitarArchivo = () => {
+    setArchivo(null);
+    if (nuevoFileInputRef.current) nuevoFileInputRef.current.value = '';
+  };
+
   return (
-    <div className="flex flex-col gap-3 text-xs">
-      <form onSubmit={handleCrear} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
-        <div className="flex gap-2">
+    <div className="flex flex-col gap-5">
+      <form onSubmit={handleCrear} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <p className="text-sm font-medium text-foreground">Agregar documento</p>
+        <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
           <Select value={tipo} onValueChange={(v) => setTipo(v as TipoDocumentoFormalizacion)}>
-            <SelectTrigger className="h-8 w-[170px] shrink-0 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className={CONTROL_SELECT} aria-label="Tipo de documento"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {TIPOS_DOCUMENTO_FORMALIZACION.map((t) => <SelectItem key={t} value={t} className="text-xs">{t}</SelectItem>)}
+              {TIPOS_DOCUMENTO_FORMALIZACION.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre del documento" maxLength={TEXT_LIMITS.titulo} className="h-8 flex-1 text-xs" />
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            ref={nuevoFileInputRef}
-            type="file"
-            accept={ACCEPT_DOCUMENTO}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              const error = validarArchivoFormalizacion(file);
-              if (error) {
-                toast.error('Archivo no válido', { description: error });
-                if (nuevoFileInputRef.current) nuevoFileInputRef.current.value = '';
-                return;
-              }
-              setArchivo(file);
-            }}
+          <Input
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Nombre del documento"
+            aria-label="Nombre del documento"
+            maxLength={TEXT_LIMITS.titulo}
+            className={CONTROL}
           />
-          <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => nuevoFileInputRef.current?.click()}>
-            <Upload className="h-3.5 w-3.5" />
-            {archivo ? archivo.name : 'Adjuntar archivo'}
-          </Button>
+        </div>
+        <input
+          ref={nuevoFileInputRef}
+          type="file"
+          accept={ACCEPT_DOCUMENTO}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const error = validarArchivoFormalizacion(file);
+            if (error) {
+              toast.error('Archivo no válido', { description: error });
+              if (nuevoFileInputRef.current) nuevoFileInputRef.current.value = '';
+              return;
+            }
+            setArchivo(file);
+          }}
+        />
+        {archivo ? (
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 animate-in fade-in-0 motion-reduce:animate-none">
+            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-foreground">{archivo.name}</p>
+              <p className="text-[11px] text-muted-foreground">{formatFileSizeMB(archivo.size)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={quitarArchivo}
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Quitar archivo"
+              title="Quitar archivo"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => nuevoFileInputRef.current?.click()}
+            className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Adjuntar archivo
+            <span className="text-[11px]">· PDF, Word, Excel o imagen, máx. {formatFileSizeMB(FILE_SIZE_LIMITS.documento)}</span>
+          </button>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {archivo && (
-            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={subiendoADrive} onClick={handleSubirADrive} title="Sube una copia aparte a tu Google Drive, sin reemplazar el almacenamiento del CRM">
-              <HardDriveUpload className="h-3.5 w-3.5" />
+            <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={subiendoADrive} onClick={handleSubirADrive} title="Sube una copia aparte a tu Google Drive, sin reemplazar el almacenamiento del CRM">
+              <HardDriveUpload className="h-3.5 w-3.5" aria-hidden="true" />
               {subiendoADrive ? 'Subiendo...' : 'Subir también a Drive'}
             </Button>
           )}
-          <Button type="submit" size="sm" className="h-7 ml-auto text-xs" disabled={creando}>
+          <Button type="submit" size="sm" className="h-9" disabled={creando}>
             {creando ? 'Guardando...' : 'Agregar documento'}
           </Button>
         </div>
       </form>
 
-      <div className="flex flex-col gap-2 max-h-[320px] overflow-y-auto pr-1">
-        {documentos.length === 0 ? (
-          <p className="py-4 text-center text-muted-foreground">Todavía no hay documentos de formalización.</p>
-        ) : (
-          documentos.map((doc) => {
+      {documentos.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <FileText className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
+          <p className="text-sm text-muted-foreground">Todavía no hay documentos de formalización.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {documentos.length === 1 ? '1 documento' : `${documentos.length} documentos`}
+          </p>
+          {documentos.map((doc, indice) => {
             const estilo = ESTADO_DOCUMENTO_FORMALIZACION_STYLES[doc.estado];
             const bloqueado = ESTADOS_DOCUMENTO_BLOQUEADOS.includes(doc.estado);
             const ultimaVersion = doc.versiones[0];
             const expandido = expandidoId === doc.id;
             return (
-              <div key={doc.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
+              <div
+                key={doc.id}
+                className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none"
+                style={{ animationDelay: `${Math.min(indice, 10) * 30}ms` }}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-foreground truncate">{doc.nombre}</p>
-                    <p className="text-[10px] text-muted-foreground">{doc.tipo} · aprueba {AREA_APROBADORA_POR_TIPO[doc.tipo]} · v{ultimaVersion?.version}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {bloqueado && <Lock className="h-3 w-3 text-muted-foreground" />}
-                    <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>{doc.estado}</span>
-                    <button type="button" onClick={() => setExpandidoId(expandido ? null : doc.id)} className="text-muted-foreground hover:text-foreground transition-colors" title="Ver versiones">
-                      {expandido ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                    <button type="button" onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }} className="text-muted-foreground hover:text-destructive transition-colors" title="Eliminar documento">
-                      <Trash2 className="h-3 w-3" />
-                    </button>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-foreground" title={doc.nombre}>{doc.nombre}</p>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {bloqueado && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Bloqueado" />}
+                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium', estilo.badge)}>{doc.estado}</span>
+                        <button
+                          type="button"
+                          onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }}
+                          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={`Eliminar documento ${doc.nombre}`}
+                          title="Eliminar documento"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {doc.tipo} · aprueba {AREA_APROBADORA_POR_TIPO[doc.tipo]} · v{ultimaVersion?.version}
+                    </p>
+                    {ultimaVersion && (
+                      <a href={ultimaVersion.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-primary hover:underline">
+                        <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{ultimaVersion.nombreArchivo}</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 
-                {ultimaVersion && (
-                  <a href={ultimaVersion.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 flex items-center gap-1.5 text-primary hover:underline">
-                    <Paperclip className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{ultimaVersion.nombreArchivo}</span>
-                  </a>
-                )}
-
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   <Select value={doc.estado} onValueChange={(v) => handleCambiarEstado(doc, v as EstadoDocumentoFormalizacion)}>
-                    <SelectTrigger className="h-7 flex-1 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className={cn(CONTROL_SELECT, 'h-9 min-w-[180px] flex-1 sm:max-w-[240px]')} aria-label={`Estado de ${doc.nombre}`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ESTADOS_DOCUMENTO_FORMALIZACION.map((e) => {
                         const requiereAprobacion = e === 'Aprobado' || e === 'Rechazado';
                         const funcionRequerida = AREA_APROBADORA_POR_TIPO[doc.tipo];
                         const bloqueado = requiereAprobacion && !puedeAprobarDocumentoTechLeap(roles, miFuncion, funcionRequerida);
                         return (
-                          <SelectItem key={e} value={e} disabled={bloqueado} className="text-xs">
+                          <SelectItem key={e} value={e} disabled={bloqueado}>
                             {e}{bloqueado ? ` (requiere ${funcionRequerida})` : ''}
                           </SelectItem>
                         );
@@ -288,35 +346,45 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 shrink-0 gap-1.5 text-xs"
+                    className="h-9 gap-1.5"
                     disabled={bloqueado || subiendoVersionId === doc.id}
                     title={bloqueado ? `No admite nuevas versiones en estado "${doc.estado}"` : 'Subir nueva versión'}
                     onClick={() => versionFileInputRefs.current[doc.id]?.click()}
                   >
-                    <Upload className="h-3.5 w-3.5" />
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     {subiendoVersionId === doc.id ? 'Subiendo...' : 'Nueva versión'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto h-9 gap-1.5 text-muted-foreground"
+                    aria-expanded={expandido}
+                    onClick={() => setExpandidoId(expandido ? null : doc.id)}
+                  >
+                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    {doc.versiones.length === 1 ? '1 versión' : `${doc.versiones.length} versiones`}
+                    <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', expandido && 'rotate-180')} aria-hidden="true" />
                   </Button>
                 </div>
 
                 {expandido && (
-                  <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-2">
-                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase text-muted-foreground">
-                      <History className="h-3 w-3" /> Historial de versiones
-                    </p>
-                    {doc.versiones.map((v) => (
-                      <div key={v.version} className="text-[11px]">
-                        <a href={v.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">v{v.version} — {v.nombreArchivo}</a>
-                        <span className="text-muted-foreground"> · {v.subidoPor} · {new Date(v.fecha).toLocaleString('es-CO')}</span>
-                        {v.comentario && <p className="italic text-muted-foreground">"{v.comentario}"</p>}
-                      </div>
+                  <ol className="relative ml-1.5 mt-3 border-l border-border animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
+                    {doc.versiones.map((v, i) => (
+                      <li key={v.version} className="relative pb-3 pl-5 text-xs last:pb-0">
+                        <span className={cn('absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-card', i === 0 ? 'bg-primary' : 'bg-muted-foreground/40')} aria-hidden="true" />
+                        <a href={v.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">v{v.version} — {v.nombreArchivo}</a>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{nombreDe(v.subidoPor)} · {new Date(v.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+                        {v.comentario && <p className="mt-1 italic text-muted-foreground">“{v.comentario}”</p>}
+                      </li>
                     ))}
-                  </div>
+                  </ol>
                 )}
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       <ConfirmDialog
         open={eliminarOpen}
