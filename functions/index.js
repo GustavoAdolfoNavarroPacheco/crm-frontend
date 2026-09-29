@@ -327,7 +327,7 @@ async function resolverPermisosTechLeap(email) {
   const roles = Array.isArray(data.roles) ? data.roles : [];
   const tieneAcceso = roles.includes('tech-leap') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
   if (!tieneAcceso) return null;
-  return { email: data.email || email.toLowerCase(), roles, funcion: data.funcionTechLeap };
+  return { email: data.email || email.toLowerCase(), nombre: data.nombre, roles, funcion: data.funcionTechLeap };
 }
 
 /** Igual que resolverPermisosTechLeap, pero busca por celular (WhatsApp) en vez de por correo —
@@ -340,7 +340,7 @@ async function resolverPermisosPorCelular(celular) {
   const encontrado = snap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
   if (encontrado) {
     const data = encontrado.data();
-    return { email: data.email || encontrado.id, roles: data.roles || ['tech-leap'], funcion: data.funcionTechLeap };
+    return { email: data.email || encontrado.id, nombre: data.nombre, roles: data.roles || ['tech-leap'], funcion: data.funcionTechLeap };
   }
   // Acceso total (DEV/CEO/Coordinador) también puede escribirle al bot desde su celular
   // personal si lo registran — mismo campo `celular`, sin necesitar el rol 'tech-leap'.
@@ -349,7 +349,7 @@ async function resolverPermisosPorCelular(celular) {
   const adminEncontrado = adminSnap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
   if (!adminEncontrado) return null;
   const data = adminEncontrado.data();
-  return { email: data.email || adminEncontrado.id, roles: data.roles || [], funcion: data.funcionTechLeap };
+  return { email: data.email || adminEncontrado.id, nombre: data.nombre, roles: data.roles || [], funcion: data.funcionTechLeap };
 }
 
 async function obtenerHistorial(sesionId) {
@@ -374,7 +374,7 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
     respuesta = await responderPregunta({
       pregunta,
       historial,
-      permisos: { roles: permisos.roles, funcion: permisos.funcion },
+      permisos: { email: permisos.email, nombre: permisos.nombre, roles: permisos.roles, funcion: permisos.funcion },
       apiKey: DEEPSEEK_API_KEY.value(),
     });
   } catch (err) {

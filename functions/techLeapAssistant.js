@@ -174,12 +174,14 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_tareas',
-      description: 'Busca tareas del equipo por responsable o estado (Pendiente, En progreso, Completada).',
+      description: 'Busca tareas del equipo por responsable, estado (Pendiente, En progreso, Completada) o fecha de vencimiento. Para "mis tareas" usa el correo de quien pregunta (ver "Quién te escribe" en las instrucciones), sin pedírselo.',
       parameters: {
         type: 'object',
         properties: {
           responsable: { type: 'string', description: 'Correo del responsable.' },
           estado: { type: 'string' },
+          fecha_vencimiento: { type: 'string', description: 'Fecha exacta de vencimiento, formato YYYY-MM-DD (p. ej. la de hoy).' },
+          vence_hasta: { type: 'string', description: 'Incluye las tareas que vencen en esta fecha o antes (YYYY-MM-DD), útil para "vencidas" o "de esta semana".' },
         },
         required: [],
       },
@@ -303,10 +305,12 @@ async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, pe
   return limitar(lista);
 }
 
-async function herramientaBuscarTareas({ responsable, estado }) {
+async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento: fechaExacta, vence_hasta: venceHasta }) {
   const snap = await db().collection('tech_leap_tareas').get();
   const lista = conId(snap)
-    .filter((t) => contiene(t.responsable, responsable) && contiene(t.estado, estado))
+    .filter((t) => contiene(t.responsable, responsable) && contiene(t.estado, estado)
+      && (!fechaExacta || t.fechaVencimiento === fechaExacta)
+      && (!venceHasta || (t.fechaVencimiento && t.fechaVencimiento <= venceHasta)))
     .map((t) => ({
       titulo: t.titulo,
       entidad: t.entidadNombre || null,
@@ -333,7 +337,7 @@ async function ejecutarHerramienta(nombre, args, permisos) {
   }
 }
 
-const SYSTEM_PROMPT = `Eres el asistente interno del área Tech Leap (Empleabilidad) del CRM de Campuslands.
+const PROMPT_BASE = `Eres el asistente interno del área Tech Leap (Empleabilidad) del CRM de Campuslands.
 
 REGLAS ESTRICTAS:
 1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos, buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
@@ -341,7 +345,23 @@ REGLAS ESTRICTAS:
 3. Si la pregunta no tiene que ver con el área Tech Leap (empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas del área), responde amablemente que solo puedes ayudar con información de Tech Leap.
 4. Cuando un valor comercial aparezca como "••• (sin permiso para ver este valor)", respétalo tal cual — nunca lo estimes ni preguntes a otra herramienta para evitarlo: quien pregunta no tiene permiso para verlo.
 5. Responde en español, de forma breve y directa, como lo haría una persona del equipo — sin firmas ni encabezados innecesarios. Si listas varios resultados, usa una lista simple.
-6. Si una búsqueda devuelve "truncado: true", acláralo ("hay más resultados de los que muestro; puedes acotar la búsqueda").`;
+6. Si una búsqueda devuelve "truncado: true", acláralo ("hay más resultados de los que muestro; puedes acotar la búsqueda").
+7. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.`;
+
+/** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
+ * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
+function contextoDelMomento(persona) {
+  const ahora = new Date();
+  const fmt = (opciones) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', ...opciones });
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(ahora).map((p) => [p.type, p.value]));
+  const iso = `${partes.year}-${partes.month}-${partes.day}`;
+  const largo = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(ahora);
+  return `
+
+Quién te escribe: ${persona.nombre || persona.email} (correo: ${persona.email}${persona.funcion ? `, función en Tech Leap: ${persona.funcion}` : ''}).
+Fecha de hoy: ${largo} (${iso}).`;
+}
 
 async function llamarDeepSeek(mensajes, apiKey) {
   const respuesta = await fetch(DEEPSEEK_API_URL, {
@@ -370,7 +390,7 @@ async function llamarDeepSeek(mensajes, apiKey) {
  */
 async function responderPregunta({ pregunta, historial, permisos, apiKey }) {
   const mensajes = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: PROMPT_BASE + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
