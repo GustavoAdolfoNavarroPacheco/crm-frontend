@@ -1,22 +1,27 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowUp, Bot, CalendarClock, Check, Copy, ListChecks, Sparkles, Trash2, TrendingUp, User, UserSearch,
+  ArrowDown, ArrowUp, Ban, Bot, CalendarClock, Check, CheckCircle2, Clock, Copy, ListChecks, Loader2, Sparkles, Trash2, TrendingUp, User, UserSearch,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap, borrarConversacionChatbotTechLeap } from '../data/chatbotTechLeapStore';
-import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP, type MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
+import {
+  useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap, borrarConversacionChatbotTechLeap,
+  ejecutarAccionChatbotTechLeap, resolverAccionChatbotTechLeap,
+} from '../data/chatbotTechLeapStore';
+import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP, type AccionChatbotTechLeap, type MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
 
 /** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
  * lo confirma — sin esto, el mensaje solo aparecería tras el viaje completo (Cloud Function +
  * Firestore + listener), sintiéndose lento. Se descarta apenas la respuesta real ya está en el
- * historial de Firestore (ver el efecto de `pendiente` más abajo). */
+ * historial de Firestore (ver `realCoincidente` más abajo). */
 interface MensajePendiente {
   texto: string;
   creadoEn: number;
+  /** Ids que ya existían al enviar — el mensaje "real" que lo reemplaza es el primero NUEVO con el mismo texto. */
+  idsAntes: Set<string>;
 }
 
 /** Ícono de cada pregunta sugerida, en el mismo orden que PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP. */
@@ -53,23 +58,31 @@ export default function ChatBotTechLeapPage() {
   const [lejosDelFinal, setLejosDelFinal] = useState(false);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [borrando, setBorrando] = useState(false);
+  const [resolviendoId, setResolviendoId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
-  // El mensaje pendiente desaparece solo apenas Firestore ya trae un mensaje de usuario más
-  // reciente que él (ver procesarPregunta() en functions/index.js: guarda primero la pregunta).
+  // Relevo sin parpadeo: cuando Firestore trae el mensaje real (el primero NUEVO de usuario con el
+  // mismo texto — se compara por id, no por hora, para no depender de que el reloj del navegador
+  // coincida con el del servidor), el pendiente se oculta en ESE mismo render y el real toma su
+  // lugar SIN volver a animar su entrada. Antes el mensaje aparecía, cargaba y volvía a aparecer.
+  const adoptados = useRef<Set<string>>(new Set());
+  const realCoincidente = pendiente
+    ? mensajes.find((m) => m.rol === 'usuario' && !pendiente.idsAntes.has(m.id) && m.texto === pendiente.texto)
+    : undefined;
+  if (realCoincidente) adoptados.current.add(realCoincidente.id);
+  const pendienteVisible = pendiente && !realCoincidente ? pendiente : null;
+
   useEffect(() => {
-    if (!pendiente) return;
-    const yaLlego = mensajes.some((m) => m.rol === 'usuario' && m.createdAt.getTime() >= pendiente.creadoEn);
-    if (yaLlego) setPendiente(null);
-  }, [mensajes, pendiente]);
+    if (realCoincidente) setPendiente(null);
+  }, [realCoincidente]);
 
   const irAlFinal = useCallback((suave = true) => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: suave ? 'smooth' : 'auto' });
   }, []);
 
-  useEffect(() => { irAlFinal(); }, [mensajes, pendiente, enviando, irAlFinal]);
+  useEffect(() => { irAlFinal(); }, [mensajes, pendienteVisible, enviando, irAlFinal]);
 
   // El composer crece con el texto hasta un tope, y vuelve a su alto mínimo al vaciarse.
   useEffect(() => {
@@ -89,7 +102,7 @@ export default function ChatBotTechLeapPage() {
     const pregunta = (preguntaDirecta ?? texto).trim();
     if (!pregunta || enviando) return;
     setTexto('');
-    setPendiente({ texto: pregunta, creadoEn: Date.now() });
+    setPendiente({ texto: pregunta, creadoEn: Date.now(), idsAntes: new Set(mensajes.map((m) => m.id)) });
     setEnviando(true);
     try {
       await enviarMensajeChatbotTechLeap(pregunta);
@@ -125,6 +138,34 @@ export default function ChatBotTechLeapPage() {
     }
   };
 
+  // Confirmar o cancelar un cambio que propuso el asistente. Al confirmar, el cambio lo ejecuta
+  // ESTE navegador con los permisos de la persona (mismas funciones que las pantallas del CRM);
+  // después se deja constancia en la conversación para retirar los botones.
+  const handleAccion = async (m: MensajeChatbotTechLeap, decision: 'confirmar' | 'cancelar') => {
+    if (!m.accion || resolviendoId) return;
+    setResolviendoId(m.id);
+    try {
+      if (decision === 'cancelar') {
+        await resolverAccionChatbotTechLeap(m.id, 'cancelada');
+        return;
+      }
+      try {
+        await ejecutarAccionChatbotTechLeap(m.accion, email || 'Sistema');
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Error desconocido';
+        toast.error('No se pudo completar la acción', { description: message });
+        await resolverAccionChatbotTechLeap(m.id, 'error', message);
+        return;
+      }
+      await resolverAccionChatbotTechLeap(m.id, 'confirmada');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo registrar la respuesta', { description: message });
+    } finally {
+      setResolviendoId(null);
+    }
+  };
+
   // Retraso de salida por mensaje: el más reciente sale primero.
   const retrasoSalida = useMemo(() => {
     const mapa = new Map<string, number>();
@@ -151,7 +192,7 @@ export default function ChatBotTechLeapPage() {
     return resultado;
   }, [mensajes]);
 
-  const vacio = mensajes.length === 0 && !pendiente;
+  const vacio = mensajes.length === 0 && !pendienteVisible;
   const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando;
 
   return (
@@ -201,11 +242,12 @@ export default function ChatBotTechLeapPage() {
                 <Fragment key={grupo.dia}>
                   <SeparadorDia etiqueta={grupo.dia} saliendo={borrando} />
                   {grupo.items.map((m, i) => (
-                    <BurbujaMensaje key={m.id} rol={m.rol} texto={m.texto} hora={formatoHora(m.createdAt)} indice={i} saliendo={borrando} retrasoSalida={retrasoSalida.get(m.id) ?? 0} />
+                    <BurbujaMensaje key={m.id} rol={m.rol} texto={m.texto} hora={formatoHora(m.createdAt)} indice={i} saliendo={borrando} retrasoSalida={retrasoSalida.get(m.id) ?? 0} sinEntrada={adoptados.current.has(m.id)}
+                      accion={m.accion} esUltimo={m.id === mensajes[mensajes.length - 1]?.id} resolviendo={resolviendoId === m.id} onAccion={(d) => handleAccion(m, d)} />
                   ))}
                 </Fragment>
               ))}
-              {pendiente && <BurbujaMensaje rol="usuario" texto={pendiente.texto} hora={formatoHora(new Date(pendiente.creadoEn))} indice={0} pendiente />}
+              {pendienteVisible && <BurbujaMensaje rol="usuario" texto={pendienteVisible.texto} hora={formatoHora(new Date(pendienteVisible.creadoEn))} indice={0} pendiente />}
               {enviando && <BurbujaEscribiendo />}
             </div>
           )}
@@ -255,7 +297,7 @@ export default function ChatBotTechLeapPage() {
             </button>
           </div>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Enter para enviar · Shift + Enter para salto de línea · Solo consulta datos, no modifica nada
+            Enter para enviar · Shift + Enter para salto de línea · Los cambios solo se hacen si pulsas Confirmar
           </p>
         </div>
       </div>
@@ -386,8 +428,9 @@ function ContenidoAsistente({ texto }: { texto: string }) {
   );
 }
 
-function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo = false, retrasoSalida = 0 }: {
-  rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean; saliendo?: boolean; retrasoSalida?: number;
+function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo = false, retrasoSalida = 0, sinEntrada = false, accion, esUltimo = false, resolviendo = false, onAccion }: {
+  rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean; saliendo?: boolean; retrasoSalida?: number; sinEntrada?: boolean;
+  accion?: AccionChatbotTechLeap; esUltimo?: boolean; resolviendo?: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
 }) {
   const esUsuario = rol === 'usuario';
   const [copiado, setCopiado] = useState(false);
@@ -405,7 +448,9 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
   return (
     <div
       className={cn(
-        'group/msg flex items-end gap-2.5 animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300 motion-reduce:animate-none',
+        'group/msg flex items-end gap-2.5',
+        // Un mensaje que releva a su versión "pendiente" ya estaba en pantalla: no se re-anima.
+        !sinEntrada && 'animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300 motion-reduce:animate-none',
         'transition-[opacity,transform,filter] ease-in motion-reduce:transition-none',
         esUsuario ? 'flex-row-reverse self-end' : 'self-start',
         // Salida al vaciar el chat: se desliza hacia su propio lado, se encoge y se desenfoca.
@@ -430,11 +475,13 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
             esUsuario
               ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/25'
               : 'rounded-2xl rounded-bl-md border border-border bg-card text-foreground shadow-md shadow-foreground/5 group-hover/msg:shadow-lg',
-            pendiente && 'opacity-70',
           )}
         >
           {esUsuario ? texto : <ContenidoAsistente texto={texto} />}
         </div>
+        {accion && !esUsuario && (
+          <BarraAccion accion={accion} vigente={esUltimo} resolviendo={resolviendo} onAccion={onAccion} />
+        )}
         <div className={cn('flex items-center gap-2 px-1 text-[11px] text-muted-foreground', esUsuario && 'flex-row-reverse')}>
           <span className="tabular-nums">{pendiente ? 'Enviando…' : hora}</span>
           {!esUsuario && (
@@ -467,6 +514,51 @@ function BurbujaEscribiendo() {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Botones Confirmar / Cancelar bajo una propuesta del asistente. Solo la propuesta más reciente
+ * está viva: si la conversación siguió, la anterior pasa a "Expirada" para no ejecutar por error
+ * un cambio pedido hace rato. Ya resuelta, muestra cómo terminó. */
+function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
+  accion: AccionChatbotTechLeap; vigente: boolean; resolviendo: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
+}) {
+  const insignia = (icono: ReactNode, texto: string, clases: string) => (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none', clases)}>
+      {icono}{texto}
+    </span>
+  );
+
+  if (accion.estado === 'confirmada') return insignia(<CheckCircle2 className="h-3.5 w-3.5" />, 'Confirmada', 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400');
+  if (accion.estado === 'cancelada') return insignia(<Ban className="h-3.5 w-3.5" />, 'Cancelada', 'border-border bg-muted text-muted-foreground');
+  if (accion.estado === 'error') return insignia(<Ban className="h-3.5 w-3.5" />, 'No se pudo completar', 'border-destructive/30 bg-destructive/10 text-destructive');
+  if (!vigente) return insignia(<Clock className="h-3.5 w-3.5" />, 'Expirada', 'border-border bg-muted text-muted-foreground');
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300 motion-reduce:animate-none" style={{ animationDelay: '120ms' }}>
+      <button
+        type="button"
+        onClick={() => onAccion?.('confirmar')}
+        disabled={resolviendo}
+        className={cn(
+          'inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-br px-4 text-sm font-medium text-primary-foreground shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none',
+          accion.peligrosa
+            ? 'from-destructive to-destructive/80 text-destructive-foreground shadow-destructive/30 hover:shadow-destructive/40'
+            : 'from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/40',
+        )}
+      >
+        {resolviendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
+        Confirmar
+      </button>
+      <button
+        type="button"
+        onClick={() => onAccion?.('cancelar')}
+        disabled={resolviendo}
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:text-foreground hover:shadow-md active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none"
+      >
+        Cancelar
+      </button>
     </div>
   );
 }

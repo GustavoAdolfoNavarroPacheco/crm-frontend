@@ -53,6 +53,12 @@ function contiene(campo, buscado) {
   return normalizarTexto(campo).includes(normalizarTexto(buscado));
 }
 
+/** Timestamp de Firestore, Date o string → YYYY-MM-DD (para mostrar cuándo se registró algo). */
+function comoFechaISO(valor) {
+  const d = valor && typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
 function conId(snap) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
@@ -71,7 +77,42 @@ function formatearValor(monto, permitido) {
 
 // --- Definición de herramientas (formato function-calling estilo OpenAI/DeepSeek) ---
 
+const ETAPAS_OPORTUNIDAD = [
+  'Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas',
+  'En negociación', 'Ganada', 'Perdida', 'Pausada',
+];
+
+/** Única herramienta que "pide hacer algo" — NUNCA ejecuta: solo valida y devuelve una propuesta
+ * que la interfaz muestra con un botón Confirmar. La ejecución real la hace el navegador de quien
+ * confirma, con sus propios permisos (mismas funciones y mismas reglas de Firestore que las
+ * pantallas del CRM), así que el bot no puede saltarse ninguna restricción. */
+const HERRAMIENTA_PROPONER_ACCION = {
+  type: 'function',
+  function: {
+    name: 'proponer_accion',
+    description: 'Úsala cuando el usuario PIDE HACER un cambio (eliminar un candidato, mover una oportunidad de etapa), no cuando solo pregunta. Antes debes haber buscado la entidad para conocer su id. NO ejecuta nada: prepara la propuesta y la pantalla mostrará un botón "Confirmar". Después de llamarla, explica en una frase qué vas a hacer y pregunta si confirma.',
+    parameters: {
+      type: 'object',
+      properties: {
+        tipo: { type: 'string', enum: ['eliminar_candidato', 'cambiar_etapa_oportunidad'] },
+        id: { type: 'string', description: 'Id del candidato u oportunidad, tal como lo devolvió la búsqueda.' },
+        etapa: { type: 'string', description: 'Solo para cambiar_etapa_oportunidad: la nueva etapa.' },
+        motivo: { type: 'string', description: 'Solo para cambiar_etapa_oportunidad: motivo del cambio, OBLIGATORIO. Si el usuario no lo dio, pídeselo antes de llamar esta herramienta.' },
+      },
+      required: ['tipo', 'id'],
+    },
+  },
+};
+
 const HERRAMIENTAS = [
+  {
+    type: 'function',
+    function: {
+      name: 'no_requiere_datos',
+      description: 'Úsala SOLO cuando el mensaje es un saludo, un agradecimiento, una despedida o una pregunta que no necesita consultar datos del área (p. ej. "¿qué puedes hacer?"). Para CUALQUIER pregunta sobre personas, empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas, usa las herramientas de búsqueda: nunca respondas de memoria ni afirmes que algo "no existe" sin haberlo buscado.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
   {
     type: 'function',
     function: {
@@ -104,6 +145,7 @@ const HERRAMIENTAS = [
           etapa: { type: 'string', description: 'Etapa exacta: Identificada, Requerimiento levantado, En gestión, Perfiles enviados, En entrevistas, En negociación, Ganada, Perdida o Pausada.' },
           modalidad: { type: 'string', description: 'Aprendiz SENA, Talent Pool o Staffing.' },
           responsable: { type: 'string', description: 'Correo o parte del nombre del responsable.' },
+          contacto: { type: 'string', description: 'Nombre, correo o teléfono de la persona de contacto en la empresa.' },
         },
         required: [],
       },
@@ -130,10 +172,10 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_candidatos',
-      description: 'Busca candidatos por nombre o documento, y opcionalmente sus postulaciones activas.',
+      description: 'Busca candidatos por CUALQUIER dato suyo: nombre, número de documento, correo, teléfono, habilidades, experiencia o disponibilidad. Devuelve su ficha y también en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Úsala también para preguntas del tipo "¿existe alguien con este correo/teléfono?".',
       parameters: {
         type: 'object',
-        properties: { nombre: { type: 'string', description: 'Nombre completo o parte del nombre, o número de documento.' } },
+        properties: { texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, documento, correo, teléfono o una habilidad. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
         required: [],
       },
     },
@@ -223,12 +265,14 @@ async function herramientaBuscarEmpresas({ texto }) {
   return limitar(lista);
 }
 
-async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, responsable }, permisos) {
+async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, responsable, contacto }, permisos) {
   const snap = await db().collection('tech_leap_oportunidades').get();
   const verValores = puedeVerValoresComerciales(permisos.roles, permisos.funcion);
   const lista = conId(snap)
-    .filter((o) => contiene(o.empresaNombre, empresa) && contiene(o.etapa, etapa) && contiene(o.modalidad, modalidad) && contiene(o.responsable, responsable))
+    .filter((o) => contiene(o.empresaNombre, empresa) && contiene(o.etapa, etapa) && contiene(o.modalidad, modalidad) && contiene(o.responsable, responsable)
+      && (!contacto || [o.contactoNombre, o.contactoEmail, o.contactoTelefono].some((c) => contiene(c, contacto))))
     .map((o) => ({
+      id: o.id,
       nombre: o.nombre,
       empresa: o.empresaNombre,
       etapa: o.etapa,
@@ -236,6 +280,8 @@ async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, respo
       valorEstimado: formatearValor(o.valorEstimado, verValores),
       responsable: o.responsable,
       contacto: o.contactoNombre,
+      contactoCorreo: o.contactoEmail || null,
+      contactoTelefono: o.contactoTelefono || null,
       fechaEstimadaCierre: o.fechaEstimadaCierre,
       motivoPerdida: o.motivoPerdida,
     }));
@@ -259,16 +305,35 @@ async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable 
   return limitar(lista);
 }
 
-async function herramientaBuscarCandidatos({ nombre }) {
-  const snap = await db().collection('tech_leap_candidatos').get();
+async function herramientaBuscarCandidatos({ texto, nombre }) {
+  const buscado = texto || nombre;
+  const [snap, postSnap, vincSnap] = await Promise.all([
+    db().collection('tech_leap_candidatos').get(),
+    db().collection('tech_leap_postulaciones').get(),
+    db().collection('tech_leap_vinculaciones').get(),
+  ]);
+  const postulaciones = conId(postSnap);
+  const vinculaciones = conId(vincSnap);
   const lista = conId(snap)
-    .filter((c) => contiene(c.nombreCompleto, nombre) || contiene(c.documento, nombre))
+    .filter((c) => !buscado || [c.nombreCompleto, c.documento, c.email, c.telefono, c.habilidadesTecnicas, c.experiencia, c.disponibilidad]
+      .some((campo) => contiene(campo, buscado)))
     .map((c) => ({
+      id: c.id,
       nombre: c.nombreCompleto,
       documento: c.documento,
+      correo: c.email || null,
+      telefono: c.telefono || null,
       experiencia: c.experiencia,
       habilidadesTecnicas: c.habilidadesTecnicas,
       disponibilidad: c.disponibilidad,
+      observaciones: c.observaciones || null,
+      registradoEl: c.createdAt ? comoFechaISO(c.createdAt) : null,
+      postulaciones: postulaciones
+        .filter((p) => p.candidatoId === c.id)
+        .map((p) => ({ vacante: p.vacanteTitulo, empresa: p.empresaNombre, estado: p.estado })),
+      vinculaciones: vinculaciones
+        .filter((v) => v.candidatoId === c.id)
+        .map((v) => ({ empresa: v.empresaNombre, vacante: v.vacanteTitulo, estado: v.estado })),
     }));
   return limitar(lista);
 }
@@ -322,9 +387,51 @@ async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento:
   return limitar(lista);
 }
 
+async function herramientaProponerAccion({ tipo, id, etapa, motivo }, permisos) {
+  if (tipo === 'eliminar_candidato') {
+    const puedeEliminar = tieneAccesoTotal(permisos.roles) || permisos.funcion === 'Líderes';
+    if (!puedeEliminar) return { error: 'Quien pregunta no tiene permiso para eliminar candidatos: solo la función Líderes (o acceso total) puede hacerlo.' };
+    const snap = await db().collection('tech_leap_candidatos').doc(String(id)).get();
+    if (!snap.exists) return { error: 'No existe un candidato con ese id.' };
+    const c = snap.data();
+    const posts = await db().collection('tech_leap_postulaciones').where('candidatoId', '==', snap.id).get();
+    const vincs = await db().collection('tech_leap_vinculaciones').where('candidatoId', '==', snap.id).get();
+    const nota = vincs.size > 0 ? ` Ojo: tiene ${vincs.size} vinculación(es) que NO se borran.` : '';
+    return {
+      ok: true,
+      accion: {
+        tipo, id: snap.id, estado: 'pendiente', peligrosa: true,
+        resumen: `Eliminar al candidato ${c.nombreCompleto} (doc. ${c.documento}) y sus ${posts.size} postulación(es).${nota}`,
+        exito: `Listo, eliminé al candidato ${c.nombreCompleto} y sus postulaciones.`,
+      },
+      instruccion: 'Explica en una frase lo que se va a eliminar (incluye el aviso si lo hay) y pregunta si confirma. No digas que ya se eliminó.',
+    };
+  }
+  if (tipo === 'cambiar_etapa_oportunidad') {
+    if (!ETAPAS_OPORTUNIDAD.includes(etapa)) return { error: `Etapa inválida. Opciones: ${ETAPAS_OPORTUNIDAD.join(', ')}.` };
+    if (!motivo || motivo.trim().length < 3) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
+    const snap = await db().collection('tech_leap_oportunidades').doc(String(id)).get();
+    if (!snap.exists) return { error: 'No existe una oportunidad con ese id.' };
+    const o = snap.data();
+    if (o.etapa === etapa) return { error: `La oportunidad ya está en "${etapa}".` };
+    return {
+      ok: true,
+      accion: {
+        tipo, id: snap.id, etapa, motivo: motivo.trim(), estado: 'pendiente', peligrosa: false,
+        resumen: `Mover la oportunidad "${o.nombre}" (${o.empresaNombre}) de "${o.etapa}" a "${etapa}". Motivo: ${motivo.trim()}`,
+        exito: `Listo, moví "${o.nombre}" a "${etapa}".`,
+      },
+      instruccion: 'Explica en una frase el cambio y pregunta si confirma. No digas que ya se hizo.',
+    };
+  }
+  return { error: `Acción no soportada: ${tipo}` };
+}
+
 /** `permisos` = { roles, funcion } de quien pregunta — determina si se redactan valores. */
 async function ejecutarHerramienta(nombre, args, permisos) {
   switch (nombre) {
+    case 'no_requiere_datos': return { ok: true };
+    case 'proponer_accion': return herramientaProponerAccion(args, permisos);
     case 'resumen_general': return herramientaResumenGeneral();
     case 'buscar_empresas': return herramientaBuscarEmpresas(args);
     case 'buscar_oportunidades': return herramientaBuscarOportunidades(args, permisos);
@@ -340,13 +447,14 @@ async function ejecutarHerramienta(nombre, args, permisos) {
 const PROMPT_BASE = `Eres el asistente interno del área Tech Leap (Empleabilidad) del CRM de Campuslands.
 
 REGLAS ESTRICTAS:
-1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos, buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
+1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos (busca por cualquier dato: nombre, documento, correo, teléfono, habilidades), buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
 2. Si una herramienta no devuelve resultados, dilo explícitamente ("No encontré ninguna oportunidad con ese nombre") — no completes con suposiciones.
 3. Si la pregunta no tiene que ver con el área Tech Leap (empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas del área), responde amablemente que solo puedes ayudar con información de Tech Leap.
 4. Cuando un valor comercial aparezca como "••• (sin permiso para ver este valor)", respétalo tal cual — nunca lo estimes ni preguntes a otra herramienta para evitarlo: quien pregunta no tiene permiso para verlo.
 5. Responde en español, de forma breve y directa, como lo haría una persona del equipo — sin firmas ni encabezados innecesarios. Si listas varios resultados, usa una lista simple.
 6. Si una búsqueda devuelve "truncado: true", acláralo ("hay más resultados de los que muestro; puedes acotar la búsqueda").
-7. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.`;
+7. Distingue PREGUNTAS de PETICIONES. Una pregunta ("¿qué vacantes hay?") se responde con datos. Una petición ("elimina a Héctor", "pasa la oportunidad X a negociación") pide un cambio: primero busca la entidad para obtener su id, luego llama proponer_accion y pregunta si confirma. Tú NUNCA ejecutas cambios ni afirmas haberlos hecho: solo se ejecutan cuando el usuario pulsa el botón "Confirmar" de la pantalla. Si el usuario escribe "sí/confirmo" sin botón a la vista, dile que use el botón. Si hay varias coincidencias posibles, pregunta cuál antes de proponer. Solo puedes proponer eliminar candidatos y cambiar la etapa de oportunidades; para cualquier otro cambio, explica que todavía no puedes hacerlo y que lo haga desde el CRM.
+8. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
@@ -363,15 +471,15 @@ Quién te escribe: ${persona.nombre || persona.email} (correo: ${persona.email}$
 Fecha de hoy: ${largo} (${iso}).`;
 }
 
-async function llamarDeepSeek(mensajes, apiKey) {
+async function llamarDeepSeek(mensajes, apiKey, toolChoice, herramientas) {
   const respuesta = await fetch(DEEPSEEK_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: DEEPSEEK_MODEL,
       messages: mensajes,
-      tools: HERRAMIENTAS,
-      tool_choice: 'auto',
+      tools: herramientas,
+      tool_choice: toolChoice,
       temperature: 0.2,
       max_tokens: 800,
     }),
@@ -388,9 +496,14 @@ async function llamarDeepSeek(mensajes, apiKey) {
  * herramientas (hasta MAX_TURNOS_HERRAMIENTAS veces) y devuelve el texto final de la respuesta.
  * @param {{pregunta: string, historial: Array<{rol: string, texto: string}>, permisos: {roles: string[], funcion?: string}, apiKey: string}} params
  */
-async function responderPregunta({ pregunta, historial, permisos, apiKey }) {
+async function responderPregunta({ pregunta, historial, permisos, apiKey, canal }) {
+  // Las acciones (eliminar, mover etapa) solo se confirman con el botón de la web: por WhatsApp
+  // el bot no las ofrece, y se lo dice al usuario en vez de dejarlo esperando un botón inexistente.
+  const puedeProponer = canal === 'web';
+  const herramientas = puedeProponer ? [...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION] : HERRAMIENTAS;
+  let accion = null;
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + (puedeProponer ? '' : '\n\nCanal: WhatsApp. NO puedes proponer ni hacer cambios por aquí; si piden eliminar o mover algo, explica que deben hacerlo desde el ChatBot del CRM (Tech Leap > ChatBot), donde hay un botón de confirmación.') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
@@ -399,12 +512,15 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey }) {
   ];
 
   for (let turno = 0; turno < MAX_TURNOS_HERRAMIENTAS; turno += 1) {
-    const respuesta = await llamarDeepSeek(mensajes, apiKey);
+    // En el primer turno el modelo está OBLIGADO a llamar una herramienta (de búsqueda, o
+    // `no_requiere_datos` para saludos): con 'auto' a veces contestaba "no existe" sin haber
+    // consultado nada, inventando el resultado. Desde el segundo turno ya decide libremente.
+    const respuesta = await llamarDeepSeek(mensajes, apiKey, turno === 0 ? 'required' : 'auto', herramientas);
     const mensaje = respuesta.choices && respuesta.choices[0] && respuesta.choices[0].message;
     if (!mensaje) throw new Error('Respuesta vacía de DeepSeek.');
 
     if (!mensaje.tool_calls || mensaje.tool_calls.length === 0) {
-      return mensaje.content || 'No obtuve una respuesta clara — intenta reformular la pregunta.';
+      return { texto: mensaje.content || 'No obtuve una respuesta clara — intenta reformular la pregunta.', accion };
     }
 
     mensajes.push({ role: 'assistant', content: mensaje.content || null, tool_calls: mensaje.tool_calls });
@@ -420,12 +536,16 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey }) {
       } catch (err) {
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
       }
+      // Rastro para diagnosticar respuestas raras del asistente (qué pidió y cuántos datos recibió).
+      console.log('[asistente-techleap] herramienta', llamada.function.name, JSON.stringify(args),
+        resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
+      if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
       return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
     }));
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
 
-  return 'No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).';
+  return { texto: 'No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', accion: null };
 }
 
 module.exports = { responderPregunta, puedeVerValoresComerciales, puedeVerValoresVinculacion };

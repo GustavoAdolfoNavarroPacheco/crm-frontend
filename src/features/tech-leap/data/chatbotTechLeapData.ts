@@ -5,6 +5,18 @@
 export type CanalChatbotTechLeap = 'web' | 'whatsapp';
 export type RolMensajeChatbot = 'usuario' | 'asistente';
 
+/** Cambio que el asistente propone hacer y que solo se ejecuta si la persona pulsa "Confirmar". */
+export interface AccionChatbotTechLeap {
+  tipo: 'eliminar_candidato' | 'cambiar_etapa_oportunidad';
+  id: string;
+  etapa?: string;
+  motivo?: string;
+  estado: 'pendiente' | 'confirmada' | 'cancelada' | 'error';
+  /** Acciones irreversibles (eliminar): el botón de confirmar se muestra en rojo. */
+  peligrosa: boolean;
+  resumen: string;
+}
+
 export interface MensajeChatbotTechLeap {
   id: string;
   sesionId: string;
@@ -12,6 +24,8 @@ export interface MensajeChatbotTechLeap {
   usuarioEmail: string;
   rol: RolMensajeChatbot;
   texto: string;
+  /** Solo en respuestas del asistente que proponen un cambio. */
+  accion?: AccionChatbotTechLeap;
   createdAt: Date;
 }
 

@@ -358,9 +358,11 @@ async function obtenerHistorial(sesionId) {
   return mensajes.slice(-CHATBOT_MAX_HISTORIAL).map((m) => ({ rol: m.rol, texto: m.texto }));
 }
 
-async function guardarMensaje({ sesionId, canal, usuarioEmail, rol, texto }) {
+async function guardarMensaje({ sesionId, canal, usuarioEmail, rol, texto, accion }) {
   await db.collection(CHATBOT_COLLECTION).add({
     sesionId, canal, usuarioEmail, rol, texto, createdAt: admin.firestore.Timestamp.now(),
+    // Solo si el asistente propuso un cambio: la pantalla muestra los botones Confirmar/Cancelar.
+    ...(accion ? { accion } : {}),
   });
 }
 
@@ -370,18 +372,20 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
   const historial = await obtenerHistorial(sesionId);
   await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'usuario', texto: pregunta });
   let respuesta;
+  let accion = null;
   try {
-    respuesta = await responderPregunta({
+    ({ texto: respuesta, accion } = await responderPregunta({
       pregunta,
+      canal,
       historial,
       permisos: { email: permisos.email, nombre: permisos.nombre, roles: permisos.roles, funcion: permisos.funcion },
       apiKey: DEEPSEEK_API_KEY.value(),
-    });
+    }));
   } catch (err) {
     logger.error('Error del asistente de Tech Leap', err);
     respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
   }
-  await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta });
+  await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
   return respuesta;
 }
 
@@ -425,6 +429,33 @@ exports.techLeapChatbotBorrarConversacion = onCall({ cors: true }, async (reques
     await batch.commit();
   }
   return { eliminados: snap.size };
+});
+
+// Cierra una acción propuesta por el asistente. NO ejecuta nada: el cambio real (eliminar,
+// mover etapa) lo hizo el navegador de la persona con sus propios permisos, usando las mismas
+// funciones y las mismas reglas de Firestore que las pantallas del CRM. Esto solo deja constancia
+// en la conversación (para que los botones no queden activos) y agrega el mensaje de cierre.
+exports.techLeapChatbotResolverAccion = onCall({ cors: true }, async (request) => {
+  const email = request.auth && request.auth.token && request.auth.token.email;
+  if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
+  const permisos = await resolverPermisosTechLeap(email);
+  if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
+
+  const { mensajeId, resultado, detalle } = request.data || {};
+  if (!['confirmada', 'cancelada', 'error'].includes(resultado)) throw new HttpsError('invalid-argument', 'Resultado inválido.');
+  const ref = db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || ''));
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'No existe ese mensaje.');
+  const m = snap.data();
+  if (m.usuarioEmail !== email.toLowerCase() || !m.accion) throw new HttpsError('permission-denied', 'Ese mensaje no es tuyo.');
+  if (m.accion.estado !== 'pendiente') throw new HttpsError('failed-precondition', 'Esa acción ya fue resuelta.');
+
+  await ref.update({ 'accion.estado': resultado });
+  const texto = resultado === 'confirmada' ? m.accion.exito
+    : resultado === 'cancelada' ? 'Listo, no hice ningún cambio.'
+      : `No pude completar la acción${detalle ? `: ${String(detalle).slice(0, 200)}` : '.'}`;
+  await guardarMensaje({ sesionId: m.sesionId, canal: 'web', usuarioEmail: m.usuarioEmail, rol: 'asistente', texto });
+  return { ok: true };
 });
 
 // --- WhatsApp (Meta Cloud API) ---
