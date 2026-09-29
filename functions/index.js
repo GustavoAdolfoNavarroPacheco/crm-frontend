@@ -20,6 +20,7 @@ const logger = require('firebase-functions/logger');
 const crypto = require('crypto');
 const admin = require('firebase-admin');
 const { responderPregunta } = require('./techLeapAssistant');
+const { ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -354,16 +355,22 @@ async function resolverPermisosPorCelular(celular) {
 
 async function obtenerHistorial(sesionId) {
   const snap = await db.collection(CHATBOT_COLLECTION).where('sesionId', '==', sesionId).get();
+  // Cada mensaje nuevo cierra las propuestas que quedaron sin responder: solo la más reciente
+  // puede confirmarse, así nadie ejecuta por error algo pedido hace rato.
+  await Promise.all(snap.docs
+    .filter((d) => d.data().accion && d.data().accion.estado === 'pendiente')
+    .map((d) => d.ref.update({ 'accion.estado': 'expirada' })));
   const mensajes = snap.docs.map((d) => d.data()).sort((a, b) => comoFecha(a.createdAt) - comoFecha(b.createdAt));
   return mensajes.slice(-CHATBOT_MAX_HISTORIAL).map((m) => ({ rol: m.rol, texto: m.texto }));
 }
 
 async function guardarMensaje({ sesionId, canal, usuarioEmail, rol, texto, accion }) {
-  await db.collection(CHATBOT_COLLECTION).add({
+  const ref = await db.collection(CHATBOT_COLLECTION).add({
     sesionId, canal, usuarioEmail, rol, texto, createdAt: admin.firestore.Timestamp.now(),
     // Solo si el asistente propuso un cambio: la pantalla muestra los botones Confirmar/Cancelar.
     ...(accion ? { accion } : {}),
   });
+  return ref.id;
 }
 
 /** Núcleo compartido por ambos canales: guarda la pregunta, arma el historial, llama al
@@ -385,8 +392,8 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
     logger.error('Error del asistente de Tech Leap', err);
     respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
   }
-  await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
-  return respuesta;
+  const mensajeId = await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
+  return { respuesta, accion, mensajeId };
 }
 
 // --- Widget web (features/tech-leap/pages/ChatBotTechLeapPage.tsx) ---
@@ -404,7 +411,7 @@ exports.techLeapChatbotEnviarMensaje = onCall({ secrets: [DEEPSEEK_API_KEY], cor
   const permisos = await resolverPermisosTechLeap(email);
   if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
 
-  const respuesta = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
+  const { respuesta } = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
   return { respuesta };
 });
 
@@ -431,31 +438,65 @@ exports.techLeapChatbotBorrarConversacion = onCall({ cors: true }, async (reques
   return { eliminados: snap.size };
 });
 
-// Cierra una acción propuesta por el asistente. NO ejecuta nada: el cambio real (eliminar,
-// mover etapa) lo hizo el navegador de la persona con sus propios permisos, usando las mismas
-// funciones y las mismas reglas de Firestore que las pantallas del CRM. Esto solo deja constancia
-// en la conversación (para que los botones no queden activos) y agrega el mensaje de cierre.
+// Resuelve una acción propuesta por el asistente: confirmar (la ejecuta) o cancelar. Es la ÚNICA
+// vía por la que el asistente hace cambios, y la comparten la web y WhatsApp. La propuesta se lee
+// de Firestore (guardada por el servidor al proponerla), nunca de lo que envíe el cliente; se
+// exige que sea de quien confirma, que siga vigente y que nadie la haya resuelto antes (bloqueo
+// transaccional para que un doble clic no la ejecute dos veces), y se vuelven a comprobar los
+// permisos al ejecutar.
+async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperada }) {
+  const ref = db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || '_'));
+  const previo = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { error: 'No encontré esa propuesta.' };
+    const m = snap.data();
+    if (!m.accion || m.usuarioEmail !== permisos.email.toLowerCase() || (sesionEsperada && m.sesionId !== sesionEsperada)) {
+      return { error: 'Esa propuesta no es tuya.' };
+    }
+    if (m.accion.estado !== 'pendiente') {
+      return { error: m.accion.estado === 'expirada' ? 'Esa propuesta ya expiró. Pídelo de nuevo.' : 'Esa propuesta ya fue resuelta.' };
+    }
+    if (decision === 'cancelar') {
+      tx.update(ref, { 'accion.estado': 'cancelada' });
+      return { m, estado: 'cancelada' };
+    }
+    if (Date.now() - m.accion.creadaEn > MINUTOS_VIGENCIA_PROPUESTA * 60_000) {
+      tx.update(ref, { 'accion.estado': 'expirada' });
+      return { error: 'Esa propuesta ya expiró. Pídelo de nuevo.' };
+    }
+    tx.update(ref, { 'accion.estado': 'ejecutando' });
+    return { m, estado: 'ejecutando' };
+  });
+  if (previo.error) return { estado: 'rechazada', texto: previo.error, nuevoMensaje: false };
+
+  const { m } = previo;
+  let estadoFinal = previo.estado;
+  let texto = 'Listo, no hice ningún cambio.';
+  if (previo.estado === 'ejecutando') {
+    try {
+      await ejecutarAccion(m.accion, permisos, permisos.email);
+      estadoFinal = 'confirmada';
+      texto = m.accion.exito;
+    } catch (err) {
+      logger.error('Error ejecutando acción del asistente de Tech Leap', err);
+      estadoFinal = 'error';
+      texto = `No pude completar la acción: ${err instanceof Error ? err.message : 'error desconocido'}`;
+    }
+    await ref.update({ 'accion.estado': estadoFinal });
+  }
+  await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto });
+  return { estado: estadoFinal, texto, nuevoMensaje: true };
+}
+
 exports.techLeapChatbotResolverAccion = onCall({ cors: true }, async (request) => {
   const email = request.auth && request.auth.token && request.auth.token.email;
   if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
   const permisos = await resolverPermisosTechLeap(email);
   if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
-
-  const { mensajeId, resultado, detalle } = request.data || {};
-  if (!['confirmada', 'cancelada', 'error'].includes(resultado)) throw new HttpsError('invalid-argument', 'Resultado inválido.');
-  const ref = db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || ''));
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError('not-found', 'No existe ese mensaje.');
-  const m = snap.data();
-  if (m.usuarioEmail !== email.toLowerCase() || !m.accion) throw new HttpsError('permission-denied', 'Ese mensaje no es tuyo.');
-  if (m.accion.estado !== 'pendiente') throw new HttpsError('failed-precondition', 'Esa acción ya fue resuelta.');
-
-  await ref.update({ 'accion.estado': resultado });
-  const texto = resultado === 'confirmada' ? m.accion.exito
-    : resultado === 'cancelada' ? 'Listo, no hice ningún cambio.'
-      : `No pude completar la acción${detalle ? `: ${String(detalle).slice(0, 200)}` : '.'}`;
-  await guardarMensaje({ sesionId: m.sesionId, canal: 'web', usuarioEmail: m.usuarioEmail, rol: 'asistente', texto });
-  return { ok: true };
+  const { mensajeId, decision } = request.data || {};
+  if (!['confirmar', 'cancelar'].includes(decision)) throw new HttpsError('invalid-argument', 'Decisión inválida.');
+  const r = await resolverAccionChat({ mensajeId, decision, permisos });
+  return { estado: r.estado, texto: r.texto };
 });
 
 // --- WhatsApp (Meta Cloud API) ---
@@ -501,9 +542,26 @@ exports.techLeapChatbotWebhook = onRequest(
       const entrada = req.body.entry && req.body.entry[0];
       const cambio = entrada && entrada.changes && entrada.changes[0];
       const mensaje = cambio && cambio.value && cambio.value.messages && cambio.value.messages[0];
-      if (!mensaje || mensaje.type !== 'text') return; // Notificaciones de estado, imágenes, etc. — se ignoran en v1.
+      if (!mensaje || (mensaje.type !== 'text' && mensaje.type !== 'interactive')) return; // Estados, imágenes, etc. — se ignoran.
 
       const desde = mensaje.from; // wa_id: dígitos con código de país, sin "+".
+      const token = WHATSAPP_ACCESS_TOKEN.value();
+      const phoneId = WHATSAPP_PHONE_NUMBER_ID.value();
+
+      // Toque de un botón Confirmar/Cancelar de una propuesta del asistente.
+      if (mensaje.type === 'interactive') {
+        const boton = mensaje.interactive && mensaje.interactive.button_reply;
+        const partes = boton && String(boton.id || '').match(/^acc_(ok|no)_(.+)$/);
+        if (!partes) return;
+        const permisosBoton = await resolverPermisosPorCelular(desde);
+        if (!permisosBoton) return;
+        const r = await resolverAccionChat({
+          mensajeId: partes[2], decision: partes[1] === 'ok' ? 'confirmar' : 'cancelar',
+          permisos: permisosBoton, sesionEsperada: `wa_${soloDigitos(desde)}`,
+        });
+        await enviarWhatsApp(desde, r.texto, token, phoneId);
+        return;
+      }
       const texto = (mensaje.text && mensaje.text.body || '').trim().slice(0, CHATBOT_MAX_PREGUNTA);
       if (!texto) return;
 
@@ -513,8 +571,12 @@ exports.techLeapChatbotWebhook = onRequest(
         return;
       }
 
-      const respuesta = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
-      await enviarWhatsApp(desde, respuesta, WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value());
+      const { respuesta, accion, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
+      if (accion) {
+        await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId);
+      } else {
+        await enviarWhatsApp(desde, respuesta, token, phoneId);
+      }
     } catch (err) {
       logger.error('Error procesando mensaje de WhatsApp de Tech Leap', err);
     }
@@ -535,5 +597,34 @@ async function enviarWhatsApp(paraNumero, texto, accessToken, phoneNumberId) {
   if (!respuesta.ok) {
     const cuerpo = await respuesta.text().catch(() => '');
     logger.error(`Error enviando WhatsApp: ${respuesta.status} ${cuerpo.slice(0, 300)}`);
+  }
+}
+
+/** Mensaje con dos botones de respuesta rápida (Confirmar / Cancelar) — WhatsApp permite hasta 3
+ * botones, título de máx. 20 caracteres y cuerpo de máx. 1024. El id lleva el mensaje de la
+ * propuesta; al tocarlo, Meta lo devuelve como `button_reply` (ver el webhook). */
+async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, accessToken, phoneNumberId) {
+  const respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: paraNumero,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: texto.slice(0, 1024) },
+        action: {
+          buttons: [
+            { type: 'reply', reply: { id: `acc_ok_${mensajeId}`, title: peligrosa ? 'Sí, eliminar' : 'Confirmar' } },
+            { type: 'reply', reply: { id: `acc_no_${mensajeId}`, title: 'Cancelar' } },
+          ],
+        },
+      },
+    }),
+  });
+  if (!respuesta.ok) {
+    const cuerpo = await respuesta.text().catch(() => '');
+    logger.error(`Error enviando botones de WhatsApp: ${respuesta.status} ${cuerpo.slice(0, 300)}`);
   }
 }

@@ -7,11 +7,9 @@ export type RolMensajeChatbot = 'usuario' | 'asistente';
 
 /** Cambio que el asistente propone hacer y que solo se ejecuta si la persona pulsa "Confirmar". */
 export interface AccionChatbotTechLeap {
-  tipo: 'eliminar_candidato' | 'cambiar_etapa_oportunidad';
+  tipo: string;
   id: string;
-  etapa?: string;
-  motivo?: string;
-  estado: 'pendiente' | 'confirmada' | 'cancelada' | 'error';
+  estado: 'pendiente' | 'ejecutando' | 'confirmada' | 'cancelada' | 'expirada' | 'error';
   /** Acciones irreversibles (eliminar): el botón de confirmar se muestra en rojo. */
   peligrosa: boolean;
   resumen: string;

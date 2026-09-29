@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowUp, Ban, Bot, CalendarClock, Check, CheckCircle2, Clock, Copy, ListChecks, Loader2, Sparkles, Trash2, TrendingUp, User, UserSearch,
+  AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, CalendarClock, Check, CheckCircle2, Clock, Copy, ListChecks, Loader2, Sparkles, Trash2, TrendingUp, User, UserSearch, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import {
   useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap, borrarConversacionChatbotTechLeap,
-  ejecutarAccionChatbotTechLeap, resolverAccionChatbotTechLeap,
+  resolverAccionChatbotTechLeap,
 } from '../data/chatbotTechLeapStore';
 import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP, type AccionChatbotTechLeap, type MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
 
@@ -138,29 +138,18 @@ export default function ChatBotTechLeapPage() {
     }
   };
 
-  // Confirmar o cancelar un cambio que propuso el asistente. Al confirmar, el cambio lo ejecuta
-  // ESTE navegador con los permisos de la persona (mismas funciones que las pantallas del CRM);
-  // después se deja constancia en la conversación para retirar los botones.
+  // Confirmar o cancelar un cambio que propuso el asistente. La ejecución la hace el servidor (la
+  // misma función que usa WhatsApp): aquí solo se envía la decisión y se avisa si no prosperó.
+  // El resultado llega a la conversación por el listener, como un mensaje más del asistente.
   const handleAccion = async (m: MensajeChatbotTechLeap, decision: 'confirmar' | 'cancelar') => {
     if (!m.accion || resolviendoId) return;
     setResolviendoId(m.id);
     try {
-      if (decision === 'cancelar') {
-        await resolverAccionChatbotTechLeap(m.id, 'cancelada');
-        return;
-      }
-      try {
-        await ejecutarAccionChatbotTechLeap(m.accion, email || 'Sistema');
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error desconocido';
-        toast.error('No se pudo completar la acción', { description: message });
-        await resolverAccionChatbotTechLeap(m.id, 'error', message);
-        return;
-      }
-      await resolverAccionChatbotTechLeap(m.id, 'confirmada');
+      const r = await resolverAccionChatbotTechLeap(m.id, decision);
+      if (r.estado === 'error' || r.estado === 'rechazada') toast.error('No se pudo completar la acción', { description: r.texto });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
-      toast.error('No se pudo registrar la respuesta', { description: message });
+      toast.error('No se pudo enviar tu respuesta', { description: message });
     } finally {
       setResolviendoId(null);
     }
@@ -395,34 +384,106 @@ function SeparadorDia({ etiqueta, saliendo }: { etiqueta: string; saliendo: bool
   );
 }
 
-/** **negrita** dentro de una línea — DeepSeek suele responder en markdown y mostrar los
- * asteriscos crudos se vería roto. Solo se interpreta negrita: no hace falta más para las
- * respuestas del asistente (frases cortas y listas simples). */
+/** Inline de las respuestas del asistente: **negrita** y "nombres entre comillas" (candidatos,
+ * oportunidades, tareas…) que se resaltan como etiquetas para que se ubiquen de un vistazo.
+ * DeepSeek suele responder en markdown; mostrar los asteriscos crudos se vería roto. */
 function renderEnLinea(linea: string): ReactNode[] {
-  return linea.split(/(\*\*[^*]+\*\*)/g).map((trozo, i) => (
-    /^\*\*[^*]+\*\*$/.test(trozo)
-      ? <strong key={i} className="font-semibold">{trozo.slice(2, -2)}</strong>
-      : <Fragment key={i}>{trozo}</Fragment>
-  ));
+  return linea.split(/(\*\*[^*]+\*\*|"[^"]{2,60}"|“[^”]{2,60}”)/g).map((trozo, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(trozo)) return <strong key={i} className="font-semibold text-foreground">{trozo.slice(2, -2)}</strong>;
+    if (/^("[^"]+"|“[^”]+”)$/.test(trozo)) {
+      return (
+        <span key={i} className="mx-px rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.92em] font-medium text-primary ring-1 ring-inset ring-primary/15">
+          {trozo.slice(1, -1)}
+        </span>
+      );
+    }
+    return <Fragment key={i}>{trozo}</Fragment>;
+  });
 }
 
-/** Respuesta del asistente: párrafos y listas ("- ", "* ", "• " o "1.") con viñetas propias. */
+type Bloque =
+  | { tipo: 'titulo'; texto: string }
+  | { tipo: 'parrafo'; texto: string }
+  | { tipo: 'espacio' }
+  | { tipo: 'vineta'; texto: string }
+  | { tipo: 'numero'; n: string; texto: string }
+  | { tipo: 'datos'; filas: { etiqueta: string; valor: string }[] };
+
+/** Convierte el texto del asistente en bloques: títulos de sección, listas, filas "Etiqueta: valor"
+ * (agrupadas en un panel) y párrafos. */
+function analizarTexto(texto: string): Bloque[] {
+  const bloques: Bloque[] = [];
+  texto.split('\n').forEach((crudo) => {
+    const linea = crudo.trimEnd();
+    if (!linea.trim()) { bloques.push({ tipo: 'espacio' }); return; }
+
+    const titulo = linea.match(/^\s*(?:#{1,4}\s+)?\*\*([^*]{2,60}?)\*\*:?\s*$/) || linea.match(/^\s*#{1,4}\s+(.{2,60}?):?\s*$/) || linea.match(/^\s*([^:.!?¿¡\d-][^:.!?]{1,50}):\s*$/);
+    if (titulo) { bloques.push({ tipo: 'titulo', texto: titulo[1].trim() }); return; }
+
+    const num = linea.match(/^\s*(\d+)[.)]\s+(.*)$/);
+    if (num) { bloques.push({ tipo: 'numero', n: num[1], texto: num[2] }); return; }
+
+    const viñeta = linea.match(/^\s*[-*•]\s+(.*)$/);
+    const cuerpo = viñeta ? viñeta[1] : linea.trim();
+    const kv = cuerpo.match(/^\*{0,2}([^:*"“]{2,30}?)\*{0,2}:\*{0,2}\s+(.+)$/);
+    if (kv && kv[1].trim().split(/\s+/).length <= 4) {
+      const fila = { etiqueta: kv[1].trim(), valor: kv[2].trim() };
+      const previo = bloques[bloques.length - 1];
+      if (previo && previo.tipo === 'datos') previo.filas.push(fila);
+      else bloques.push({ tipo: 'datos', filas: [fila] });
+      return;
+    }
+    bloques.push(viñeta ? { tipo: 'vineta', texto: viñeta[1] } : { tipo: 'parrafo', texto: linea.trim() });
+  });
+  // Espacios sobrantes al inicio/fin o repetidos.
+  return bloques.filter((b, i, arr) => !(b.tipo === 'espacio' && (i === 0 || i === arr.length - 1 || arr[i - 1].tipo === 'espacio')));
+}
+
+/** Respuesta del asistente con jerarquía visual: títulos con acento, listas con viñetas y números
+ * en insignia, y los datos "Etiqueta: valor" en un panel de filas — en vez de un bloque de texto. */
 function ContenidoAsistente({ texto }: { texto: string }) {
-  const lineas = texto.split('\n');
+  const bloques = analizarTexto(texto);
   return (
-    <div className="flex flex-col gap-1.5">
-      {lineas.map((linea, i) => {
-        const item = linea.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
-        if (item) {
-          return (
-            <div key={i} className="flex gap-2 pl-1">
-              <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
-              <span>{renderEnLinea(item[1])}</span>
-            </div>
-          );
+    <div className="flex flex-col gap-2">
+      {bloques.map((b, i) => {
+        switch (b.tipo) {
+          case 'espacio':
+            return <div key={i} className="h-0.5" />;
+          case 'titulo':
+            return (
+              <div key={i} className="mt-1 flex items-center gap-2 first:mt-0">
+                <span aria-hidden="true" className="h-3.5 w-1 rounded-full bg-gradient-to-b from-primary to-primary/30" />
+                <h4 className="text-[13px] font-semibold tracking-tight text-foreground">{b.texto}</h4>
+              </div>
+            );
+          case 'vineta':
+            return (
+              <div key={i} className="flex gap-2.5 pl-1">
+                <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-primary to-primary/40 shadow-sm shadow-primary/30" />
+                <span>{renderEnLinea(b.texto)}</span>
+              </div>
+            );
+          case 'numero':
+            return (
+              <div key={i} className="flex gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary ring-1 ring-inset ring-primary/20">{b.n}</span>
+                <span>{renderEnLinea(b.texto)}</span>
+              </div>
+            );
+          case 'datos':
+            return (
+              <div key={i} className="overflow-hidden rounded-xl border border-border/70 bg-muted/40 shadow-inner">
+                {b.filas.map((f, k) => (
+                  <div key={k} className={cn('grid grid-cols-[minmax(0,9rem)_1fr] items-baseline gap-3 px-3 py-1.5', k > 0 && 'border-t border-border/60')}>
+                    <span className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{f.etiqueta}</span>
+                    <span className="min-w-0 break-words text-foreground">{renderEnLinea(f.valor)}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          default:
+            return <p key={i}>{renderEnLinea(b.texto)}</p>;
         }
-        if (!linea.trim()) return <div key={i} className="h-1" />;
-        return <p key={i}>{renderEnLinea(linea)}</p>;
       })}
     </div>
   );
@@ -462,22 +523,46 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
         : { animationDelay: `${Math.min(indice, 6) * 30}ms` }}
     >
       {esUsuario ? (
-        <span className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-2 ring-card">
-          <User className="h-3.5 w-3.5" />
+        <span className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-primary/5 text-primary shadow-md shadow-primary/15 ring-2 ring-card">
+          <User className="h-4 w-4" />
         </span>
       ) : (
         <span className="mb-5"><AuraAsistente activa={false} tamano="sm" /></span>
       )}
-      <div className={cn('flex max-w-[min(620px,82%)] flex-col gap-1', esUsuario ? 'items-end' : 'items-start')}>
+      <div className={cn('flex max-w-[min(640px,84%)] flex-col gap-1.5', esUsuario ? 'items-end' : 'items-start')}>
         <div
           className={cn(
-            'break-words px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-200',
+            'relative overflow-hidden break-words text-sm leading-relaxed transition-all duration-300',
             esUsuario
-              ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/25'
-              : 'rounded-2xl rounded-bl-md border border-border bg-card text-foreground shadow-md shadow-foreground/5 group-hover/msg:shadow-lg',
+              // Degradado con brillo superior y borde interior claro: efecto "cristal" sobre el azul.
+              ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-primary via-primary to-primary/75 px-4 py-2.5 text-primary-foreground shadow-[0_10px_28px_-8px_hsl(var(--primary)/0.55)] ring-1 ring-inset ring-white/25 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1/2 before:bg-gradient-to-b before:from-white/20 before:to-transparent'
+              // Tarjeta con acento lateral, tinte azul en la esquina y sombra en dos capas.
+              : cn(
+                'rounded-2xl rounded-bl-md border bg-gradient-to-br from-card via-card to-primary/[0.07] py-3 pl-5 pr-4 text-foreground',
+                'shadow-[0_1px_2px_hsl(var(--foreground)/0.05),0_12px_28px_-12px_hsl(var(--primary)/0.30)] group-hover/msg:shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_16px_34px_-12px_hsl(var(--primary)/0.42)]',
+                accion?.peligrosa && accion.estado === 'pendiente' ? 'border-destructive/40' : 'border-border/70',
+              ),
           )}
         >
-          {esUsuario ? texto : <ContenidoAsistente texto={texto} />}
+          {!esUsuario && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b',
+                accion?.peligrosa && accion.estado === 'pendiente' ? 'from-destructive to-destructive/30' : 'from-primary to-primary/25',
+              )}
+            />
+          )}
+          {!esUsuario && accion && accion.estado === 'pendiente' && esUltimo && (
+            <div className={cn(
+              'mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide',
+              accion.peligrosa ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
+            )}>
+              {accion.peligrosa ? <AlertTriangle className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}
+              {accion.peligrosa ? 'Acción irreversible' : 'Acción por confirmar'}
+            </div>
+          )}
+          {esUsuario ? <span className="relative">{texto}</span> : <ContenidoAsistente texto={texto} />}
         </div>
         {accion && !esUsuario && (
           <BarraAccion accion={accion} vigente={esUltimo} resolviendo={resolviendo} onAccion={onAccion} />
@@ -532,6 +617,8 @@ function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
 
   if (accion.estado === 'confirmada') return insignia(<CheckCircle2 className="h-3.5 w-3.5" />, 'Confirmada', 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400');
   if (accion.estado === 'cancelada') return insignia(<Ban className="h-3.5 w-3.5" />, 'Cancelada', 'border-border bg-muted text-muted-foreground');
+  if (accion.estado === 'ejecutando') return insignia(<Loader2 className="h-3.5 w-3.5 animate-spin" />, 'Ejecutando…', 'border-primary/30 bg-primary/10 text-primary');
+  if (accion.estado === 'expirada') return insignia(<Clock className="h-3.5 w-3.5" />, 'Expirada', 'border-border bg-muted text-muted-foreground');
   if (accion.estado === 'error') return insignia(<Ban className="h-3.5 w-3.5" />, 'No se pudo completar', 'border-destructive/30 bg-destructive/10 text-destructive');
   if (!vigente) return insignia(<Clock className="h-3.5 w-3.5" />, 'Expirada', 'border-border bg-muted text-muted-foreground');
 
