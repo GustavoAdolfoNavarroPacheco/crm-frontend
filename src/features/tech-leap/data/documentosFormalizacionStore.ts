@@ -5,7 +5,7 @@
 // actividadesStore.ts, porque esta colección también puede crecer bastante (varias versiones
 // por documento, varios documentos por oportunidad/vinculación).
 import { useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
 import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
@@ -18,6 +18,12 @@ import {
 } from './documentosFormalizacionData';
 
 const COLLECTION = 'tech_leap_documentos_formalizacion';
+
+/** Documentos de una entidad, leídos una vez — para comprobar los requisitos de una vinculación. */
+export async function cargarDocumentosDeEntidad(entidadId: string): Promise<DocumentoFormalizacion[]> {
+  const snap = await getDocs(query(collection(db, COLLECTION), where('entidadId', '==', entidadId)));
+  return snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d));
+}
 
 export function useDocumentosFormalizacion(entidadId: string | undefined): DocumentoFormalizacion[] {
   const [items, setItems] = useState<DocumentoFormalizacion[]>([]);

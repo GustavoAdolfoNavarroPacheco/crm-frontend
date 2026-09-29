@@ -181,6 +181,124 @@ function alertasDocumentos(documentos, vinculaciones, aprobadores, hoy) {
   return alertas;
 }
 
+const DIAS_ALERTA_FACTURA_VENCIMIENTO = 3;
+const DIAS_ALERTA_FIN_VINCULACION = 5;
+const ESTADOS_VINCULACION_EN_CURSO = new Set(['Vinculado', 'En seguimiento']);
+
+// Espejo de destinatarios()/correosDe()/marcaInstante() en alertasTechLeapData.ts.
+function destinatarios(...correos) {
+  const unicos = new Set(correos.filter((c) => c && String(c).trim() !== '').map((c) => String(c).trim().toLowerCase()));
+  return unicos.size > 0 ? [...unicos] : ['todos'];
+}
+
+function correosDe(usuarios, funcion) {
+  return usuarios.filter((u) => u.funcionTechLeap === funcion).map((u) => u.email);
+}
+
+function marcaInstante(valor) {
+  const d = comoFecha(valor);
+  return Number.isNaN(d.getTime()) ? 'inicial' : marcaId(d.toISOString());
+}
+
+function cuandoDias(dias) {
+  return dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+}
+
+/** Espejo de alertasSinMovimientoTechLeap(): al responsable Y a los líderes. */
+function alertasSinMovimiento(oportunidades, vacantes, postulaciones, usuarios, hoy) {
+  const lideres = correosDe(usuarios, 'Líderes');
+  const responsablePorVacante = new Map(vacantes.map((v) => [v.id, v.responsable]));
+  const alertas = [];
+
+  oportunidades.forEach((op) => {
+    if (!ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa)) return;
+    const referencia = op.updatedAt || op.createdAt;
+    const dias = diasEntre(comoFecha(referencia), hoy);
+    if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
+    destinatarios(op.responsable, ...lideres).forEach((dest) => alertas.push({
+      id: `tl_op_sin_mov_${op.id}_${marcaInstante(referencia)}_${marcaId(dest)}`,
+      tipo: 'tech_leap_proceso_sin_movimiento',
+      mensaje: `La oportunidad "${op.nombre}" (${op.empresaNombre}) lleva ${dias} días sin movimiento en "${op.etapa}"`,
+      visibilidad: dest,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/oportunidades' },
+    }));
+  });
+
+  vacantes.forEach((v) => {
+    if (!ESTADOS_VACANTE_ACTIVOS.has(v.estado)) return;
+    const referencia = v.updatedAt || v.createdAt;
+    const dias = diasEntre(comoFecha(referencia), hoy);
+    if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
+    destinatarios(v.responsable, ...lideres).forEach((dest) => alertas.push({
+      id: `tl_vac_sin_mov_${v.id}_${marcaInstante(referencia)}_${marcaId(dest)}`,
+      tipo: 'tech_leap_proceso_sin_movimiento',
+      mensaje: `La vacante "${v.titulo}" (${v.empresaNombre}) lleva ${dias} días sin movimiento en "${v.estado}"`,
+      visibilidad: dest,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
+    }));
+  });
+
+  postulaciones.forEach((p) => {
+    if (p.estado !== 'Presentado a empresa') return;
+    const referencia = p.updatedAt || p.fechaPostulacion;
+    const dias = diasEntre(comoFecha(referencia), hoy);
+    if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
+    destinatarios(responsablePorVacante.get(p.vacanteId), ...lideres).forEach((dest) => alertas.push({
+      id: `tl_post_sin_resp_${p.id}_${marcaInstante(referencia)}_${marcaId(dest)}`,
+      tipo: 'tech_leap_proceso_sin_movimiento',
+      mensaje: `${p.empresaNombre} lleva ${dias} días sin responder por ${p.candidatoNombre} ("${p.vacanteTitulo}")`,
+      visibilidad: dest,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
+    }));
+  });
+
+  return alertas;
+}
+
+/** Espejo de alertasFacturasTechLeap(). */
+function alertasFacturas(facturas, vinculaciones, oportunidades, usuarios, hoy) {
+  const financieros = correosDe(usuarios, 'Financiera');
+  const alertas = [];
+  facturas.forEach((f) => {
+    if (f.estado === 'Pagado' || !f.fechaVencimiento) return;
+    const dias = diasEntre(hoy, fechaSoloDiaALocal(f.fechaVencimiento));
+    if (dias > DIAS_ALERTA_FACTURA_VENCIMIENTO) return;
+    const vinculacion = vinculaciones.find((v) => v.id === f.vinculacionId);
+    const oportunidad = oportunidades.find((o) => vinculacion && o.id === vinculacion.oportunidadId);
+    const vencida = dias < 0;
+    destinatarios(...financieros, oportunidad && oportunidad.responsable).forEach((dest) => alertas.push({
+      id: `tl_factura_${vencida ? 'vencida' : 'proxima'}_${f.id}_${f.fechaVencimiento}_${marcaId(dest)}`,
+      tipo: 'tech_leap_factura_proxima',
+      mensaje: vencida
+        ? `La factura de ${f.candidatoNombre} con ${f.empresaNombre} está vencida (venció hace ${-dias} ${-dias === 1 ? 'día' : 'días'}) y sigue sin pagarse`
+        : `La factura de ${f.candidatoNombre} con ${f.empresaNombre} vence ${cuandoDias(dias)}`,
+      visibilidad: dest,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
+    }));
+  });
+  return alertas;
+}
+
+/** Espejo de alertasFinVinculacionTechLeap(). */
+function alertasFinVinculacion(vinculaciones, oportunidades, usuarios, hoy) {
+  const fijos = [...correosDe(usuarios, 'Líderes'), ...correosDe(usuarios, 'Administrativa/Jurídica')];
+  const alertas = [];
+  vinculaciones.forEach((v) => {
+    if (!v.fechaFin || !ESTADOS_VINCULACION_EN_CURSO.has(v.estado)) return;
+    const dias = diasEntre(hoy, fechaSoloDiaALocal(v.fechaFin));
+    if (dias < 0 || dias > DIAS_ALERTA_FIN_VINCULACION) return;
+    const oportunidad = oportunidades.find((o) => o.id === v.oportunidadId);
+    destinatarios(oportunidad && oportunidad.responsable, ...fijos).forEach((dest) => alertas.push({
+      id: `tl_vinc_fin_${v.id}_${v.fechaFin}_${marcaId(dest)}`,
+      tipo: 'tech_leap_vinculacion_fin_proximo',
+      mensaje: `La vinculación de ${v.candidatoNombre} con ${v.empresaNombre} termina ${cuandoDias(dias)}`,
+      visibilidad: dest,
+      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
+    }));
+  });
+  return alertas;
+}
+
 /** Idempotente por id determinístico — a diferencia de crearNotificacionConId() en
  * frontend/src/services/notificationService.ts (que confía en que el cliente ya trae la
  * colección suscrita en memoria para saltarse los ids ya vistos), esta función SÍ necesita
@@ -241,42 +359,14 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
     });
   }));
 
+  // Oportunidades y vacantes se cargan aquí; sus avisos de "sin movimiento" se generan más abajo,
+  // junto al resto, para poder dirigirlos al responsable y a los líderes.
   const oportunidadesSnap = await db.collection('tech_leap_oportunidades').get();
-  await Promise.all(oportunidadesSnap.docs.map(async (doc) => {
-    const op = doc.data();
-    if (!ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa)) return;
-    const referencia = comoFecha(op.updatedAt || op.createdAt);
-    const dias = diasEntre(referencia, hoy);
-    if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
-
-    await crearNotificacionSiNoExiste(`tl_op_sin_mov_${doc.id}_${isoDate(referencia)}`, {
-      tipo: 'tech_leap_proceso_sin_movimiento',
-      mensaje: `La oportunidad "${op.nombre}" (${op.empresaNombre}) lleva ${dias} días sin movimiento en "${op.etapa}"`,
-      visibilidad: 'todos',
-      creadoPor: 'sistema',
-      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/oportunidades' },
-    });
-  }));
-
   const vacantesSnap = await db.collection('tech_leap_vacantes').get();
-  await Promise.all(vacantesSnap.docs.map(async (doc) => {
-    const vac = doc.data();
-    if (!ESTADOS_VACANTE_ACTIVOS.has(vac.estado)) return;
-    const referencia = comoFecha(vac.updatedAt || vac.createdAt);
-    const dias = diasEntre(referencia, hoy);
-    if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
-
-    await crearNotificacionSiNoExiste(`tl_vac_sin_mov_${doc.id}_${isoDate(referencia)}`, {
-      tipo: 'tech_leap_proceso_sin_movimiento',
-      mensaje: `La vacante "${vac.titulo}" (${vac.empresaNombre}) lleva ${dias} días sin movimiento en "${vac.estado}"`,
-      visibilidad: 'todos',
-      creadoPor: 'sistema',
-      accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
-    });
-  }));
 
   // Entrevistas/pruebas de hoy o mañana y documentos pendientes.
-  const [postulacionesSnap, documentosSnap, aprobadoresSnap] = await Promise.all([
+  const [facturasSnap, postulacionesSnap, documentosSnap, aprobadoresSnap] = await Promise.all([
+    db.collection('tech_leap_facturas').get(),
     db.collection('tech_leap_postulaciones').get(),
     db.collection('tech_leap_documentos_formalizacion').where('estado', 'in', ['En revisión', 'Pendiente de firma']).get(),
     db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get(),
@@ -290,6 +380,9 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
   const alertas = [
     ...alertasEntrevistas(conId(postulacionesSnap), responsablePorVacante, hoy),
     ...alertasDocumentos(conId(documentosSnap), conId(vinculacionesSnap), aprobadores, hoy),
+    ...alertasSinMovimiento(conId(oportunidadesSnap), conId(vacantesSnap), conId(postulacionesSnap), aprobadores, hoy),
+    ...alertasFacturas(conId(facturasSnap), conId(vinculacionesSnap), conId(oportunidadesSnap), aprobadores, hoy),
+    ...alertasFinVinculacion(conId(vinculacionesSnap), conId(oportunidadesSnap), aprobadores, hoy),
   ];
   await Promise.all(alertas.map(({ id, ...alerta }) => crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })));
 });

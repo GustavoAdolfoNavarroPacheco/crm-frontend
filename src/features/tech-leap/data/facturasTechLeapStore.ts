@@ -15,10 +15,13 @@ const COLLECTION = 'tech_leap_facturas';
 /** Todas las Facturas del módulo — usado por Reportes para el panel "Pendientes por Función"
  * (§13.3 de la verificación de requerimientos): Financiera necesita ver el total pendiente en
  * cualquier estado que no sea "Pagado", no solo la de una Vinculación puntual. */
-export function useFacturasTechLeap(): FacturaTechLeap[] {
+export function useFacturasTechLeap(enabled = true): FacturaTechLeap[] {
   const [facturas, setFacturas] = useState<FacturaTechLeap[]>([]);
 
-  useEffect(() => subscribeToCollection<FacturaTechLeap>(COLLECTION, setFacturas, 'createdAt'), []);
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeToCollection<FacturaTechLeap>(COLLECTION, setFacturas, 'createdAt');
+  }, [enabled]);
 
   return facturas;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { subscribeToCollection, addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
+import { aplicarRequisitos, requisitosPostulacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { crearNotificacion } from '@/services/notificationService';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION_CON_AGENDA } from './postulacionesData';
 
@@ -46,9 +47,11 @@ export async function cambiarEstadoPostulacionTechLeap(
   responsable: string,
   motivo?: string,
   agenda?: AgendaPostulacion,
+  opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
+  const motivoHistorial = aplicarRequisitos(postulacion.estado !== nuevoEstado ? requisitosPostulacion(postulacion, nuevoEstado) : [], opciones, motivo);
   const now = new Date().toISOString();
-  const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivo?.trim() || undefined };
+  const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivoHistorial?.trim() || undefined };
   await updateItem(COLLECTION, postulacion.id, {
     estado: nuevoEstado,
     historialEstados: [evento, ...(postulacion.historialEstados || [])],
@@ -86,6 +89,12 @@ function agendaAFirestore(agenda: AgendaPostulacion) {
  * estados, que es para cambios de estado). */
 export async function actualizarAgendaPostulacionTechLeap(postulacion: Postulacion, agenda: AgendaPostulacion): Promise<void> {
   await updateItem(COLLECTION, postulacion.id, { ...agendaAFirestore(agenda), updatedAt: new Date().toISOString() });
+}
+
+/** Postulaciones de una vacante, leídas una vez — para comprobar los requisitos de «Cubierta». */
+export async function cargarPostulacionesDeVacante(vacanteId: string): Promise<Postulacion[]> {
+  const snap = await getDocs(query(collection(db, COLLECTION), where('vacanteId', '==', vacanteId)));
+  return snap.docs.map((d) => convertDoc<Postulacion>(d));
 }
 
 export async function eliminarPostulacionTechLeap(id: string): Promise<void> {

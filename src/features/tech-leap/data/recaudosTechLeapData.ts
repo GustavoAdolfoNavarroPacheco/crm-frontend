@@ -16,6 +16,9 @@ export interface RecaudoTechLeap {
   fecha: string;
   metodoPago: MetodoPagoTechLeap;
   comentario?: string;
+  /** Soporte de pago (comprobante) adjunto — opcional (§7.1 del levantamiento). */
+  soporteUrl?: string;
+  soporteNombre?: string;
   responsable: string;
   createdAt: string;
 }

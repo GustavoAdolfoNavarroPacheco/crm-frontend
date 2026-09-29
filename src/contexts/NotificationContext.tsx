@@ -18,7 +18,11 @@ import { useTareasTechLeap } from '@/features/tech-leap/data/tareasTechLeapStore
 import { fechaSoloDiaALocal } from '@/features/tech-leap/data/fechaUtils';
 import { usePostulacionesTechLeap } from '@/features/tech-leap/data/postulacionesStore';
 import { useDocumentosFormalizacionPendientes } from '@/features/tech-leap/data/documentosFormalizacionStore';
-import { alertasDocumentosTechLeap, alertasEntrevistasTechLeap } from '@/features/tech-leap/data/alertasTechLeapData';
+import {
+  alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap,
+  alertasFacturasTechLeap, alertasFinVinculacionTechLeap,
+} from '@/features/tech-leap/data/alertasTechLeapData';
+import { useFacturasTechLeap } from '@/features/tech-leap/data/facturasTechLeapStore';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
@@ -96,6 +100,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const vinculacionesTechLeap = useVinculacionesTechLeap(canSeeTechLeap);
   const tareasTechLeap = useTareasTechLeap(canSeeTechLeap);
   const postulacionesTechLeap = usePostulacionesTechLeap(canSeeTechLeap);
+  const facturasTechLeap = useFacturasTechLeap(canSeeTechLeap);
   const documentosPendientesTechLeap = useDocumentosFormalizacionPendientes(canSeeTechLeap);
 
   useEffect(() => {
@@ -245,43 +250,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
       }).catch((err) => console.error('Error creando notificación de inicio de vinculación próximo:', err));
     });
-
-    const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set(['Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación']);
-    oportunidadesTechLeap.forEach((op) => {
-      if (!ETAPAS_OPORTUNIDAD_ACTIVAS.has(op.etapa)) return;
-      const referencia = op.updatedAt ? new Date(op.updatedAt) : new Date(op.createdAt);
-      const dias = diasEntre(referencia, hoy);
-      if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
-
-      const id = `tl_op_sin_mov_${op.id}_${isoDate(referencia)}`;
-      if (idsExistentes.has(id)) return;
-      crearNotificacionConId(id, {
-        tipo: 'tech_leap_proceso_sin_movimiento',
-        mensaje: `La oportunidad "${op.nombre}" (${op.empresaNombre}) lleva ${dias} días sin movimiento en "${op.etapa}"`,
-        visibilidad: 'todos',
-        creadoPor: 'sistema',
-        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/oportunidades' },
-      }).catch((err) => console.error('Error creando notificación de oportunidad sin movimiento:', err));
-    });
-
-    const ESTADOS_VACANTE_ACTIVOS = new Set(['Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa']);
-    vacantesTechLeap.forEach((vac) => {
-      if (!ESTADOS_VACANTE_ACTIVOS.has(vac.estado)) return;
-      const referencia = vac.updatedAt ? new Date(vac.updatedAt) : new Date(vac.createdAt);
-      const dias = diasEntre(referencia, hoy);
-      if (dias < DIAS_SIN_MOVIMIENTO_TECH_LEAP) return;
-
-      const id = `tl_vac_sin_mov_${vac.id}_${isoDate(referencia)}`;
-      if (idsExistentes.has(id)) return;
-      crearNotificacionConId(id, {
-        tipo: 'tech_leap_proceso_sin_movimiento',
-        mensaje: `La vacante "${vac.titulo}" (${vac.empresaNombre}) lleva ${dias} días sin movimiento en "${vac.estado}"`,
-        visibilidad: 'todos',
-        creadoPor: 'sistema',
-        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vacantes' },
-      }).catch((err) => console.error('Error creando notificación de vacante sin movimiento:', err));
-    });
-  }, [canSeeTechLeap, cargadas, raw, tareasTechLeap, vinculacionesTechLeap, oportunidadesTechLeap, vacantesTechLeap]);
+  }, [canSeeTechLeap, cargadas, raw, tareasTechLeap, vinculacionesTechLeap]);
 
   // Entrevistas/pruebas de hoy o mañana y documentos pendientes (En revisión, pendiente de
   // firma, vinculaciones esperando documentos). La lógica vive en alertasTechLeapData.ts y la
@@ -298,12 +267,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     [
       ...alertasEntrevistasTechLeap(postulacionesTechLeap, vacantesTechLeap, hoy),
       ...alertasDocumentosTechLeap(documentosPendientesTechLeap, vinculacionesTechLeap, aprobadores, hoy),
+      ...alertasSinMovimientoTechLeap(oportunidadesTechLeap, vacantesTechLeap, postulacionesTechLeap, aprobadores, hoy),
+      ...alertasFacturasTechLeap(facturasTechLeap, vinculacionesTechLeap, oportunidadesTechLeap, aprobadores, hoy),
+      ...alertasFinVinculacionTechLeap(vinculacionesTechLeap, oportunidadesTechLeap, aprobadores, hoy),
     ].forEach(({ id, ...alerta }) => {
       if (idsExistentes.has(id)) return;
       crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })
         .catch((err) => console.error('Error creando alerta de Tech Leap:', err));
     });
-  }, [canSeeTechLeap, cargadas, raw, allowedUsers, postulacionesTechLeap, vacantesTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
+  }, [canSeeTechLeap, cargadas, raw, allowedUsers, postulacionesTechLeap, vacantesTechLeap, oportunidadesTechLeap, facturasTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
 
   const notificaciones = useMemo(() => {
     if (!userEmail) return [];

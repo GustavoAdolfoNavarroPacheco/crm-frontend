@@ -20,6 +20,15 @@ interface KpisReporteTechLeap {
   procesosSinMovimiento: number;
 }
 
+interface FacturacionPDF {
+  facturasPorCobrar: number;
+  valorPorCobrar: number;
+  ingresosPeriodo: number;
+  clientesActivos: number;
+  empresasRecurrentes: number;
+  empresasConVinculacion: number;
+}
+
 interface ResultadoResponsablePDF {
   responsable: string;
   total: number;
@@ -63,11 +72,14 @@ export function exportarReportesTechLeapPDF(params: {
   desempenoPorCanal: DesempenoCanalPDF[];
   filtros: FiltrosAplicadosReporte;
   /** Sin permiso para ver valores comerciales, el PDF omite las columnas de dinero. */
+  facturacion: FacturacionPDF;
+  /** Montos de facturación solo con permiso (valores de vinculación). */
+  mostrarValoresVinculacion: boolean;
   mostrarValores: boolean;
 }) {
   const {
     kpis, cantidadGanadas, cantidadPerdidas, tiempoPromedioCubrirVacante, muestraTiempoCubrimiento,
-    tiempoRespuestaEmpresa, tiempoRespuestaCandidato, porEtapa, resultadosPorResponsable, desempenoPorCanal, filtros, mostrarValores,
+    tiempoRespuestaEmpresa, tiempoRespuestaCandidato, porEtapa, resultadosPorResponsable, desempenoPorCanal, filtros, mostrarValores, facturacion, mostrarValoresVinculacion,
   } = params;
 
   const doc = new jsPDF();
@@ -118,6 +130,10 @@ export function exportarReportesTechLeapPDF(params: {
     ['Vinculaciones efectivas', String(kpis.vinculacionesEfectivas)],
     ['Tasa de conversión', `${kpis.tasaConversion}%`],
     ['Procesos sin movimiento', String(kpis.procesosSinMovimiento)],
+    ['Facturas por cobrar', mostrarValoresVinculacion ? `${facturacion.facturasPorCobrar} (${formatMonedaCop(facturacion.valorPorCobrar)})` : String(facturacion.facturasPorCobrar)],
+    ...(mostrarValoresVinculacion ? [['Ingresos del período', formatMonedaCop(facturacion.ingresosPeriodo)]] : []),
+    ['Clientes activos', String(facturacion.clientesActivos)],
+    ['Empresas recurrentes', `${facturacion.empresasRecurrentes} de ${facturacion.empresasConVinculacion}`],
     [
       'Tiempo promedio para cubrir vacante',
       tiempoPromedioCubrirVacante !== null

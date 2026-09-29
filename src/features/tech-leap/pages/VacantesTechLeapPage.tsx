@@ -19,6 +19,7 @@ import { formatMonedaCop } from '../data/oportunidadesData';
 import { VacanteDialog } from '../components/VacanteDialog';
 import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 /** Fila de la tabla: la vacante más el número de postulados, para que esa columna se pueda
  * ordenar y filtrar como cualquier otra. */
@@ -71,6 +72,7 @@ function CeldaPostulados({ resumen, onAbrir }: { resumen: ResumenPostulados | un
 }
 
 export default function VacantesTechLeapPage() {
+  const permisos = usePermisosEscrituraTechLeap();
   const vacantes = useVacantesTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const { currentUser, roles } = useAuth();
@@ -225,7 +227,7 @@ export default function VacantesTechLeapPage() {
             </Select>
           </div>
 
-          <Button type="button" onClick={() => setCrearOpen(true)}>
+          <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.vacantes} title={permisos.vacantes ? undefined : textoSoloLectura('vacantes', permisos.funcion)}>
             <Plus className="h-4 w-4 mr-2" />
             Nueva Vacante
           </Button>

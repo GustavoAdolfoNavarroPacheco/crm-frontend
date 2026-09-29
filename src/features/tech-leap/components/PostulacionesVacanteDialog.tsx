@@ -25,6 +25,8 @@ import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostul
 import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { useVinculacionesTechLeap, crearVinculacionTechLeap } from '../data/vinculacionesStore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 /** "hace 3 días", "hoy", "ayer" — para el último movimiento de cada candidato. */
 function haceCuanto(fechaIso: string): string {
@@ -61,6 +63,8 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const [fechaEntrevista, setFechaEntrevista] = useState('');
   const [horaEntrevista, setHoraEntrevista] = useState('');
   const [intentado, setIntentado] = useState(false);
+  const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
+  const permisos = usePermisosEscrituraTechLeap();
   const [guardandoEstado, setGuardandoEstado] = useState(false);
 
   const [eliminarTarget, setEliminarTarget] = useState<Postulacion | null>(null);
@@ -123,7 +127,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
   const requiereAgenda = ESTADOS_POSTULACION_CON_AGENDA.has(nuevoEstado);
 
-  const handleGuardarEstado = async (postulacion: Postulacion) => {
+  const handleGuardarEstado = async (postulacion: Postulacion, omitir = false) => {
     setIntentado(true);
     // La fecha es obligatoria en entrevista/prueba: sin ella no hay recordatorio previo.
     if (requiereAgenda && !fechaEntrevista) return;
@@ -136,12 +140,13 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
         await actualizarAgendaPostulacionTechLeap(postulacion, agenda);
         toast.success(`${nuevoEstado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'} agendada`);
       } else {
-        await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo, agenda);
+        await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo, agenda, { omitirRequisitos: omitir });
         toast.success('Estado de la postulación actualizado');
       }
       setEditandoId(null);
       setMotivo('');
     } catch (err) {
+      if (manejarRequisitos(err, () => handleGuardarEstado(postulacion, true))) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al cambiar el estado', { description: message });
     } finally {
@@ -196,6 +201,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {dialogoRequisitos}
       <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-6 text-left">
           <div className="min-w-0 pr-6">
@@ -228,7 +234,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                 )}
               </SelectContent>
             </Select>
-            <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 text-xs" disabled={!candidatoIdNuevo || agregando} onClick={handleAgregarCandidato}>
+            <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 text-xs" disabled={!candidatoIdNuevo || agregando || !permisos.postulaciones} title={permisos.postulaciones ? undefined : textoSoloLectura('postulaciones', permisos.funcion)} onClick={handleAgregarCandidato}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {agregando ? 'Postulando…' : 'Postular'}
             </Button>
@@ -383,7 +389,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
                         <div className="flex justify-end gap-2">
                           <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditandoId(null)}>Cancelar</Button>
-                          <Button type="button" size="sm" className="h-8 text-xs" disabled={guardandoEstado} onClick={() => handleGuardarEstado(p)}>
+                          <Button type="button" size="sm" className="h-8 text-xs" disabled={guardandoEstado || !permisos.postulaciones} title={permisos.postulaciones ? undefined : textoSoloLectura('postulaciones', permisos.funcion)} onClick={() => handleGuardarEstado(p)}>
                             {guardandoEstado ? 'Guardando...' : 'Guardar estado'}
                           </Button>
                         </div>

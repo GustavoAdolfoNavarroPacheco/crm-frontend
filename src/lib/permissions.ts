@@ -352,6 +352,36 @@ export function puedeVerValoresVinculacionTechLeap(roles: RoleSlug[], funcion: F
   return funcion === 'Comercial' || funcion === 'Líderes' || funcion === 'Financiera' || funcion === 'Administrativa/Jurídica';
 }
 
+/** Áreas de datos de Tech Leap sobre las que se controla quién puede ESCRIBIR (crear/editar/mover). */
+export type AreaEscrituraTechLeap = 'oportunidades' | 'vacantes' | 'candidatos' | 'postulaciones' | 'vinculaciones' | 'facturacion';
+
+/** Matriz de escritura por función (levantamiento §4.2, confirmada con el área): Comercial lleva
+ * oportunidades y vacantes; Operativo, candidatos y sus postulaciones; Administrativa/Jurídica
+ * participa en vinculaciones (estado y documentos); Financiera, facturas y pagos; Líderes y acceso
+ * total, todo. Leer siempre está permitido a todo el área; tareas, actividades y documentos de
+ * formalización quedan abiertos (los documentos ya tienen su propia regla de aprobación).
+ * Espejo de las reglas de firestore.rules (tech_leap_*) y de techLeapAcciones.js — si cambia la
+ * matriz, cambia en los tres. Quien no tiene función asignada solo puede leer. */
+export const FUNCIONES_ESCRITURA_TECH_LEAP: Record<AreaEscrituraTechLeap, FuncionTechLeap[]> = {
+  oportunidades: ['Comercial', 'Líderes'],
+  vacantes: ['Comercial', 'Líderes'],
+  candidatos: ['Operativo', 'Líderes'],
+  postulaciones: ['Operativo', 'Líderes'],
+  vinculaciones: ['Comercial', 'Líderes', 'Administrativa/Jurídica'],
+  facturacion: ['Financiera', 'Líderes'],
+};
+
+export function puedeEscribirTechLeap(area: AreaEscrituraTechLeap, roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  if (hasFullAccess(roles)) return true;
+  return !!funcion && FUNCIONES_ESCRITURA_TECH_LEAP[area].includes(funcion);
+}
+
+/** Saltarse los requisitos de una etapa (ver requisitosEtapaTechLeap.ts): solo Líderes o acceso
+ * total, y el cambio queda en el historial como excepción. */
+export function puedeOmitirRequisitosTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  return hasFullAccess(roles) || funcion === 'Líderes';
+}
+
 /** Normaliza cualquier valor leído de Firestore a un array de slugs válidos conocidos. */
 export function normalizeRoles(value: unknown): RoleSlug[] {
   if (!Array.isArray(value)) return [];

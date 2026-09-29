@@ -5,6 +5,20 @@
 // candidato puede estar en etapas distintas en dos vacantes distintas al mismo tiempo — ver
 // especificación funcional del módulo Tech Leap, sección 5.5.
 
+/** Tipos de soporte que se pueden adjuntar a un candidato (requerimiento §7.1: resultados de
+ * pruebas técnicas, soportes de entrevistas y documentos de identificación). */
+export const TIPOS_SOPORTE_CANDIDATO = ['Resultado de prueba técnica', 'Soporte de entrevista', 'Documento de identidad', 'Otro'] as const;
+export type TipoSoporteCandidato = (typeof TIPOS_SOPORTE_CANDIDATO)[number];
+
+export interface SoporteCandidato {
+  id: string;
+  tipo: TipoSoporteCandidato;
+  nombre: string;
+  url: string;
+  fecha: string;
+  subidoPor: string;
+}
+
 export interface Candidato {
   id: string;
   nombreCompleto: string;
@@ -17,6 +31,8 @@ export interface Candidato {
   hojaVidaUrl?: string;
   hojaVidaNombre?: string;
   resultadosEvaluacion?: string;
+  /** Archivos adjuntos: resultados de pruebas, soportes de entrevistas, identificación… */
+  soportes?: SoporteCandidato[];
   observaciones?: string;
   createdAt: string;
   updatedAt?: string;

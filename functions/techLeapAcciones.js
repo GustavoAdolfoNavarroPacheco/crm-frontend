@@ -60,6 +60,82 @@ const db = () => admin.firestore();
 const ahoraTs = () => admin.firestore.Timestamp.now();
 const ahoraIso = () => new Date().toISOString();
 
+// Escritura por función (espejo de FUNCIONES_ESCRITURA_TECH_LEAP en frontend/src/lib/permissions.ts
+// y de las reglas tech_leap_* en firestore.rules): Admin SDK ignora las reglas, así que el
+// asistente las aplica aquí de forma explícita. Sin función asignada, solo lectura.
+const FUNCIONES_ESCRITURA = {
+  oportunidades: ['Comercial', 'Líderes'],
+  vacantes: ['Comercial', 'Líderes'],
+  postulaciones: ['Operativo', 'Líderes'],
+  vinculaciones: ['Comercial', 'Líderes', 'Administrativa/Jurídica'],
+};
+
+function puedeEscribir(area, permisos) {
+  const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
+  return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || FUNCIONES_ESCRITURA[area].includes(permisos.funcion);
+}
+
+/** Texto de error si la persona no puede escribir en ese área; null si puede. */
+function errorEscritura(area, nombreArea, permisos) {
+  if (puedeEscribir(area, permisos)) return null;
+  return permisos.funcion
+    ? `La función ${permisos.funcion} no puede modificar ${nombreArea} (solo ${FUNCIONES_ESCRITURA[area].join(', ')}).`
+    : `Tu usuario no tiene una función asignada en Tech Leap, así que solo puede consultar ${nombreArea}.`;
+}
+
+// Requisitos para avanzar de etapa — espejo de requisitosEtapaTechLeap.ts. Devuelven lo que falta.
+function faltantesOportunidad(op, etapaNueva) {
+  if (etapaNueva !== 'Ganada') return [];
+  const faltan = [];
+  if (!op.modalidad) faltan.push('definir la modalidad de vinculación');
+  if (!(Number(op.valorEstimado) > 0)) faltan.push('registrar un valor estimado mayor a cero');
+  if (!String(op.contactoNombre || '').trim() || !String(op.contactoEmail || '').trim()) faltan.push('completar el contacto (nombre y correo)');
+  return faltan;
+}
+
+function faltantesPostulacion(po, estadoNuevo) {
+  if (estadoNuevo !== 'Seleccionado') return [];
+  const conEntrevista = new Set(['En entrevista', 'En prueba técnica']);
+  const paso = conEntrevista.has(po.estado) || (po.historialEstados || []).some((e) => conEntrevista.has(e.estado));
+  return paso ? [] : ['que el candidato haya pasado por entrevista o prueba técnica'];
+}
+
+function faltantesVinculacion(v, estadoNuevo, documentos) {
+  if (estadoNuevo !== 'Listo para vinculación' && estadoNuevo !== 'Vinculado') return [];
+  const faltan = [];
+  if (documentos.length === 0) faltan.push('cargar los documentos de formalización');
+  else if (documentos.some((d) => d.estado !== 'Aprobado' && d.estado !== 'Firmado')) faltan.push('que todos los documentos estén aprobados o firmados');
+  if (v.modalidad === 'Staffing') {
+    if (!(Number(v.valorAcordado) > 0)) faltan.push('registrar el valor acordado');
+    if (!v.periodicidadFacturacion) faltan.push('definir la periodicidad de facturación');
+    if (!v.fechaInicioFacturacion) faltan.push('definir la fecha de inicio de facturación');
+  }
+  return faltan;
+}
+
+function faltantesVacante(estadoNuevo, postulaciones) {
+  if (estadoNuevo !== 'Cubierta') return [];
+  return postulaciones.some((x) => x.estado === 'Seleccionado' || x.estado === 'Vinculado') ? [] : ['tener al menos un candidato seleccionado o vinculado'];
+}
+
+function puedeOmitirRequisitos(permisos) {
+  const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
+  return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || permisos.funcion === 'Líderes';
+}
+
+/** Con faltantes: quien no es Líder recibe un error; un Líder recibe una propuesta «con excepción». */
+function resolverRequisitos(faltantes, permisos) {
+  if (faltantes.length === 0) return {};
+  if (!puedeOmitirRequisitos(permisos)) {
+    return { error: `No se puede avanzar: falta ${faltantes.join('; ')}. Solo un Líder puede avanzar como excepción.` };
+  }
+  return { omitir: true, nota: ` OJO: no cumple los requisitos (falta ${faltantes.join('; ')}); avanzará como excepción de Líderes y quedará en el historial.` };
+}
+
+function motivoConExcepcion(motivo, faltantes) {
+  return `Excepción a requisitos (${faltantes.join('; ')}).${motivo && String(motivo).trim() ? ` ${String(motivo).trim()}` : ''}`;
+}
+
 function puedeEliminar(permisos) {
   const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
   return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || permisos.funcion === 'Líderes';
@@ -141,30 +217,36 @@ async function prepararAccion(p, permisos) {
   }
 
   if (tipo === 'cambiar_etapa_oportunidad') {
+    const errPermiso = errorEscritura('oportunidades', 'las oportunidades', permisos); if (errPermiso) return { error: errPermiso };
     if (!ETAPAS_OPORTUNIDAD.includes(p.estado_nuevo)) return { error: `Etapa inválida. Opciones: ${ETAPAS_OPORTUNIDAD.join(', ')}.` };
     if (!motivoOk) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
     const r = await obtener('tech_leap_oportunidades', p.id, 'una oportunidad'); if (r.error) return r;
     if (r.data.etapa === p.estado_nuevo) return { error: `La oportunidad ya está en "${p.estado_nuevo}".` };
+    const req = resolverRequisitos(faltantesOportunidad(r.data, p.estado_nuevo), permisos); if (req.error) return req;
     return propuesta({
-      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.etapa, motivo: String(p.motivo).trim(),
-      resumen: `Mover la oportunidad "${r.data.nombre}" (${r.data.empresaNombre}) de "${r.data.etapa}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}`,
+      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.etapa, motivo: String(p.motivo).trim(), omitir: req.omitir,
+      resumen: `Mover la oportunidad "${r.data.nombre}" (${r.data.empresaNombre}) de "${r.data.etapa}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
       exito: `Listo, moví "${r.data.nombre}" a "${p.estado_nuevo}".`,
     });
   }
 
   if (tipo === 'cambiar_estado_vacante') {
+    const errPermiso = errorEscritura('vacantes', 'las vacantes', permisos); if (errPermiso) return { error: errPermiso };
     if (!ESTADOS_VACANTE.includes(p.estado_nuevo)) return { error: `Estado inválido. Opciones: ${ESTADOS_VACANTE.join(', ')}.` };
     if (!motivoOk) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
     const r = await obtener('tech_leap_vacantes', p.id, 'una vacante'); if (r.error) return r;
     if (r.data.estado === p.estado_nuevo) return { error: `La vacante ya está en "${p.estado_nuevo}".` };
+    const postsVacante = p.estado_nuevo === 'Cubierta' ? (await db().collection('tech_leap_postulaciones').where('vacanteId', '==', r.snap.id).get()).docs.map((d) => d.data()) : [];
+    const req = resolverRequisitos(faltantesVacante(p.estado_nuevo, postsVacante), permisos); if (req.error) return req;
     return propuesta({
-      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(),
-      resumen: `Cambiar la vacante "${r.data.titulo}" (${r.data.empresaNombre}) de "${r.data.estado}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}`,
+      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(), omitir: req.omitir,
+      resumen: `Cambiar la vacante "${r.data.titulo}" (${r.data.empresaNombre}) de "${r.data.estado}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
       exito: `Listo, la vacante "${r.data.titulo}" ahora está en "${p.estado_nuevo}".`,
     });
   }
 
   if (tipo === 'cambiar_estado_postulacion') {
+    const errPermiso = errorEscritura('postulaciones', 'las postulaciones de candidatos', permisos); if (errPermiso) return { error: errPermiso };
     if (!ESTADOS_POSTULACION.includes(p.estado_nuevo)) return { error: `Estado inválido. Opciones: ${ESTADOS_POSTULACION.join(', ')}.` };
     if (!motivoOk) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
     const conAgenda = ESTADOS_POSTULACION_CON_AGENDA.includes(p.estado_nuevo);
@@ -172,25 +254,31 @@ async function prepararAccion(p, permisos) {
     if (p.hora && !esHora(p.hora)) return { error: 'La hora debe tener formato HH:mm (24 horas).' };
     const r = await obtener('tech_leap_postulaciones', p.id, 'una postulación'); if (r.error) return r;
     if (r.data.estado === p.estado_nuevo) return { error: `La postulación ya está en "${p.estado_nuevo}".` };
+    const req = resolverRequisitos(faltantesPostulacion(r.data, p.estado_nuevo), permisos); if (req.error) return req;
     const agenda = conAgenda ? ` para el ${p.fecha}${p.hora ? ` a las ${p.hora}` : ''}` : '';
     return propuesta({
-      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(),
+      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(), omitir: req.omitir,
       fecha: conAgenda ? p.fecha : undefined, hora: conAgenda ? (p.hora || null) : undefined,
-      resumen: `Pasar a ${r.data.candidatoNombre} en "${r.data.vacanteTitulo}" (${r.data.empresaNombre}) de "${r.data.estado}" a "${p.estado_nuevo}"${agenda}. Motivo: ${String(p.motivo).trim()}`,
+      resumen: `Pasar a ${r.data.candidatoNombre} en "${r.data.vacanteTitulo}" (${r.data.empresaNombre}) de "${r.data.estado}" a "${p.estado_nuevo}"${agenda}. Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
       exito: `Listo, ${r.data.candidatoNombre} quedó en "${p.estado_nuevo}" para "${r.data.vacanteTitulo}".`,
     });
   }
 
   if (tipo === 'cambiar_estado_vinculacion') {
+    const errPermiso = errorEscritura('vinculaciones', 'las vinculaciones', permisos); if (errPermiso) return { error: errPermiso };
     if (!ESTADOS_VINCULACION_PERMITIDOS.includes(p.estado_nuevo)) {
       return { error: `Desde el chat solo puedes usar: ${ESTADOS_VINCULACION_PERMITIDOS.join(', ')}. "Listo para vinculación" y "Vinculado" requieren crear el cliente y validar la facturación desde el CRM (Tech Leap > Vinculaciones).` };
     }
     if (!motivoOk) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
     const r = await obtener('tech_leap_vinculaciones', p.id, 'una vinculación'); if (r.error) return r;
     if (r.data.estado === p.estado_nuevo) return { error: `La vinculación ya está en "${p.estado_nuevo}".` };
+    // Desde el chat solo se usan estados que no piden documentos aprobados, pero se mantiene la
+    // comprobación por si esa lista cambia (mismo criterio que la pantalla).
+    const docsVinc = (await db().collection('tech_leap_documentos_formalizacion').where('entidadId', '==', r.snap.id).get()).docs.map((d) => d.data());
+    const req = resolverRequisitos(faltantesVinculacion(r.data, p.estado_nuevo, docsVinc), permisos); if (req.error) return req;
     return propuesta({
-      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(),
-      resumen: `Cambiar la vinculación de ${r.data.candidatoNombre} con ${r.data.empresaNombre} de "${r.data.estado}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}`,
+      id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(), omitir: req.omitir,
+      resumen: `Cambiar la vinculación de ${r.data.candidatoNombre} con ${r.data.empresaNombre} de "${r.data.estado}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
       exito: `Listo, la vinculación de ${r.data.candidatoNombre} ahora está en "${p.estado_nuevo}".`,
     });
   }
@@ -268,6 +356,16 @@ async function borrarHojaDeVida(url) {
   }
 }
 
+/** Al ejecutar: si aún faltan requisitos, solo se avanza si la propuesta ya era una excepción de
+ * Líderes Y quien confirma sigue pudiendo omitirlos; devuelve el motivo para el historial. */
+function confirmarRequisitos(faltantes, accion, permisos) {
+  if (faltantes.length === 0) return accion.motivo;
+  if (!accion.omitir || !puedeOmitirRequisitos(permisos)) {
+    throw new Error(`Faltan requisitos para avanzar: ${faltantes.join('; ')}.`);
+  }
+  return motivoConExcepcion(accion.motivo, faltantes);
+}
+
 /** Fase 2: ejecuta la propuesta ya confirmada. `actor` = correo de quien confirma. */
 async function ejecutarAccion(accion, permisos, actor) {
   const { tipo, id } = accion;
@@ -286,6 +384,7 @@ async function ejecutarAccion(accion, permisos, actor) {
       await batch.commit();
     }
     await borrarHojaDeVida(r.data.hojaVidaUrl);
+    await Promise.all((r.data.soportes || []).map((x) => borrarHojaDeVida(x.url)));
     await r.snap.ref.delete();
     return;
   }
@@ -299,16 +398,18 @@ async function ejecutarAccion(accion, permisos, actor) {
   }
 
   if (tipo === 'cambiar_etapa_oportunidad') {
+    const errPermiso = errorEscritura('oportunidades', 'las oportunidades', permisos); if (errPermiso) throw new Error(errPermiso);
     const r = await obtener('tech_leap_oportunidades', id, 'la oportunidad'); if (r.error) throw new Error('La oportunidad ya no existe.');
     const op = r.data;
     exigirSinCambios(op.etapa, accion.anterior, 'La oportunidad');
+    const motivoFinal = confirmarRequisitos(faltantesOportunidad(op, accion.nuevo), accion, permisos);
     const updates = { etapa: accion.nuevo, updatedAt: ahoraIso() };
     if (accion.nuevo === 'Ganada') updates.fechaCierreReal = ahoraIso();
     if (accion.nuevo === 'Perdida') { updates.fechaCierreReal = ahoraIso(); updates.motivoPerdida = accion.motivo; }
     await r.snap.ref.update(updates);
     await registrarHistorial({
       entidadTipo: 'Oportunidad', entidadId: id, accion: 'Cambio de etapa', campo: 'etapa',
-      valorAnterior: op.etapa, valorNuevo: accion.nuevo, responsable: actor, motivo: accion.motivo,
+      valorAnterior: op.etapa, valorNuevo: accion.nuevo, responsable: actor, motivo: motivoFinal,
     });
     const tareas = TAREAS_POR_ETAPA[accion.nuevo] || [];
     const vence = fechaEnDias(DIAS_PLAZO_TAREA_AUTOMATICA);
@@ -330,22 +431,27 @@ async function ejecutarAccion(accion, permisos, actor) {
   }
 
   if (tipo === 'cambiar_estado_vacante') {
+    const errPermiso = errorEscritura('vacantes', 'las vacantes', permisos); if (errPermiso) throw new Error(errPermiso);
     const r = await obtener('tech_leap_vacantes', id, 'la vacante'); if (r.error) throw new Error('La vacante ya no existe.');
     exigirSinCambios(r.data.estado, accion.anterior, 'La vacante');
+    const postsV = accion.nuevo === 'Cubierta' ? (await db().collection('tech_leap_postulaciones').where('vacanteId', '==', id).get()).docs.map((d) => d.data()) : [];
+    const motivoFinal = confirmarRequisitos(faltantesVacante(accion.nuevo, postsV), accion, permisos);
     await r.snap.ref.update({ estado: accion.nuevo, updatedAt: ahoraIso() });
     await registrarHistorial({
       entidadTipo: 'Vacante', entidadId: id, accion: 'Cambio de estado', campo: 'estado',
-      valorAnterior: r.data.estado, valorNuevo: accion.nuevo, responsable: actor, motivo: accion.motivo,
+      valorAnterior: r.data.estado, valorNuevo: accion.nuevo, responsable: actor, motivo: motivoFinal,
     });
     return;
   }
 
   if (tipo === 'cambiar_estado_postulacion') {
+    const errPermiso = errorEscritura('postulaciones', 'las postulaciones de candidatos', permisos); if (errPermiso) throw new Error(errPermiso);
     const r = await obtener('tech_leap_postulaciones', id, 'la postulación'); if (r.error) throw new Error('La postulación ya no existe.');
     const po = r.data;
     exigirSinCambios(po.estado, accion.anterior, 'La postulación');
+    const motivoFinal = confirmarRequisitos(faltantesPostulacion(po, accion.nuevo), accion, permisos);
     const ahora = ahoraIso();
-    const evento = limpiar({ id: `evt_${Date.now()}`, estado: accion.nuevo, fecha: ahora, responsable: actor, motivo: accion.motivo });
+    const evento = limpiar({ id: `evt_${Date.now()}`, estado: accion.nuevo, fecha: ahora, responsable: actor, motivo: motivoFinal });
     await r.snap.ref.update(limpiar({
       estado: accion.nuevo,
       historialEstados: [evento, ...(po.historialEstados || [])],
@@ -367,11 +473,14 @@ async function ejecutarAccion(accion, permisos, actor) {
   }
 
   if (tipo === 'cambiar_estado_vinculacion') {
+    const errPermiso = errorEscritura('vinculaciones', 'las vinculaciones', permisos); if (errPermiso) throw new Error(errPermiso);
     const r = await obtener('tech_leap_vinculaciones', id, 'la vinculación'); if (r.error) throw new Error('La vinculación ya no existe.');
     const v = r.data;
     exigirSinCambios(v.estado, accion.anterior, 'La vinculación');
+    const docsV = (await db().collection('tech_leap_documentos_formalizacion').where('entidadId', '==', id).get()).docs.map((d) => d.data());
+    const motivoFinal = confirmarRequisitos(faltantesVinculacion(v, accion.nuevo, docsV), accion, permisos);
     const ahora = ahoraIso();
-    const evento = limpiar({ id: `evt_${Date.now()}`, estado: accion.nuevo, fecha: ahora, responsable: actor, motivo: accion.motivo });
+    const evento = limpiar({ id: `evt_${Date.now()}`, estado: accion.nuevo, fecha: ahora, responsable: actor, motivo: motivoFinal });
     await r.snap.ref.update({ estado: accion.nuevo, historialEstados: [evento, ...(v.historialEstados || [])], updatedAt: ahora });
     if (accion.nuevo === 'Finalizado') {
       await notificar('tech_leap_vinculacion_estado', `Se finalizó la vinculación de ${v.candidatoNombre} con ${v.empresaNombre}`, '/tech-leap/vinculaciones', actor);

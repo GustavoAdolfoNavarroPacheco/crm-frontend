@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA } from '@/components/shared/formulario/estilos';
 import { ZonaArchivo } from '@/components/shared/formulario/ZonaArchivo';
+import { SoportesCandidatoPanel } from './SoportesCandidatoPanel';
 import {
   TEXT_LIMITS,
   EMAIL_MAX_LENGTH,
@@ -28,6 +29,8 @@ import {
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { EnviarCorreoDialog } from './EnviarCorreoDialog';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
 
 interface CandidatoDialogProps {
   open: boolean;
@@ -62,6 +65,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   const [hojaVidaUrl, setHojaVidaUrl] = useState<string | undefined>();
   const [hojaVidaNombre, setHojaVidaNombre] = useState<string | undefined>();
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const permisos = usePermisosEscrituraTechLeap();
   const [loading, setLoading] = useState(false);
   const [enviarCorreoOpen, setEnviarCorreoOpen] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
@@ -209,6 +213,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
 
   const campos = (
     <>
+      {!permisos.candidatos && <AvisoSoloLectura texto={textoSoloLectura('candidatos', permisos.funcion)} />}
       <SeccionFormulario titulo="Datos personales">
         <FilaFormulario>
           <CampoFormulario id="cand-nombre" label="Nombre completo" requerido error={errores.nombre}>
@@ -361,6 +366,8 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             />
           </CampoFormulario>
         </FilaFormulario>
+        {/* Los soportes se suben a la ficha ya creada: necesitan el id del candidato. */}
+        {isEdit && candidato && <SoportesCandidatoPanel candidato={candidato} />}
       </SeccionFormulario>
     </>
   );
@@ -377,7 +384,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       textoEnviar={isEdit ? 'Guardar cambios' : 'Agregar candidato'}
       textoEnviando={isEdit ? 'Guardando…' : 'Agregando…'}
       enviando={loading}
-      deshabilitado={emailInvalido || telefonoInvalido}
+      deshabilitado={emailInvalido || telefonoInvalido || !permisos.candidatos}
       extra={
         isEdit && candidato ? (
           <EnviarCorreoDialog

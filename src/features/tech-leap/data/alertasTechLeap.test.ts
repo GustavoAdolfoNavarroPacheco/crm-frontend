@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { alertasDocumentosTechLeap, alertasEntrevistasTechLeap, horaLegible } from './alertasTechLeapData';
+import {
+  alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap, alertasFacturasTechLeap,
+  alertasFinVinculacionTechLeap, horaLegible,
+} from './alertasTechLeapData';
+import { OportunidadTechLeap } from './oportunidadesData';
+import { FacturaTechLeap } from './facturasTechLeapData';
 import { Postulacion } from './postulacionesData';
 import { Vacante } from './vacantesData';
 import { Vinculacion } from './vinculacionesData';
@@ -131,5 +136,78 @@ describe('horaLegible', () => {
     expect(horaLegible('08:05')).toBe('8:05 a. m.');
     expect(horaLegible('12:00')).toBe('12:00 p. m.');
     expect(horaLegible('00:30')).toBe('12:30 a. m.');
+  });
+});
+
+const usuarios = [
+  { email: 'Lider@Campuslands.com', funcionTechLeap: 'Líderes' as const },
+  { email: 'fin@campuslands.com', funcionTechLeap: 'Financiera' as const },
+  { email: 'jur@campuslands.com', funcionTechLeap: 'Administrativa/Jurídica' as const },
+];
+
+const oportunidad = (over: Partial<OportunidadTechLeap>): OportunidadTechLeap => ({
+  id: 'o1', nombre: 'Portal', empresaNombre: 'Acme', responsable: 'Comercial@campuslands.com', etapa: 'En gestión',
+  createdAt: '2026-09-01T10:00:00.000Z', updatedAt: '2026-09-10T10:00:00.000Z', ...over,
+} as OportunidadTechLeap);
+
+describe('alertasSinMovimientoTechLeap', () => {
+  it('avisa al responsable Y a los líderes, un aviso por persona, sin repetirla si es ambos', () => {
+    const alertas = alertasSinMovimientoTechLeap([oportunidad({})], [], [], usuarios, HOY);
+    expect(alertas.map((a) => a.visibilidad).sort()).toEqual(['comercial@campuslands.com', 'lider@campuslands.com']);
+    expect(new Set(alertas.map((a) => a.id)).size).toBe(2);
+    const lider = alertasSinMovimientoTechLeap([oportunidad({ responsable: 'lider@campuslands.com' })], [], [], usuarios, HOY);
+    expect(lider).toHaveLength(1);
+  });
+
+  it('no avisa antes de 7 días ni en etapas cerradas', () => {
+    expect(alertasSinMovimientoTechLeap([oportunidad({ updatedAt: '2026-09-22T10:00:00.000Z' })], [], [], usuarios, HOY)).toHaveLength(0);
+    expect(alertasSinMovimientoTechLeap([oportunidad({ etapa: 'Ganada' })], [], [], usuarios, HOY)).toHaveLength(0);
+  });
+
+  it('empresa que no responde: candidato presentado sin cambios, al responsable de la vacante y líderes', () => {
+    const alertas = alertasSinMovimientoTechLeap([], vacantes, [postulacion({ estado: 'Presentado a empresa', updatedAt: '2026-09-10T10:00:00.000Z' })], usuarios, HOY);
+    expect(alertas.map((a) => a.visibilidad).sort()).toEqual(['karolain@campuslands.com', 'lider@campuslands.com']);
+    expect(alertas[0].mensaje).toContain('sin responder');
+  });
+
+  it('cae en "todos" si no hay responsable ni líderes', () => {
+    const alertas = alertasSinMovimientoTechLeap([oportunidad({ responsable: '' })], [], [], [], HOY);
+    expect(alertas.map((a) => a.visibilidad)).toEqual(['todos']);
+  });
+});
+
+const factura = (over: Partial<FacturaTechLeap>): FacturaTechLeap => ({
+  id: 'f1', vinculacionId: 'vc1', empresaNombre: 'Acme', candidatoNombre: 'Ana Ruiz', estado: 'Facturado', fechaVencimiento: '2026-09-26', ...over,
+} as FacturaTechLeap);
+const vinculacionBase = { id: 'vc1', oportunidadId: 'o1', candidatoNombre: 'Ana Ruiz', empresaNombre: 'Acme', estado: 'Vinculado' } as Vinculacion;
+
+describe('alertasFacturasTechLeap', () => {
+  it('avisa a Financiera y al responsable Comercial cuando vence en 3 días o menos', () => {
+    const alertas = alertasFacturasTechLeap([factura({})], [vinculacionBase], [oportunidad({})], usuarios, HOY);
+    expect(alertas.map((a) => a.visibilidad).sort()).toEqual(['comercial@campuslands.com', 'fin@campuslands.com']);
+    expect(alertas[0].mensaje).toContain('vence en 2 días');
+  });
+
+  it('avisa una vez cuando ya venció, y no avisa si está pagada, sin fecha o lejos', () => {
+    const vencida = alertasFacturasTechLeap([factura({ fechaVencimiento: '2026-09-20' })], [vinculacionBase], [oportunidad({})], usuarios, HOY);
+    expect(vencida[0].id).toContain('tl_factura_vencida_');
+    expect(vencida[0].mensaje).toContain('vencida');
+    expect(alertasFacturasTechLeap([factura({ estado: 'Pagado' })], [vinculacionBase], [], usuarios, HOY)).toHaveLength(0);
+    expect(alertasFacturasTechLeap([factura({ fechaVencimiento: undefined })], [vinculacionBase], [], usuarios, HOY)).toHaveLength(0);
+    expect(alertasFacturasTechLeap([factura({ fechaVencimiento: '2026-10-30' })], [vinculacionBase], [], usuarios, HOY)).toHaveLength(0);
+  });
+});
+
+describe('alertasFinVinculacionTechLeap', () => {
+  it('avisa a Comercial, líderes y Jurídica cuando termina en 5 días o menos', () => {
+    const alertas = alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-28' }], [oportunidad({})], usuarios, HOY);
+    expect(alertas.map((a) => a.visibilidad).sort()).toEqual(['comercial@campuslands.com', 'jur@campuslands.com', 'lider@campuslands.com']);
+    expect(alertas[0].mensaje).toContain('termina en 4 días');
+  });
+
+  it('solo para vinculaciones en curso y con fecha cercana', () => {
+    expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-28', estado: 'Finalizado' }], [], usuarios, HOY)).toHaveLength(0);
+    expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-12-31' }], [], usuarios, HOY)).toHaveLength(0);
+    expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-20' }], [], usuarios, HOY)).toHaveLength(0);
   });
 });

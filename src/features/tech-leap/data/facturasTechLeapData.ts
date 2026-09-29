@@ -62,6 +62,8 @@ export interface FacturaTechLeap {
   periodicidad: PeriodicidadFacturacion;
   /** Se completa cuando ya se emitió formalmente ante la empresa. */
   numeroFactura?: string;
+  /** Fecha límite de pago (YYYY-MM-DD) — alimenta los avisos de factura próxima a vencer o vencida. */
+  fechaVencimiento?: string;
   estado: EstadoFacturaTechLeap;
   observaciones?: string;
   createdAt: string;

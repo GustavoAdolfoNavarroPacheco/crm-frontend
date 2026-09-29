@@ -17,7 +17,7 @@ vi.mock('../data/postulacionesStore', () => ({
 }));
 vi.mock('../data/candidatosStore', () => ({ useCandidatosTechLeap: () => [] }));
 vi.mock('../data/vinculacionesStore', () => ({ useVinculacionesTechLeap: () => [], crearVinculacionTechLeap: vi.fn() }));
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { email: 'karolain@campuslands.com' } }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { email: 'karolain@campuslands.com' }, roles: ['dev'] }) }));
 vi.mock('@/contexts/DataContext', () => ({ useData: () => ({ allowedUsers: [] }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

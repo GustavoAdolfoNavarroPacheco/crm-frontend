@@ -5,9 +5,11 @@
 import { useEffect, useState } from 'react';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
-import { subscribeToCollection, setItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '@/firebase';
+import { subscribeToCollection, setItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
 import { registrarEventoHistorial } from './historialStore';
-import { Candidato } from './candidatosData';
+import { Candidato, SoporteCandidato, TipoSoporteCandidato } from './candidatosData';
 import { eliminarPostulacionesPorCandidato } from './postulacionesStore';
 
 const COLLECTION = 'tech_leap_candidatos';
@@ -24,6 +26,19 @@ export function useCandidatosTechLeap(): Candidato[] {
   }, []);
 
   return candidatos;
+}
+
+/** Un candidato en vivo por id — para que un panel que escribe en su ficha (soportes) vea el
+ * resultado al instante aunque el diálogo que lo abrió tenga una copia vieja del objeto. */
+export function useCandidatoTechLeapPorId(id: string | undefined): Candidato | null {
+  const [candidato, setCandidato] = useState<Candidato | null>(null);
+
+  useEffect(() => {
+    if (!id) { setCandidato(null); return; }
+    return onSnapshot(doc(db, COLLECTION, id), (snap) => setCandidato(snap.exists() ? convertDoc<Candidato>(snap) : null));
+  }, [id]);
+
+  return candidato;
 }
 
 export async function crearCandidatoTechLeap(
@@ -49,9 +64,10 @@ export async function actualizarCandidatoTechLeap(id: string, updates: Partial<C
 
 /** Elimina el candidato y, en cascada, sus postulaciones y su hoja de vida en Storage — si no,
  * quedan huérfanas referenciando un candidatoId inexistente (ver auditoría del módulo). */
-export async function eliminarCandidatoTechLeap(id: string, hojaVidaUrl?: string): Promise<void> {
+export async function eliminarCandidatoTechLeap(id: string, hojaVidaUrl?: string, soportes?: SoporteCandidato[]): Promise<void> {
   await eliminarPostulacionesPorCandidato(id);
   await deleteHojaVidaCandidato(hojaVidaUrl);
+  await Promise.all((soportes || []).map((x) => deleteHojaVidaCandidato(x.url)));
   await deleteItem(COLLECTION, id);
 }
 
@@ -73,4 +89,37 @@ export async function deleteHojaVidaCandidato(url?: string | null): Promise<void
   } catch (err) {
     console.warn('No se pudo eliminar la hoja de vida de Storage:', err);
   }
+}
+
+/** Sube un soporte (resultado de prueba, soporte de entrevista…) a Storage y lo agrega a la ficha
+ * del candidato. Queda en el historial de la ficha con quién lo subió. */
+export async function agregarSoporteCandidatoTechLeap(
+  candidato: Candidato,
+  file: File,
+  tipo: TipoSoporteCandidato,
+  subidoPor: string,
+): Promise<void> {
+  const storageRef = ref(storage, `tech-leap/candidatos/${candidato.id}/soportes/${Date.now()}_${file.name}`);
+  const snapshot = await uploadBytes(storageRef, file);
+  const url = await getDownloadURL(snapshot.ref);
+  const soporte: SoporteCandidato = { id: `sop_${Date.now()}`, tipo, nombre: file.name, url, fecha: new Date().toISOString(), subidoPor };
+  await updateItem(COLLECTION, candidato.id, { soportes: [soporte, ...(candidato.soportes || [])], updatedAt: new Date().toISOString() });
+  await registrarEventoHistorial({
+    entidadTipo: 'Candidato', entidadId: candidato.id, accion: 'Soporte agregado', campo: 'soporte',
+    valorNuevo: `${tipo}: ${file.name}`, responsable: subidoPor,
+  });
+}
+
+export async function eliminarSoporteCandidatoTechLeap(candidato: Candidato, soporteId: string, responsable: string): Promise<void> {
+  const soporte = (candidato.soportes || []).find((x) => x.id === soporteId);
+  if (!soporte) return;
+  await updateItem(COLLECTION, candidato.id, {
+    soportes: (candidato.soportes || []).filter((x) => x.id !== soporteId),
+    updatedAt: new Date().toISOString(),
+  });
+  await deleteHojaVidaCandidato(soporte.url); // Mismo borrado seguro de Storage que la hoja de vida.
+  await registrarEventoHistorial({
+    entidadTipo: 'Candidato', entidadId: candidato.id, accion: 'Soporte eliminado', campo: 'soporte',
+    valorAnterior: `${soporte.tipo}: ${soporte.nombre}`, responsable,
+  });
 }

@@ -4,6 +4,7 @@ import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
 import { crearTareaTechLeap } from './tareasTechLeapStore';
 import { csvSafe, descargarCSV } from './csvUtils';
+import { aplicarRequisitos, requisitosOportunidad, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -116,7 +117,10 @@ export async function cambiarEtapaOportunidadTechLeap(
   /** Motivo del cambio (obligatorio en las pantallas): queda en el historial y, si la
    * oportunidad pasa a "Perdida", también como motivo de pérdida. */
   motivo?: string,
+  opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
+  // Requisitos para avanzar (requisitosEtapaTechLeap.ts): lanza si faltan, salvo excepción de Líderes.
+  const motivoHistorial = aplicarRequisitos(oportunidad.etapa !== nuevaEtapa ? requisitosOportunidad(oportunidad, nuevaEtapa) : [], opciones, motivo);
   const updates: Partial<OportunidadTechLeap> = { etapa: nuevaEtapa, updatedAt: new Date().toISOString() };
 
   if (nuevaEtapa === 'Ganada') {
@@ -135,7 +139,7 @@ export async function cambiarEtapaOportunidadTechLeap(
     valorAnterior: oportunidad.etapa,
     valorNuevo: nuevaEtapa,
     responsable,
-    motivo: motivo?.trim() || undefined,
+    motivo: motivoHistorial?.trim() || undefined,
   });
 
   // Solo si la etapa realmente cambió: evita crear tareas duplicadas si esta función se llama

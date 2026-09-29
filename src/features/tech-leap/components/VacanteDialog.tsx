@@ -24,6 +24,9 @@ import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION } fr
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
+import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
 
 interface VacanteDialogProps {
   open: boolean;
@@ -69,6 +72,9 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const [form, setForm] = useState(EMPTY_FORM);
   // Motivo del cambio de estado (solo al editar y si el estado cambia) — va al historial.
   const [motivoEstado, setMotivoEstado] = useState('');
+  const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
+  const permisos = usePermisosEscrituraTechLeap();
+  const soloLectura = !permisos.vacantes;
   const [loading, setLoading] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
   const [intentado, setIntentado] = useState(false);
@@ -123,8 +129,8 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     motivo: intentado && cambiaEstado && !motivoEstado.trim() && 'Escribe por qué cambia el estado.',
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent, omitir = false) => {
+    e?.preventDefault();
     setIntentado(true);
     if (!form.titulo.trim() || !oportunidadSeleccionada) {
       toast.error('Por favor completa el título y selecciona la oportunidad de origen.');
@@ -158,7 +164,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           estado: form.estado,
           responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
-        }, responsable, motivoEstado);
+        }, responsable, motivoEstado, { omitirRequisitos: omitir });
         toast.success('Vacante actualizada');
       } else {
         await crearVacanteTechLeap({
@@ -181,6 +187,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       }
       onOpenChange(false);
     } catch (err) {
+      if (manejarRequisitos(err, () => handleSubmit(undefined, true))) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error(isEdit ? 'Error al actualizar la vacante' : 'Error al crear la vacante', { description: message });
     } finally {
@@ -385,8 +392,10 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       textoEnviar={isEdit ? 'Guardar cambios' : 'Crear vacante'}
       textoEnviando={isEdit ? 'Guardando…' : 'Creando…'}
       enviando={loading}
-      deshabilitado={fechaInicioInvalida}
+      deshabilitado={fechaInicioInvalida || soloLectura}
     >
+      {dialogoRequisitos}
+      {soloLectura && <AvisoSoloLectura texto={textoSoloLectura('vacantes', permisos.funcion)} />}
       {isEdit && vacante ? (
         // En edición, formulario a la izquierda y seguimiento (actividades + historial) a la
         // derecha: sumar esos paneles debajo del formulario obligaba a desplazarse mucho más.

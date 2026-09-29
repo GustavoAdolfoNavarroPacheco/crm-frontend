@@ -18,6 +18,7 @@ import { resumirProcesosCandidato, type ProcesosCandidato } from '../data/postul
 import { CandidatoDialog } from '../components/CandidatoDialog';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 type CandidatoImportField = 'nombreCompleto' | 'documento' | 'email' | 'telefono' | 'experiencia' | 'habilidadesTecnicas' | 'disponibilidad';
 
@@ -79,6 +80,7 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 }
 
 export default function CandidatosTechLeapPage() {
+  const permisos = usePermisosEscrituraTechLeap();
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const { currentUser, roles } = useAuth();
@@ -264,7 +266,7 @@ export default function CandidatosTechLeapPage() {
 
   const handleEliminarCandidato = async (c: Candidato) => {
     try {
-      await eliminarCandidatoTechLeap(c.id, c.hojaVidaUrl);
+      await eliminarCandidatoTechLeap(c.id, c.hojaVidaUrl, c.soportes);
       toast.success('Candidato eliminado');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -353,13 +355,14 @@ export default function CandidatosTechLeapPage() {
               type="button"
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
-              disabled={parsingFile}
+              disabled={parsingFile || !permisos.candidatos}
+              title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}
               className="bg-card"
             >
               {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
               {parsingFile ? 'Leyendo...' : 'Importar Excel'}
             </Button>
-            <Button type="button" onClick={() => setCrearOpen(true)}>
+            <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.candidatos} title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}>
               <Plus className="h-4 w-4 mr-2" />
               Nuevo Candidato
             </Button>

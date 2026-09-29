@@ -79,6 +79,9 @@ export interface Vinculacion {
   valorAcordado?: number;
   fechaInicioFacturacion?: string;
   periodicidadFacturacion?: PeriodicidadFacturacion;
+  /** Fecha prevista de finalización de la vinculación (YYYY-MM-DD) — alimenta el aviso de
+   * "finalización próxima" (§6.4 del levantamiento). */
+  fechaFin?: string;
   observaciones?: string;
   historialEstados: EventoEstadoVinculacion[];
   createdAt: string;

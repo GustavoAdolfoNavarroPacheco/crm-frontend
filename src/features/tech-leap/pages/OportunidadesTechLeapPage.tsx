@@ -29,6 +29,8 @@ import { CrearOportunidadTechLeapDialog } from '../components/CrearOportunidadTe
 import { MotivoCambioEstadoDialog } from '../components/MotivoCambioEstadoDialog';
 import { DetalleOportunidadTechLeapDialog } from '../components/DetalleOportunidadTechLeapDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
@@ -93,20 +95,34 @@ export default function OportunidadesTechLeapPage() {
   // Arrastrar a otra columna no mueve la oportunidad de inmediato: primero pide el motivo del
   // cambio (obligatorio, queda en el historial) y la mueve al confirmar.
   const [cambioPendiente, setCambioPendiente] = useState<{ oportunidadId: string; etapa: EtapaOportunidadTechLeap } | null>(null);
+  const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
+  const permisos = usePermisosEscrituraTechLeap();
   const oportunidadPendiente = cambioPendiente ? oportunidades.find((o) => o.id === cambioPendiente.oportunidadId) : undefined;
 
   const handleCambiarEtapaKanban = (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => {
     const oportunidad = oportunidades.find((o) => o.id === id);
     if (!oportunidad || oportunidad.etapa === nuevaEtapa) return;
+    if (!permisos.oportunidades) {
+      toast.info(textoSoloLectura('oportunidades', permisos.funcion));
+      return;
+    }
     setCambioPendiente({ oportunidadId: id, etapa: nuevaEtapa });
   };
 
-  const confirmarCambioEtapa = async (motivo: string) => {
+  const confirmarCambioEtapa = async (motivo: string, omitir = false) => {
     if (!oportunidadPendiente || !cambioPendiente) return;
+    // Se captura ahora: al confirmar el motivo, el cambio pendiente se limpia, y el reintento (si
+    // faltan requisitos y un Líder decide avanzar igual) necesita la misma oportunidad y etapa.
+    const oportunidad = oportunidadPendiente;
+    const etapa = cambioPendiente.etapa;
     try {
-      await cambiarEtapaOportunidadTechLeap(oportunidadPendiente, cambioPendiente.etapa, responsable, motivo);
-      toast.success(`Movida a "${cambioPendiente.etapa}"`);
+      await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable, motivo, { omitirRequisitos: omitir });
+      toast.success(`Movida a "${etapa}"`);
     } catch (err) {
+      if (manejarRequisitos(err, async () => {
+        await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable, motivo, { omitirRequisitos: true });
+        toast.success(`Movida a "${etapa}" (excepción registrada)`);
+      })) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo mover la oportunidad', { description: message });
       throw err;
@@ -115,6 +131,7 @@ export default function OportunidadesTechLeapPage() {
 
   return (
     <div className="flex flex-col gap-4 min-w-fit">
+      {dialogoRequisitos}
       {/* El título "Oportunidades de Vinculación" ya no se repite aquí: lo muestra la barra
           superior (TopNavbar). Switch, desplegable, buscador y acciones quedan en una sola fila,
           todos al mismo alto (h-9), con el switch a la izquierda y el resto agrupado a la derecha. */}
@@ -164,7 +181,7 @@ export default function OportunidadesTechLeapPage() {
               <Download className="h-4 w-4" />
               Exportar CSV
             </Button>
-            <Button type="button" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-9 gap-1.5 text-xs shadow-sm">
               <Plus className="h-4 w-4" />
               Nueva Oportunidad
             </Button>

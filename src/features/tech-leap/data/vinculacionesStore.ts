@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
+import { aplicarRequisitos, requisitosVinculacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { cargarDocumentosDeEntidad } from './documentosFormalizacionStore';
 import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
 import { crearFacturaDesdeVinculacionTechLeap, eliminarFacturaDeVinculacion } from './facturasTechLeapStore';
@@ -55,9 +57,20 @@ export async function cambiarEstadoVinculacionTechLeap(
   responsable: string,
   motivo?: string,
   extraUpdates?: Partial<Vinculacion>,
+  opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
+  // Requisitos de «Listo para vinculación» / «Vinculado»: documentos aprobados y, en Staffing, las
+  // condiciones de facturación — evaluados con lo que se está guardando en este mismo cambio.
+  const documentos = vinculacion.estado !== nuevoEstado && (nuevoEstado === 'Listo para vinculación' || nuevoEstado === 'Vinculado')
+    ? await cargarDocumentosDeEntidad(vinculacion.id)
+    : [];
+  const motivoHistorial = aplicarRequisitos(
+    vinculacion.estado !== nuevoEstado ? requisitosVinculacion({ ...vinculacion, ...extraUpdates }, nuevoEstado, documentos) : [],
+    opciones,
+    motivo,
+  );
   const now = new Date().toISOString();
-  const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivo?.trim() || undefined };
+  const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivoHistorial?.trim() || undefined };
   await updateItem(COLLECTION, vinculacion.id, {
     ...extraUpdates,
     estado: nuevoEstado,

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DIAS_ALERTA_FIN_VINCULACION } from '../data/alertasTechLeapData';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -27,6 +28,8 @@ import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
 import { FacturacionVinculacionPanel } from './FacturacionVinculacionPanel';
+import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 interface VinculacionDetalleDialogProps {
   open: boolean;
@@ -50,7 +53,10 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const [valorAcordado, setValorAcordado] = useState(0);
   const [fechaInicioFacturacion, setFechaInicioFacturacion] = useState('');
   const [periodicidad, setPeriodicidad] = useState<PeriodicidadFacturacion>('Mensual');
+  const [fechaFin, setFechaFin] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
+  const permisos = usePermisosEscrituraTechLeap();
   const [guardando, setGuardando] = useState(false);
   const [crearClienteOpen, setCrearClienteOpen] = useState(false);
   const [eliminarOpen, setEliminarOpen] = useState(false);
@@ -62,6 +68,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     setValorAcordado(vinculacion.valorAcordado || 0);
     setFechaInicioFacturacion(vinculacion.fechaInicioFacturacion || '');
     setPeriodicidad(vinculacion.periodicidadFacturacion || 'Mensual');
+    setFechaFin(vinculacion.fechaFin || '');
     setObservaciones(vinculacion.observaciones || '');
   }, [vinculacion]);
 
@@ -84,7 +91,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   // celular) que esta pantalla no captura.
   const requiereClienteYNoExiste = nuevoEstado === 'Listo para vinculación' && !clienteDeLaEmpresa;
 
-  const handleGuardarCambios = async () => {
+  const handleGuardarCambios = async (omitir = false) => {
     if (requiereClienteYNoExiste) {
       toast.error('Esta empresa todavía no tiene un Cliente formal registrado.', {
         description: 'Créalo primero (RUT / Cámara de Comercio) para poder avanzar a "Listo para vinculación".',
@@ -101,6 +108,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     try {
       const camposFormulario: Partial<Vinculacion> = {
         observaciones: observaciones.trim() || undefined,
+        fechaFin: fechaFin || undefined,
         clienteId: clienteDeLaEmpresa?.id ?? vinculacion.clienteId,
         ...(esStaffing
           ? {
@@ -114,7 +122,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       if (cambioDeEstadoPendiente) {
         // Una sola escritura a Firestore: el cambio de estado y los campos del formulario
         // van en el mismo updateItem (ver cambiarEstadoVinculacionTechLeap).
-        await cambiarEstadoVinculacionTechLeap(vinculacion, nuevoEstado, responsable, motivo, camposFormulario);
+        await cambiarEstadoVinculacionTechLeap(vinculacion, nuevoEstado, responsable, motivo, camposFormulario, { omitirRequisitos: omitir });
         setMotivo('');
         setIntentadoMotivo(false);
       } else {
@@ -123,6 +131,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
       toast.success('Vinculación actualizada');
     } catch (err) {
+      if (manejarRequisitos(err, () => handleGuardarCambios(true))) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al actualizar la vinculación', { description: message });
     } finally {
@@ -144,6 +153,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {dialogoRequisitos}
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           {/* El botón "Eliminar" se posiciona absolute (mismo top-6 que el X de cerrar del
@@ -306,6 +316,12 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
             )}
 
             <div>
+              <Label className="font-semibold text-foreground">Fecha de finalización prevista</Label>
+              <Input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className="mt-1 h-8 text-xs sm:max-w-[200px]" />
+              <p className="mt-1 text-[11px] text-muted-foreground">Opcional. Avisa a Comercial, líderes y Jurídica {DIAS_ALERTA_FIN_VINCULACION} días antes de que termine.</p>
+            </div>
+
+            <div>
               <Label className="font-semibold text-foreground">Observaciones</Label>
               <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
             </div>
@@ -315,7 +331,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         {tab === 'facturacion' && esStaffing && (
           <div className="mt-3">
             {puedeVerValores ? (
-              <FacturacionVinculacionPanel vinculacion={vinculacion} />
+              <FacturacionVinculacionPanel vinculacion={vinculacion} soloLectura={!permisos.facturacion} avisoSoloLectura={textoSoloLectura('la facturación', permisos.funcion)} />
             ) : (
               <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
                 La facturación y los pagos de esta vinculación solo los ven Comercial, Líderes, Administrativa/Jurídica y Financiera.
@@ -358,7 +374,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         <DialogFooter className="mt-4 gap-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cerrar</Button>
           {tab === 'info' && (
-            <Button size="sm" disabled={guardando || requiereClienteYNoExiste} onClick={handleGuardarCambios}>
+            <Button size="sm" disabled={guardando || requiereClienteYNoExiste || !permisos.vinculaciones} title={permisos.vinculaciones ? undefined : textoSoloLectura('vinculaciones', permisos.funcion)} onClick={() => handleGuardarCambios()}>
               {guardando ? 'Guardando...' : 'Guardar Cambios'}
             </Button>
           )}

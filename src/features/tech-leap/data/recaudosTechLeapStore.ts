@@ -3,7 +3,8 @@
 // mismo patrón que `useActividadesEntidad`/`useDocumentosFormalizacion`.
 import { useEffect, useState } from 'react';
 import { collection, query, where, onSnapshot, getDocs, writeBatch, doc } from 'firebase/firestore';
-import { db } from '@/firebase';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { db, storage } from '@/firebase';
 import { addItem, deleteItem, convertDoc } from '@/services/firebaseService';
 import { RecaudoTechLeap } from './recaudosTechLeapData';
 
@@ -28,13 +29,42 @@ export function useRecaudosPorFactura(facturaId: string | undefined): RecaudoTec
   return recaudos;
 }
 
+/** Todos los recaudos del módulo — para los indicadores de Reportes (ingresos por modalidad,
+ * facturación por cobrar). `enabled` evita abrir el listener a quien no tiene acceso al área. */
+export function useRecaudosTechLeap(enabled = true): RecaudoTechLeap[] {
+  const [recaudos, setRecaudos] = useState<RecaudoTechLeap[]>([]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    return onSnapshot(collection(db, COLLECTION), (snapshot) => setRecaudos(snapshot.docs.map((d) => convertDoc<RecaudoTechLeap>(d))));
+  }, [enabled]);
+
+  return recaudos;
+}
+
 export async function registrarRecaudoTechLeap(data: Omit<RecaudoTechLeap, 'id' | 'createdAt'>): Promise<string> {
   const ref = await addItem(COLLECTION, data);
   return ref.id;
 }
 
-export async function eliminarRecaudoTechLeap(id: string): Promise<void> {
+/** Sube el comprobante de un pago a Storage y devuelve su URL y nombre. */
+export async function subirSoporteRecaudoTechLeap(file: File, facturaId: string): Promise<{ url: string; nombre: string }> {
+  const snapshot = await uploadBytes(ref(storage, `tech-leap/recaudos/${facturaId}/${Date.now()}_${file.name}`), file);
+  return { url: await getDownloadURL(snapshot.ref), nombre: file.name };
+}
+
+async function borrarSoporteDeStorage(url?: string): Promise<void> {
+  if (!url || !url.startsWith('http')) return;
+  try {
+    await deleteObject(ref(storage, url));
+  } catch (err) {
+    console.warn('No se pudo eliminar el soporte de pago de Storage:', err);
+  }
+}
+
+export async function eliminarRecaudoTechLeap(id: string, soporteUrl?: string): Promise<void> {
   await deleteItem(COLLECTION, id);
+  await borrarSoporteDeStorage(soporteUrl);
 }
 
 /** Cascada al eliminar una Factura (o, transitivamente, su Vinculación) — mismo patrón que
@@ -45,4 +75,5 @@ export async function eliminarRecaudosPorFactura(facturaId: string): Promise<voi
   const batch = writeBatch(db);
   snapshot.docs.forEach((d) => batch.delete(doc(db, COLLECTION, d.id)));
   await batch.commit();
+  await Promise.all(snapshot.docs.map((d) => borrarSoporteDeStorage(d.data().soporteUrl)));
 }

@@ -5,14 +5,15 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Wallet, Trash2, Receipt } from 'lucide-react';
+import { Wallet, Trash2, Receipt, Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { Vinculacion } from '../data/vinculacionesData';
 import { fechaSoloDiaALocal } from '../data/fechaUtils';
+import { DIAS_ALERTA_FACTURA_VENCIMIENTO } from '../data/alertasTechLeapData';
 import {
   ESTADOS_FACTURA_TECH_LEAP,
   ESTADO_FACTURA_TECH_LEAP_STYLES,
@@ -25,10 +26,14 @@ import {
   cambiarEstadoFacturaTechLeap,
 } from '../data/facturasTechLeapStore';
 import { METODOS_PAGO_TECH_LEAP, MetodoPagoTechLeap } from '../data/recaudosTechLeapData';
-import { useRecaudosPorFactura, registrarRecaudoTechLeap, eliminarRecaudoTechLeap } from '../data/recaudosTechLeapStore';
+import { useRecaudosPorFactura, registrarRecaudoTechLeap, eliminarRecaudoTechLeap, subirSoporteRecaudoTechLeap } from '../data/recaudosTechLeapStore';
+import { AvisoSoloLectura } from './AvisoSoloLectura';
 
 interface FacturacionVinculacionPanelProps {
   vinculacion: Vinculacion;
+  /** Sin permiso de escritura en facturación (matriz por función): todo se ve, nada se edita. */
+  soloLectura?: boolean;
+  avisoSoloLectura?: string;
 }
 
 /** Panel de Facturación propia de Tech Leap (§6.3 de la especificación) — embebido en la pestaña
@@ -36,7 +41,7 @@ interface FacturacionVinculacionPanelProps {
  * genera sola al llegar a "Vinculado" (ver vinculacionesStore.ts); este panel gestiona lo que
  * pasa DESPUÉS: cambiar su estado, completar el # de factura una vez emitida, y registrar los
  * Recaudos (pagos) que van llegando. */
-export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculacionPanelProps) {
+export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, avisoSoloLectura }: FacturacionVinculacionPanelProps) {
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
   const factura = useFacturaPorVinculacion(vinculacion.id);
@@ -44,6 +49,7 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
 
   const [numeroFactura, setNumeroFactura] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [fechaVencimiento, setFechaVencimiento] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [generando, setGenerando] = useState(false);
 
@@ -52,10 +58,12 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
   const [recaudoMetodo, setRecaudoMetodo] = useState<MetodoPagoTechLeap>('Transferencia');
   const [recaudoComentario, setRecaudoComentario] = useState('');
   const [registrandoRecaudo, setRegistrandoRecaudo] = useState(false);
+  const [recaudoSoporte, setRecaudoSoporte] = useState<File | null>(null);
 
   useEffect(() => {
     setNumeroFactura(factura?.numeroFactura || '');
     setObservaciones(factura?.observaciones || '');
+    setFechaVencimiento(factura?.fechaVencimiento || '');
   }, [factura]);
 
   const totalRecaudado = recaudos.reduce((acc, r) => acc + r.valor, 0);
@@ -88,6 +96,7 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
     try {
       await actualizarFacturaTechLeap(factura.id, {
         numeroFactura: numeroFactura.trim() || undefined,
+        fechaVencimiento: fechaVencimiento || undefined,
         observaciones: observaciones.trim() || undefined,
       });
       toast.success('Facturación actualizada');
@@ -103,6 +112,7 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
     if (!factura || !recaudoFecha || recaudoValor <= 0) return;
     setRegistrandoRecaudo(true);
     try {
+      const soporte = recaudoSoporte ? await subirSoporteRecaudoTechLeap(recaudoSoporte, factura.id) : undefined;
       await registrarRecaudoTechLeap({
         facturaId: factura.id,
         empresaNombre: factura.empresaNombre,
@@ -110,6 +120,8 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
         fecha: recaudoFecha,
         metodoPago: recaudoMetodo,
         comentario: recaudoComentario.trim() || undefined,
+        soporteUrl: soporte?.url,
+        soporteNombre: soporte?.nombre,
         responsable,
       });
       // Recaudo total cubre el valor de la factura: se marca Pagado sola — mismo criterio que ya
@@ -123,6 +135,7 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
       setRecaudoValor(0);
       setRecaudoFecha('');
       setRecaudoComentario('');
+      setRecaudoSoporte(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al registrar el recaudo', { description: message });
@@ -131,9 +144,9 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
     }
   };
 
-  const handleEliminarRecaudo = async (id: string) => {
+  const handleEliminarRecaudo = async (id: string, soporteUrl?: string) => {
     try {
-      await eliminarRecaudoTechLeap(id);
+      await eliminarRecaudoTechLeap(id, soporteUrl);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al eliminar el recaudo', { description: message });
@@ -161,7 +174,8 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
   const estilo = ESTADO_FACTURA_TECH_LEAP_STYLES[factura.estado];
 
   return (
-    <div className="flex flex-col gap-3 text-xs">
+    <fieldset disabled={soloLectura} className="flex min-w-0 flex-col gap-3 border-0 p-0 text-xs">
+      {soloLectura && avisoSoloLectura && <AvisoSoloLectura texto={avisoSoloLectura} />}
       <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
@@ -194,6 +208,12 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
               className="mt-1 h-8 text-xs"
             />
           </div>
+        </div>
+
+        <div className="mt-3">
+          <Label className="font-semibold text-foreground">Fecha de vencimiento</Label>
+          <Input type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} className="mt-1 h-8 text-xs sm:max-w-[200px]" />
+          <p className="mt-1 text-[11px] text-muted-foreground">Avisa a Financiera y al responsable Comercial {DIAS_ALERTA_FACTURA_VENCIMIENTO} días antes y cuando venza sin pagarse.</p>
         </div>
 
         <div className="mt-3">
@@ -251,6 +271,28 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
             maxLength={TEXT_LIMITS.comentarioCorto}
             className="h-8 text-xs"
           />
+          {/* Soporte de pago (comprobante) — opcional. */}
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-2 py-1.5 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground">
+            <Paperclip className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{recaudoSoporte ? recaudoSoporte.name : `Adjuntar comprobante (opcional) · PDF o imagen · máx. ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}`}</span>
+            {recaudoSoporte && (
+              <button type="button" aria-label="Quitar comprobante" className="shrink-0 hover:text-destructive" onClick={(e) => { e.preventDefault(); setRecaudoSoporte(null); }}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (!f) return;
+                if (f.size > FILE_SIZE_LIMITS.documento) { toast.error('Archivo no válido', { description: `Pesa ${formatFileSizeMB(f.size)}; el máximo es ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}.` }); return; }
+                setRecaudoSoporte(f);
+              }}
+            />
+          </label>
           <Button
             type="button"
             size="sm"
@@ -273,8 +315,13 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
                   <p className="text-[10px] text-muted-foreground truncate">
                     {fechaSoloDiaALocal(r.fecha).toLocaleDateString('es-CO')}{r.comentario ? ` — ${r.comentario}` : ''}
                   </p>
+                  {r.soporteUrl && (
+                    <a href={r.soporteUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[10px] text-primary hover:underline">
+                      <Paperclip className="h-2.5 w-2.5 shrink-0" /><span className="truncate">{r.soporteNombre || 'Comprobante'}</span>
+                    </a>
+                  )}
                 </div>
-                <button type="button" onClick={() => handleEliminarRecaudo(r.id)} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors" title="Eliminar recaudo">
+                <button type="button" onClick={() => handleEliminarRecaudo(r.id, r.soporteUrl)} className="shrink-0 text-muted-foreground hover:text-destructive transition-colors" title="Eliminar recaudo">
                   <Trash2 className="h-3 w-3" />
                 </button>
               </div>
@@ -282,6 +329,6 @@ export function FacturacionVinculacionPanel({ vinculacion }: FacturacionVinculac
           )}
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

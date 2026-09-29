@@ -44,6 +44,9 @@ import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { CampoFormulario, FilaFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
+import { requisitosOportunidad, RequisitosPendientesError } from '../data/requisitosEtapaTechLeap';
+import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 
 type PestanaOportunidad = 'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial';
 
@@ -79,6 +82,9 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const pestanasRef = useRef<HTMLDivElement>(null);
   const indicadorPestana = useHorizontalSlidingIndicator(pestanasRef, open ? tab : null);
   const [nuevaNota, setNuevaNota] = useState('');
+  const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
+  const permisos = usePermisosEscrituraTechLeap();
+  const soloLectura = !permisos.oportunidades;
   const [isSaving, setIsSaving] = useState(false);
 
   // Vacantes y Vinculaciones de ESTA oportunidad — se filtra en el cliente sobre el listener ya
@@ -132,11 +138,21 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const cambiaEstado = etapa !== oportunidad.etapa || nuevoEstadoTechLeapElegido !== oportunidad.estadoTechLeap;
   const faltaMotivo = cambiaEstado && !motivoCambio.trim();
 
-  const handleGuardarCambios = async () => {
+  const handleGuardarCambios = async (omitir = false) => {
     setIntentadoMotivo(true);
     if (faltaMotivo) {
       toast.error('Escribe el motivo del cambio de estado.');
       return;
+    }
+    // Requisitos para avanzar de etapa, comprobados ANTES de guardar nada, con los valores que
+    // se están editando en el formulario (no con los guardados).
+    const oportunidadEditada = { ...oportunidad, valorEstimado: Number(valorEstimado) || 0, modalidad };
+    if (!omitir && etapa !== oportunidad.etapa) {
+      const faltantes = requisitosOportunidad(oportunidadEditada, etapa);
+      if (faltantes.length > 0) {
+        manejarRequisitos(new RequisitosPendientesError(faltantes), () => handleGuardarCambios(true));
+        return;
+      }
     }
     try {
       setIsSaving(true);
@@ -150,7 +166,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
         canalProspeccion: canalProspeccion === 'none' ? undefined : canalProspeccion,
       });
       if (etapa !== oportunidad.etapa) {
-        await cambiarEtapaOportunidadTechLeap(oportunidad, etapa, responsable, motivoCambio.trim());
+        await cambiarEtapaOportunidadTechLeap(oportunidadEditada, etapa, responsable, motivoCambio.trim(), { omitirRequisitos: omitir });
       }
       if (nuevoEstadoTechLeap !== oportunidad.estadoTechLeap) {
         await registrarEventoHistorial({
@@ -168,6 +184,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
       setIntentadoMotivo(false);
       toast.success('Oportunidad actualizada');
     } catch (err) {
+      if (manejarRequisitos(err, () => handleGuardarCambios(true))) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al actualizar oportunidad', { description: message });
     } finally {
@@ -230,6 +247,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {dialogoRequisitos}
       <DialogContent className="flex h-[min(880px,92vh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         {/* Encabezado fijo: qué es, de qué empresa, en qué etapa y cuánto vale. */}
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-5 text-left">
@@ -638,13 +656,13 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
             {tab === 'info'
               ? hayCambios
                 ? <span className="font-medium text-foreground">Tienes cambios sin guardar</span>
-                : 'Sin cambios pendientes'
+                : soloLectura ? textoSoloLectura('oportunidades', permisos.funcion) : 'Sin cambios pendientes'
               : 'Los cambios de esta pestaña se guardan al instante'}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-10 px-4">Cerrar</Button>
             {tab === 'info' && (
-              <Button type="button" disabled={isSaving || !hayCambios} onClick={handleGuardarCambios} className="h-10 min-w-[150px] gap-2 shadow-sm">
+              <Button type="button" disabled={isSaving || !hayCambios || soloLectura} onClick={() => handleGuardarCambios()} className="h-10 min-w-[150px] gap-2 shadow-sm">
                 {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {isSaving ? 'Guardando…' : 'Guardar cambios'}
               </Button>

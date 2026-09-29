@@ -247,6 +247,17 @@ service cloud.firestore {
         : 'Líderes'; // 'Otro'
     }
 
+    // Escritura por función dentro de Tech Leap (levantamiento §4.2, confirmada con el área):
+    // espejo de FUNCIONES_ESCRITURA_TECH_LEAP en frontend/src/lib/permissions.ts y de
+    // techLeapAcciones.js. Acceso total siempre puede; quien no tiene función asignada solo lee.
+    function esFuncionTechLeapEn(funciones) {
+      return requesterFuncionTechLeap() in funciones;
+    }
+
+    function puedeEscribirTechLeapEn(funciones) {
+      return hasTechLeapAccess() && (hasFullAccess() || esFuncionTechLeapEn(funciones));
+    }
+
     function puedeAprobarDocumentoTechLeap(tipo) {
       return hasFullAccess() || requesterFuncionTechLeap() == funcionRequeridaParaDocumentoTechLeap(tipo);
     }
@@ -291,8 +302,7 @@ service cloud.firestore {
     // restringirla.
     function isTechLeapCollection(collection) {
       return collection in [
-        'tech_leap_postulaciones', 'tech_leap_historial', 'tech_leap_actividades',
-        'tech_leap_tareas', 'tech_leap_facturas', 'tech_leap_recaudos'
+        'tech_leap_historial', 'tech_leap_actividades', 'tech_leap_tareas'
       ];
     }
 
@@ -337,27 +347,51 @@ service cloud.firestore {
     }
 
     match /tech_leap_oportunidades/{docId} {
-      allow read, create: if hasTechLeapAccess();
-      allow update: if hasTechLeapAccess()
+      allow read: if hasTechLeapAccess();
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes']);
+      allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
         && (!oportunidadEstaCerrada() || !esCambioDeCondicionesComercialesOportunidad());
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
     match /tech_leap_vacantes/{docId} {
-      allow read, create, update: if hasTechLeapAccess();
+      allow read: if hasTechLeapAccess();
+      allow create, update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes']);
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
     match /tech_leap_candidatos/{docId} {
-      allow read, create, update: if hasTechLeapAccess();
+      allow read: if hasTechLeapAccess();
+      allow create, update: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
     match /tech_leap_vinculaciones/{docId} {
-      allow read, create: if hasTechLeapAccess();
-      allow update: if hasTechLeapAccess()
+      allow read: if hasTechLeapAccess();
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica']);
+      allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica'])
         && (!vinculacionEstaCerrada() || !esCambioDeCondicionesFacturacionVinculacion());
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Postulaciones (candidato + vacante): las gestiona Operativo (y Líderes).
+    match /tech_leap_postulaciones/{docId} {
+      allow read: if hasTechLeapAccess();
+      allow create, update, delete: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
+    }
+
+    // Facturación: la Factura se GENERA sola al pasar una Vinculación a "Vinculado" (lo hace quien
+    // mueve la vinculación: Comercial, Líderes o Administrativa/Jurídica), pero solo Financiera
+    // (y Líderes) la edita, la cambia de estado o la elimina, y registra los pagos.
+    match /tech_leap_facturas/{docId} {
+      allow read: if hasTechLeapAccess();
+      allow create: if puedeEscribirTechLeapEn(['Financiera', 'Comercial', 'Líderes', 'Administrativa/Jurídica']);
+      allow update, delete: if puedeEscribirTechLeapEn(['Financiera', 'Líderes']);
+    }
+
+    match /tech_leap_recaudos/{docId} {
+      allow read: if hasTechLeapAccess();
+      allow create, update, delete: if puedeEscribirTechLeapEn(['Financiera', 'Líderes']);
     }
 
     match /tech_leap_documentos_formalizacion/{docId} {
