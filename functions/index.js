@@ -404,6 +404,29 @@ exports.techLeapChatbotEnviarMensaje = onCall({ secrets: [DEEPSEEK_API_KEY], cor
   return { respuesta };
 });
 
+// Borra la conversación WEB de quien llama (la de WhatsApp es otra sesión y no se toca). Solo se
+// puede vaciar la propia: se filtra por el correo del token, nunca por un dato enviado por el
+// cliente. Va por función y no por el SDK del cliente porque firestore.rules no permite `delete`
+// sobre tech_leap_chatbot_mensajes desde el navegador.
+exports.techLeapChatbotBorrarConversacion = onCall({ cors: true }, async (request) => {
+  const email = request.auth && request.auth.token && request.auth.token.email;
+  if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
+  const permisos = await resolverPermisosTechLeap(email);
+  if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
+
+  const snap = await db.collection(CHATBOT_COLLECTION)
+    .where('usuarioEmail', '==', email.toLowerCase())
+    .where('canal', '==', 'web')
+    .get();
+  // Lotes de 400 (el máximo de Firestore es 500 operaciones por batch).
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = db.batch();
+    snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+  return { eliminados: snap.size };
+});
+
 // --- WhatsApp (Meta Cloud API) ---
 // GET: handshake de verificación que Meta exige al configurar el webhook (una sola vez, o cada
 // vez que se reconfigure la URL) — devuelve `hub.challenge` tal cual si el verify token coincide.

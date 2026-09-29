@@ -48,3 +48,10 @@ export async function enviarMensajeChatbotTechLeap(pregunta: string): Promise<st
   const resultado = await llamar({ pregunta });
   return resultado.data.respuesta;
 }
+
+/** Vacía la conversación web de la persona autenticada (la de WhatsApp no se toca). */
+export async function borrarConversacionChatbotTechLeap(): Promise<number> {
+  const llamar = httpsCallable<Record<string, never>, { eliminados: number }>(functions, 'techLeapChatbotBorrarConversacion');
+  const resultado = await llamar({});
+  return resultado.data.eliminados;
+}

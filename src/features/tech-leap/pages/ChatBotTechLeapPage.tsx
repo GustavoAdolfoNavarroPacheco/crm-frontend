@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowUp, Bot, CalendarClock, Check, Copy, ListChecks, Sparkles, TrendingUp, User, UserSearch,
+  ArrowDown, ArrowUp, Bot, CalendarClock, Check, Copy, ListChecks, Sparkles, Trash2, TrendingUp, User, UserSearch,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap } from '../data/chatbotTechLeapStore';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap, borrarConversacionChatbotTechLeap } from '../data/chatbotTechLeapStore';
 import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP, type MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
 
 /** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
@@ -21,6 +22,10 @@ interface MensajePendiente {
 /** Ícono de cada pregunta sugerida, en el mismo orden que PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP. */
 const ICONOS_SUGERENCIAS: LucideIcon[] = [TrendingUp, UserSearch, CalendarClock, ListChecks];
 const ALTO_MAX_COMPOSER = 140;
+/** Escalonado de la animación de salida al vaciar el chat: del último mensaje al primero. */
+const PASO_SALIDA_MS = 45;
+const MAX_ESCALONADOS = 10;
+const DURACION_SALIDA_MS = 520;
 
 const formatoHora = (fecha: Date) => fecha.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 
@@ -46,6 +51,8 @@ export default function ChatBotTechLeapPage() {
   const [enviando, setEnviando] = useState(false);
   const [pendiente, setPendiente] = useState<MensajePendiente | null>(null);
   const [lejosDelFinal, setLejosDelFinal] = useState(false);
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -97,6 +104,34 @@ export default function ChatBotTechLeapPage() {
     }
   };
 
+  // Vaciar el chat: primero los mensajes se van deslizando y desvaneciéndose (del último al
+  // primero) y recién al terminar esa animación se da por borrado — así el usuario ve
+  // desaparecer la conversación en vez de un corte seco. El listener de Firestore vacía la lista
+  // solo y entra el estado inicial.
+  const handleBorrar = async () => {
+    setBorrando(true);
+    const pausa = Math.min(mensajes.length, MAX_ESCALONADOS) * PASO_SALIDA_MS + DURACION_SALIDA_MS;
+    try {
+      await Promise.all([
+        borrarConversacionChatbotTechLeap(),
+        new Promise((resolver) => window.setTimeout(resolver, pausa)),
+      ]);
+      toast.success('Conversación eliminada');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo eliminar la conversación', { description: message });
+    } finally {
+      setBorrando(false);
+    }
+  };
+
+  // Retraso de salida por mensaje: el más reciente sale primero.
+  const retrasoSalida = useMemo(() => {
+    const mapa = new Map<string, number>();
+    [...mensajes].reverse().forEach((m, i) => mapa.set(m.id, Math.min(i, MAX_ESCALONADOS) * PASO_SALIDA_MS));
+    return mapa;
+  }, [mensajes]);
+
   const handleTecla = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -117,7 +152,7 @@ export default function ChatBotTechLeapPage() {
   }, [mensajes]);
 
   const vacio = mensajes.length === 0 && !pendiente;
-  const puedeEnviar = texto.trim().length > 0 && !enviando;
+  const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando;
 
   return (
     <div className="relative flex h-[calc(100vh-5.5rem)] md:h-[calc(100vh-6.5rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
@@ -126,7 +161,7 @@ export default function ChatBotTechLeapPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-24 h-44 w-44 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex items-center gap-3.5">
-          <AuraAsistente activa={enviando} />
+          <AuraAsistente activa={enviando || borrando} />
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold leading-tight text-foreground">Asistente Tech Leap</h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -134,9 +169,20 @@ export default function ChatBotTechLeapPage() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60 motion-reduce:animate-none" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              {enviando ? 'Consultando los datos del área…' : 'En línea · responde solo con datos reales del área'}
+              {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos del área…' : 'En línea · responde solo con datos reales del área'}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setConfirmarBorrado(true)}
+            disabled={vacio || enviando || borrando}
+            aria-label="Eliminar conversación"
+            title="Eliminar conversación"
+            className="group/borrar flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-destructive/40 hover:text-destructive hover:shadow-lg hover:shadow-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none"
+          >
+            <Trash2 className="h-4 w-4 transition-transform duration-200 group-hover/borrar:-rotate-12 group-hover/borrar:scale-110 motion-reduce:transition-none" />
+            <span className="hidden sm:inline">Eliminar chat</span>
+          </button>
         </div>
       </header>
 
@@ -153,9 +199,9 @@ export default function ChatBotTechLeapPage() {
             <div className="mx-auto flex max-w-3xl flex-col gap-4">
               {grupos.map((grupo) => (
                 <Fragment key={grupo.dia}>
-                  <SeparadorDia etiqueta={grupo.dia} />
+                  <SeparadorDia etiqueta={grupo.dia} saliendo={borrando} />
                   {grupo.items.map((m, i) => (
-                    <BurbujaMensaje key={m.id} rol={m.rol} texto={m.texto} hora={formatoHora(m.createdAt)} indice={i} />
+                    <BurbujaMensaje key={m.id} rol={m.rol} texto={m.texto} hora={formatoHora(m.createdAt)} indice={i} saliendo={borrando} retrasoSalida={retrasoSalida.get(m.id) ?? 0} />
                   ))}
                 </Fragment>
               ))}
@@ -213,6 +259,16 @@ export default function ChatBotTechLeapPage() {
           </p>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmarBorrado}
+        onOpenChange={setConfirmarBorrado}
+        title="Eliminar conversación"
+        description="Se borrarán todos los mensajes de este chat. Los datos del área y tu chat de WhatsApp no se tocan. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar chat"
+        destructive
+        onConfirm={() => { void handleBorrar(); }}
+      />
     </div>
   );
 }
@@ -287,9 +343,9 @@ function EstadoVacio({ onElegir }: { onElegir: (pregunta: string) => void }) {
   );
 }
 
-function SeparadorDia({ etiqueta }: { etiqueta: string }) {
+function SeparadorDia({ etiqueta, saliendo }: { etiqueta: string; saliendo: boolean }) {
   return (
-    <div className="flex items-center gap-3 py-1" role="separator" aria-label={etiqueta}>
+    <div className={cn('flex items-center gap-3 py-1 transition-all duration-500 motion-reduce:transition-none', saliendo && 'scale-x-75 opacity-0')} role="separator" aria-label={etiqueta}>
       <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
       <span className="rounded-full border border-border bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm">{etiqueta}</span>
       <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
@@ -330,8 +386,8 @@ function ContenidoAsistente({ texto }: { texto: string }) {
   );
 }
 
-function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false }: {
-  rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean;
+function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo = false, retrasoSalida = 0 }: {
+  rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean; saliendo?: boolean; retrasoSalida?: number;
 }) {
   const esUsuario = rol === 'usuario';
   const [copiado, setCopiado] = useState(false);
@@ -350,9 +406,15 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false }: {
     <div
       className={cn(
         'group/msg flex items-end gap-2.5 animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300 motion-reduce:animate-none',
+        'transition-[opacity,transform,filter] ease-in motion-reduce:transition-none',
         esUsuario ? 'flex-row-reverse self-end' : 'self-start',
+        // Salida al vaciar el chat: se desliza hacia su propio lado, se encoge y se desenfoca.
+        saliendo && (esUsuario ? 'translate-x-16' : '-translate-x-16'),
+        saliendo && 'scale-90 opacity-0 blur-sm',
       )}
-      style={{ animationDelay: `${Math.min(indice, 6) * 30}ms` }}
+      style={saliendo
+        ? { transitionDuration: `${DURACION_SALIDA_MS}ms`, transitionDelay: `${retrasoSalida}ms` }
+        : { animationDelay: `${Math.min(indice, 6) * 30}ms` }}
     >
       {esUsuario ? (
         <span className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-2 ring-card">
