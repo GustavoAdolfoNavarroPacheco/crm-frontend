@@ -120,7 +120,7 @@ export default function ChatBotTechLeapPage() {
   const puedeEnviar = texto.trim().length > 0 && !enviando;
 
   return (
-    <div className="relative flex h-[calc(100vh-130px)] md:h-[calc(100vh-100px)] lg:h-auto lg:flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
+    <div className="relative flex h-[calc(100vh-5.5rem)] md:h-[calc(100vh-6.5rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
       {/* Encabezado: fondo con resplandor suave y el "aura" del asistente */}
       <header className="relative shrink-0 overflow-hidden border-b border-border px-5 py-4">
         <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
@@ -145,7 +145,7 @@ export default function ChatBotTechLeapPage() {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="h-full overflow-y-auto px-4 py-5 md:px-6 [background-image:radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] [background-size:18px_18px]"
+          className="h-full overflow-y-auto overscroll-contain px-4 py-5 md:px-6 [background-image:radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] [background-size:18px_18px]"
         >
           {vacio ? (
             <EstadoVacio onElegir={(p) => handleEnviar(p)} />
