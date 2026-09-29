@@ -1,0 +1,410 @@
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  ArrowDown, ArrowUp, Bot, CalendarClock, Check, Copy, ListChecks, Sparkles, TrendingUp, User, UserSearch,
+  type LucideIcon,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap } from '../data/chatbotTechLeapStore';
+import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP, type MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
+
+/** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
+ * lo confirma — sin esto, el mensaje solo aparecería tras el viaje completo (Cloud Function +
+ * Firestore + listener), sintiéndose lento. Se descarta apenas la respuesta real ya está en el
+ * historial de Firestore (ver el efecto de `pendiente` más abajo). */
+interface MensajePendiente {
+  texto: string;
+  creadoEn: number;
+}
+
+/** Ícono de cada pregunta sugerida, en el mismo orden que PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP. */
+const ICONOS_SUGERENCIAS: LucideIcon[] = [TrendingUp, UserSearch, CalendarClock, ListChecks];
+const ALTO_MAX_COMPOSER = 140;
+
+const formatoHora = (fecha: Date) => fecha.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+
+/** "Hoy", "Ayer" o la fecha completa — separador entre días de la conversación. */
+function etiquetaDia(fecha: Date): string {
+  const inicio = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dias = Math.round((inicio(new Date()) - inicio(fecha)) / 86_400_000);
+  if (dias === 0) return 'Hoy';
+  if (dias === 1) return 'Ayer';
+  return fecha.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** ChatBot del área Tech Leap: una sola conversación continua por persona (no un inbox de
+ * varios chats, a diferencia de features/chatbot) — cada quien le pregunta al asistente sobre
+ * SU propio trabajo del día a día, así que no hay nada que elegir entre "conversaciones". El
+ * mismo asistente (techLeapAssistant.js) responde igual por la web y por WhatsApp. */
+export default function ChatBotTechLeapPage() {
+  const { currentUser } = useAuth();
+  const email = currentUser?.email?.toLowerCase();
+  const mensajes = useMensajesChatbotTechLeap(email);
+
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [pendiente, setPendiente] = useState<MensajePendiente | null>(null);
+  const [lejosDelFinal, setLejosDelFinal] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  // El mensaje pendiente desaparece solo apenas Firestore ya trae un mensaje de usuario más
+  // reciente que él (ver procesarPregunta() en functions/index.js: guarda primero la pregunta).
+  useEffect(() => {
+    if (!pendiente) return;
+    const yaLlego = mensajes.some((m) => m.rol === 'usuario' && m.createdAt.getTime() >= pendiente.creadoEn);
+    if (yaLlego) setPendiente(null);
+  }, [mensajes, pendiente]);
+
+  const irAlFinal = useCallback((suave = true) => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: suave ? 'smooth' : 'auto' });
+  }, []);
+
+  useEffect(() => { irAlFinal(); }, [mensajes, pendiente, enviando, irAlFinal]);
+
+  // El composer crece con el texto hasta un tope, y vuelve a su alto mínimo al vaciarse.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, ALTO_MAX_COMPOSER)}px`;
+  }, [texto]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setLejosDelFinal(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+  };
+
+  const handleEnviar = async (preguntaDirecta?: string) => {
+    const pregunta = (preguntaDirecta ?? texto).trim();
+    if (!pregunta || enviando) return;
+    setTexto('');
+    setPendiente({ texto: pregunta, creadoEn: Date.now() });
+    setEnviando(true);
+    try {
+      await enviarMensajeChatbotTechLeap(pregunta);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo enviar el mensaje', { description: message });
+      setPendiente(null);
+      setTexto(pregunta); // Devuelve el texto al composer para no perder lo escrito.
+    } finally {
+      setEnviando(false);
+      areaRef.current?.focus();
+    }
+  };
+
+  const handleTecla = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleEnviar();
+    }
+  };
+
+  // Mensajes agrupados por día, con el separador "Hoy / Ayer / fecha" entre ellos.
+  const grupos = useMemo(() => {
+    const resultado: { dia: string; items: MensajeChatbotTechLeap[] }[] = [];
+    mensajes.forEach((m) => {
+      const dia = etiquetaDia(m.createdAt);
+      const ultimo = resultado[resultado.length - 1];
+      if (ultimo && ultimo.dia === dia) ultimo.items.push(m);
+      else resultado.push({ dia, items: [m] });
+    });
+    return resultado;
+  }, [mensajes]);
+
+  const vacio = mensajes.length === 0 && !pendiente;
+  const puedeEnviar = texto.trim().length > 0 && !enviando;
+
+  return (
+    <div className="relative flex h-[calc(100vh-130px)] md:h-[calc(100vh-100px)] lg:h-auto lg:flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
+      {/* Encabezado: fondo con resplandor suave y el "aura" del asistente */}
+      <header className="relative shrink-0 overflow-hidden border-b border-border px-5 py-4">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-24 h-44 w-44 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex items-center gap-3.5">
+          <AuraAsistente activa={enviando} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold leading-tight text-foreground">Asistente Tech Leap</h2>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              {enviando ? 'Consultando los datos del área…' : 'En línea · responde solo con datos reales del área'}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Conversación */}
+      <div className="relative flex-1 min-h-0">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="h-full overflow-y-auto px-4 py-5 md:px-6 [background-image:radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] [background-size:18px_18px]"
+        >
+          {vacio ? (
+            <EstadoVacio onElegir={(p) => handleEnviar(p)} />
+          ) : (
+            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+              {grupos.map((grupo) => (
+                <Fragment key={grupo.dia}>
+                  <SeparadorDia etiqueta={grupo.dia} />
+                  {grupo.items.map((m, i) => (
+                    <BurbujaMensaje key={m.id} rol={m.rol} texto={m.texto} hora={formatoHora(m.createdAt)} indice={i} />
+                  ))}
+                </Fragment>
+              ))}
+              {pendiente && <BurbujaMensaje rol="usuario" texto={pendiente.texto} hora={formatoHora(new Date(pendiente.creadoEn))} indice={0} pendiente />}
+              {enviando && <BurbujaEscribiendo />}
+            </div>
+          )}
+        </div>
+
+        {/* Volver al final: aparece solo cuando hay historial por debajo */}
+        <button
+          type="button"
+          onClick={() => irAlFinal()}
+          aria-label="Ir al último mensaje"
+          className={cn(
+            'absolute bottom-4 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:text-primary hover:shadow-xl motion-reduce:transition-none',
+            lejosDelFinal ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
+          )}
+        >
+          <ArrowDown className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Composer flotante */}
+      <div className="shrink-0 border-t border-border bg-card/80 px-4 pb-3 pt-3 backdrop-blur md:px-6">
+        <div className="mx-auto max-w-3xl">
+          <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-2 pl-4 shadow-lg shadow-primary/5 transition-all duration-200 focus-within:border-primary/50 focus-within:shadow-xl focus-within:shadow-primary/15 focus-within:ring-4 focus-within:ring-primary/10 motion-reduce:transition-none">
+            <textarea
+              ref={areaRef}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              onKeyDown={handleTecla}
+              rows={1}
+              placeholder="Pregunta por una empresa, vacante, candidato o tarea…"
+              aria-label="Tu pregunta para el asistente"
+              disabled={enviando}
+              className="max-h-[140px] min-h-[36px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+            />
+            <button
+              type="button"
+              onClick={() => handleEnviar()}
+              disabled={!puedeEnviar}
+              aria-label="Enviar pregunta"
+              title="Enviar"
+              className={cn(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-md shadow-primary/30 transition-all duration-200 motion-reduce:transition-none',
+                puedeEnviar ? 'hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 active:translate-y-0 active:scale-95' : 'cursor-not-allowed opacity-40 shadow-none',
+              )}
+            >
+              <ArrowUp className="h-4.5 w-4.5" strokeWidth={2.5} />
+            </button>
+          </div>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Enter para enviar · Shift + Enter para salto de línea · Solo consulta datos, no modifica nada
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Avatar del asistente: anillo cónico que gira lento (más rápido mientras piensa) alrededor de
+ * un núcleo con el ícono. Es la firma visual del apartado. */
+function AuraAsistente({ activa, tamano = 'lg' }: { activa: boolean; tamano?: 'lg' | 'sm' }) {
+  const lg = tamano === 'lg';
+  return (
+    <span className={cn('relative flex shrink-0 items-center justify-center', lg ? 'h-12 w-12' : 'h-8 w-8')}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-0 rounded-full opacity-80 blur-md motion-reduce:animate-none animate-spin',
+          '[background:conic-gradient(from_0deg,hsl(var(--primary)),hsl(var(--primary)/0.15),hsl(var(--primary)))]',
+          activa ? '[animation-duration:1.4s]' : '[animation-duration:7s]',
+        )}
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-0 rounded-full motion-reduce:animate-none animate-spin',
+          '[background:conic-gradient(from_0deg,hsl(var(--primary)),hsl(var(--primary)/0.2),hsl(var(--primary)))]',
+          activa ? '[animation-duration:1.4s]' : '[animation-duration:7s]',
+        )}
+      />
+      <span className={cn('relative flex items-center justify-center rounded-full bg-card text-primary shadow-inner', lg ? 'h-[42px] w-[42px]' : 'h-[26px] w-[26px]')}>
+        <Bot className={lg ? 'h-5 w-5' : 'h-3.5 w-3.5'} />
+      </span>
+    </span>
+  );
+}
+
+function EstadoVacio({ onElegir }: { onElegir: (pregunta: string) => void }) {
+  return (
+    <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-7 py-6 text-center">
+      <div className="flex flex-col items-center gap-4 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none">
+        <span className="relative flex h-20 w-20 items-center justify-center">
+          <span aria-hidden="true" className="absolute inset-0 animate-pulse rounded-full bg-primary/20 blur-2xl [animation-duration:3s] motion-reduce:animate-none" />
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-xl shadow-primary/30 rotate-3">
+            <Sparkles className="h-8 w-8 -rotate-3" />
+          </span>
+        </span>
+        <div>
+          <h3 className="text-lg font-semibold text-foreground">¿Qué quieres saber de Tech Leap?</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
+            Consulto tus empresas, oportunidades, vacantes, candidatos y tareas. Si algo no está registrado, te lo digo — no invento datos.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid w-full gap-3 sm:grid-cols-2">
+        {PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP.map((pregunta, i) => {
+          const Icono = ICONOS_SUGERENCIAS[i % ICONOS_SUGERENCIAS.length];
+          return (
+            <button
+              key={pregunta}
+              type="button"
+              onClick={() => onElegir(pregunta)}
+              className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards motion-reduce:animate-none motion-reduce:transition-none"
+              style={{ animationDelay: `${150 + i * 70}ms` }}
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+                <Icono className="h-4.5 w-4.5" />
+              </span>
+              <span className="text-sm font-medium leading-snug text-foreground">{pregunta}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SeparadorDia({ etiqueta }: { etiqueta: string }) {
+  return (
+    <div className="flex items-center gap-3 py-1" role="separator" aria-label={etiqueta}>
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
+      <span className="rounded-full border border-border bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm">{etiqueta}</span>
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
+    </div>
+  );
+}
+
+/** **negrita** dentro de una línea — DeepSeek suele responder en markdown y mostrar los
+ * asteriscos crudos se vería roto. Solo se interpreta negrita: no hace falta más para las
+ * respuestas del asistente (frases cortas y listas simples). */
+function renderEnLinea(linea: string): ReactNode[] {
+  return linea.split(/(\*\*[^*]+\*\*)/g).map((trozo, i) => (
+    /^\*\*[^*]+\*\*$/.test(trozo)
+      ? <strong key={i} className="font-semibold">{trozo.slice(2, -2)}</strong>
+      : <Fragment key={i}>{trozo}</Fragment>
+  ));
+}
+
+/** Respuesta del asistente: párrafos y listas ("- ", "* ", "• " o "1.") con viñetas propias. */
+function ContenidoAsistente({ texto }: { texto: string }) {
+  const lineas = texto.split('\n');
+  return (
+    <div className="flex flex-col gap-1.5">
+      {lineas.map((linea, i) => {
+        const item = linea.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+        if (item) {
+          return (
+            <div key={i} className="flex gap-2 pl-1">
+              <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+              <span>{renderEnLinea(item[1])}</span>
+            </div>
+          );
+        }
+        if (!linea.trim()) return <div key={i} className="h-1" />;
+        return <p key={i}>{renderEnLinea(linea)}</p>;
+      })}
+    </div>
+  );
+}
+
+function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false }: {
+  rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean;
+}) {
+  const esUsuario = rol === 'usuario';
+  const [copiado, setCopiado] = useState(false);
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+      window.setTimeout(() => setCopiado(false), 1600);
+    } catch {
+      toast.error('No se pudo copiar el texto');
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        'group/msg flex items-end gap-2.5 animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300 motion-reduce:animate-none',
+        esUsuario ? 'flex-row-reverse self-end' : 'self-start',
+      )}
+      style={{ animationDelay: `${Math.min(indice, 6) * 30}ms` }}
+    >
+      {esUsuario ? (
+        <span className="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-2 ring-card">
+          <User className="h-3.5 w-3.5" />
+        </span>
+      ) : (
+        <span className="mb-5"><AuraAsistente activa={false} tamano="sm" /></span>
+      )}
+      <div className={cn('flex max-w-[min(620px,82%)] flex-col gap-1', esUsuario ? 'items-end' : 'items-start')}>
+        <div
+          className={cn(
+            'break-words px-4 py-2.5 text-sm leading-relaxed transition-shadow duration-200',
+            esUsuario
+              ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/25'
+              : 'rounded-2xl rounded-bl-md border border-border bg-card text-foreground shadow-md shadow-foreground/5 group-hover/msg:shadow-lg',
+            pendiente && 'opacity-70',
+          )}
+        >
+          {esUsuario ? texto : <ContenidoAsistente texto={texto} />}
+        </div>
+        <div className={cn('flex items-center gap-2 px-1 text-[11px] text-muted-foreground', esUsuario && 'flex-row-reverse')}>
+          <span className="tabular-nums">{pendiente ? 'Enviando…' : hora}</span>
+          {!esUsuario && (
+            <button
+              type="button"
+              onClick={copiar}
+              aria-label="Copiar respuesta"
+              className="flex items-center gap-1 rounded-md px-1 py-0.5 opacity-0 transition-opacity duration-150 hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/msg:opacity-100"
+            >
+              {copiado ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {copiado ? 'Copiado' : 'Copiar'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BurbujaEscribiendo() {
+  return (
+    <div className="flex items-end gap-2.5 self-start animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none" role="status" aria-label="El asistente está escribiendo">
+      <AuraAsistente activa tamano="sm" />
+      <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-border bg-card px-4 py-3.5 shadow-md shadow-foreground/5">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-br from-primary to-primary/50 motion-reduce:animate-none"
+            style={{ animationDelay: `${i * 140}ms`, animationDuration: '1s' }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react';
-import { UserCog, Search } from 'lucide-react';
+import { UserCog, Search, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useData } from '@/contexts/DataContext';
 import { FUNCIONES_TECH_LEAP, FuncionTechLeap } from '@/lib/permissions';
+
+/** Deja solo dígitos, igual que soloDigitos() en functions/index.js — el celular se guarda y se
+ * compara siempre sin "+", espacios ni guiones. */
+const soloDigitos = (valor: string) => valor.replace(/\D/g, '');
 
 /** Apartado de Usuarios exclusivo de Tech Leap (§9.1 de la especificación) — mismo patrón que
  * Usuarios de IA Academy: visible solo para los admins del área (por correo, no por rol) más
@@ -20,6 +24,10 @@ export default function TechLeapUsuariosPage() {
   const { allowedUsers, updateAllowedUser } = useData();
   const [busqueda, setBusqueda] = useState('');
   const [guardandoId, setGuardandoId] = useState<string | null>(null);
+  // Edición local del celular antes de guardar (en blur/Enter) — un onChange que escribiera a
+  // Firestore en cada tecla saturaría al usuario de repaints y de escrituras. Se inicializa
+  // perezosamente desde `u.celular` la primera vez que se toca cada fila.
+  const [celularEditado, setCelularEditado] = useState<Record<string, string>>({});
 
   const usuariosTechLeap = useMemo(
     () => allowedUsers.filter((u) => u.roles.includes('tech-leap')),
@@ -40,6 +48,21 @@ export default function TechLeapUsuariosPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo actualizar la función', { description: message });
+    } finally {
+      setGuardandoId(null);
+    }
+  };
+
+  const handleGuardarCelular = async (u: (typeof usuariosTechLeap)[number]) => {
+    const valor = soloDigitos(celularEditado[u.id] ?? u.celular ?? '');
+    if (valor === (u.celular || '')) return; // Sin cambios reales — evita una escritura de más.
+    setGuardandoId(u.id);
+    try {
+      await updateAllowedUser(u.id, { celular: valor || null });
+      toast.success('Celular actualizado');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error desconocido';
+      toast.error('No se pudo actualizar el celular', { description: message });
     } finally {
       setGuardandoId(null);
     }
@@ -68,13 +91,14 @@ export default function TechLeapUsuariosPage() {
             <TableHeader className="bg-popover/80">
               <TableRow>
                 <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Usuario</TableHead>
-                <TableHead className="w-[240px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Función en Tech Leap</TableHead>
+                <TableHead className="w-[220px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Función en Tech Leap</TableHead>
+                <TableHead className="w-[200px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Celular (WhatsApp)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtrados.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={2} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={3} className="py-10 text-center text-sm text-muted-foreground">
                     No se encontraron personas con acceso a Tech Leap.
                   </TableCell>
                 </TableRow>
@@ -98,6 +122,21 @@ export default function TechLeapUsuariosPage() {
                       </SelectContent>
                     </Select>
                   </TableCell>
+                  <TableCell>
+                    <div className="relative">
+                      <MessageCircle className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={celularEditado[u.id] ?? u.celular ?? ''}
+                        onChange={(e) => setCelularEditado((prev) => ({ ...prev, [u.id]: soloDigitos(e.target.value) }))}
+                        onBlur={() => handleGuardarCelular(u)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        placeholder="573001234567"
+                        disabled={guardandoId === u.id}
+                        className="h-8 pl-8 text-xs tabular-nums"
+                        inputMode="numeric"
+                      />
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -107,6 +146,7 @@ export default function TechLeapUsuariosPage() {
 
       <p className="text-xs text-muted-foreground">
         La función determina qué documentos de formalización (cotizaciones, contratos, acuerdos) puede aprobar o rechazar cada persona dentro del área.
+        El celular (con indicativo de país, sin "+" ni espacios — ej. 573001234567) habilita a esa persona a preguntarle al ChatBot del área por WhatsApp.
       </p>
     </div>
   );

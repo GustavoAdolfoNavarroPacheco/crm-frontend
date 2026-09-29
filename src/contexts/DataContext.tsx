@@ -24,6 +24,10 @@ interface UserPermission {
     isCotizador: boolean;
     /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
     funcionTechLeap?: FuncionTechLeap;
+    /** Celular de WhatsApp (solo dígitos con código de país, ej. "573001234567") — habilita a
+     * esta persona a preguntarle al ChatBot del área por WhatsApp. Ver TechLeapUsuariosPage.tsx
+     * y techLeapChatbotWebhook en functions/index.js, que lo busca por este campo. */
+    celular?: string;
     createdAt?: Date;
     /** URL de Storage de la foto de perfil, subida por el propio usuario desde /perfil. */
     fotoUrl?: string;
@@ -110,7 +114,7 @@ interface DataContextType {
   // Auth / Users
   allowedUsers: UserPermission[];
   addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => Promise<void>;
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null }>) => Promise<void>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
   canModify: boolean;
   canManageUsers: boolean;
@@ -456,7 +460,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const isEditingSelf = (email: string) => currentUser?.email?.toLowerCase() === email.toLowerCase().trim();
 
-  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null }>) => {
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     assertCanEditTarget(email);
     if (data.roles) {

@@ -117,11 +117,13 @@ service cloud.firestore {
       ];
     }
 
-    // Solo permite tocar `funcionTechLeap` (ningún otro campo) y solo sobre un documento que YA
-    // tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta vía para tocar
-    // roles, isCotizador, ni asignarle la función a alguien fuera del área.
+    // Solo permite tocar `funcionTechLeap` y/o `celular` (ningún otro campo) y solo sobre un
+    // documento que YA tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta
+    // vía para tocar roles, isCotizador, ni asignar función/celular a alguien fuera del área.
+    // `celular` es el número de WhatsApp con el que esa persona puede escribirle al ChatBot del
+    // área (ver techLeapChatbotWebhook en functions/index.js, que lo busca por este mismo campo).
     function esCambioSoloFuncionTechLeap() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap', 'celular'])
         && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
     }
 
@@ -362,6 +364,16 @@ service cloud.firestore {
       allow read, create, delete: if hasTechLeapAccess();
       allow update: if hasTechLeapAccess()
         && (!esCambioAprobatorioDocumentoTechLeap() || puedeAprobarDocumentoTechLeap(resource.data.tipo));
+    }
+
+    // Conversaciones del ChatBot de Tech Leap (ver ChatBotTechLeapPage.tsx y
+    // functions/index.js): cada quien solo puede LEER su propia conversación (nunca la de un
+    // compañero, ni por WhatsApp que no tiene sesión de cliente ni la necesita). No hay `write`
+    // desde el cliente a propósito — solo las Cloud Functions (Admin SDK, que ignora estas
+    // reglas) escriben aquí, porque cada mensaje del usuario dispara una llamada a DeepSeek que
+    // debe correr en el servidor, nunca en el navegador (expondría la API key).
+    match /tech_leap_chatbot_mensajes/{docId} {
+      allow read: if hasTechLeapAccess() && resource.data.usuarioEmail == requesterEmail();
     }
 
     // Usuarios de IA Academy (ia_academy_usuarios) tiene una regla aparte porque, dentro

@@ -13,7 +13,13 @@
 // deploy independiente), así que se documentan los dos puntos de espejo explícitamente.
 
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const logger = require('firebase-functions/logger');
+const crypto = require('crypto');
 const admin = require('firebase-admin');
+const { responderPregunta } = require('./techLeapAssistant');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -286,3 +292,194 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
   ];
   await Promise.all(alertas.map(({ id, ...alerta }) => crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })));
 });
+
+// ============================================================================
+// ChatBot de Tech Leap (widget web + WhatsApp) — ver techLeapAssistant.js para el prompt, las
+// herramientas y la restricción de valores comerciales. Aquí solo vive la orquestación de cada
+// canal: autenticación/autorización de quién pregunta, persistencia de la conversación en
+// Firestore y, para WhatsApp, el protocolo del webhook de Meta.
+// ============================================================================
+
+const CHATBOT_COLLECTION = 'tech_leap_chatbot_mensajes';
+const CHATBOT_MAX_HISTORIAL = 20;
+const CHATBOT_MAX_PREGUNTA = 1000;
+
+// Secretos (Secret Manager de Firebase — nunca van en .env ni en firebase.json, ver
+// `firebase functions:secrets:set` en el README del apartado). Se declaran una sola vez y se
+// listan en `secrets: [...]` de cada función que los necesita.
+const DEEPSEEK_API_KEY = defineSecret('DEEPSEEK_API_KEY');
+const WHATSAPP_ACCESS_TOKEN = defineSecret('WHATSAPP_ACCESS_TOKEN');
+const WHATSAPP_PHONE_NUMBER_ID = defineSecret('WHATSAPP_PHONE_NUMBER_ID');
+const WHATSAPP_APP_SECRET = defineSecret('WHATSAPP_APP_SECRET');
+const WHATSAPP_VERIFY_TOKEN = defineSecret('WHATSAPP_VERIFY_TOKEN');
+
+function soloDigitos(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+/** Confirma que `email` tiene acceso al área (rol 'tech-leap' o acceso total) y devuelve sus
+ * permisos para el asistente (roles + función). `null` si no tiene acceso. */
+async function resolverPermisosTechLeap(email) {
+  if (!email) return null;
+  const snap = await db.collection('allowed_users').doc(email.toLowerCase()).get();
+  if (!snap.exists) return null;
+  const data = snap.data();
+  const roles = Array.isArray(data.roles) ? data.roles : [];
+  const tieneAcceso = roles.includes('tech-leap') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+  if (!tieneAcceso) return null;
+  return { email: data.email || email.toLowerCase(), roles, funcion: data.funcionTechLeap };
+}
+
+/** Igual que resolverPermisosTechLeap, pero busca por celular (WhatsApp) en vez de por correo —
+ * ver TechLeapUsuariosPage.tsx, donde cada persona del área registra su celular. Compara solo
+ * dígitos, para no depender de que el formato guardado use o no "+", espacios o guiones. */
+async function resolverPermisosPorCelular(celular) {
+  const digitos = soloDigitos(celular);
+  if (!digitos) return null;
+  const snap = await db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get();
+  const encontrado = snap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
+  if (encontrado) {
+    const data = encontrado.data();
+    return { email: data.email || encontrado.id, roles: data.roles || ['tech-leap'], funcion: data.funcionTechLeap };
+  }
+  // Acceso total (DEV/CEO/Coordinador) también puede escribirle al bot desde su celular
+  // personal si lo registran — mismo campo `celular`, sin necesitar el rol 'tech-leap'.
+  const adminSnap = await db.collection('allowed_users')
+    .where('roles', 'array-contains-any', ['dev', 'ceo', 'coordinador-operaciones']).get();
+  const adminEncontrado = adminSnap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
+  if (!adminEncontrado) return null;
+  const data = adminEncontrado.data();
+  return { email: data.email || adminEncontrado.id, roles: data.roles || [], funcion: data.funcionTechLeap };
+}
+
+async function obtenerHistorial(sesionId) {
+  const snap = await db.collection(CHATBOT_COLLECTION).where('sesionId', '==', sesionId).get();
+  const mensajes = snap.docs.map((d) => d.data()).sort((a, b) => comoFecha(a.createdAt) - comoFecha(b.createdAt));
+  return mensajes.slice(-CHATBOT_MAX_HISTORIAL).map((m) => ({ rol: m.rol, texto: m.texto }));
+}
+
+async function guardarMensaje({ sesionId, canal, usuarioEmail, rol, texto }) {
+  await db.collection(CHATBOT_COLLECTION).add({
+    sesionId, canal, usuarioEmail, rol, texto, createdAt: admin.firestore.Timestamp.now(),
+  });
+}
+
+/** Núcleo compartido por ambos canales: guarda la pregunta, arma el historial, llama al
+ * asistente y guarda + devuelve la respuesta. */
+async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
+  const historial = await obtenerHistorial(sesionId);
+  await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'usuario', texto: pregunta });
+  let respuesta;
+  try {
+    respuesta = await responderPregunta({
+      pregunta,
+      historial,
+      permisos: { roles: permisos.roles, funcion: permisos.funcion },
+      apiKey: DEEPSEEK_API_KEY.value(),
+    });
+  } catch (err) {
+    logger.error('Error del asistente de Tech Leap', err);
+    respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
+  }
+  await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta });
+  return respuesta;
+}
+
+// --- Widget web (features/tech-leap/pages/ChatBotTechLeapPage.tsx) ---
+// onCall: Firebase ya valida el ID token y expone `request.auth`, así que no hay que verificar
+// firma ni token a mano como en el webhook de WhatsApp — solo confirmar que la persona
+// autenticada tiene acceso al área (mismo criterio que hasTechLeapAccess() en firestore.rules).
+exports.techLeapChatbotEnviarMensaje = onCall({ secrets: [DEEPSEEK_API_KEY], cors: true }, async (request) => {
+  const email = request.auth && request.auth.token && request.auth.token.email;
+  if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
+
+  const pregunta = String((request.data && request.data.pregunta) || '').trim();
+  if (!pregunta) throw new HttpsError('invalid-argument', 'El mensaje no puede estar vacío.');
+  if (pregunta.length > CHATBOT_MAX_PREGUNTA) throw new HttpsError('invalid-argument', `El mensaje es muy largo (máximo ${CHATBOT_MAX_PREGUNTA} caracteres).`);
+
+  const permisos = await resolverPermisosTechLeap(email);
+  if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
+
+  const respuesta = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
+  return { respuesta };
+});
+
+// --- WhatsApp (Meta Cloud API) ---
+// GET: handshake de verificación que Meta exige al configurar el webhook (una sola vez, o cada
+// vez que se reconfigure la URL) — devuelve `hub.challenge` tal cual si el verify token coincide.
+// POST: mensajes entrantes reales. Ver README del apartado (entregas o functions/) para la guía
+// completa de creación de la App de Meta y estos 4 secretos.
+exports.techLeapChatbotWebhook = onRequest(
+  { secrets: [DEEPSEEK_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN] },
+  async (req, res) => {
+    if (req.method === 'GET') {
+      const modo = req.query['hub.mode'];
+      const token = req.query['hub.verify_token'];
+      const challenge = req.query['hub.challenge'];
+      if (modo === 'subscribe' && token === WHATSAPP_VERIFY_TOKEN.value()) {
+        res.status(200).send(challenge);
+      } else {
+        res.sendStatus(403);
+      }
+      return;
+    }
+
+    if (req.method !== 'POST') {
+      res.sendStatus(405);
+      return;
+    }
+
+    // Meta firma el body con el App Secret (HMAC-SHA256) — sin esto, cualquiera que descubra
+    // la URL del webhook podría enviar mensajes falsos que el bot procesaría como si vinieran
+    // de WhatsApp. `req.rawBody` lo provee Cloud Functions (Express) sin que haya que
+    // configurar nada adicional.
+    const firma = req.get('x-hub-signature-256') || '';
+    const esperada = `sha256=${crypto.createHmac('sha256', WHATSAPP_APP_SECRET.value()).update(req.rawBody).digest('hex')}`;
+    if (!firma || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) {
+      logger.warn('Firma de webhook de WhatsApp inválida — mensaje descartado.');
+      res.sendStatus(401);
+      return;
+    }
+
+    res.sendStatus(200); // Responder rápido — Meta reintenta si no recibe 200 en pocos segundos.
+
+    try {
+      const entrada = req.body.entry && req.body.entry[0];
+      const cambio = entrada && entrada.changes && entrada.changes[0];
+      const mensaje = cambio && cambio.value && cambio.value.messages && cambio.value.messages[0];
+      if (!mensaje || mensaje.type !== 'text') return; // Notificaciones de estado, imágenes, etc. — se ignoran en v1.
+
+      const desde = mensaje.from; // wa_id: dígitos con código de país, sin "+".
+      const texto = (mensaje.text && mensaje.text.body || '').trim().slice(0, CHATBOT_MAX_PREGUNTA);
+      if (!texto) return;
+
+      const permisos = await resolverPermisosPorCelular(desde);
+      if (!permisos) {
+        await enviarWhatsApp(desde, 'Este número no está autorizado para consultar al asistente de Tech Leap. Pide que te registren el celular en Usuarios > Tech Leap.', WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value());
+        return;
+      }
+
+      const respuesta = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
+      await enviarWhatsApp(desde, respuesta, WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value());
+    } catch (err) {
+      logger.error('Error procesando mensaje de WhatsApp de Tech Leap', err);
+    }
+  },
+);
+
+async function enviarWhatsApp(paraNumero, texto, accessToken, phoneNumberId) {
+  const respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: paraNumero,
+      type: 'text',
+      text: { body: texto.slice(0, 4096) }, // Límite de WhatsApp por mensaje.
+    }),
+  });
+  if (!respuesta.ok) {
+    const cuerpo = await respuesta.text().catch(() => '');
+    logger.error(`Error enviando WhatsApp: ${respuesta.status} ${cuerpo.slice(0, 300)}`);
+  }
+}

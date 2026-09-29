@@ -76,7 +76,8 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname === '/ia-academy/estudiantes/nuevo' ||
     /^\/ia-academy\/estudiantes\/[^/]+\/editar$/.test(pathname) ||
     pathname.startsWith('/fullservice/chatbot') ||
-    pathname === '/tech-leap/tareas';
+    pathname === '/tech-leap/tareas' ||
+    pathname === '/tech-leap/chatbot';
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';

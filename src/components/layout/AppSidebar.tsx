@@ -90,8 +90,9 @@ const techLeapCandidatosItem: NavItem = { key: 'candidatos-tech-leap', title: 'C
 const techLeapVinculacionesItem: NavItem = { key: 'vinculaciones-tech-leap', title: 'Vinculaciones', url: '/tech-leap/vinculaciones', icon: UserCheck };
 const techLeapReportesItem: NavItem = { key: 'reportes-tech-leap', title: 'Reportes', url: '/tech-leap/reportes', icon: BarChart3 };
 const techLeapTareasItem: NavItem = { key: 'tareas-tech-leap', title: 'Tareas', url: '/tech-leap/tareas', icon: ListChecks };
+const techLeapChatbotItem: NavItem = { key: 'chatbot-tech-leap', title: 'ChatBot', url: '/tech-leap/chatbot', icon: MessageSquare };
 const techLeapUsuariosItem: NavItem = { key: 'usuarios-tech-leap', title: 'Usuarios', url: '/tech-leap/usuarios', icon: UserCog };
-const techLeapAdminItems: NavItem[] = [techLeapGuiaItem, techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem];
+const techLeapAdminItems: NavItem[] = [techLeapGuiaItem, techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem, techLeapChatbotItem];
 // Set completo para quien SUPERVISA el área (DEV/CEO/Coordinador de Operaciones) — a diferencia
 // de techLeapAdminItems (la propia sección de área del rol 'tech-leap', sin Usuarios: ese
 // apartado está restringido por correo y para el rol se resuelve aparte, dentro de

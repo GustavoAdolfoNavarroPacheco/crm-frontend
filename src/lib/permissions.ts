@@ -148,6 +148,7 @@ export type ModuleKey =
   | 'vinculaciones-tech-leap'
   | 'reportes-tech-leap'
   | 'tareas-tech-leap'
+  | 'chatbot-tech-leap'
   | 'usuarios-tech-leap'
   | 'guia-hubux'
   | 'dashboard-hubux'
@@ -274,7 +275,8 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
     module === 'candidatos-tech-leap' ||
     module === 'vinculaciones-tech-leap' ||
     module === 'reportes-tech-leap' ||
-    module === 'tareas-tech-leap'
+    module === 'tareas-tech-leap' ||
+    module === 'chatbot-tech-leap'
   ) {
     return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }

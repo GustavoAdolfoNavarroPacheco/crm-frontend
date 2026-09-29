@@ -53,6 +53,8 @@ import CandidatosTechLeapPage from "@/features/tech-leap/pages/CandidatosTechLea
 import VinculacionesTechLeapPage from "@/features/tech-leap/pages/VinculacionesTechLeapPage";
 import ReportesTechLeapPage from "@/features/tech-leap/pages/ReportesTechLeapPage";
 import TareasTechLeapPage from "@/features/tech-leap/pages/TareasTechLeapPage";
+import { PrivacyPage, DataDeletionPage } from "@/features/legal/pages/LegalPages";
+import ChatBotTechLeapPage from "@/features/tech-leap/pages/ChatBotTechLeapPage";
 import TechLeapUsuariosPage from "@/features/tech-leap/pages/TechLeapUsuariosPage";
 import GuiaHubuxPage from "@/features/hubux/pages/GuiaHubuxPage";
 import DashboardHubuxPage from "@/features/hubux/pages/DashboardHubuxPage";
@@ -147,6 +149,8 @@ const App = () => {
               <Route path="/login" element={<LoginPage />} />
               {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
               <Route path="/registro/:id" element={<RegistroAsistentePage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/data-deletion" element={<DataDeletionPage />} />
               <Route path="/encuesta/:formacionId" element={<EncuestaPublicaPage />} />
               <Route path="/encuesta/:formacionId/:sesionId" element={<EncuestaPublicaPage />} />
               <Route path="/asistencia/:sesionId" element={<AsistenciaPublicaPage />} />
@@ -223,6 +227,7 @@ const App = () => {
                         <Route path="/tech-leap/vinculaciones" element={<RequireModuleAccess module="vinculaciones-tech-leap"><VinculacionesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/reportes" element={<RequireModuleAccess module="reportes-tech-leap"><ReportesTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/tareas" element={<RequireModuleAccess module="tareas-tech-leap"><TareasTechLeapPage /></RequireModuleAccess>} />
+                        <Route path="/tech-leap/chatbot" element={<RequireModuleAccess module="chatbot-tech-leap"><ChatBotTechLeapPage /></RequireModuleAccess>} />
                         <Route path="/tech-leap/usuarios" element={<RequireModuleAccess module="usuarios-tech-leap"><TechLeapUsuariosPage /></RequireModuleAccess>} />
 
                         {/* Hubux (Comercial · espacios del ecosistema): nace, igual que Tech Leap, con su propio

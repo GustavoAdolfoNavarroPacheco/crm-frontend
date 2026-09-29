@@ -24,6 +24,12 @@
     ],
     "rewrites": [
       {
+        "source": "/api/whatsapp/webhook",
+        "function": {
+          "functionId": "techLeapChatbotWebhook"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

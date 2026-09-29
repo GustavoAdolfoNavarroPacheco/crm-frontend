@@ -46,6 +46,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/tech-leap/vinculaciones', title: 'Vinculaciones' },
   { path: '/tech-leap/reportes', title: 'Reportes' },
   { path: '/tech-leap/tareas', title: 'Tareas' },
+  { path: '/tech-leap/chatbot', title: 'ChatBot' },
   { path: '/tech-leap/usuarios', title: 'Usuarios' },
   { path: '/tech-leap/guia', title: 'Guía' },
   { path: '/tech-leap', title: 'Dashboard' },
