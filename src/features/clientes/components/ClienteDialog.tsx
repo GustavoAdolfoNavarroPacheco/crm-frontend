@@ -23,7 +23,7 @@ import {
   isValidCelular,
   isValidCedula,
 } from '@/lib/validation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface ClienteDialogProps {
   open: boolean;

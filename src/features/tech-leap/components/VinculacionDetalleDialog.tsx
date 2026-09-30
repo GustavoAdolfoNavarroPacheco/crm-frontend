@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { AlertTriangle, Building2, Trash2, UserCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';

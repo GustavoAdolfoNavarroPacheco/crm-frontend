@@ -1,6 +1,6 @@
 import { Plus, Presentation, CalendarDays, UserPlus, Building2, LucideIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { DashboardCard } from './DashboardCard';
 import { QUICK_ACTIONS } from '../data/mockData';
 

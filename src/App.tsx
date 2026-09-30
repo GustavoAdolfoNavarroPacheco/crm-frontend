@@ -1,12 +1,11 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { ToastViewport } from "@/components/notifications/ToastViewport";
+import { CentroNotificaciones } from "@/components/notifications/CentroNotificaciones";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { DataProvider } from "@/contexts/DataContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
-import { NotificationToaster } from "@/components/layout/NotificationToaster";
 import { SincronizarTema } from "@/lib/tema";
 import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
@@ -15,7 +14,7 @@ import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/firebase";
 import { disableNetwork, enableNetwork } from "firebase/firestore";
 
@@ -139,12 +138,11 @@ const App = () => {
       <TooltipProvider>
       <AuthProvider>
         <DataProvider>
-          <Toaster />
-          <Sonner />
+          <ToastViewport />
           <BrowserRouter>
           <SincronizarTema />
           <NotificationProvider>
-            <NotificationToaster />
+            <CentroNotificaciones />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}

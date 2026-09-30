@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Wallet, Trash2, Receipt, Paperclip, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';

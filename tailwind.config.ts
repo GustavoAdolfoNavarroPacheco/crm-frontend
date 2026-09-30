@@ -122,6 +122,31 @@ export default {
           from: { opacity: "0", transform: "translateY(-8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "toast-in": {
+          "0%": { opacity: "0", transform: "translateX(32px) scale(0.96)" },
+          "60%": { opacity: "1", transform: "translateX(-3px) scale(1.005)" },
+          "100%": { opacity: "1", transform: "translateX(0) scale(1)" },
+        },
+        "toast-out": {
+          from: { opacity: "1", transform: "translateX(0) scale(1)" },
+          to: { opacity: "0", transform: "translateX(36px) scale(0.96)" },
+        },
+        "toast-progress": {
+          from: { transform: "scaleX(1)" },
+          to: { transform: "scaleX(0)" },
+        },
+        "bell-ring": {
+          "0%, 100%": { transform: "rotate(0)" },
+          "15%": { transform: "rotate(14deg)" },
+          "30%": { transform: "rotate(-12deg)" },
+          "45%": { transform: "rotate(8deg)" },
+          "60%": { transform: "rotate(-6deg)" },
+          "75%": { transform: "rotate(3deg)" },
+        },
+        "notif-flash": {
+          "0%": { boxShadow: "inset 0 0 0 1.5px hsl(var(--primary) / 0.55)", backgroundColor: "hsl(var(--primary) / 0.14)" },
+          "100%": { boxShadow: "inset 0 0 0 1.5px hsl(var(--primary) / 0)", backgroundColor: "hsl(var(--primary) / 0.05)" },
+        },
         "badge-pop": {
           "0%": { transform: "scale(0.6)" },
           "60%": { transform: "scale(1.15)" },
@@ -137,6 +162,11 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
         "notif-in": "notif-in 0.25s ease-out",
         "badge-pop": "badge-pop 0.3s ease-out",
+        "toast-in": "toast-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both",
+        "toast-out": "toast-out 0.22s ease-in both",
+        "toast-progress": "toast-progress linear forwards",
+        "bell-ring": "bell-ring 0.9s ease-in-out",
+        "notif-flash": "notif-flash 2.4s ease-out forwards",
         "page-loader-bounce": "page-loader-bounce 0.9s ease-in-out infinite",
       },
     },

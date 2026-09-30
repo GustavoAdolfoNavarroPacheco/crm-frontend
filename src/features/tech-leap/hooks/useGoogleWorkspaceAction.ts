@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { GoogleAuthExpiredError } from '@/services/googleWorkspaceService';
 

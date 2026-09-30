@@ -11,7 +11,7 @@ import {
     OAuthProvider,
     signOut
 } from "firebase/auth";
-import { toast } from "sonner";
+import { toast } from '@/lib/toast';
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";

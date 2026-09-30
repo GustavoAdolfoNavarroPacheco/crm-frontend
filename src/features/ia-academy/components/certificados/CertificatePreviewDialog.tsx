@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Award, ShieldCheck, CheckCircle2, SlidersHorizontal } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   Dialog,
   DialogContent,

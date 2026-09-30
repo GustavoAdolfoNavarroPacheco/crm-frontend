@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { chatbotService } from '@/services/chatbotService';
 import { Chat, ChatMessage } from '@/types';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export type ApiStatus = 'checking' | 'online' | 'offline';
 

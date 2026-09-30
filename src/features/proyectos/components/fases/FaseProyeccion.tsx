@@ -4,7 +4,7 @@ import { useData } from '@/contexts/DataContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Calculator, CalendarCheck, CalendarRange, ChevronLeft, ChevronRight, Clock, Loader2, Save, TrendingUp, Wallet } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { CONTROL } from '@/components/shared/formulario/estilos';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
@@ -30,7 +30,6 @@ const availableYears = ['2025', '2026', '2027', '2028', '2029', '2030'];
  */
 export function FaseProyeccion({ proyecto }: FaseProyeccionProps) {
     const { updateProyecto } = useData();
-    const { toast } = useToast();
     const [isSaving, setIsSaving] = React.useState(false);
     const [selectedYear, setSelectedYear] = React.useState(new Date().getFullYear().toString());
 
@@ -62,17 +61,10 @@ export function FaseProyeccion({ proyecto }: FaseProyeccionProps) {
                 etapaGuardada: 'START'
             });
 
-            toast({
-                title: "Proyección guardada",
-                description: "Los valores mensuales han sido actualizados."
-            });
+            toast.success("Proyección guardada", { description: "Los valores mensuales han sido actualizados." });
         } catch (error) {
             console.error('Error saving proyeccion:', error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "No se pudo guardar la proyección."
-            });
+            toast.error("Error", { description: "No se pudo guardar la proyección." });
         } finally {
             setIsSaving(false);
         }

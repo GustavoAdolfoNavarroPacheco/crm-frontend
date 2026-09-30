@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Save, Plus, Trash2, Route, Loader2 } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -55,7 +55,6 @@ function nuevaVisita(): Visita {
  */
 export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
     const { updateProyecto } = useData();
-    const { toast } = useToast();
     const [visitas, setVisitas] = useState<Visita[]>(proyecto.trazabilidad || []);
     const [isSaving, setIsSaving] = useState(false);
     // Visita recién agregada: se desplaza a la vista y se enfoca su primer campo.
@@ -106,17 +105,10 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                 etapaGuardada: 'START'
             });
 
-            toast({
-                title: "Trazabilidad actualizada",
-                description: "Las visitas han sido guardadas exitosamente."
-            });
+            toast.success("Trazabilidad actualizada", { description: "Las visitas han sido guardadas exitosamente." });
         } catch (error) {
             console.error('Error saving trazabilidad:', error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "No se pudo guardar la trazabilidad."
-            });
+            toast.error("Error", { description: "No se pudo guardar la trazabilidad." });
         } finally {
             setIsSaving(false);
         }

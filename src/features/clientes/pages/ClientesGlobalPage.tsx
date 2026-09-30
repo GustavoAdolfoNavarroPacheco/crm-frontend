@@ -11,7 +11,7 @@ import { FilePreview } from '@/components/shared/FilePreview';
 import { useData } from '@/contexts/DataContext';
 import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { TEXT_LIMITS, CELULAR_MAX_LENGTH, CEDULA_MAX_LENGTH, isValidCelular, isValidCedula } from '@/lib/validation';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 

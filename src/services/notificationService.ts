@@ -7,6 +7,7 @@ import {
   doc,
   updateDoc,
   arrayUnion,
+  arrayRemove,
   writeBatch,
   Timestamp,
   runTransaction,
@@ -59,6 +60,10 @@ export const crearNotificacionConId = async (
 /** No reutiliza updateItem: sanitizeForFirestore recorrería el sentinel arrayUnion() y lo rompería. */
 export const marcarLeida = async (id: string, email: string): Promise<void> => {
   await updateDoc(doc(db, COLLECTION, id), { leidoPor: arrayUnion(email) });
+};
+
+export const marcarNoLeida = async (id: string, email: string): Promise<void> => {
+  await updateDoc(doc(db, COLLECTION, id), { leidoPor: arrayRemove(email) });
 };
 
 export const marcarVariasLeidas = async (ids: string[], email: string): Promise<void> => {

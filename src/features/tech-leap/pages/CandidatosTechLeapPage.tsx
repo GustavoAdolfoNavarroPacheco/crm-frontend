@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ColumnConfig } from '@/types';
 import { TEXT_LIMITS, EMAIL_MAX_LENGTH, CELULAR_MAX_LENGTH, isValidEmail, isValidCelular } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';

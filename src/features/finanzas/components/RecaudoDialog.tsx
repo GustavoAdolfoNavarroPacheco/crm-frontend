@@ -3,7 +3,7 @@ import { Wallet } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useData } from '@/contexts/DataContext';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Recaudo } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -21,7 +21,6 @@ interface RecaudoDialogProps {
 
 export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
   const { addRecaudo, updateRecaudo, comerciales, lineas, empresas } = useData();
-  const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar.
   const [intentado, setIntentado] = useState(false);
@@ -92,7 +91,7 @@ export function RecaudoDialog({ open, onClose, recaudo }: RecaudoDialogProps) {
       onClose();
     } catch (error) {
       console.error('Error saving recaudo:', error);
-      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar el recaudo." });
+      toast.error("Error", { description: "No se pudo guardar el recaudo." });
     } finally {
       setIsSaving(false);
     }

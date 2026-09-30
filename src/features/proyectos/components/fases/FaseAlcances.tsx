@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, Loader2, ListChecks, FileText, Paperclip, X, ExternalLink, AlertCircle } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
@@ -19,7 +19,6 @@ interface FaseAlcancesProps {
 
 export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
   const { updateProyecto, uploadFile } = useData();
-  const { toast } = useToast();
   const [newAlcance, setNewAlcance] = useState({ descripcion: '', costo: 0, pdfArchivo: '' });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [addingAlcance, setAddingAlcance] = useState(false);
@@ -78,19 +77,12 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
         etapaGuardada: 'START'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La fase de alcances ha sido marcada como completada."
-          : "La fase de alcances ha sido desmarcada."
-      });
+          : "La fase de alcances ha sido desmarcada." });
     } catch (error) {
       console.error('Error saving phase:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la fase de alcances."
-      });
+      toast.error("Error", { description: "No se pudo guardar la fase de alcances." });
     } finally {
       setIsSavingPhase(false);
     }
@@ -126,11 +118,7 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
       descripcionRef.current?.focus();
     } catch (error) {
       console.error('Error adding alcance:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo agregar el alcance."
-      });
+      toast.error("Error", { description: "No se pudo agregar el alcance." });
     } finally {
       setAddingAlcance(false);
     }
@@ -147,7 +135,7 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
     if (!file) return;
     const error = validarArchivoPdf(file);
     if (error) {
-      toast({ variant: "destructive", title: "Archivo no válido", description: error });
+      toast.error("Archivo no válido", { description: error });
       e.target.value = '';
       return;
     }

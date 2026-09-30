@@ -43,7 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
@@ -74,7 +74,6 @@ export default function SeguimientoPage() {
   const navigate = useNavigate();
   const { proyectos, empresas, updateProyecto } = useData();
   const { isCotizador } = useAuth();
-  const { toast } = useToast();
   const proyecto = proyectos.find(p => p.id === proyectoId);
   const [activeFase, setActiveFase] = useState<string>(isCotizador ? 'cotizacion' : (proyecto?.faseActual || 'proyeccion'));
   const [activeEtapa, setActiveEtapa] = useState<EtapaProyecto>(isCotizador ? 'START' : (proyecto?.etapaActual || 'START'));
@@ -227,7 +226,7 @@ export default function SeguimientoPage() {
       setActiveFase('kickoff');
     } catch (error) {
       console.error('Error restoring kickoff fase:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo recrear la fase Kick Off.' });
+      toast.error('Error', { description: 'No se pudo recrear la fase Kick Off.' });
     }
   };
 
@@ -294,7 +293,7 @@ export default function SeguimientoPage() {
       }
     } catch (error) {
       console.error('Error deleting fase:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo eliminar la fase.' });
+      toast.error('Error', { description: 'No se pudo eliminar la fase.' });
     } finally {
       setDeleteFaseTarget(null);
     }

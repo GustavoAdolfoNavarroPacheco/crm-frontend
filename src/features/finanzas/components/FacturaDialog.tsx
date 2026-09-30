@@ -3,7 +3,7 @@ import { Receipt } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useData } from '@/contexts/DataContext';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Factura } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,7 +21,6 @@ interface FacturaDialogProps {
 
 export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
   const { addFactura, updateFactura, comerciales, lineas } = useData();
-  const { toast } = useToast();
 
   const [formData, setFormData] = useState({
     fecha: '',
@@ -78,7 +77,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
     setIntentado(true);
     if (!formData.fecha) return;
     if (!formData.empresaId) {
-      toast({ variant: "destructive", title: "Falta la empresa o cliente", description: "Selecciona una empresa o cliente antes de guardar la factura." });
+      toast.error("Falta la empresa o cliente", { description: "Selecciona una empresa o cliente antes de guardar la factura." });
       return;
     }
     setIsSubmitting(true);
@@ -97,7 +96,7 @@ export function FacturaDialog({ open, onClose, factura }: FacturaDialogProps) {
       onClose();
     } catch (error) {
       console.error('Error saving factura:', error);
-      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar la factura." });
+      toast.error("Error", { description: "No se pudo guardar la factura." });
     } finally {
       setIsSubmitting(false);
     }

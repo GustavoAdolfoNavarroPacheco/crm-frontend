@@ -3,7 +3,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto } from '@/types';
 import { ScanSearch } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { cn } from '@/lib/utils';
 import { CampoFormulario } from '@/components/shared/formulario/FormularioDialogo';
@@ -16,7 +16,6 @@ interface FaseIdentificacionProps {
 
 export function FaseIdentificacion({ proyecto }: FaseIdentificacionProps) {
   const { updateProyecto } = useData();
-  const { toast } = useToast();
   const [identificacion, setIdentificacion] = useState(proyecto.identificacion || '');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -62,19 +61,12 @@ export function FaseIdentificacion({ proyecto }: FaseIdentificacionProps) {
         etapaGuardada: 'START'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La identificación del proyecto ha sido guardada."
-          : "La fecha de identificación ha sido eliminada."
-      });
+          : "La fecha de identificación ha sido eliminada." });
     } catch (error) {
       console.error('Error saving identification:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la identificación."
-      });
+      toast.error("Error", { description: "No se pudo guardar la identificación." });
     } finally {
       setIsSaving(false);
     }

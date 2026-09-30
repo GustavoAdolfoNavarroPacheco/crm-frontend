@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Calendar, Users, ListChecks, CalendarClock, PackageCheck } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,7 +23,6 @@ interface FaseEntregaProps {
 
 export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
   const { updateProyecto } = useData();
-  const { toast } = useToast();
   const [newItem, setNewItem] = useState('');
   const [newItemDate, setNewItemDate] = useState('');
 
@@ -91,19 +90,12 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
         etapaGuardada: 'DEVELOP'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La fase de entrega ha sido marcada como completada."
-          : "La fase de entrega ha sido desmarcada."
-      });
+          : "La fase de entrega ha sido desmarcada." });
     } catch (error) {
       console.error('Error saving phase:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la fase de entrega."
-      });
+      toast.error("Error", { description: "No se pudo guardar la fase de entrega." });
     } finally {
       setIsSaving(false);
     }

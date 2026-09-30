@@ -26,7 +26,7 @@ import {
 } from '@/types/etapa';
 import { SeguimientoStepper } from '@/features/empresas/components/SeguimientoStepper';
 import { EmpresaClientesSection } from '@/features/empresas/components/EmpresaClientesSection';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
 

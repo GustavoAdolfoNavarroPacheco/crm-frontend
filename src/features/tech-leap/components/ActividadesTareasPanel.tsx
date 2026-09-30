@@ -5,7 +5,7 @@ import {
   Trash2, ListPlus, CalendarPlus, Phone, Mail, Users, MessageSquare, Send, MessageCircle, MoreHorizontal, NotebookPen,
   type LucideIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';

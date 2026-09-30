@@ -6,7 +6,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Check, ChevronRight, Handshake, Loader2, Lock, Mail, Phone, Plus, Send, User, UserCheck, type LucideIcon } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { HistorialTimeline } from './HistorialTimeline';

@@ -18,7 +18,7 @@ import { Empresa } from '@/types';
 import { AlertTriangle, Building2 } from 'lucide-react';
 import { cn, isDuplicateValue } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface EmpresaDialogProps {
   open: boolean;

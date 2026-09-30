@@ -5,7 +5,7 @@ import { CONTROL, CONTROL_SELECT } from '@/components/shared/formulario/estilos'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Paperclip, Upload, Trash2, History, Lock, ChevronDown, HardDriveUpload, FileText, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';

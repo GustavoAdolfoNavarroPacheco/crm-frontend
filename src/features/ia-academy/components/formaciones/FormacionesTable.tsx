@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';

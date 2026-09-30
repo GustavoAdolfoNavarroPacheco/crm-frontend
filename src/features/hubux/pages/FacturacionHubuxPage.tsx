@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, Settings2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { construirHojaEstilizada, descargarLibroEstilizado } from '@/lib/excelExport';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';

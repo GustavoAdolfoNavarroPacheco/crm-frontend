@@ -5,7 +5,7 @@ import {
   Search, ArrowUpDown, SlidersHorizontal, Download, MoreVertical,
   Settings, Check, Building2,
 } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -171,7 +171,6 @@ export default function ConfiguracionPage() {
     empresas
   } = useData();
   const { canModify, canManageUsers, hasRestrictedView, roles: currentUserRoles } = useAuth();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const { tab } = useParams<{ tab: string }>();
   const requestedTabIsValid = (VALID_TABS as readonly string[]).includes(tab || '');
@@ -238,12 +237,9 @@ export default function ConfiguracionPage() {
       setNewUserNombre('');
       setNewPermissions({ roles: ['fullservice'], isCotizador: false });
       setIsAddDialogOpen(false);
-      toast({
-        title: "Acceso Concedido",
-        description: `${newUserEmail} ya puede ingresar con su cuenta de Google o Microsoft de Campuslands.`,
-      });
+      toast.success("Acceso Concedido", { description: `${newUserEmail} ya puede ingresar con su cuenta de Google o Microsoft de Campuslands.` });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo autorizar al usuario.") });
+      toast.error("Error", { description: describeUserActionError(error, "No se pudo autorizar al usuario.") });
     } finally {
       setIsSaving(false);
     }
@@ -258,9 +254,9 @@ export default function ConfiguracionPage() {
     const email = removeUserTarget;
     try {
       await removeAllowedUser(email);
-      toast({ title: "Acceso Revocado", description: "El usuario ya no tiene acceso al sistema." });
+      toast.success("Acceso Revocado", { description: "El usuario ya no tiene acceso al sistema." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo revocar el acceso.") });
+      toast.error("Error", { description: describeUserActionError(error, "No se pudo revocar el acceso.") });
     }
   };
 
@@ -280,9 +276,9 @@ export default function ConfiguracionPage() {
         await updateAllowedUser(editingInfoUser.id, { nombre });
       }
       setEditingInfoUser(null);
-      toast({ title: "Guardado", description: "Información actualizada correctamente." });
+      toast.success("Guardado", { description: "Información actualizada correctamente." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudo actualizar la información del usuario.") });
+      toast.error("Error", { description: describeUserActionError(error, "No se pudo actualizar la información del usuario.") });
     } finally {
       setIsSavingInfo(false);
     }
@@ -299,9 +295,9 @@ export default function ConfiguracionPage() {
         isCotizador: editingUser.isCotizador,
       });
       setEditingUser(null);
-      toast({ title: "Guardado", description: "Permisos actualizados correctamente." });
+      toast.success("Guardado", { description: "Permisos actualizados correctamente." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: describeUserActionError(error, "No se pudieron actualizar los permisos.") });
+      toast.error("Error", { description: describeUserActionError(error, "No se pudieron actualizar los permisos.") });
     } finally {
       setIsSavingPermissions(false);
     }

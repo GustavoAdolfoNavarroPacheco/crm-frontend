@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useFormaciones, updateFormacion } from '../data/formacionesStore';
 import { FormacionForm } from '../components/formaciones/FormacionForm';
 

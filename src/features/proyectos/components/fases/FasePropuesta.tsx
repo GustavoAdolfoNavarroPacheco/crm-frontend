@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { Trash2, FileText, CheckCircle2, Presentation, HandCoins, UploadCloud, ExternalLink, X, type LucideIcon } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, PropuestaData } from '@/types';
@@ -17,7 +17,6 @@ interface FasePropuestaProps {
 
 export function FasePropuesta({ proyecto }: FasePropuestaProps) {
   const { updateProyecto, uploadFile } = useData();
-  const { toast } = useToast();
 
   const [pdfArchivos, setPdfArchivos] = useState<string[]>(
     proyecto.propuesta?.pdfArchivos ||
@@ -113,12 +112,9 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
         etapaGuardada: 'START'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La propuesta ha sido guardada."
-          : "La fecha de la propuesta ha sido eliminada."
-      });
+          : "La fecha de la propuesta ha sido eliminada." });
 
       setSelectedFiles([]);
       setSelectedComercialFiles([]);
@@ -127,11 +123,7 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
       setComercialArchivos(updatedComercialArchivos);
     } catch (error) {
       console.error('Error saving propuesta:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la propuesta."
-      });
+      toast.error("Error", { description: "No se pudo guardar la propuesta." });
     } finally {
       setIsSaving(false);
     }
@@ -158,7 +150,7 @@ export function FasePropuesta({ proyecto }: FasePropuestaProps) {
     if (files.length === 0) return;
     const invalido = files.map(f => validarArchivoPdf(f)).find(Boolean);
     if (invalido) {
-      toast({ variant: "destructive", title: "Archivo no válido", description: invalido });
+      toast.error("Archivo no válido", { description: invalido });
       return;
     }
     if (grupo === 'tecnica') setSelectedFiles(prev => [...prev, ...files]);

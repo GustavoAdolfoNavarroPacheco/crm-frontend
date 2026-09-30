@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash2, Loader2, ChevronsUpDown, Check, Receipt, Target, TrendingUp } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useData } from '@/contexts/DataContext';
@@ -36,7 +36,6 @@ interface FaseFacturaProps {
 
 export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
   const { facturas, updateProyecto } = useData();
-  const { toast } = useToast();
   const facturasDelProyecto = proyecto.facturas || [];
 
   // Filtrar facturas globales por la empresa de este proyecto
@@ -80,19 +79,12 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
         etapaGuardada: 'DEVELOP'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La fecha de la fase ha sido guardada correctamente."
-          : "La fecha de la fase ha sido eliminada."
-      });
+          : "La fecha de la fase ha sido eliminada." });
     } catch (error) {
       console.error('Error saving phase:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la fase."
-      });
+      toast.error("Error", { description: "No se pudo guardar la fase." });
     } finally {
       setIsSaving(false);
     }
@@ -109,11 +101,7 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
 
   const handleAddFactura = async () => {
     if (!newFactura.fecha || !newFactura.numeroFactura) {
-      toast({
-        variant: "destructive",
-        title: "Campos incompletos",
-        description: "Por favor complete la fecha y el número de factura."
-      });
+      toast.error("Campos incompletos", { description: "Por favor complete la fecha y el número de factura." });
       return;
     }
 
@@ -131,17 +119,10 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
     try {
       await updateProyecto(proyecto.id, { facturas: [...(proyecto.facturas || []), factura] });
       setNewFactura({ fecha: '', valor: 0, numeroFactura: '' });
-      toast({
-        title: "Factura agregada",
-        description: `La factura ${factura.numeroFactura} ha sido registrada.`
-      });
+      toast.success("Factura agregada", { description: `La factura ${factura.numeroFactura} ha sido registrada.` });
     } catch (error) {
       console.error('Error adding factura:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo agregar la factura."
-      });
+      toast.error("Error", { description: "No se pudo agregar la factura." });
     } finally {
       setIsSaving(false);
     }
@@ -153,17 +134,10 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
       await updateProyecto(proyecto.id, {
         facturas: (proyecto.facturas || []).filter(f => f.id !== id),
       });
-      toast({
-        title: "Factura eliminada",
-        description: "La factura y sus recaudos asociados han sido eliminados."
-      });
+      toast.success("Factura eliminada", { description: "La factura y sus recaudos asociados han sido eliminados." });
     } catch (error) {
       console.error('Error deleting factura:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo eliminar la factura."
-      });
+      toast.error("Error", { description: "No se pudo eliminar la factura." });
     } finally {
       setIsSaving(false);
     }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Rocket, CheckCircle2 } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto } from '@/types';
 import { validarArchivoPdf, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
@@ -13,7 +13,6 @@ interface FaseKickOffProps {
 
 export function FaseKickOff({ proyecto }: FaseKickOffProps) {
   const { updateProyecto, uploadFile } = useData();
-  const { toast } = useToast();
   const [kickoffPdf, setKickoffPdf] = useState(proyecto.kickoffPdf || '');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -67,21 +66,14 @@ export function FaseKickOff({ proyecto }: FaseKickOffProps) {
         etapaGuardada: 'DEVELOP'
       });
 
-      toast({
-        title: "Fase actualizada",
-        description: phaseDate
+      toast.success("Fase actualizada", { description: phaseDate
           ? "La fase de Kick Off ha sido marcada como completada."
-          : "Se ha eliminado la fecha de finalización de Kick Off."
-      });
+          : "Se ha eliminado la fecha de finalización de Kick Off." });
       setKickoffPdf(finalPdfUrl);
       setSelectedFile(null);
     } catch (error) {
       console.error('Error saving kickoff:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar la fase de Kick Off."
-      });
+      toast.error("Error", { description: "No se pudo guardar la fase de Kick Off." });
     } finally {
       setIsSaving(false);
     }
@@ -90,7 +82,7 @@ export function FaseKickOff({ proyecto }: FaseKickOffProps) {
   const seleccionarArchivo = (file: File) => {
     const error = validarArchivoPdf(file);
     if (error) {
-      toast({ variant: "destructive", title: "Archivo no válido", description: error });
+      toast.error("Archivo no válido", { description: error });
       return;
     }
     setSelectedFile(file);

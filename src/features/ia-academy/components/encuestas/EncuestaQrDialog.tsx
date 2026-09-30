@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QrCode, Copy, Check, ExternalLink, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import QRCode from 'qrcode';
 import {
   Dialog,

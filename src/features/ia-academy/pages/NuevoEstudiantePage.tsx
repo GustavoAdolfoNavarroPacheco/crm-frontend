@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { EstudianteForm, EstudianteFormData } from '../components/estudiantes/EstudianteForm';
 import { addEstudiante } from '../data/estudiantesStore';
 

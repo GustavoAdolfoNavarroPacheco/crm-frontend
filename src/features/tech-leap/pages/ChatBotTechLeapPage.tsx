@@ -3,7 +3,7 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, CalendarClock, Check, CheckCircle2, Clock, Copy, ListChecks, Loader2, Sparkles, Trash2, TrendingUp, User, UserSearch, Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';

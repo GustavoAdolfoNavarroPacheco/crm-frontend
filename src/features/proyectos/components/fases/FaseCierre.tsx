@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Handshake, Scale, Plus, X, CheckCircle2, AlertCircle } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
@@ -35,7 +35,6 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
     : '';
   const [phaseDate, setPhaseDate] = useState(initialDate);
 
-  const { toast } = useToast();
 
   // Sync state with props when proyecto changes
   useEffect(() => {
@@ -95,17 +94,10 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
       setContratoPdf(finalPdfUrl);
       setSelectedFile(null);
 
-      toast({
-        title: "Cierre de proyecto guardado",
-        description: "Los datos de cierre y facturación han sido actualizados."
-      });
+      toast.success("Cierre de proyecto guardado", { description: "Los datos de cierre y facturación han sido actualizados." });
     } catch (error) {
       console.error('Error saving cierre:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo guardar el cierre."
-      });
+      toast.error("Error", { description: "No se pudo guardar el cierre." });
     } finally {
       setIsSaving(false);
     }
@@ -184,7 +176,7 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
               onSeleccionar={(file) => {
                 const error = validarArchivoPdf(file);
                 if (error) {
-                  toast({ variant: "destructive", title: "Archivo no válido", description: error });
+                  toast.error("Archivo no válido", { description: error });
                   return;
                 }
                 setSelectedFile(file);

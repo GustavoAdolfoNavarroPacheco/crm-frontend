@@ -10,7 +10,7 @@ import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Cliente, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const CLIENTE_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'contacto' | 'celular' | 'cargo' | 'correo' | 'rol' | 'observaciones' | 'cedula'>> = {
   'Contacto': 'nombre',

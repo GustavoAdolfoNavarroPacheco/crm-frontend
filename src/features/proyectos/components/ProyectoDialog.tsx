@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select';
 import { ESTADOS_PROYECTO_ORDENADOS } from '@/features/proyectos/data/estadosProyecto';
 import { useData } from '@/contexts/DataContext';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Proyecto, EstadoProyecto } from '@/types';
 import { cn, isDuplicateValue } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
@@ -38,7 +38,6 @@ interface ProyectoDialogProps {
 
 export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps) {
   const { categorias, proyectos, addProyecto, updateProyecto } = useData();
-  const { toast } = useToast();
   const [formData, setFormData] = useState({
     nombre: '',
     empresaId: '',
@@ -120,7 +119,7 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
       onClose();
     } catch (error) {
       console.error('Error saving proyecto:', error);
-      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar el proyecto." });
+      toast.error("Error", { description: "No se pudo guardar el proyecto." });
     } finally {
       setIsSubmitting(false);
     }

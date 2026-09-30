@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, Plus, AlertCircle, Loader2, UserCheck, UserX } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';

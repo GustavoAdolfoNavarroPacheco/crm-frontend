@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash2, Loader2, Save, Clock } from 'lucide-react';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
@@ -18,7 +18,6 @@ interface FaseRecaudosProps {
 
 export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
   const { updateProyecto } = useData();
-  const { toast } = useToast();
 
   const [newRecaudo, setNewRecaudo] = useState({ fecha: '', valor: 0, numeroRecaudo: '', facturaId: '' });
   const [isSaving, setIsSaving] = useState(false);
@@ -28,11 +27,7 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
 
   const handleAddRecaudo = async () => {
     if (!newRecaudo.fecha || !newRecaudo.numeroRecaudo || !newRecaudo.facturaId) {
-      toast({
-        variant: "destructive",
-        title: "Campos incompletos",
-        description: "Por favor complete la fecha, el número de recaudo y seleccione una factura."
-      });
+      toast.error("Campos incompletos", { description: "Por favor complete la fecha, el número de recaudo y seleccione una factura." });
       return;
     }
 
@@ -51,17 +46,10 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
     try {
       await updateProyecto(proyecto.id, { recaudos: [...recaudosDelProyecto, recaudo] });
       setNewRecaudo({ fecha: '', valor: 0, numeroRecaudo: '', facturaId: '' });
-      toast({
-        title: "Recaudo agregado",
-        description: `El recaudo ${recaudo.numeroRecaudo} ha sido registrado.`
-      });
+      toast.success("Recaudo agregado", { description: `El recaudo ${recaudo.numeroRecaudo} ha sido registrado.` });
     } catch (error) {
       console.error('Error adding recaudo:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo agregar el recaudo."
-      });
+      toast.error("Error", { description: "No se pudo agregar el recaudo." });
     } finally {
       setIsSaving(false);
     }
@@ -73,17 +61,10 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
       await updateProyecto(proyecto.id, {
         recaudos: recaudosDelProyecto.filter(r => r.id !== id)
       });
-      toast({
-        title: "Recaudo eliminado",
-        description: "El recaudo ha sido eliminado."
-      });
+      toast.success("Recaudo eliminado", { description: "El recaudo ha sido eliminado." });
     } catch (error) {
       console.error('Error deleting recaudo:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "No se pudo eliminar el recaudo."
-      });
+      toast.error("Error", { description: "No se pudo eliminar el recaudo." });
     } finally {
       setIsSaving(false);
     }
@@ -251,10 +232,7 @@ export function FaseRecaudos({ proyecto }: FaseRecaudosProps) {
                             }
                         }
                     });
-                    toast({
-                        title: "Fase actualizada",
-                        description: "La fase de recaudos ha sido actualizada como fase oficial."
-                    });
+                    toast.success("Fase actualizada", { description: "La fase de recaudos ha sido actualizada como fase oficial." });
                   } catch (e) {
                       console.error(e);
                   } finally {

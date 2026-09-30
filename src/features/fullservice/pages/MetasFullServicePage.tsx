@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CalendarCheck, Check, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Receipt, Trash2, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
@@ -46,7 +46,6 @@ function kpiAnual(total: TotalMetaAnio, etiquetaTipo: string) {
 export default function MetasFullServicePage() {
   const { metas, facturas, recaudos, addMeta, updateMeta, deleteMeta } = useData();
   const { canModify } = useAuth();
-  const { toast } = useToast();
 
   const hoy = new Date();
   const anioActual = hoy.getFullYear();
@@ -103,7 +102,7 @@ export default function MetasFullServicePage() {
       setEditando(null);
     } catch (error) {
       console.error('Error guardando meta:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo guardar la meta.' });
+      toast.error('Error', { description: 'No se pudo guardar la meta.' });
     } finally {
       setGuardando(false);
     }
@@ -115,7 +114,7 @@ export default function MetasFullServicePage() {
       await deleteMeta(porEliminar.id);
     } catch (error) {
       console.error('Error eliminando meta:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo quitar la meta.' });
+      toast.error('Error', { description: 'No se pudo quitar la meta.' });
     }
   };
 

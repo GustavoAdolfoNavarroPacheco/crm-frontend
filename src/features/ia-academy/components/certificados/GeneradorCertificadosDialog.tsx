@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { GraduationCap, Download, SlidersHorizontal, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   Dialog,
   DialogContent,

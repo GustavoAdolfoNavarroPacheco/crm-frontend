@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from '@/lib/toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { FileDown, Check } from 'lucide-react';
@@ -86,7 +86,6 @@ const formatCurrency = (value: number) => {
 export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
   const { updateProyecto, empresas } = useData();
   const { isCotizador, canModify } = useAuth();
-  const { toast } = useToast();
 
   const canEditRolesAndPhases = canModify || isCotizador;
   const [items, setItems] = useState<CotizacionItem[]>(() => {
@@ -286,16 +285,9 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
         observacionesCotizacion: observaciones,
         estadoCotizacion
       });
-      toast({
-        title: 'Cotización guardada',
-        description: 'Se han actualizado los datos correctamente.',
-      });
+      toast.success('Cotización guardada', { description: 'Se han actualizado los datos correctamente.' });
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'No se pudo guardar la cotización.',
-        variant: 'destructive'
-      });
+      toast.error('Error', { description: 'No se pudo guardar la cotización.' });
     } finally {
       setIsSaving(false);
     }

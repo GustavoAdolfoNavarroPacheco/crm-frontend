@@ -20,7 +20,7 @@ vi.mock('../data/vinculacionesStore', () => ({ useVinculacionesTechLeap: () => [
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { email: 'karolain@campuslands.com' }, roles: ['dev'] }) }));
 vi.mock('@/contexts/DataContext', () => ({ useData: () => ({ allowedUsers: [] }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const { PostulacionesVacanteDialog } = await import('./PostulacionesVacanteDialog');
 

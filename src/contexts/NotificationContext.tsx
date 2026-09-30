@@ -1,4 +1,6 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Bell } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
 import { hasFullAccess } from '@/lib/permissions';
@@ -8,6 +10,7 @@ import {
   crearNotificacionConId,
   crearNotificacionSiNoExiste,
   marcarLeida as marcarLeidaService,
+  marcarNoLeida as marcarNoLeidaService,
   marcarVariasLeidas,
   restaurarEntidad,
 } from '@/services/notificationService';
@@ -23,6 +26,9 @@ import {
   alertasFacturasTechLeap, alertasFinVinculacionTechLeap,
 } from '@/features/tech-leap/data/alertasTechLeapData';
 import { useFacturasTechLeap } from '@/features/tech-leap/data/facturasTechLeapStore';
+import { toast, type AccionToast } from '@/lib/toast';
+import { centroNotificaciones } from '@/lib/centroNotificacionesStore';
+import { rutaDeNotificacion } from '@/lib/notificacionEstilos';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
@@ -31,14 +37,8 @@ const PLAZO_PAGO_DIAS = 30;
 const DIAS_ALERTA_TAREA_TECH_LEAP = 2;
 const DIAS_ALERTA_INICIO_VINCULACION = 5;
 const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
-const DURACION_TOAST_MS = 6000;
-const DURACION_SALIDA_TOAST_MS = 250;
-const MAX_TOASTS_VISIBLES = 3;
-
-export interface ToastActivo {
-  notificacion: Notificacion;
-  saliendo: boolean;
-}
+/** Más de esto llegando de golpe (p. ej. el escaneo diario de alertas) se resume en UN aviso. */
+const MAX_AVISOS_INDIVIDUALES = 2;
 
 function inicioDelDia(fecha: Date): Date {
   const d = new Date(fecha);
@@ -72,10 +72,9 @@ interface NotificationContextType {
   notificaciones: Notificacion[];
   noLeidasCount: number;
   marcarLeida: (id: string) => Promise<void>;
+  marcarNoLeida: (id: string) => Promise<void>;
   marcarTodasLeidas: () => Promise<void>;
   deshacerEliminacion: (notificacion: Notificacion) => Promise<void>;
-  toasts: ToastActivo[];
-  cerrarToast: (id: string) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -87,7 +86,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const cargadasRef = useRef(false);
   const [cargadas, setCargadas] = useState(false);
   const vistasRef = useRef<Set<string> | null>(null);
-  const [toasts, setToasts] = useState<ToastActivo[]>([]);
+  const navigate = useNavigate();
 
   const userEmail = currentUser?.email?.toLowerCase();
 
@@ -292,6 +291,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     await marcarLeidaService(id, userEmail);
   }, [userEmail]);
 
+  const marcarNoLeida = useCallback(async (id: string) => {
+    if (!userEmail) return;
+    await marcarNoLeidaService(id, userEmail);
+  }, [userEmail]);
+
   const marcarTodasLeidas = async () => {
     if (!userEmail) return;
     const ids = notificaciones.filter((n) => !n.leidoPor.includes(userEmail)).map((n) => n.id);
@@ -308,20 +312,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  // Cierra un toast con su animación de salida y lo quita del todo pasado ese tiempo.
-  const cerrarToast = useCallback((id: string) => {
-    setToasts((prev) => prev.map((t) => (t.notificacion.id === id ? { ...t, saliendo: true } : t)));
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.notificacion.id !== id));
-    }, DURACION_SALIDA_TOAST_MS);
-  }, []);
-
-  // Encola un toast (animación propia, sin librerías externas) apenas llega una notificación nueva
-  // EN VIVO (mientras la página está abierta). Nunca debe reproducir el historial: por eso espera a
-  // `cargadas` (primer snapshot real ya recibido) antes de marcar cualquier id como "visto" — de lo
-  // contrario, si se marcaban ids con la lista todavía vacía (antes de que Firestore respondiera),
-  // toda la carga real que llegaba después se veía como "nueva" y disparaba toasts de notificaciones viejas.
-  // El panel de la campana sigue siendo la fuente de verdad para el historial/leídas.
+  // Avisa en vivo (con el sistema único de avisos) apenas llega una notificación nueva MIENTRAS la
+  // página está abierta. Nunca reproduce el historial: espera a `cargadas` (primer snapshot real)
+  // antes de marcar ids como «vistos» — si se marcaran con la lista aún vacía, toda la carga real
+  // se vería como nueva. Con el centro abierto no se emite aviso: la novedad aparece resaltada en
+  // la propia lista. Si el usuario silenció los avisos emergentes, llegan solo al centro. El centro
+  // sigue siendo la fuente de verdad del historial y de lo leído.
   useEffect(() => {
     if (!userEmail || !cargadas) {
       vistasRef.current = null;
@@ -329,23 +325,54 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
 
     if (vistasRef.current === null) {
-      // Primera carga real: registra lo existente sin bombardear con toasts del historial.
       vistasRef.current = new Set(notificaciones.map((n) => n.id));
       return;
     }
 
-    notificaciones.forEach((n) => {
-      if (vistasRef.current!.has(n.id)) return;
-      vistasRef.current!.add(n.id);
+    const nuevas = notificaciones.filter((n) => !vistasRef.current!.has(n.id));
+    if (nuevas.length === 0) return;
+    nuevas.forEach((n) => vistasRef.current!.add(n.id));
+    if (centroNotificaciones.estaAbierto() || !centroNotificaciones.avisosActivos()) return;
 
-      setToasts((prev) => [{ notificacion: n, saliendo: false }, ...prev].slice(0, MAX_TOASTS_VISIBLES));
-      setTimeout(() => cerrarToast(n.id), DURACION_TOAST_MS);
+    if (nuevas.length > MAX_AVISOS_INDIVIDUALES) {
+      toast.info(`${nuevas.length} notificaciones nuevas`, {
+        id: 'notificaciones_resumen',
+        description: nuevas[0].mensaje,
+        icono: Bell,
+        action: { label: 'Abrir centro', onClick: () => centroNotificaciones.abrir('notificaciones') },
+      });
+      return;
+    }
+
+    nuevas.forEach((n) => {
+      const acciones: AccionToast[] = [];
+      const ruta = rutaDeNotificacion(n);
+      if (n.accion?.tipo === 'deshacer') {
+        acciones.push({
+          label: n.accion.label,
+          onClick: () => {
+            marcarLeida(n.id).catch(() => undefined);
+            deshacerEliminacion(n)
+              .then(() => toast.success('Se restauró el registro'))
+              .catch(() => toast.error('No se pudo deshacer', { description: 'Inténtalo de nuevo desde el centro de notificaciones.' }));
+          },
+        });
+      } else if (ruta) {
+        acciones.push({
+          label: n.accion?.label || 'Ver',
+          onClick: () => {
+            marcarLeida(n.id).catch(() => undefined);
+            navigate(ruta);
+          },
+        });
+      }
+      toast.notificacion(n.tipo, n.mensaje, n.id, acciones);
     });
-  }, [notificaciones, userEmail, cargadas, cerrarToast]);
+  }, [notificaciones, userEmail, cargadas, marcarLeida, deshacerEliminacion, navigate]);
 
   return (
     <NotificationContext.Provider
-      value={{ notificaciones, noLeidasCount, marcarLeida, marcarTodasLeidas, deshacerEliminacion, toasts, cerrarToast }}
+      value={{ notificaciones, noLeidasCount, marcarLeida, marcarNoLeida, marcarTodasLeidas, deshacerEliminacion }}
     >
       {children}
     </NotificationContext.Provider>

@@ -13,7 +13,7 @@ import { useData } from '@/contexts/DataContext';
 import { Empresa, ColumnConfig } from '@/types';
 import { getEtapaSeguimiento, ETAPA_COLORS } from '@/types/etapa';
 import * as XLSX from 'xlsx';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { findDuplicateIds } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';

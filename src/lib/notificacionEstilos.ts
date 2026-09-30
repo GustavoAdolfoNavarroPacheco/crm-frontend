@@ -1,5 +1,5 @@
 import { Building2, FolderKanban, FileText, Users, CalendarClock, Wallet, Handshake, UserCheck, ListChecks, AlertTriangle, Clock, FileClock } from 'lucide-react';
-import { TipoNotificacion } from '@/types/notificacion';
+import { Notificacion, TipoNotificacion } from '@/types/notificacion';
 
 export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
   empresa_registro: Building2,
@@ -40,4 +40,51 @@ export function colorPorTipo(tipo: TipoNotificacion): string {
   if (tipo.endsWith('_eliminacion') || tipo === 'tech_leap_tarea_vencida') return 'text-red-500 bg-red-500/10';
   if (TIPOS_ALERTA.includes(tipo)) return 'text-amber-500 bg-amber-500/10';
   return 'text-emerald-500 bg-emerald-500/10';
+}
+
+export type CategoriaNotificacion = 'tech-leap' | 'finanzas' | 'proyectos' | 'empresas';
+
+export const ETIQUETA_CATEGORIA: Record<CategoriaNotificacion, string> = {
+  'tech-leap': 'Tech Leap',
+  finanzas: 'Finanzas',
+  proyectos: 'Proyectos',
+  empresas: 'Empresas y clientes',
+};
+
+/** Agrupa los tipos en áreas para filtrar el centro de notificaciones. */
+export function categoriaPorTipo(tipo: TipoNotificacion): CategoriaNotificacion {
+  if (tipo.startsWith('tech_leap_')) return 'tech-leap';
+  if (tipo.startsWith('factura_')) return 'finanzas';
+  if (tipo.startsWith('proyecto_')) return 'proyectos';
+  return 'empresas';
+}
+
+/** Ruta a la que lleva la acción «Ver». Respeta la que trae la notificación; si no trae, deduce
+ * una para los tipos de Tech Leap (sus destinatarios ya tienen ese módulo) y para el registro de
+ * una empresa. Los demás tipos no se enlazan a ciegas: podrían llevar a una pantalla sin acceso. */
+export function rutaDeNotificacion(n: Pick<Notificacion, 'tipo' | 'accion' | 'entidad'>): string | undefined {
+  if (n.accion?.tipo === 'ver' && n.accion.ruta) return n.accion.ruta;
+  switch (n.tipo) {
+    case 'tech_leap_tarea_proxima':
+    case 'tech_leap_tarea_vencida':
+      return '/tech-leap/tareas';
+    case 'tech_leap_oportunidad_etapa':
+      return '/tech-leap/oportunidades';
+    case 'tech_leap_postulacion_estado':
+    case 'tech_leap_entrevista_proxima':
+    case 'tech_leap_proceso_sin_movimiento':
+      return '/tech-leap/vacantes';
+    case 'tech_leap_vinculacion_estado':
+    case 'tech_leap_vinculacion_inicio_proximo':
+    case 'tech_leap_vinculacion_fin_proximo':
+    case 'tech_leap_factura_generada':
+    case 'tech_leap_factura_proxima':
+    case 'tech_leap_documento_pendiente':
+      return '/tech-leap/vinculaciones';
+    case 'reunion_cercana':
+    case 'empresa_registro':
+      return n.entidad?.coleccion === 'empresas' ? `/empresas/${n.entidad.id}` : undefined;
+    default:
+      return undefined;
+  }
 }
