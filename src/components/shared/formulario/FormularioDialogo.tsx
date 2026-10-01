@@ -15,7 +15,8 @@ const ANCHOS = {
 interface FormularioDialogoProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  icon: LucideIcon;
+  /** Ícono del registro; solo se muestra en el encabezado estándar (no en `minimo`). */
+  icon?: LucideIcon;
   titulo: string;
   /** Una línea que explica para qué sirve el formulario. */
   descripcion?: string;
@@ -25,6 +26,8 @@ interface FormularioDialogoProps {
   textoEnviando?: string;
   enviando?: boolean;
   deshabilitado?: boolean;
+  /** Encabezado mínimo: sin ícono, título y descripción más ligeros, y la X alineada con el título. */
+  minimo?: boolean;
   /** Acciones secundarias en el encabezado (p. ej. eliminar), a la izquierda del botón cerrar. */
   accionesEncabezado?: ReactNode;
   children: ReactNode;
@@ -50,6 +53,7 @@ export function FormularioDialogo({
   textoEnviando = 'Guardando…',
   enviando = false,
   deshabilitado = false,
+  minimo = false,
   accionesEncabezado,
   children,
   extra,
@@ -59,7 +63,7 @@ export function FormularioDialogo({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', ANCHOS[tamano])}
+        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', minimo && '[&>button.absolute]:top-[18px]', ANCHOS[tamano])}
         // El foco inicial va al primer campo del formulario, nunca a una acción del encabezado
         // (p. ej. "Eliminar"), que Radix elegiría por ser el primer elemento enfocable.
         onOpenAutoFocus={(e) => {
@@ -72,16 +76,18 @@ export function FormularioDialogo({
           }
         }}
       >
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-4 pt-5 text-left">
-          <div className="flex items-start gap-3 pr-8">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
-              <Icon className="h-5 w-5" />
-            </span>
+        <DialogHeader className={cn('shrink-0 space-y-0 border-b border-border px-6 text-left', minimo ? 'pb-3 pt-4' : 'pb-4 pt-5')}>
+          <div className={cn('flex items-start pr-8', minimo ? 'gap-4' : 'gap-3')}>
+            {!minimo && Icon && (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
+                <Icon className="h-5 w-5" />
+              </span>
+            )}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="text-base font-semibold leading-tight tracking-tight text-foreground">{titulo}</DialogTitle>
-              {descripcion && <DialogDescription className="mt-1 text-[13px] leading-snug">{descripcion}</DialogDescription>}
+              <DialogTitle className={cn('text-base leading-tight tracking-tight text-foreground', minimo ? 'font-medium' : 'font-semibold')}>{titulo}</DialogTitle>
+              {descripcion && <DialogDescription className={cn('leading-snug', minimo ? 'mt-1 text-sm' : 'mt-1 text-[13px]')}>{descripcion}</DialogDescription>}
             </div>
-            {accionesEncabezado && <div className="flex shrink-0 items-center gap-1">{accionesEncabezado}</div>}
+            {accionesEncabezado && <div className={cn('flex shrink-0 items-center gap-1', minimo && '-mt-1.5')}>{accionesEncabezado}</div>}
           </div>
         </DialogHeader>
 

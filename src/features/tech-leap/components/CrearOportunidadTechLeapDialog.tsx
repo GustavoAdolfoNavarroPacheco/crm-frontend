@@ -3,7 +3,6 @@ import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Handshake } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
@@ -148,7 +147,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
     <FormularioDialogo
       open={open}
       onOpenChange={onOpenChange}
-      icon={Handshake}
+      minimo
       titulo="Nueva oportunidad de vinculación"
       descripcion="Registra una empresa interesada en vincular talento. Podrás crear sus vacantes cuando la oportunidad se gane."
       onSubmit={handleSubmit}

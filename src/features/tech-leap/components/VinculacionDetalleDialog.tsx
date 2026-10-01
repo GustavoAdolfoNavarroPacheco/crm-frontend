@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DIAS_ALERTA_FIN_VINCULACION } from '../data/alertasTechLeapData';
@@ -8,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { AlertTriangle, Building2, Trash2, UserCheck } from 'lucide-react';
+import { AlertTriangle, Building2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
@@ -154,58 +155,55 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {dialogoRequisitos}
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          {/* El botón "Eliminar" se posiciona absolute (mismo top-6 que el X de cerrar del
-              DialogContent, ver dialog.tsx) para quedar perfectamente alineado con la misma
-              altura de 16px (h-4) — puesto en el flujo normal dentro de un flex `items-center`,
-              su caja de 28px (h-7) quedaba centrada contra la caja de 16px del X y los dos
-              parecían desalineados (encontrado en vivo). Va DENTRO de esta fila (no como
-              hermano directo de DialogHeader) a propósito: DialogHeader tiene `space-y-1.5`, que
-              le agrega un margin-top de 6px a cualquier hijo directo que no sea el primero —
-              incluso siendo `absolute`, ese margin lo desplazaba 6px de más (otro desalineado
-              distinto, encontrado al medir en vivo). Anidado un nivel más adentro, esa regla de
-              `space-y` no lo alcanza. pr-16 en la fila reserva espacio para ambos botones (X en
-              right-4, Eliminar en right-10) sin que el texto se les monte encima. */}
-          <div className="relative flex flex-wrap items-center justify-between gap-2 pr-16">
-            <div className="flex items-center gap-2">
-              <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
-                {vinculacion.estado}
-              </span>
-              <span className="text-xs text-muted-foreground">• {vinculacion.modalidad}</span>
-            </div>
+      {/* [&>button.absolute]:top-[26px]: la X de cerrar queda en el mismo eje que el título. */}
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto [&>button.absolute]:top-[26px]">
+        <DialogHeader className="space-y-0">
+          {/* El botón «Eliminar» va absolute dentro de esta fila (no como hijo directo del encabezado) para
+              que ni el espacio entre hijos ni el flujo lo desplacen: queda en el eje del título, junto a la X.
+              pr-16 reserva sitio para ambos botones. */}
+          <div className="relative pr-16">
+            <DialogTitle className="truncate text-base font-medium leading-5 text-foreground">{vinculacion.candidatoNombre}</DialogTitle>
             {puedeEliminar && (
-              <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground hover:text-destructive transition-colors" title="Eliminar proceso de vinculación">
+              <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive" title="Eliminar proceso de vinculación">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-          <DialogTitle className="text-xl font-bold text-foreground mt-1 flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-primary shrink-0" />
-            {vinculacion.candidatoNombre}
-          </DialogTitle>
-          <p className="text-xs text-muted-foreground">{vinculacion.vacanteTitulo} · {vinculacion.empresaNombre}</p>
+          <DialogDescription asChild>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              <EtiquetaEstado estilo={estilo.badge}>{vinculacion.estado}</EtiquetaEstado>
+              <span className="truncate">{vinculacion.vacanteTitulo}</span>
+              <span aria-hidden="true">·</span>
+              <span>{vinculacion.empresaNombre}</span>
+              <span aria-hidden="true">·</span>
+              <span>{vinculacion.modalidad}</span>
+            </div>
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="flex border-b border-border text-xs font-semibold gap-4 mt-2">
-          <button type="button" onClick={() => setTab('info')} className={cn('pb-2 border-b-2 transition-colors', tab === 'info' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Información & Estado
-          </button>
-          {esStaffing && (
-            <button type="button" onClick={() => setTab('facturacion')} className={cn('pb-2 border-b-2 transition-colors', tab === 'facturacion' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-              Facturación
+        <div role="tablist" className="mt-2 flex gap-5 border-b border-border text-sm">
+          {([
+            { clave: 'info', etiqueta: 'Información & Estado', visible: true },
+            { clave: 'facturacion', etiqueta: 'Facturación', visible: esStaffing },
+            { clave: 'actividades', etiqueta: 'Actividades', visible: true },
+            { clave: 'documentos', etiqueta: 'Documentos', visible: true },
+            { clave: 'historial', etiqueta: 'Historial', visible: true, contador: vinculacion.historialEstados?.length || 0 },
+          ] as const).filter((p) => p.visible).map((p) => (
+            <button
+              key={p.clave}
+              type="button"
+              role="tab"
+              aria-selected={tab === p.clave}
+              onClick={() => setTab(p.clave)}
+              className={cn(
+                '-mb-px flex items-center gap-1.5 border-b-2 pb-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                tab === p.clave ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {p.etiqueta}
+              {'contador' in p && <span className={cn('text-xs tabular-nums', tab === p.clave ? 'text-primary' : 'text-muted-foreground/80')}>{p.contador}</span>}
             </button>
-          )}
-          <button type="button" onClick={() => setTab('actividades')} className={cn('pb-2 border-b-2 transition-colors', tab === 'actividades' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Actividades
-          </button>
-          <button type="button" onClick={() => setTab('documentos')} className={cn('pb-2 border-b-2 transition-colors', tab === 'documentos' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            Documentos
-          </button>
-          <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            <span>Historial</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.2 text-xs text-foreground font-bold">{vinculacion.historialEstados?.length || 0}</span>
-          </button>
+          ))}
         </div>
 
         {tab === 'info' && (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { IdCard, Mail } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
@@ -368,7 +368,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     <FormularioDialogo
       open={open}
       onOpenChange={onOpenChange}
-      icon={IdCard}
+      minimo
       titulo={isEdit ? 'Editar candidato' : 'Nuevo candidato'}
       descripcion={isEdit ? candidato?.nombreCompleto : 'Agrega una persona al banco de talento para postularla a las vacantes.'}
       tamano={isEdit ? 'lg' : 'md'}

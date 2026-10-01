@@ -202,18 +202,16 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {dialogoRequisitos}
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-6 text-left">
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
+        <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-3.5 pt-4 text-left">
           <div className="min-w-0 pr-6">
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
+            <DialogTitle className="flex items-center gap-2 text-base font-medium leading-5 text-foreground">
               Candidatos postulados
               {postulacionesDeEstaVacante.length > 0 && (
-                <span className="rounded-full bg-muted px-2 py-px text-xs font-medium tabular-nums text-muted-foreground">
-                  {postulacionesDeEstaVacante.length}
-                </span>
+                <span className="text-sm tabular-nums text-muted-foreground">{postulacionesDeEstaVacante.length}</span>
               )}
             </DialogTitle>
-            <DialogDescription className="truncate text-xs">
+            <DialogDescription className="mt-1 truncate text-sm">
               {vacante.titulo} · {vacante.empresaNombre}
             </DialogDescription>
           </div>

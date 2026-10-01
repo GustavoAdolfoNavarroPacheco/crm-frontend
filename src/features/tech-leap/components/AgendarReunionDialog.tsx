@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { CalendarPlus } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
@@ -99,39 +98,36 @@ export function AgendarReunionDialog({ open, onOpenChange, entidadTipo, entidadI
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md [&>button.absolute]:top-[26px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <CalendarPlus className="h-4 w-4 text-primary" />
-            Agendar reunión en Google Calendar
-          </DialogTitle>
+          <DialogTitle className="text-base font-medium leading-5">Agendar reunión en Google Calendar</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 text-xs">
           <div>
-            <Label className="font-semibold text-foreground">Título</Label>
+            <Label className="font-medium text-foreground">Título</Label>
             <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={TEXT_LIMITS.titulo} className="mt-1 h-8 text-xs" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <Label className="font-semibold text-foreground">Fecha</Label>
+              <Label className="font-medium text-foreground">Fecha</Label>
               <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} max={dateInputMaxYearsFromNow(3)} className="mt-1 h-8 text-xs" />
             </div>
             <div>
-              <Label className="font-semibold text-foreground">Inicio</Label>
+              <Label className="font-medium text-foreground">Inicio</Label>
               <Input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
             <div>
-              <Label className="font-semibold text-foreground">Fin</Label>
+              <Label className="font-medium text-foreground">Fin</Label>
               <Input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
           </div>
           <div>
-            <Label className="font-semibold text-foreground">Invitados (correos separados por coma)</Label>
+            <Label className="font-medium text-foreground">Invitados (correos separados por coma)</Label>
             <Input value={invitados} onChange={(e) => setInvitados(e.target.value)} placeholder="correo@empresa.com, otro@empresa.com" className="mt-1 h-8 text-xs" />
           </div>
           <div>
-            <Label className="font-semibold text-foreground">Descripción (opcional)</Label>
+            <Label className="font-medium text-foreground">Descripción (opcional)</Label>
             <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={TEXT_LIMITS.comentarioCorto} className="mt-1 text-xs min-h-[60px]" />
           </div>
         </div>

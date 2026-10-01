@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ListTodo, Link2, Trash2 } from 'lucide-react';
+import { Link2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -202,7 +202,7 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
     <FormularioDialogo
       open={open}
       onOpenChange={onOpenChange}
-      icon={ListTodo}
+      minimo
       titulo={isEdit ? 'Editar tarea' : 'Nueva tarea'}
       descripcion={isEdit ? undefined : 'Asigna un pendiente a alguien del equipo, con fecha límite y prioridad.'}
       tamano="sm"

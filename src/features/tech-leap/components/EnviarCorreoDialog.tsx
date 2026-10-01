@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Mail } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { TEXT_LIMITS } from '@/lib/validation';
@@ -76,25 +75,22 @@ export function EnviarCorreoDialog({ open, onOpenChange, entidadTipo, entidadId,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md [&>button.absolute]:top-[26px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <Mail className="h-4 w-4 text-primary" />
-            Enviar correo por Gmail
-          </DialogTitle>
+          <DialogTitle className="text-base font-medium leading-5">Enviar correo por Gmail</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 text-xs">
           <div>
-            <Label className="font-semibold text-foreground">Para</Label>
+            <Label className="font-medium text-foreground">Para</Label>
             <Input value={destinatario} disabled className="mt-1 h-8 text-xs disabled:opacity-70" />
           </div>
           <div>
-            <Label className="font-semibold text-foreground">Asunto</Label>
+            <Label className="font-medium text-foreground">Asunto</Label>
             <Input value={asunto} onChange={(e) => setAsunto(e.target.value)} maxLength={TEXT_LIMITS.titulo} className="mt-1 h-8 text-xs" />
           </div>
           <div>
-            <Label className="font-semibold text-foreground">Mensaje</Label>
+            <Label className="font-medium text-foreground">Mensaje</Label>
             <Textarea value={mensaje} onChange={(e) => setMensaje(e.target.value)} maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[120px]" />
           </div>
         </div>

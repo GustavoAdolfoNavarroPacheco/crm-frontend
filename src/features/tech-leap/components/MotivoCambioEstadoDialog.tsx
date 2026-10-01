@@ -51,9 +51,9 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!guardando) onOpenChange(o); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md [&>button.absolute]:top-[26px]">
         <DialogHeader>
-          <DialogTitle>Motivo del cambio</DialogTitle>
+          <DialogTitle className="text-base font-medium leading-5">Motivo del cambio</DialogTitle>
           <DialogDescription>
             Vas a mover {elemento}. El motivo queda en el historial junto con quién hizo el cambio y cuándo.
           </DialogDescription>
@@ -61,7 +61,7 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
         <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm">
           <span className="truncate text-muted-foreground">{estadoAnterior}</span>
           <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate font-medium text-foreground">{estadoNuevo}</span>
+          <span className="truncate text-foreground">{estadoNuevo}</span>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="motivo-cambio-estado" className="text-sm">

@@ -4,7 +4,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Building2, UserSearch } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
@@ -367,7 +367,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
     <FormularioDialogo
       open={open}
       onOpenChange={onOpenChange}
-      icon={UserSearch}
+      minimo
       titulo={isEdit ? 'Editar vacante' : 'Nueva vacante'}
       descripcion={isEdit ? vacante?.empresaNombre : 'Define el cargo que la empresa necesita cubrir y sus condiciones.'}
       tamano={isEdit ? 'lg' : 'md'}

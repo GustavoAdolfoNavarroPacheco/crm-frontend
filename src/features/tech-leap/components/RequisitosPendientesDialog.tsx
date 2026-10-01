@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ListChecks, Loader2, ShieldAlert } from 'lucide-react';
+import { ListChecks, Loader2, ShieldAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -29,26 +29,23 @@ export function RequisitosPendientesDialog({ open, onOpenChange, faltantes, pued
 
   return (
     <Dialog open={open} onOpenChange={(siguiente) => { if (!omitiendo) onOpenChange(siguiente); }}>
-      <DialogContent className="sm:max-w-[460px] min-w-0">
+      <DialogContent className="min-w-0 sm:max-w-[460px] [&>button.absolute]:top-[26px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" />
-            Faltan requisitos para avanzar
-          </DialogTitle>
+          <DialogTitle className="text-base font-medium leading-5">Faltan requisitos para avanzar</DialogTitle>
           <DialogDescription>Antes de pasar a la siguiente etapa hay que completar lo siguiente:</DialogDescription>
         </DialogHeader>
 
         <ul className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3.5">
           {faltantes.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-sm text-foreground">
-              <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-primary/70" aria-hidden="true" />
               <span>{f.charAt(0).toUpperCase() + f.slice(1)}</span>
             </li>
           ))}
         </ul>
 
         {puedeOmitir && (
-          <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+          <p className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.07] p-3 text-xs text-amber-800 dark:text-amber-300">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             Como Líder puedes avanzar igual. La excepción queda registrada en el historial con estos faltantes.
           </p>
