@@ -18,6 +18,8 @@ import Lenis from 'lenis';
 export function useSmoothScroll<W extends HTMLElement, C extends HTMLElement = W>() {
   const wrapperRef = useRef<W>(null);
   const contentRef = useRef<C>(null);
+  /** Instancia viva de Lenis, para desplazamientos programáticos suaves (`lenisRef.current?.scrollTo`). */
+  const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -31,11 +33,13 @@ export function useSmoothScroll<W extends HTMLElement, C extends HTMLElement = W
       autoRaf: true,
       allowNestedScroll: true,
     });
+    lenisRef.current = lenis;
 
     return () => {
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, []);
 
-  return { wrapperRef, contentRef };
+  return { wrapperRef, contentRef, lenisRef };
 }

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import {
   AlertTriangle, ArrowDown, ArrowUp, Ban, Bot, CalendarClock, Check, CheckCircle2, Clock, Copy, ListChecks, Loader2, Sparkles, Trash2, TrendingUp, User, UserSearch, Zap,
   type LucideIcon,
@@ -59,7 +60,8 @@ export default function ChatBotTechLeapPage() {
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [resolviendoId, setResolviendoId] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // Scroll con inercia (Lenis) dentro del chat; el contenido se mide para que el límite crezca con cada mensaje.
+  const { wrapperRef: scrollRef, contentRef: contenidoRef, lenisRef } = useSmoothScroll<HTMLDivElement, HTMLDivElement>();
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   // Relevo sin parpadeo: cuando Firestore trae el mensaje real (el primero NUEVO de usuario con el
@@ -79,8 +81,15 @@ export default function ChatBotTechLeapPage() {
 
   const irAlFinal = useCallback((suave = true) => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: suave ? 'smooth' : 'auto' });
-  }, []);
+    if (!el) return;
+    const lenis = lenisRef.current;
+    if (lenis) {
+      lenis.resize(); // recalcula el límite con el mensaje que acaba de entrar
+      lenis.scrollTo(el.scrollHeight, { duration: 0.9, immediate: !suave, easing: (t: number) => 1 - Math.pow(1 - t, 4) });
+    } else {
+      el.scrollTo({ top: el.scrollHeight, behavior: suave ? 'smooth' : 'auto' });
+    }
+  }, [scrollRef, lenisRef]);
 
   useEffect(() => { irAlFinal(); }, [mensajes, pendienteVisible, enviando, irAlFinal]);
 
@@ -223,10 +232,11 @@ export default function ChatBotTechLeapPage() {
           onScroll={handleScroll}
           className="h-full overflow-y-auto overscroll-contain px-4 py-5 md:px-6 [background-image:radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] [background-size:18px_18px]"
         >
+          <div ref={contenidoRef} className="flex min-h-full flex-col">
           {vacio ? (
             <EstadoVacio onElegir={(p) => handleEnviar(p)} />
           ) : (
-            <div className="mx-auto flex max-w-3xl flex-col gap-4">
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
               {grupos.map((grupo) => (
                 <Fragment key={grupo.dia}>
                   <SeparadorDia etiqueta={grupo.dia} saliendo={borrando} />
@@ -240,6 +250,7 @@ export default function ChatBotTechLeapPage() {
               {enviando && <BurbujaEscribiendo />}
             </div>
           )}
+          </div>
         </div>
 
         {/* Volver al final: aparece solo cuando hay historial por debajo */}
@@ -335,7 +346,7 @@ function AuraAsistente({ activa, tamano = 'lg' }: { activa: boolean; tamano?: 'l
 
 function EstadoVacio({ onElegir }: { onElegir: (pregunta: string) => void }) {
   return (
-    <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-7 py-6 text-center">
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-7 py-6 text-center">
       <div className="flex flex-col items-center gap-4 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none">
         <span className="relative flex h-20 w-20 items-center justify-center">
           <span aria-hidden="true" className="absolute inset-0 animate-pulse rounded-full bg-primary/20 blur-2xl [animation-duration:3s] motion-reduce:animate-none" />
