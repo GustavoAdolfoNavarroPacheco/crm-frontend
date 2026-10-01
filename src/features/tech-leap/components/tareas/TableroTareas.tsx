@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { Calendar, User, Link2, AlertTriangle, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { EtiquetaEstado } from '../pagina/EtiquetaEstado';
 import { cn } from '@/lib/utils';
 import {
   TareaTechLeap,
@@ -32,38 +33,28 @@ export function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; 
       {...listeners}
       role="button"
       tabIndex={0}
+      title={tarea.entidadNombre ? `${tarea.entidadTipo} · ${tarea.entidadNombre}` : undefined}
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        'group relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card pl-3 pr-2.5 py-2.5 shadow-sm transition-all hover:border-primary/50 hover:shadow-md',
+        'group relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card py-2.5 pl-3.5 pr-2.5 transition-all hover:border-primary/40 hover:shadow-sm',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         (isDragging || dragging) && 'opacity-40',
       )}
     >
       <span className={cn('absolute inset-y-0 left-0 w-1', estiloPrioridad.bar)} aria-hidden="true" />
+      {/* Dos filas fijas: [título · responsable] y [prioridad · vencimiento]. Nada salta de línea. */}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{tarea.titulo}</p>
-        <span className={cn('shrink-0 rounded-full border px-1.5 py-0.5 text-xs font-bold uppercase', estiloPrioridad.badge)}>{tarea.prioridad}</span>
+        <p className="line-clamp-2 min-w-0 text-sm font-medium leading-snug text-foreground">{tarea.titulo}</p>
+        <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary" title={tarea.responsable}>
+          {iniciales(tarea.responsable)}
+        </span>
       </div>
 
-      {tarea.descripcion && (
-        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{tarea.descripcion}</p>
-      )}
-
-      {tarea.entidadNombre && (
-        <div className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-          <Link2 className="h-3 w-3 shrink-0" />
-          <span className="truncate">{tarea.entidadTipo} · {tarea.entidadNombre}</span>
-        </div>
-      )}
-
-      <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
-        <div className={cn('flex items-center gap-1', vencida && 'font-bold text-destructive')}>
-          {vencida ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <Calendar className="h-3 w-3 shrink-0" />}
-          <span>{formatVencimientoRelativo(tarea)}</span>
-        </div>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" title={tarea.responsable}>
-          {iniciales(tarea.responsable)}
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <EtiquetaEstado estilo={estiloPrioridad.badge} className="h-5 shrink-0 px-1.5">{tarea.prioridad}</EtiquetaEstado>
+        <span className={cn('min-w-0 truncate', vencida && 'text-destructive/80')} title={formatVencimientoRelativo(tarea)}>
+          {formatVencimientoRelativo(tarea)}
         </span>
       </div>
     </div>
@@ -192,11 +183,11 @@ export function KanbanColumn({
       )}
     >
       <div ref={headerRef} className={cn('flex shrink-0 items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg', estilo.header)}>
-        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
           <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
           {estado}
         </span>
-        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-xs font-bold text-foreground">{tareas.length}</span>
+        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-xs font-medium text-foreground">{tareas.length}</span>
       </div>
 
       {tareas.length === 0 ? (
@@ -230,7 +221,7 @@ export function KanbanColumn({
               ref={buttonRef}
               type="button"
               onClick={onToggleExpandido}
-              className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
               <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
               {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}

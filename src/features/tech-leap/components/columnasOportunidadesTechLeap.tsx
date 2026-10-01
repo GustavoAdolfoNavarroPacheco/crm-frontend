@@ -6,7 +6,7 @@ import {
   ETAPA_TECH_LEAP_COLOR_FALLBACK,
   formatMonedaCop,
 } from '../data/oportunidadesData';
-import { cn } from '@/lib/utils';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 
 /** Columnas de la lista de Oportunidades. Se exportan para que la barra de la página arme el menú
  * «Vista» (columnas visibles) con la misma lista que pinta la tabla. */
@@ -62,11 +62,7 @@ export function columnasOportunidadesTechLeap(
       header: 'Etapa',
       render: (value: OportunidadTechLeap['etapa']) => {
         const estilo = ETAPA_TECH_LEAP_COLOR[value] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK;
-        return (
-          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', estilo.badge)}>
-            {value}
-          </span>
-        );
+        return <EtiquetaEstado estilo={estilo.badge}>{value}</EtiquetaEstado>;
       },
     },
     {

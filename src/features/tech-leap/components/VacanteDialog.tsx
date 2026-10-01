@@ -9,7 +9,8 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
-import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber, isValidFechaDDMMYYYY } from '@/lib/validation';
+import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber } from '@/lib/validation';
+import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import {
@@ -22,6 +23,7 @@ import {
 import { crearVacanteTechLeap, actualizarVacanteTechLeap } from '../data/vacantesStore';
 import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
+import { ETIQUETAS_VACANTE, esquemaVacante } from '../data/validacionFormulariosTechLeap';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
@@ -114,38 +116,19 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   }, [open, vacante, oportunidadFija, currentUser]);
 
   const oportunidadSeleccionada = oportunidadFija ?? oportunidadesTodas.find((o) => o.id === oportunidadId);
-  const fechaInicioInvalida =
-    form.fechaEsperadaInicio.trim().length > 0 &&
-    form.fechaEsperadaInicio !== fechaInicioCargadaRef.current &&
-    !isValidFechaDDMMYYYY(form.fechaEsperadaInicio);
-
-  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
   const cambiaEstado = isEdit && !!vacante && form.estado !== vacante.estado;
-  const errores = {
-    oportunidad: obligatorio(!oportunidadSeleccionada),
-    titulo: obligatorio(!form.titulo.trim()),
-    responsable: obligatorio(!form.responsable),
-    fecha: fechaInicioInvalida && 'Usa el formato DD/MM/AAAA.',
-    motivo: intentado && cambiaEstado && !motivoEstado.trim() && 'Escribe por qué cambia el estado.',
-  };
+  // Una sola fuente de reglas (data/validacionFormulariosTechLeap.ts): pinta los errores y decide si se guarda.
+  const validacion = validarFormulario(
+    esquemaVacante({ fechaCargada: fechaInicioCargadaRef.current, cambiaEstado }),
+    { oportunidad: oportunidadSeleccionada?.id ?? '', titulo: form.titulo, responsable: form.responsable, fecha: form.fechaEsperadaInicio, motivo: motivoEstado },
+  );
+  const errores = erroresVisibles(validacion, intentado);
 
   const handleSubmit = async (e?: React.FormEvent, omitir = false) => {
     e?.preventDefault();
     setIntentado(true);
-    if (!form.titulo.trim() || !oportunidadSeleccionada) {
-      toast.error('Por favor completa el título y selecciona la oportunidad de origen.');
-      return;
-    }
-    if (!form.responsable) {
-      toast.error('Selecciona un responsable para la vacante.');
-      return;
-    }
-    if (fechaInicioInvalida) {
-      toast.error('La fecha esperada de inicio no tiene un formato válido (DD/MM/AAAA).');
-      return;
-    }
-    if (cambiaEstado && !motivoEstado.trim()) {
-      toast.error('Escribe el motivo del cambio de estado.');
+    if (!validacion.valido || !oportunidadSeleccionada) {
+      toast.error(resumenProblemas(validacion, ETIQUETAS_VACANTE));
       return;
     }
 
@@ -392,7 +375,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       textoEnviar={isEdit ? 'Guardar cambios' : 'Crear vacante'}
       textoEnviando={isEdit ? 'Guardando…' : 'Creando…'}
       enviando={loading}
-      deshabilitado={fechaInicioInvalida || soloLectura}
+      deshabilitado={!!errores.fecha || soloLectura}
     >
       {dialogoRequisitos}
       {soloLectura && <AvisoSoloLectura texto={textoSoloLectura('vacantes', permisos.funcion)} />}

@@ -29,12 +29,11 @@ export type PrioridadTareaTechLeap = 'Baja' | 'Media' | 'Alta' | 'Urgente';
 export const PRIORIDADES_TAREA_TECH_LEAP: PrioridadTareaTechLeap[] = ['Baja', 'Media', 'Alta', 'Urgente'];
 
 export const PRIORIDAD_TAREA_TECH_LEAP_STYLES: Record<PrioridadTareaTechLeap, { badge: string; bar: string }> = {
-  Baja: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300', bar: 'bg-slate-400/50' },
-  Media: { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400', bar: 'bg-sky-500/50' },
-  Alta: { badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300', bar: 'bg-amber-500/60' },
-  // Urgente se deja sin suavizar (a diferencia de las demás prioridades): es rojo/rosa, la
-  // única señal de alerta del tablero, y debe seguir viéndose a plena saturación.
-  Urgente: { badge: 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400', bar: 'bg-rose-500' },
+  Baja: { badge: 'border-slate-400/30 bg-slate-500/[0.07] text-slate-600 dark:text-slate-300', bar: 'bg-slate-300/60' },
+  Media: { badge: 'border-sky-400/30 bg-sky-500/[0.07] text-sky-700 dark:text-sky-400', bar: 'bg-sky-300/60' },
+  Alta: { badge: 'border-amber-400/35 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300', bar: 'bg-amber-300/70' },
+  // Urgente sigue siendo el único rojo del tablero, pero suavizado: se distingue sin gritar.
+  Urgente: { badge: 'border-rose-400/35 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400', bar: 'bg-rose-400/70' },
 };
 
 /** A diferencia de Actividad, una Tarea puede no estar ligada a ninguna entidad ('General') —

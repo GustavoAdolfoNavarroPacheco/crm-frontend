@@ -14,9 +14,9 @@ import {
   CELULAR_MAX_LENGTH,
   FILE_SIZE_LIMITS,
   formatFileSizeMB,
-  isValidEmail,
-  isValidCelular,
 } from '@/lib/validation';
+import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
+import { ETIQUETAS_CANDIDATO, esquemaCandidato } from '../data/validacionFormulariosTechLeap';
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
 import {
@@ -139,26 +139,18 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     setHojaVidaNombre(undefined);
   };
 
-  const emailInvalido = form.email.trim().length > 0 && form.email !== cargadoRef.current.email && !isValidEmail(form.email);
-  const telefonoInvalido = form.telefono.trim().length > 0 && form.telefono !== cargadoRef.current.telefono && !isValidCelular(form.telefono);
-
-  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
-  const errores = {
-    nombre: obligatorio(!form.nombreCompleto.trim()),
-    documento: obligatorio(!form.documento.trim()),
-    email: emailInvalido && 'Revisa el formato: nombre@dominio.com',
-    telefono: telefonoInvalido && 'Teléfono inválido (7 a 20 caracteres).',
-  };
+  // Una sola fuente de reglas (data/validacionFormulariosTechLeap.ts): pinta los errores y decide si se guarda.
+  const validacion = validarFormulario(
+    esquemaCandidato({ cargado: cargadoRef.current }),
+    { nombre: form.nombreCompleto, documento: form.documento, email: form.email, telefono: form.telefono },
+  );
+  const errores = erroresVisibles(validacion, intentado);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIntentado(true);
-    if (!form.nombreCompleto.trim() || !form.documento.trim()) {
-      toast.error('Por favor completa el nombre y el documento del candidato.');
-      return;
-    }
-    if (emailInvalido || telefonoInvalido) {
-      toast.error('Revisa los campos marcados en rojo antes de continuar.');
+    if (!validacion.valido) {
+      toast.error(resumenProblemas(validacion, ETIQUETAS_CANDIDATO));
       return;
     }
 
@@ -253,7 +245,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             label="Correo"
             error={errores.email}
             accionLabel={
-              isEdit && candidato && form.email && !emailInvalido ? (
+              isEdit && candidato && form.email && !errores.email ? (
                 <button
                   type="button"
                   onClick={() => setEnviarCorreoOpen(true)}
@@ -384,7 +376,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       textoEnviar={isEdit ? 'Guardar cambios' : 'Agregar candidato'}
       textoEnviando={isEdit ? 'Guardando…' : 'Agregando…'}
       enviando={loading}
-      deshabilitado={emailInvalido || telefonoInvalido || !permisos.candidatos}
+      deshabilitado={!!errores.email || !!errores.telefono || !permisos.candidatos}
       extra={
         isEdit && candidato ? (
           <EnviarCorreoDialog

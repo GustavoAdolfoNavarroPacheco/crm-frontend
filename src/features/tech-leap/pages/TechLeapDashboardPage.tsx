@@ -33,6 +33,9 @@ import { TareaDialog } from '../components/TareaDialog';
 
 const ACTIVIDAD_MAX = 12;
 
+/** Línea gris leve entre elementos de una lista; no llega a los bordes del panel (queda sangrada a ambos lados). */
+const DIVISION = 'relative before:pointer-events-none before:absolute before:inset-x-4 before:-top-0.5 before:h-px before:bg-border/60 first:before:hidden';
+
 const ICONO_TIPO: Record<TipoElementoTechLeap, LucideIcon> = {
   Tarea: ListChecks,
   Oportunidad: Handshake,
@@ -157,6 +160,7 @@ export default function TechLeapDashboardPage() {
         <PanelDashboard
           titulo="Requiere tu atención"
           total={atencion.length}
+          sereno
           {...panel('atencion')}
         >
           {atencion.length === 0 ? (
@@ -167,30 +171,30 @@ export default function TechLeapDashboardPage() {
               if (items.length === 0) return null;
               return (
                 <div key={grupo}>
-                  <EncabezadoGrupo titulo={grupo} cantidad={items.length} />
-                  <ul>
+                  <EncabezadoGrupo titulo={grupo} cantidad={items.length} sereno />
+                  <ul className="space-y-1">
                     {items.map((item) => {
                       const Icon = ICONO_TIPO[item.tipo];
                       return (
-                        <li key={item.id}>
+                        <li key={item.id} className={DIVISION}>
                           <button
                             type="button"
                             onClick={() => navigate(item.href)}
-                            className="group flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span
                               className={cn(
-                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                                item.urgente ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
+                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                                item.urgente ? 'bg-destructive/[0.06] text-destructive/70' : 'bg-primary/[0.07] text-primary/80',
                               )}
                             >
                               <Icon className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-medium text-foreground">{item.titulo}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{item.detalle}</span>
+                              <span className="block truncate text-sm text-foreground">{item.titulo}</span>
+                              <span className="mt-1 block truncate text-xs text-muted-foreground">{item.detalle}</span>
                             </span>
-                            <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+                            <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'text-destructive/80' : 'text-muted-foreground')}>
                               {item.meta}
                             </span>
                             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
@@ -208,6 +212,7 @@ export default function TechLeapDashboardPage() {
         <PanelDashboard
           titulo="Mis tareas"
           total={totalMisTareas}
+          sereno
           {...panel('tareas')}
           accion={
             <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground" onClick={() => navigate('/tech-leap/tareas')}>
@@ -220,13 +225,13 @@ export default function TechLeapDashboardPage() {
           ) : (
             misTareas.map(({ grupo, tareas: lista }) => (
               <div key={grupo}>
-                <EncabezadoGrupo titulo={grupo} cantidad={lista.length} />
-                <ul>
+                <EncabezadoGrupo titulo={grupo} cantidad={lista.length} sereno />
+                <ul className="space-y-1">
                   {lista.map((tarea) => {
                     const listo = completando.has(tarea.id);
                     const estiloPrioridad = PRIORIDAD_TAREA_TECH_LEAP_STYLES[tarea.prioridad];
                     return (
-                      <li key={tarea.id} className={cn('flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-opacity hover:bg-muted/60', listo && 'opacity-50')}>
+                      <li key={tarea.id} className={cn(DIVISION, 'flex items-start gap-3.5 rounded-lg px-3 py-3 transition-opacity hover:bg-muted/50', listo && 'opacity-50')}>
                         <button
                           type="button"
                           onClick={() => handleCompletarTarea(tarea.id)}
@@ -241,14 +246,14 @@ export default function TechLeapDashboardPage() {
                           <Check className={cn('h-2.5 w-2.5', listo ? 'opacity-100' : 'text-primary opacity-0 group-hover/check:opacity-100')} strokeWidth={3} />
                         </button>
                         <button type="button" onClick={() => navigate('/tech-leap/tareas')} className="min-w-0 flex-1 text-left">
-                          <span className={cn('block truncate text-sm font-medium text-foreground', listo && 'line-through')}>{tarea.titulo}</span>
-                          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className={cn('block truncate text-sm text-foreground', listo && 'line-through')}>{tarea.titulo}</span>
+                          <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                             <span
                               className={cn('h-1.5 w-1.5 shrink-0 rounded-full', estiloPrioridad.bar)}
                               title={`Prioridad ${tarea.prioridad.toLowerCase()}`}
                               aria-label={`Prioridad ${tarea.prioridad.toLowerCase()}`}
                             />
-                            <span className={cn('shrink-0', grupo === 'Vencidas' && 'font-medium text-destructive')}>{formatVencimientoRelativo(tarea)}</span>
+                            <span className={cn('shrink-0', grupo === 'Vencidas' && 'text-destructive/80')}>{formatVencimientoRelativo(tarea)}</span>
                             {tarea.entidadNombre && <span className="truncate">· {tarea.entidadNombre}</span>}
                           </span>
                         </button>
@@ -264,6 +269,7 @@ export default function TechLeapDashboardPage() {
         <PanelDashboard
           titulo="Actividad reciente"
           total={actividadReciente.length}
+          sereno
           {...panel('actividad')}
         >
           {actividadPorDia.length === 0 ? (
@@ -271,24 +277,24 @@ export default function TechLeapDashboardPage() {
           ) : (
             actividadPorDia.map(({ dia, eventos }) => (
               <div key={dia}>
-                <EncabezadoGrupo titulo={dia} cantidad={eventos.length} />
-                <ol className="relative ml-[1.35rem] border-l border-border">
+                <EncabezadoGrupo titulo={dia} cantidad={eventos.length} sereno />
+                <ol className="relative ml-[1.6rem] border-l border-border/70">
                   {eventos.map((evento) => {
                     const Icon = ICONO_TIPO[evento.entidadTipo];
                     return (
-                      <li key={evento.id} className="relative py-2 pl-5 pr-2.5">
-                        <span className="absolute -left-3 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-primary">
+                      <li key={evento.id} className="relative py-3.5 pl-6 pr-3 before:pointer-events-none before:absolute before:left-6 before:right-4 before:top-0 before:h-px before:bg-border/60 first:before:hidden">
+                        <span className="absolute -left-3 top-3.5 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-primary/80">
                           <Icon className="h-3 w-3" aria-hidden="true" />
                         </span>
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="min-w-0 truncate text-sm font-medium text-foreground">
+                          <p className="min-w-0 truncate text-sm text-foreground">
                             {nombrePorEntidad.get(evento.entidadId) || 'Registro eliminado'}
                           </p>
                           <time className="shrink-0 text-xs tabular-nums text-muted-foreground" dateTime={evento.createdAt.toISOString()}>
                             {horaEvento(evento.createdAt)}
                           </time>
                         </div>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="mt-1 truncate text-xs text-muted-foreground">
                           {describirEventoHistorial(evento)} · <span className="text-foreground/80">{nombreDe(evento.responsable)}</span>
                         </p>
                       </li>

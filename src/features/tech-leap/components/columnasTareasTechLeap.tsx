@@ -8,6 +8,7 @@ import {
   formatVencimientoRelativo,
 } from '../data/tareasTechLeapData';
 import { cn } from '@/lib/utils';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 
 function iniciales(email: string): string {
   const local = email.split('@')[0] || email;
@@ -44,9 +45,7 @@ export function columnasTareasTechLeap(): ColumnConfig<TareaTechLeap>[] {
       key: 'prioridad',
       header: 'Prioridad',
       render: (value: TareaTechLeap['prioridad']) => (
-        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', PRIORIDAD_TAREA_TECH_LEAP_STYLES[value].badge)}>
-          {value}
-        </span>
+        <EtiquetaEstado estilo={PRIORIDAD_TAREA_TECH_LEAP_STYLES[value].badge}>{value}</EtiquetaEstado>
       ),
     },
     {
@@ -78,10 +77,7 @@ export function columnasTareasTechLeap(): ColumnConfig<TareaTechLeap>[] {
       key: 'estado',
       header: 'Estado',
       render: (value: TareaTechLeap['estado']) => (
-        <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_TAREA_TECH_LEAP_STYLES[value].badge)}>
-          <span className={cn('h-1.5 w-1.5 rounded-full', ESTADO_TAREA_TECH_LEAP_STYLES[value].dot)} />
-          {value}
-        </span>
+        <EtiquetaEstado estilo={ESTADO_TAREA_TECH_LEAP_STYLES[value].badge}>{value}</EtiquetaEstado>
       ),
     },
   ];

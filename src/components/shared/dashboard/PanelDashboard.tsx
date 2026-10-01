@@ -44,6 +44,8 @@ interface PanelDashboardProps {
   expandido: boolean;
   onToggleExpandido: () => void;
   alturaBase: number | null;
+  /** Variante serena: título y contenido con más aire y menos peso tipográfico. */
+  sereno?: boolean;
   children: ReactNode;
 }
 
@@ -51,7 +53,7 @@ interface PanelDashboardProps {
  * escritorio ocupa exactamente el alto disponible de la página (`alturaBase`); si su contenido no
  * cabe, se recorta y aparece "Mostrar todo (N)", que la expande a su alto natural. Solo crece la
  * columna expandida, las demás conservan su alto. */
-export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpandido, alturaBase, children }: PanelDashboardProps) {
+export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpandido, alturaBase, sereno = false, children }: PanelDashboardProps) {
   const esEscritorio = useEsEscritorio();
   const [refEncabezado, altoEncabezado] = useAltoMedido<HTMLElement>();
   const [refContenido, altoContenido] = useAltoMedido<HTMLDivElement>();
@@ -68,8 +70,8 @@ export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpan
       style={esEscritorio && alturaBase !== null ? { minHeight: alturaBase } : undefined}
       className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm"
     >
-      <header ref={refEncabezado} className="flex min-h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 className="truncate text-base font-semibold text-foreground">{titulo}</h2>
+      <header ref={refEncabezado} className={cn('flex shrink-0 items-center justify-between gap-2 border-b border-border', sereno ? 'min-h-[3.75rem] px-5 py-3' : 'min-h-[3.25rem] px-4 py-2.5')}>
+        <h2 className={cn('truncate text-base text-foreground', sereno ? 'font-medium' : 'font-semibold')}>{titulo}</h2>
         {accion}
       </header>
       <div className="flex flex-1 flex-col">
@@ -77,7 +79,7 @@ export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpan
           style={hayMas ? { maxHeight: (expandido ? altoContenido : altoColapsado) ?? undefined } : undefined}
           className={cn(!hayMas && 'flex-1', hayMas && 'overflow-hidden transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none')}
         >
-          <div ref={refContenido} className="p-2">{children}</div>
+          <div ref={refContenido} className={sereno ? 'p-3' : 'p-2'}>{children}</div>
         </div>
         {hayMas && (
           <button
@@ -97,9 +99,9 @@ export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpan
 }
 
 /** Encabezado de un grupo dentro de una columna ("Agenda · 2", "Vencidas · 1"…). */
-export function EncabezadoGrupo({ titulo, cantidad }: { titulo: string; cantidad: number }) {
+export function EncabezadoGrupo({ titulo, cantidad, sereno = false }: { titulo: string; cantidad: number; sereno?: boolean }) {
   return (
-    <p className="flex items-center gap-1.5 px-2.5 pb-1 pt-2.5 text-xs font-semibold text-muted-foreground first:pt-1">
+    <p className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', sereno ? 'px-3 pb-2 pt-6 font-medium first:pt-2' : 'px-2.5 pb-1 pt-2.5 font-semibold first:pt-1')}>
       {titulo}
       <span className="tabular-nums font-normal">· {cantidad}</span>
     </p>

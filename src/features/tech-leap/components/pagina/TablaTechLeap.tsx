@@ -3,13 +3,13 @@ import type { ColumnConfig } from '@/types';
 import type { PreferenciasTablaControl } from '../../hooks/usePreferenciasTabla';
 
 /**
- * Encabezado sobrio de las tablas de Tech Leap: un velo suave del azul de marca sobre fondo opaco
- * (opaco porque el encabezado es fijo y las filas pasan por debajo al hacer scroll), texto
- * normal y una línea inferior. Reemplaza al bloque azul pleno, que pesaba más que los datos.
+ * Encabezado de las tablas de Tech Leap: el azul de marca de las demás tablas del CRM, pero suavizado
+ * (85 % de opacidad) para que pese menos que los datos. Va sobre un fondo opaco (`bg-card`) porque el
+ * encabezado es fijo y las filas pasan por debajo al hacer scroll; el texto es claro (`headerInverted`).
  */
 export const ENCABEZADO_TABLA_TECH_LEAP =
-  'bg-card [background-image:linear-gradient(hsl(var(--primary)/0.10),hsl(var(--primary)/0.10))] text-foreground border-b border-primary/25 '
-  + 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--primary)/0.16),hsl(var(--primary)/0.16))]';
+  'bg-card [background-image:linear-gradient(hsl(var(--primary)/0.85),hsl(var(--primary)/0.85))] text-primary-foreground border-b border-primary/60 '
+  + 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--primary)/0.78),hsl(var(--primary)/0.78))]';
 
 /** Relleno de la densidad compacta: más datos por pantalla sin llegar a las filas apretadas por defecto de ExcelTable. */
 const ESPACIADO_COMPACTO = { celda: 'px-3 py-2', encabezado: 'h-11 px-3' };
@@ -33,6 +33,7 @@ export function TablaTechLeap<T extends { id: string }>({ columnas, preferencias
       compact={compacta}
       espaciadoCompacto={compacta ? ESPACIADO_COMPACTO : undefined}
       headerClassName={ENCABEZADO_TABLA_TECH_LEAP}
+      headerInverted
     />
   );
 }

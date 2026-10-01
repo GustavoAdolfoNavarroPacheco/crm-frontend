@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Handshake, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -181,40 +182,35 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {dialogoRequisitos}
-      <DialogContent className="flex h-[min(880px,92vh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
-        {/* Encabezado fijo: qué es, de qué empresa, en qué etapa y cuánto vale. */}
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-5 text-left">
-          <div className="flex items-start gap-3 pr-8">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
-              <Handshake className="h-5 w-5" aria-hidden="true" />
-            </span>
+      <DialogContent className="flex h-[min(880px,92vh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
+        {/* Encabezado fijo y mínimo: nombre, etapa · empresa · modalidad, valor y pestañas. */}
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-4 text-left">
+          <div className="flex items-start gap-4 pr-8">
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate text-lg font-semibold leading-tight text-foreground" title={oportunidad.nombre}>
+              <DialogTitle className="truncate text-base font-medium leading-tight text-foreground" title={oportunidad.nombre}>
                 {oportunidad.nombre}
               </DialogTitle>
               <DialogDescription asChild>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold', estiloEtapa.badge)}>
-                    {oportunidad.etapa}
-                  </span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <EtiquetaEstado estilo={estiloEtapa.badge}>{oportunidad.etapa}</EtiquetaEstado>
                   <span className="truncate">{oportunidad.empresaNombre}</span>
                   <span aria-hidden="true">·</span>
                   <span>{oportunidad.modalidad}</span>
                 </div>
               </DialogDescription>
             </div>
-            <div className="shrink-0 text-right">
-              <p className="text-xs text-muted-foreground">Valor estimado</p>
-              <p className="text-lg font-semibold tabular-nums text-foreground">{puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}</p>
-            </div>
+            <p className="shrink-0 text-base font-medium leading-5 tabular-nums text-foreground" title="Valor estimado">
+              <span className="sr-only">Valor estimado: </span>
+              {puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}
+            </p>
           </div>
 
-          {/* Pestañas: el fondo se desliza a la activa. */}
-          <div className="-mx-6 mt-4 overflow-x-auto px-6 scrollbar-hide">
+          {/* Pestañas: una línea azul se desliza a la activa. */}
+          <div className="-mx-6 mt-3 overflow-x-auto px-6 scrollbar-hide">
             <div ref={pestanasRef} role="tablist" aria-label="Secciones de la oportunidad" className="relative flex min-w-max gap-1 pb-2">
               <span
                 aria-hidden="true"
-                className="absolute bottom-2 top-0 rounded-md bg-primary/[0.08] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                className="absolute bottom-2 top-0 transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                 style={{ left: indicadorPestana.style.left, width: indicadorPestana.style.width, opacity: indicadorPestana.style.opacity }}
               >
                 <span className="absolute inset-x-2 -bottom-2 h-0.5 rounded-full bg-primary" />
@@ -230,13 +226,13 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                     aria-selected={activa}
                     onClick={() => setTab(p.clave)}
                     className={cn(
-                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      activa ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      activa ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {p.etiqueta}
                     {p.contador !== undefined && (
-                      <span className={cn('rounded-full px-1.5 text-xs font-semibold tabular-nums', activa ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('text-xs tabular-nums', activa ? 'text-primary' : 'text-muted-foreground/80')}>
                         {p.contador}
                       </span>
                     )}

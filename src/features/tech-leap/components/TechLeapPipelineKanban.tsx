@@ -9,8 +9,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Building2, Calendar, CheckCircle2, DollarSign, MoveRight, Trash2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Building2, DollarSign } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PipelineColumna, PipelineTablero } from '@/components/shared/pipeline/PipelineKanban';
 import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
@@ -25,6 +24,7 @@ import {
 } from '../data/oportunidadesData';
 import { cn } from '@/lib/utils';
 import { TechLeapPipelineResultados } from './TechLeapPipelineResultados';
+import { MenuAccionesOportunidad } from './MenuAccionesOportunidad';
 
 interface TechLeapPipelineKanbanProps {
   oportunidades: OportunidadTechLeap[];
@@ -61,9 +61,6 @@ function OportunidadCard({
   dragging?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: op.id });
-  const checklistCompletados = op.checklist?.filter((c) => c.completada).length || 0;
-  const checklistTotal = op.checklist?.length || 0;
-
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
 
   return (
@@ -80,55 +77,23 @@ function OportunidadCard({
         }
       }}
       className={cn(
-        'group cursor-pointer rounded-lg border border-border bg-card p-3 shadow-sm transition-all hover:border-primary/50 hover:shadow-md',
+        'group cursor-pointer rounded-lg border border-border bg-card p-3 transition-all hover:border-primary/40 hover:shadow-sm',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         (isDragging || dragging) && 'opacity-40',
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug group-hover:text-primary transition-colors">
+        <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
           {op.nombre}
         </p>
-        <div className="flex shrink-0 items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={`Mover "${op.nombre}" a otra etapa`}
-                title="Mover a otra etapa"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <MoveRight className="h-3 w-3" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-              {ETAPAS_OPORTUNIDAD_TECH_LEAP.filter((e) => e !== op.etapa).map((e) => (
-                <DropdownMenuItem key={e} onSelect={() => onCambiarEtapa(op.id, e)}>
-                  Mover a {e}
-                </DropdownMenuItem>
-              ))}
-              {puedeEliminar && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={() => onRequestDelete(op)}
-                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Eliminar
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <MenuAccionesOportunidad oportunidad={op} puedeEliminar={puedeEliminar} onCambiarEtapa={onCambiarEtapa} onSolicitarEliminar={onRequestDelete} />
           <button
             type="button"
             aria-label={`Arrastrar "${op.nombre}"`}
             title="Arrastrar para mover de etapa"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-5 w-5 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
+            className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
             {...attributes}
             {...listeners}
           >
@@ -141,29 +106,11 @@ function OportunidadCard({
         </div>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-1.5 text-xs" title={`${op.empresaNombre} · ${op.contactoNombre}`}>
-        <Building2 className="h-3 w-3 shrink-0 text-muted-foreground" />
-        <span className="truncate font-medium text-foreground">{op.empresaNombre}</span>
-      </div>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground" title={`${op.empresaNombre} · ${op.contactoNombre}`}>{op.empresaNombre}</p>
 
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
-        <span className="truncate font-bold text-foreground">{puedeVerValores ? formatMonedaCop(op.valorEstimado) : '•••••'}</span>
-        {!!op.cantidadPerfilesEstimada && (
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground">{op.cantidadPerfilesEstimada} perfil(es)</span>
-        )}
-      </div>
-
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-1">
-          <Calendar className="h-3 w-3 shrink-0" />
-          <span>{op.fechaEstimadaCierre || 'Sin fecha'}</span>
-        </div>
-        {checklistTotal > 0 && (
-          <div className="flex items-center gap-1 font-medium">
-            <CheckCircle2 className={cn('h-3 w-3', checklistCompletados === checklistTotal ? 'text-emerald-500' : 'text-muted-foreground')} />
-            <span>{checklistCompletados}/{checklistTotal}</span>
-          </div>
-        )}
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="truncate tabular-nums text-foreground/80">{puedeVerValores ? formatMonedaCop(op.valorEstimado) : '•••••'}</span>
+        <span className="shrink-0 tabular-nums">{op.fechaEstimadaCierre || 'Sin fecha'}</span>
       </div>
     </div>
   );
@@ -201,17 +148,10 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
         oportunidades={oportunidades}
         puedeVerValores={puedeVerValores}
         arrastrando={!!activeOportunidad}
-        renderTarjeta={(op) => (
-          <OportunidadCard
-            op={op}
-            onSelectOportunidad={onSelectOportunidad}
-            onCambiarEtapa={onCambiarEtapa}
-            puedeVerValores={puedeVerValores}
-            puedeEliminar={puedeEliminar}
-            onRequestDelete={setPendingDelete}
-            dragging={activeId === op.id}
-          />
-        )}
+        puedeEliminar={puedeEliminar}
+        onSelectOportunidad={onSelectOportunidad}
+        onCambiarEtapa={onCambiarEtapa}
+        onSolicitarEliminar={setPendingDelete}
       />
 
       <PipelineTablero>
@@ -251,12 +191,12 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
       <DragOverlay>
         {activeOportunidad && (
           <div className="w-[260px] rounded-lg border border-primary/50 bg-card p-3 shadow-lg">
-            <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{activeOportunidad.nombre}</p>
+            <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug">{activeOportunidad.nombre}</p>
             <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               <Building2 className="h-3 w-3 shrink-0" />
               <span className="truncate font-medium text-foreground">{activeOportunidad.empresaNombre}</span>
             </div>
-            <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
               <DollarSign className="h-3 w-3 shrink-0 text-primary" />
               {puedeVerValores ? formatMonedaCop(activeOportunidad.valorEstimado) : '•••••'}
             </div>

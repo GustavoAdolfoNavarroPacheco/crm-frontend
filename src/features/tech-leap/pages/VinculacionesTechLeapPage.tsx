@@ -12,13 +12,14 @@ import { useVacantesTechLeap } from '../data/vacantesStore';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
 import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { VinculacionDetalleDialog } from '../components/VinculacionDetalleDialog';
 import { ResumenVinculaciones } from '../components/ResumenesTechLeap';
 import { resumirVinculaciones } from '../data/resumenesTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
-import { BuscadorTechLeap, FiltroTechLeap } from '../components/pagina/ControlesTechLeap';
+import { BuscadorTechLeap, CampoFiltroTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 
 const TODOS_LOS_ESTADOS = 'todos';
 
@@ -93,11 +94,7 @@ export default function VinculacionesTechLeapPage() {
       headerLabel: 'Estado',
       render: (value: Vinculacion['estado']) => {
         const estilo = ESTADO_VINCULACION_STYLES[value];
-        return (
-          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap', estilo.badge)}>
-            {value}
-          </span>
-        );
+        return <EtiquetaEstado estilo={estilo.badge}>{value}</EtiquetaEstado>;
       },
     },
     {
@@ -137,18 +134,22 @@ export default function VinculacionesTechLeapPage() {
     <TechLeapPagina
       resumen={<ResumenVinculaciones resumen={resumen} />}
       filtros={(
-        <>
-          <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar por candidato, empresa o vacante" ancho="amplio" />
-          <FiltroTechLeap
-            valor={estadoFiltro}
-            onChange={setEstadoFiltro}
-            valorTodos={TODOS_LOS_ESTADOS}
-            todos="Todos los estados"
-            etiqueta="Filtrar por estado"
-            opciones={ESTADOS_VINCULACION.map((e) => ({ value: e, label: e }))}
-            ancho="w-[240px]"
-          />
-        </>
+        <FiltrosDesplegableTechLeap activos={(busqueda.trim() ? 1 : 0) + (estadoFiltro !== TODOS_LOS_ESTADOS ? 1 : 0)} onLimpiar={() => { setBusqueda(''); setEstadoFiltro(TODOS_LOS_ESTADOS); }}>
+          <CampoFiltroTechLeap etiqueta="Buscar">
+            <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Candidato, empresa o vacante…" ancho="completo" />
+          </CampoFiltroTechLeap>
+          <CampoFiltroTechLeap etiqueta="Estado">
+            <FiltroTechLeap
+              valor={estadoFiltro}
+              onChange={setEstadoFiltro}
+              valorTodos={TODOS_LOS_ESTADOS}
+              todos="Todos los estados"
+              etiqueta="Filtrar por estado"
+              opciones={ESTADOS_VINCULACION.map((e) => ({ value: e, label: e }))}
+              ancho="w-full"
+            />
+          </CampoFiltroTechLeap>
+        </FiltrosDesplegableTechLeap>
       )}
       acciones={<MenuVistaTabla columnas={columnas} preferencias={preferencias} />}
       extras={<VinculacionDetalleDialog open={!!vinculacionAbierta} onOpenChange={(o) => { if (!o) setVinculacionAbierta(null); }} vinculacion={vinculacionAbierta} />}

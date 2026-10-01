@@ -474,6 +474,9 @@ export function ExcelTable<T extends { id: string }>({
               "border-r border-border last:border-r-0",
               colIndex === 0 && getRowIndicatorColor && "pl-4 relative",
               (isSticky || isSummary) && "sticky bg-card",
+              // La columna fija necesita fondo opaco (las demás celdas pasan por debajo al desplazar en horizontal),
+              // así que no hereda el rayado ni el hover de la fila: se les superpone el mismo velo sobre el opaco.
+              isSticky && !isSummary && "group-even:[background-image:linear-gradient(hsl(var(--muted)/0.3),hsl(var(--muted)/0.3))] group-hover:[background-image:linear-gradient(hsl(var(--module)/0.05),hsl(var(--module)/0.05))]",
               isSticky && colIndex === 0 && firstColEdgeClass,
               isSummary && "bottom-0",
               cellShadow,

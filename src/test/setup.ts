@@ -14,3 +14,13 @@ if (typeof window !== "undefined") Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// jsdom no implementa estas APIs, que Radix (Select, Dialog) usa al abrir menús.
+if (typeof window !== "undefined") {
+  const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
+  proto.hasPointerCapture ??= () => false;
+  proto.setPointerCapture ??= () => {};
+  proto.releasePointerCapture ??= () => {};
+  proto.scrollIntoView ??= () => {};
+  window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+}

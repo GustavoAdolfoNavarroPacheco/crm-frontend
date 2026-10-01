@@ -12,15 +12,16 @@ import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Candidato } from '../data/candidatosData';
 import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
-import { resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
+import { ESTADO_POSTULACION_STYLES, resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
 import { CandidatoDialog } from '../components/CandidatoDialog';
 import { ResumenCandidatos } from '../components/ResumenesTechLeap';
 import { resumirCandidatos } from '../data/resumenesTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
-import { BuscadorTechLeap } from '../components/pagina/ControlesTechLeap';
+import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
 import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 
@@ -63,9 +64,8 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 
   if (activas.length === 0) {
     return procesos?.vinculada ? (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-emerald-700 dark:text-emerald-400" title={`Vinculado a ${procesos.vinculada.vacanteTitulo}`}>
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-        Vinculado
+      <span title={`Vinculado a ${procesos.vinculada.vacanteTitulo}`}>
+        <EtiquetaEstado estilo={ESTADO_POSTULACION_STYLES.Vinculado.badge}>Vinculado</EtiquetaEstado>
       </span>
     ) : (
       <span className="text-xs text-muted-foreground" title="Sin procesos activos">—</span>
@@ -74,11 +74,9 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 
   const detalle = activas.map((p) => `${p.vacanteTitulo} (${p.estado})`).join('\n');
   return (
-    <span className="whitespace-nowrap text-xs" title={detalle}>
-      <span className="font-semibold tabular-nums text-foreground">
-        {activas.length} {activas.length === 1 ? 'activa' : 'activas'}
-      </span>
-      <span className="text-muted-foreground"> · {activas[0].estado}</span>
+    <span className="inline-flex items-center gap-2 whitespace-nowrap" title={detalle}>
+      <EtiquetaEstado estilo={ESTADO_POSTULACION_STYLES[activas[0].estado].badge}>{activas[0].estado}</EtiquetaEstado>
+      {activas.length > 1 && <span className="text-xs tabular-nums text-muted-foreground">+{activas.length - 1}</span>}
     </span>
   );
 }
@@ -350,7 +348,13 @@ export default function CandidatosTechLeapPage() {
   return (
     <TechLeapPagina
       resumen={<ResumenCandidatos resumen={resumen} />}
-      filtros={<BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, documento o habilidades" ancho="amplio" />}
+      filtros={(
+        <FiltrosDesplegableTechLeap activos={busqueda.trim() ? 1 : 0} onLimpiar={() => setBusqueda('')}>
+          <CampoFiltroTechLeap etiqueta="Buscar">
+            <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Nombre, documento o habilidades…" ancho="completo" />
+          </CampoFiltroTechLeap>
+        </FiltrosDesplegableTechLeap>
+      )}
       acciones={(
         <>
           <MenuVistaTabla columnas={columnas} preferencias={preferencias} />
@@ -361,17 +365,14 @@ export default function CandidatosTechLeapPage() {
             className="hidden"
             onChange={handleFileSelected}
           />
-          <Button
-            type="button"
-            variant="outline"
+          <BotonIconoTechLeap
+            icono={Upload}
+            etiqueta="Importar Excel"
+            ayuda={permisos.candidatos ? (parsingFile ? 'Leyendo el archivo…' : 'Importar candidatos desde Excel') : textoSoloLectura('candidatos', permisos.funcion)}
+            cargando={parsingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}
             onClick={() => fileInputRef.current?.click()}
             disabled={parsingFile || !permisos.candidatos}
-            title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}
-            className="h-10 bg-card text-sm"
-          >
-            {parsingFile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-          </Button>
+          />
           <Button type="button" className="h-10 text-sm" onClick={() => setCrearOpen(true)} disabled={!permisos.candidatos} title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}>
             <Plus className="mr-2 h-4 w-4" />
             Nuevo Candidato

@@ -17,11 +17,12 @@ import { PostulacionesVacanteDialog } from '../components/PostulacionesVacanteDi
 import { ResumenVacantes } from '../components/ResumenesTechLeap';
 import { resumirVacantes } from '../data/resumenesTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
-import { BuscadorTechLeap, FiltroTechLeap } from '../components/pagina/ControlesTechLeap';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
+import { BuscadorTechLeap, CampoFiltroTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 
 /** Fila de la tabla: la vacante más el número de postulados, para que esa columna se pueda
@@ -194,11 +195,7 @@ export default function VacantesTechLeapPage() {
       headerLabel: 'Estado',
       render: (value: EstadoVacante) => {
         const estilo = ESTADO_VACANTE_STYLES[value];
-        return (
-          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap', estilo.badge)}>
-            {value}
-          </span>
-        );
+        return <EtiquetaEstado estilo={estilo.badge}>{value}</EtiquetaEstado>;
       },
     },
     {
@@ -224,17 +221,22 @@ export default function VacantesTechLeapPage() {
     <TechLeapPagina
       resumen={<ResumenVacantes resumen={resumen} />}
       filtros={(
-        <>
-          <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar vacante o empresa" />
-          <FiltroTechLeap
-            valor={filtroEstado}
-            onChange={setFiltroEstado}
-            valorTodos="all"
-            todos="Estado: Todos"
-            etiqueta="Filtrar por estado"
-            opciones={ESTADOS_VACANTE.map((e) => ({ value: e, label: e }))}
-          />
-        </>
+        <FiltrosDesplegableTechLeap activos={(busqueda.trim() ? 1 : 0) + (filtroEstado !== 'all' ? 1 : 0)} onLimpiar={() => { setBusqueda(''); setFiltroEstado('all'); }}>
+          <CampoFiltroTechLeap etiqueta="Buscar">
+            <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Vacante o empresa…" ancho="completo" />
+          </CampoFiltroTechLeap>
+          <CampoFiltroTechLeap etiqueta="Estado">
+            <FiltroTechLeap
+              valor={filtroEstado}
+              onChange={setFiltroEstado}
+              valorTodos="all"
+              todos="Todos los estados"
+              etiqueta="Filtrar por estado"
+              opciones={ESTADOS_VACANTE.map((e) => ({ value: e, label: e }))}
+              ancho="w-full"
+            />
+          </CampoFiltroTechLeap>
+        </FiltrosDesplegableTechLeap>
       )}
       acciones={(
         <>

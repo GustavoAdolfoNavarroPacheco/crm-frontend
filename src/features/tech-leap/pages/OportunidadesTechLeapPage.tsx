@@ -30,7 +30,7 @@ import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
 import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
-import { BuscadorTechLeap, FiltroTechLeap, ConmutadorVistaTechLeap } from '../components/pagina/ControlesTechLeap';
+import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
@@ -57,6 +57,7 @@ export default function OportunidadesTechLeapPage() {
   const [idSeleccionado, setIdSeleccionado] = useState<string | null>(null);
   const oportunidadSeleccionada = idSeleccionado ? oportunidades.find((o) => o.id === idSeleccionado) ?? null : null;
 
+  const filtrosActivos = (busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'all' ? 1 : 0);
   const metricas = useMemo(() => calcularMetricasTechLeap(oportunidades), [oportunidades]);
 
   const oportunidadesFiltradas = useMemo(() => {
@@ -139,29 +140,32 @@ export default function OportunidadesTechLeapPage() {
             valor={vista}
             onChange={setVista}
             opciones={[
-              { clave: 'kanban', etiqueta: 'Pipeline (Kanban)', icono: Kanban },
-              { clave: 'tabla', etiqueta: `Lista (${oportunidadesFiltradas.length})`, icono: TableIcon },
+              { clave: 'kanban', etiqueta: 'Pipeline', icono: Kanban },
+              { clave: 'tabla', etiqueta: 'Lista', icono: TableIcon },
             ]}
           />
-          <FiltroTechLeap
-            valor={filtroEtapa}
-            onChange={setFiltroEtapa}
-            valorTodos="all"
-            todos="Todas las etapas"
-            etiqueta="Filtrar por etapa"
-            opciones={ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => ({ value: et, label: et }))}
-            ancho="w-[210px]"
-          />
-          <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar oportunidad o empresa..." />
+          <FiltrosDesplegableTechLeap activos={filtrosActivos} onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); }}>
+            <CampoFiltroTechLeap etiqueta="Buscar">
+              <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Oportunidad, empresa o contacto…" ancho="completo" />
+            </CampoFiltroTechLeap>
+            <CampoFiltroTechLeap etiqueta="Etapa">
+              <FiltroTechLeap
+                valor={filtroEtapa}
+                onChange={setFiltroEtapa}
+                valorTodos="all"
+                todos="Todas las etapas"
+                etiqueta="Filtrar por etapa"
+                opciones={ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => ({ value: et, label: et }))}
+                ancho="w-full"
+              />
+            </CampoFiltroTechLeap>
+          </FiltrosDesplegableTechLeap>
         </>
       )}
       acciones={(
         <>
           {vista === 'tabla' && <MenuVistaTabla columnas={columnasOportunidadesTechLeap(puedeVerValores, nombreResponsable)} preferencias={preferencias} />}
-          <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} className="h-10 gap-1.5 text-sm shadow-sm">
-            <Download className="h-4 w-4" />
-            Exportar CSV
-          </Button>
+          <BotonIconoTechLeap icono={Download} etiqueta="Exportar CSV" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} />
           <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-10 gap-1.5 text-sm shadow-sm">
             <Plus className="h-4 w-4" />
             Nueva Oportunidad

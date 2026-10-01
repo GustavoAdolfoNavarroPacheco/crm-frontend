@@ -12,6 +12,8 @@ import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formu
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
+import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
+import { ETIQUETAS_TAREA, esquemaTarea } from '../data/validacionFormulariosTechLeap';
 import {
   TareaTechLeap,
   EntidadTareaTechLeap,
@@ -131,23 +133,15 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
     }
   }, [entidadTipo, oportunidades, vacantes, candidatos, vinculaciones]);
 
-  const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
-  const errores = {
-    titulo: obligatorio(!titulo.trim()),
-    fecha: obligatorio(!fechaVencimiento),
-    responsable: obligatorio(!responsable),
-    registro: intentado && entidadTipo !== 'General' && !entidadId && 'Selecciona el registro o cambia a "General".',
-  };
+  // Una sola fuente de reglas (data/validacionFormulariosTechLeap.ts): pinta los errores y decide si se guarda.
+  const validacion = validarFormulario(esquemaTarea, { titulo, fecha: fechaVencimiento, responsable, entidadTipo, entidadId });
+  const errores = erroresVisibles(validacion, intentado);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIntentado(true);
-    if (!titulo.trim() || !fechaVencimiento || !responsable) {
-      toast.error('Completa título, fecha de vencimiento y responsable.');
-      return;
-    }
-    if (entidadTipo !== 'General' && !entidadId) {
-      toast.error('Selecciona a qué registro pertenece esta tarea, o cambia a "General".');
+    if (!validacion.valido) {
+      toast.error(resumenProblemas(validacion, ETIQUETAS_TAREA));
       return;
     }
 

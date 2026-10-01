@@ -28,7 +28,8 @@ import { columnasTareasTechLeap } from '../components/columnasTareasTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
 import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
-import { FiltroTechLeap, ConmutadorVistaTechLeap } from '../components/pagina/ControlesTechLeap';
+import { CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
+import { Switch } from '@/components/ui/switch';
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
@@ -229,7 +230,6 @@ export default function TareasTechLeapPage() {
     }
   };
 
-  const filtrosActivos = responsableFiltro !== TODOS || prioridadFiltro !== 'todas' || soloVencidas;
 
   return (
     <TechLeapPagina
@@ -242,41 +242,40 @@ export default function TareasTechLeapPage() {
             onChange={setVista}
             opciones={[
               { clave: 'kanban', etiqueta: 'Tablero', icono: Kanban },
-              { clave: 'tabla', etiqueta: `Lista (${tareasOrdenadas.length})`, icono: TableIcon },
+              { clave: 'tabla', etiqueta: 'Lista', icono: TableIcon },
             ]}
           />
-          <FiltroTechLeap
-            valor={responsableFiltro}
-            onChange={setResponsableFiltro}
-            valorTodos={TODOS}
-            todos="Todos los responsables"
-            etiqueta="Filtrar por responsable"
-            opciones={asignables.map((u) => ({ value: u.email, label: u.nombre || u.email }))}
-            ancho="w-[230px]"
-          />
-          <FiltroTechLeap
-            valor={prioridadFiltro}
-            onChange={setPrioridadFiltro}
-            valorTodos="todas"
-            todos="Toda prioridad"
-            etiqueta="Filtrar por prioridad"
-            opciones={PRIORIDADES_TAREA_TECH_LEAP.map((p) => ({ value: p, label: p }))}
-            ancho="w-[180px]"
-          />
-          <Button
-            type="button"
-            variant={soloVencidas ? 'default' : 'outline'}
-            className="h-10 gap-1.5 text-sm shadow-sm"
-            aria-pressed={soloVencidas}
-            onClick={() => setSoloVencidas((v) => !v)}
+          <FiltrosDesplegableTechLeap
+            activos={(responsableFiltro !== TODOS ? 1 : 0) + (prioridadFiltro !== 'todas' ? 1 : 0) + (soloVencidas ? 1 : 0)}
+            onLimpiar={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}
           >
-            <AlertTriangle className="h-4 w-4" /> Solo vencidas
-          </Button>
-          {filtrosActivos && (
-            <Button variant="ghost" className="h-10 text-sm" onClick={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}>
-              Limpiar filtros
-            </Button>
-          )}
+            <CampoFiltroTechLeap etiqueta="Responsable">
+              <FiltroTechLeap
+                valor={responsableFiltro}
+                onChange={setResponsableFiltro}
+                valorTodos={TODOS}
+                todos="Todos los responsables"
+                etiqueta="Filtrar por responsable"
+                opciones={asignables.map((u) => ({ value: u.email, label: u.nombre || u.email }))}
+                ancho="w-full"
+              />
+            </CampoFiltroTechLeap>
+            <CampoFiltroTechLeap etiqueta="Prioridad">
+              <FiltroTechLeap
+                valor={prioridadFiltro}
+                onChange={setPrioridadFiltro}
+                valorTodos="todas"
+                todos="Toda prioridad"
+                etiqueta="Filtrar por prioridad"
+                opciones={PRIORIDADES_TAREA_TECH_LEAP.map((p) => ({ value: p, label: p }))}
+                ancho="w-full"
+              />
+            </CampoFiltroTechLeap>
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-foreground">
+              <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Solo vencidas</span>
+              <Switch checked={soloVencidas} onCheckedChange={setSoloVencidas} aria-label="Mostrar solo las tareas vencidas" />
+            </label>
+          </FiltrosDesplegableTechLeap>
         </>
       )}
       acciones={(
