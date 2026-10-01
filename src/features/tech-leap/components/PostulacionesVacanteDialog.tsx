@@ -7,13 +7,16 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, Pencil, UserCheck, CalendarClock, Users, ArrowRight } from 'lucide-react';
+import { Trash2, Pencil, UserCheck, CalendarClock, Users, ArrowRight } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { PestanasDialogo } from '@/components/shared/formulario/PestanasDialogo';
+import { CandidatosSugeridos } from './matching/CandidatosSugeridos';
+import type { Candidato } from '../data/candidatosData';
 import { Vacante } from '../data/vacantesData';
 import {
   Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES, ESTADOS_POSTULACION_CON_AGENDA,
@@ -48,13 +51,13 @@ interface PostulacionesVacanteDialogProps {
 export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: PostulacionesVacanteDialogProps) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { allowedUsers } = useData();
+  const { allowedUsers, empresas } = useData();
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
 
-  const [candidatoIdNuevo, setCandidatoIdNuevo] = useState('');
-  const [agregando, setAgregando] = useState(false);
+  const [tab, setTab] = useState<'postulados' | 'sugeridos'>('postulados');
+  const [postulandoId, setPostulandoId] = useState<string | null>(null);
   const [iniciandoVinculacionId, setIniciandoVinculacionId] = useState<string | null>(null);
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -89,14 +92,8 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
   if (!vacante) return null;
 
-  const handleAgregarCandidato = async () => {
-    const candidato = candidatos.find((c) => c.id === candidatoIdNuevo);
-    if (!candidato) {
-      toast.error('Selecciona un candidato del banco de talento.');
-      return;
-    }
-
-    setAgregando(true);
+  const handleAgregarCandidato = async (candidato: Candidato) => {
+    setPostulandoId(candidato.id);
     try {
       await crearPostulacionTechLeap({
         candidatoId: candidato.id,
@@ -106,13 +103,12 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
         vacanteTitulo: vacante.titulo,
         empresaNombre: vacante.empresaNombre,
       }, currentUser?.email || 'Sistema');
-      toast.success('Candidato postulado a la vacante');
-      setCandidatoIdNuevo('');
+      toast.success(`${candidato.nombreCompleto} postulado a la vacante`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al postular al candidato', { description: message });
     } finally {
-      setAgregando(false);
+      setPostulandoId(null);
     }
   };
 
@@ -202,50 +198,48 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {dialogoRequisitos}
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
-        <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-3.5 pt-4 text-left">
+      <DialogContent className="flex max-h-[90vh] h-[min(720px,90vh)] max-w-3xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-4 text-left">
           <div className="min-w-0 pr-6">
-            <DialogTitle className="flex items-center gap-2 text-base font-medium leading-5 text-foreground">
-              Candidatos postulados
-              {postulacionesDeEstaVacante.length > 0 && (
-                <span className="text-sm tabular-nums text-muted-foreground">{postulacionesDeEstaVacante.length}</span>
-              )}
-            </DialogTitle>
+            <DialogTitle className="text-base font-medium leading-5 text-foreground">Candidatos de la vacante</DialogTitle>
             <DialogDescription className="mt-1 truncate text-sm">
               {vacante.titulo} · {vacante.empresaNombre}
             </DialogDescription>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Label htmlFor="postular-candidato" className="sr-only">Postular candidato del banco de talento</Label>
-            <Select value={candidatoIdNuevo} onValueChange={setCandidatoIdNuevo}>
-              <SelectTrigger id="postular-candidato" className="h-9 flex-1 text-xs">
-                <SelectValue placeholder="Postular un candidato del banco de talento…" />
-              </SelectTrigger>
-              <SelectContent>
-                {candidatosDisponibles.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">No hay candidatos disponibles para postular.</div>
-                ) : (
-                  candidatosDisponibles.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="text-xs">{c.nombreCompleto} — Doc. {c.documento}</SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-            <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 text-xs" disabled={!candidatoIdNuevo || agregando || !permisos.postulaciones} title={permisos.postulaciones ? undefined : textoSoloLectura('postulaciones', permisos.funcion)} onClick={handleAgregarCandidato}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {agregando ? 'Postulando…' : 'Postular'}
-            </Button>
-          </div>
+          <PestanasDialogo
+            pestanas={[
+              { clave: 'postulados', etiqueta: 'Postulados', contador: postulacionesDeEstaVacante.length },
+              { clave: 'sugeridos', etiqueta: 'Sugeridos', contador: candidatosDisponibles.length },
+            ]}
+            activa={tab}
+            onCambiar={setTab}
+            etiqueta="Candidatos de la vacante"
+          />
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          {postulacionesDeEstaVacante.length === 0 ? (
-            <EmptyState
-              icon={<Users />}
-              title="Todavía no hay candidatos postulados"
-              description="Elige un candidato del banco de talento en la parte de arriba para postularlo a esta vacante."
+          {tab === 'sugeridos' ? (
+            <CandidatosSugeridos
+              vacante={vacante}
+              candidatos={candidatosDisponibles}
+              ciudadVacante={(empresas ?? []).find((e) => e.id === vacante.empresaId)?.ciudad}
+              puedePostular={permisos.postulaciones}
+              textoSinPermiso={textoSoloLectura('postulaciones', permisos.funcion)}
+              postulandoId={postulandoId}
+              onPostular={handleAgregarCandidato}
             />
+          ) : postulacionesDeEstaVacante.length === 0 ? (
+            <div className="flex flex-col items-center gap-3">
+              <EmptyState
+                icon={<Users />}
+                title="Todavía no hay candidatos postulados"
+                description="Revisa los sugeridos: están ordenados del que mejor encaja con esta vacante al que menos."
+              />
+              <Button type="button" size="sm" className="gap-1.5 text-xs" onClick={() => setTab('sugeridos')}>
+                Ver candidatos sugeridos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           ) : (
             <ul className="divide-y divide-border">
               {postulacionesDeEstaVacante.map((p) => {

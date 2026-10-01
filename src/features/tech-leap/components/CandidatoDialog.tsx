@@ -4,9 +4,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Mail } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
-import { CONTROL, CONTROL_AREA } from '@/components/shared/formulario/estilos';
+import { CampoFormulario, ChipOpcion, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { ZonaArchivo } from '@/components/shared/formulario/ZonaArchivo';
+import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
+import { SelectorMultipleCatalogo } from '@/components/shared/formulario/SelectorMultipleCatalogo';
+import { SelectorCiudad } from '@/components/shared/formulario/SelectorCiudad';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SoportesCandidatoPanel } from './SoportesCandidatoPanel';
 import {
   TEXT_LIMITS,
@@ -20,6 +25,11 @@ import { ETIQUETAS_CANDIDATO, esquemaCandidato } from '../data/validacionFormula
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
 import {
+  AREAS_TECNICAS, CATEGORIAS_TECNOLOGIA, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, MODALIDADES_DISPONIBLES, MOVILIDADES, TECNOLOGIAS,
+  type Jornada, type ModalidadDisponible, type MovilidadId,
+} from '../data/matchingCatalogos';
+import { areasDesdeTecnologias, diasDeEspera, inferirAnios, inferirTecnologias } from '../data/matchingCandidatos';
+import {
   crearCandidatoTechLeap,
   actualizarCandidatoTechLeap,
   uploadHojaVidaCandidato,
@@ -31,6 +41,8 @@ import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { EnviarCorreoDialog } from './EnviarCorreoDialog';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
+
+type PestanaCandidato = 'info' | 'perfil' | 'disponibilidad' | 'evaluacion' | 'soportes' | 'actividades' | 'historial';
 
 interface CandidatoDialogProps {
   open: boolean;
@@ -49,7 +61,27 @@ const EMPTY_FORM = {
   disponibilidad: '',
   resultadosEvaluacion: '',
   observaciones: '',
+  // Perfil para el matching con vacantes.
+  areasTecnicas: [] as string[],
+  tecnologias: [] as string[],
+  experienciaAnios: '',
+  modalidadesTrabajo: [] as ModalidadDisponible[],
+  jornadas: [] as Jornada[],
+  movilidad: '' as MovilidadId | '',
+  ciudad: '',
+  fechaIngresoEtapaElectiva: '',
 };
+
+const OPCIONES_TECNOLOGIA = TECNOLOGIAS.map((t) => ({ id: t.id, nombre: t.nombre, grupo: t.categoria }));
+const OPCIONES_AREA = AREAS_TECNICAS.map((a) => ({ id: a.id, nombre: a.nombre }));
+
+function hoyISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Alterna un valor dentro de una lista (chips de selección múltiple). */
+const alternarEn = <T,>(lista: T[], valor: T): T[] => (lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor]);
 
 export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDialogProps) {
   const { currentUser } = useAuth();
@@ -70,6 +102,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   const [enviarCorreoOpen, setEnviarCorreoOpen] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
   const [intentado, setIntentado] = useState(false);
+  const [tab, setTab] = useState<PestanaCandidato>('info');
   // Hoja de vida que tenía el candidato al abrir el diálogo — se usa para saber, después de
   // guardar con éxito, si hay que borrar el archivo anterior de Storage (fue quitado o
   // reemplazado). No es estado porque no debe cambiar mientras el diálogo está abierto.
@@ -84,6 +117,8 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
   useEffect(() => {
     if (!open) return;
     if (candidato) {
+      const tecnologiasIniciales = candidato.tecnologias?.length ? candidato.tecnologias : inferirTecnologias(`${candidato.habilidadesTecnicas} ${candidato.experiencia}`);
+      const aniosIniciales = candidato.experienciaAnios ?? inferirAnios(candidato.experiencia);
       setForm({
         nombreCompleto: candidato.nombreCompleto,
         documento: candidato.documento,
@@ -94,13 +129,23 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
         disponibilidad: candidato.disponibilidad,
         resultadosEvaluacion: candidato.resultadosEvaluacion ?? '',
         observaciones: candidato.observaciones ?? '',
+        // Los candidatos anteriores solo tienen texto libre: se proponen las tecnologías, el área y los años que
+        // se leen de ese texto para que la persona los confirme (se guardan al pulsar «Guardar cambios»).
+        tecnologias: tecnologiasIniciales,
+        areasTecnicas: candidato.areasTecnicas?.length ? candidato.areasTecnicas : areasDesdeTecnologias(tecnologiasIniciales),
+        experienciaAnios: aniosIniciales === undefined ? '' : String(aniosIniciales),
+        modalidadesTrabajo: candidato.modalidadesTrabajo ?? [],
+        jornadas: candidato.jornadas ?? [],
+        movilidad: candidato.movilidad ?? '',
+        ciudad: candidato.ciudad ?? '',
+        fechaIngresoEtapaElectiva: candidato.fechaIngresoEtapaElectiva || (candidato.createdAt ?? '').slice(0, 10),
       });
       setHojaVidaUrl(candidato.hojaVidaUrl);
       setHojaVidaNombre(candidato.hojaVidaNombre);
       originalHojaVidaUrlRef.current = candidato.hojaVidaUrl;
       cargadoRef.current = { email: candidato.email ?? '', telefono: candidato.telefono ?? '' };
     } else {
-      setForm(EMPTY_FORM);
+      setForm({ ...EMPTY_FORM, fechaIngresoEtapaElectiva: hoyISO() });
       setHojaVidaUrl(undefined);
       setHojaVidaNombre(undefined);
       originalHojaVidaUrlRef.current = undefined;
@@ -108,6 +153,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     }
     setPendingFile(null);
     setIntentado(false);
+    setTab('info');
   }, [open, candidato]);
 
   // Misma validación para lo elegido en el selector y lo que se suelta sobre la zona.
@@ -150,6 +196,8 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     e.preventDefault();
     setIntentado(true);
     if (!validacion.valido) {
+      // Los campos obligatorios y de formato viven en «Información»: se vuelve a esa pestaña para mostrarlos.
+      setTab('info');
       toast.error(resumenProblemas(validacion, ETIQUETAS_CANDIDATO));
       return;
     }
@@ -177,6 +225,15 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
         hojaVidaNombre: finalHojaVidaNombre,
         resultadosEvaluacion: form.resultadosEvaluacion.trim() || undefined,
         observaciones: form.observaciones.trim() || undefined,
+        areasTecnicas: form.areasTecnicas,
+        tecnologias: form.tecnologias,
+        // null (no undefined) para poder borrar un dato ya guardado: Firestore descarta los undefined al actualizar.
+        experienciaAnios: form.experienciaAnios === '' ? null : Number(form.experienciaAnios),
+        modalidadesTrabajo: form.modalidadesTrabajo,
+        jornadas: form.jornadas,
+        movilidad: form.movilidad || null,
+        ciudad: form.ciudad,
+        fechaIngresoEtapaElectiva: form.fechaIngresoEtapaElectiva,
       };
 
       if (isEdit && candidato) {
@@ -203,10 +260,10 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
     }
   };
 
-  const campos = (
+  // Los tres bloques de campos se usan igual en "Nuevo candidato" (todo en una página, con secciones)
+  // y en "Editar candidato" (uno por pestaña).
+  const datosPersonales = (
     <>
-      {!permisos.candidatos && <AvisoSoloLectura texto={textoSoloLectura('candidatos', permisos.funcion)} />}
-      <SeccionFormulario titulo="Datos personales">
         <FilaFormulario>
           <CampoFormulario id="cand-nombre" label="Nombre completo" requerido error={errores.nombre}>
             <Input
@@ -281,21 +338,56 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             />
           </CampoFormulario>
         </FilaFormulario>
-        <CampoFormulario id="cand-disponibilidad" label="Disponibilidad" ayuda="Cuándo podría empezar: inmediata, 15 días, 30 días…">
-          <Input
-            id="cand-disponibilidad"
-            value={form.disponibilidad}
-            onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
-            placeholder="Ej: Inmediata"
-            maxLength={TEXT_LIMITS.cargo}
-            className={CONTROL}
+        <FilaFormulario>
+          <CampoFormulario id="cand-ciudad" label="Ciudad de residencia">
+            <SelectorCiudad id="cand-ciudad" valor={form.ciudad} onChange={(ciudad) => setForm((f) => ({ ...f, ciudad }))} />
+          </CampoFormulario>
+          <CampoFormulario id="cand-disponibilidad" label="Disponibilidad para iniciar" ayuda="Cuándo podría empezar: inmediata, 15 días, 30 días…">
+            <Input
+              id="cand-disponibilidad"
+              value={form.disponibilidad}
+              onChange={(e) => setForm((f) => ({ ...f, disponibilidad: e.target.value }))}
+              placeholder="Ej: Inmediata"
+              maxLength={TEXT_LIMITS.cargo}
+              className={CONTROL}
+            />
+          </CampoFormulario>
+        </FilaFormulario>
+    </>
+  );
+
+  const perfilProfesional = (
+    <>
+        <CampoFormulario id="cand-areas" label="Habilidades técnicas (áreas)">
+          <SelectorMultipleCatalogo
+            id="cand-areas"
+            opciones={OPCIONES_AREA}
+            valor={form.areasTecnicas}
+            onChange={(areasTecnicas) => setForm((f) => ({ ...f, areasTecnicas }))}
+            placeholder="Selecciona las áreas"
+            buscarPlaceholder="Buscar área…"
           />
         </CampoFormulario>
-      </SeccionFormulario>
-
-      <SeccionFormulario titulo="Perfil profesional">
+        <CampoFormulario id="cand-tecnologias" label="Tecnologías">
+          <SelectorMultipleCatalogo
+            id="cand-tecnologias"
+            opciones={OPCIONES_TECNOLOGIA}
+            valor={form.tecnologias}
+            onChange={(tecnologias) => setForm((f) => ({ ...f, tecnologias }))}
+            placeholder="Selecciona las tecnologías"
+            buscarPlaceholder="Buscar tecnología…"
+          />
+        </CampoFormulario>
+        <CampoFormulario id="cand-anios" label="Años de experiencia">
+          <Select value={form.experienciaAnios} onValueChange={(experienciaAnios) => setForm((f) => ({ ...f, experienciaAnios }))}>
+            <SelectTrigger id="cand-anios" className={CONTROL_SELECT}><SelectValue placeholder="Selecciona" /></SelectTrigger>
+            <SelectContent>
+              {EXPERIENCIA_NIVELES.map((n) => <SelectItem key={n.anios} value={String(n.anios)}>{n.nombre}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </CampoFormulario>
         <FilaFormulario>
-          <CampoFormulario id="cand-experiencia" label="Experiencia">
+          <CampoFormulario id="cand-experiencia" label="Detalle de la experiencia">
             <Textarea
               id="cand-experiencia"
               value={form.experiencia}
@@ -305,7 +397,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
               className={CONTROL_AREA}
             />
           </CampoFormulario>
-          <CampoFormulario id="cand-habilidades" label="Habilidades técnicas">
+          <CampoFormulario id="cand-habilidades" label="Otras habilidades y certificaciones">
             <Textarea
               id="cand-habilidades"
               value={form.habilidadesTecnicas}
@@ -333,9 +425,58 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             formatos={`PDF, DOC o DOCX · máximo ${formatFileSizeMB(FILE_SIZE_LIMITS.documento)}`}
           />
         </CampoFormulario>
-      </SeccionFormulario>
+    </>
+  );
 
-      <SeccionFormulario titulo="Evaluación">
+  const diasEnEspera = form.fechaIngresoEtapaElectiva
+    ? diasDeEspera({ fechaIngresoEtapaElectiva: form.fechaIngresoEtapaElectiva, createdAt: candidato?.createdAt ?? '' }, new Date())
+    : null;
+
+  const disponibilidadLaboral = (
+    <>
+      <CampoFormulario id="cand-modalidades" label="Modalidad de trabajo">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modalidades de trabajo">
+          {MODALIDADES_DISPONIBLES.map((m) => (
+            <ChipOpcion key={m} activo={form.modalidadesTrabajo.includes(m)} onClick={() => setForm((f) => ({ ...f, modalidadesTrabajo: alternarEn(f.modalidadesTrabajo, m) }))}>{m}</ChipOpcion>
+          ))}
+        </div>
+      </CampoFormulario>
+      <CampoFormulario id="cand-jornadas" label="Jornada">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Jornadas">
+          {JORNADAS.map((j) => (
+            <span key={j} title={JORNADA_DESCRIPCION[j]}>
+              <ChipOpcion activo={form.jornadas.includes(j)} onClick={() => setForm((f) => ({ ...f, jornadas: alternarEn(f.jornadas, j) }))}>{j}</ChipOpcion>
+            </span>
+          ))}
+        </div>
+      </CampoFormulario>
+      <CampoFormulario id="cand-movilidad" label="Movilidad">
+        <Select value={form.movilidad} onValueChange={(movilidad) => setForm((f) => ({ ...f, movilidad: movilidad as MovilidadId }))}>
+          <SelectTrigger id="cand-movilidad" className={CONTROL_SELECT}><SelectValue placeholder="Selecciona" /></SelectTrigger>
+          <SelectContent>
+            {MOVILIDADES.map((m) => (
+              <SelectItem key={m.id} value={m.id}>
+                <span className="flex flex-col">
+                  <span>{m.nombre}</span>
+                  <span className="text-xs text-muted-foreground">{m.descripcion}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </CampoFormulario>
+      <CampoFormulario
+        id="cand-electiva"
+        label="Ingreso a la etapa electiva"
+        ayuda={diasEnEspera !== null ? `Lleva ${diasEnEspera} ${diasEnEspera === 1 ? 'día' : 'días'} esperando` : undefined}
+      >
+        <InputFecha id="cand-electiva" value={form.fechaIngresoEtapaElectiva} onChange={(e) => setForm((f) => ({ ...f, fechaIngresoEtapaElectiva: e.target.value }))} max={hoyISO()} />
+      </CampoFormulario>
+    </>
+  );
+
+  const evaluacion = (
+    <>
         <FilaFormulario>
           <CampoFormulario id="cand-resultados" label="Resultados de entrevistas y pruebas">
             <Textarea
@@ -358,11 +499,44 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
             />
           </CampoFormulario>
         </FilaFormulario>
-        {/* Los soportes se suben a la ficha ya creada: necesitan el id del candidato. */}
-        {isEdit && candidato && <SoportesCandidatoPanel candidato={candidato} />}
-      </SeccionFormulario>
     </>
   );
+
+  const avisoSoloLectura = !permisos.candidatos ? <AvisoSoloLectura texto={textoSoloLectura('candidatos', permisos.funcion)} /> : null;
+
+  const camposNuevo = (
+    <>
+      {avisoSoloLectura}
+      <SeccionFormulario titulo="Datos personales">{datosPersonales}</SeccionFormulario>
+      <SeccionFormulario titulo="Perfil profesional">{perfilProfesional}</SeccionFormulario>
+      <SeccionFormulario titulo="Disponibilidad laboral">{disponibilidadLaboral}</SeccionFormulario>
+      <SeccionFormulario titulo="Evaluación">{evaluacion}</SeccionFormulario>
+    </>
+  );
+
+  const pestanasEdicion: PestanaDialogo<PestanaCandidato>[] = [
+    { clave: 'info', etiqueta: 'Información' },
+    { clave: 'perfil', etiqueta: 'Perfil' },
+    { clave: 'disponibilidad', etiqueta: 'Disponibilidad' },
+    { clave: 'evaluacion', etiqueta: 'Evaluación' },
+    { clave: 'soportes', etiqueta: 'Soportes', contador: candidato?.soportes?.length || undefined },
+    { clave: 'actividades', etiqueta: 'Actividades' },
+    { clave: 'historial', etiqueta: 'Historial' },
+  ];
+  // Las pestañas sin campos propios guardan al instante: el pie solo ofrece cerrar.
+  const pestanaSinFormulario = tab === 'soportes' || tab === 'actividades' || tab === 'historial';
+
+  const contenidoEdicion = candidato ? (
+    <div key={tab} className="flex flex-col gap-4 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+      {tab === 'info' && <>{avisoSoloLectura}{datosPersonales}</>}
+      {tab === 'perfil' && perfilProfesional}
+      {tab === 'disponibilidad' && disponibilidadLaboral}
+      {tab === 'evaluacion' && evaluacion}
+      {tab === 'soportes' && <SoportesCandidatoPanel candidato={candidato} />}
+      {tab === 'actividades' && <ActividadesTareasPanel entidadTipo="Candidato" entidadId={candidato.id} entidadNombre={candidato.nombreCompleto} />}
+      {tab === 'historial' && <HistorialTimeline entidadId={candidato.id} emptyMessage="Todavía no hay eventos de auditoría para este candidato." />}
+    </div>
+  ) : null;
 
   return (
     <FormularioDialogo
@@ -372,6 +546,8 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       titulo={isEdit ? 'Editar candidato' : 'Nuevo candidato'}
       descripcion={isEdit ? candidato?.nombreCompleto : 'Agrega una persona al banco de talento para postularla a las vacantes.'}
       tamano={isEdit ? 'lg' : 'md'}
+      pestanas={isEdit ? <PestanasDialogo pestanas={pestanasEdicion} activa={tab} onCambiar={setTab} etiqueta="Secciones del candidato" /> : undefined}
+      soloCerrar={isEdit && pestanaSinFormulario}
       onSubmit={handleSubmit}
       textoEnviar={isEdit ? 'Guardar cambios' : 'Agregar candidato'}
       textoEnviando={isEdit ? 'Guardando…' : 'Agregando…'}
@@ -390,22 +566,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
         ) : undefined
       }
     >
-      {isEdit && candidato ? (
-        // Mismo reparto que "Editar vacante": formulario a la izquierda, seguimiento a la derecha.
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col">{campos}</div>
-          <div className="flex min-w-0 flex-col lg:border-l lg:border-border/70 lg:pl-6">
-            <SeccionFormulario titulo="Actividades y tareas">
-              <ActividadesTareasPanel entidadTipo="Candidato" entidadId={candidato.id} entidadNombre={candidato.nombreCompleto} />
-            </SeccionFormulario>
-            <SeccionFormulario titulo="Historial">
-              <HistorialTimeline entidadId={candidato.id} emptyMessage="Todavía no hay eventos de auditoría para este candidato." className="flex flex-col gap-1.5 text-xs" />
-            </SeccionFormulario>
-          </div>
-        </div>
-      ) : (
-        campos
-      )}
+      {isEdit && candidato ? contenidoEdicion : camposNuevo}
     </FormularioDialogo>
   );
 }

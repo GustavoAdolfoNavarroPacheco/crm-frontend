@@ -25,6 +25,9 @@ vi.mock('../hooks/usePermisosEscrituraTechLeap', () => ({
 }));
 
 import { CandidatoDialog } from './CandidatoDialog';
+import type { Candidato } from '../data/candidatosData';
+
+const candidatoExistente = { id: 'c1', nombreCompleto: 'Ana Ruiz', documento: '123', email: 'ana@correo.com', telefono: '3001234567', experiencia: '3 años', habilidadesTecnicas: 'React', disponibilidad: 'Inmediata' } as Candidato;
 
 describe('CandidatoDialog (nuevo candidato)', () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -67,5 +70,39 @@ describe('CandidatoDialog (nuevo candidato)', () => {
     expect(crear.mock.calls[0][0]).toMatchObject({ nombreCompleto: 'Ana Ruiz', documento: '1020304050', email: 'ana@correo.com' });
     expect(crear.mock.calls[0][1]).toBe('ana@fullservices.co');
     await waitFor(() => expect(alCerrar).toHaveBeenCalledWith(false));
+  });
+});
+
+describe('CandidatoDialog (editar candidato con pestañas)', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it('reparte el contenido en pestañas y conserva lo escrito al cambiar de una a otra', async () => {
+    const user = userEvent.setup();
+    render(<CandidatoDialog open onOpenChange={() => {}} candidato={candidatoExistente} />);
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Información', 'Perfil', 'Disponibilidad', 'Evaluación', 'Soportes', 'Actividades', 'Historial']);
+    expect(screen.queryByLabelText(/Detalle de la experiencia/)).toBeNull();
+
+    await user.clear(screen.getByLabelText(/Nombre completo/));
+    await user.type(screen.getByLabelText(/Nombre completo/), 'Ana María Ruiz');
+    await user.click(screen.getByRole('tab', { name: 'Perfil' }));
+    expect(screen.getByLabelText(/Detalle de la experiencia/)).toHaveValue('3 años');
+    expect(screen.queryByLabelText(/Nombre completo/)).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Información' }));
+    expect(screen.getByLabelText(/Nombre completo/)).toHaveValue('Ana María Ruiz');
+  });
+
+  it('si el guardado falla por un dato de «Información», vuelve a esa pestaña y muestra el error', async () => {
+    const user = userEvent.setup();
+    render(<CandidatoDialog open onOpenChange={() => {}} candidato={candidatoExistente} />);
+
+    await user.clear(screen.getByLabelText(/Nombre completo/));
+    await user.click(screen.getByRole('tab', { name: 'Evaluación' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(toastError).toHaveBeenCalledWith('Revisa: Nombre completo.');
+    expect(screen.getByRole('tab', { name: 'Información' })).toHaveAttribute('aria-selected', 'true');
+    expect((await screen.findAllByText('Este campo es obligatorio.')).length).toBe(1);
   });
 });

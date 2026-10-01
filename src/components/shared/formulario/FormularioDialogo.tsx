@@ -28,6 +28,10 @@ interface FormularioDialogoProps {
   deshabilitado?: boolean;
   /** Encabezado mínimo: sin ícono, título y descripción más ligeros, y la X alineada con el título. */
   minimo?: boolean;
+  /** Barra de pestañas (`PestanasDialogo`) pegada al borde inferior del encabezado. */
+  pestanas?: ReactNode;
+  /** El pie solo ofrece «Cerrar» (pestañas cuyos cambios se guardan al instante). */
+  soloCerrar?: boolean;
   /** Acciones secundarias en el encabezado (p. ej. eliminar), a la izquierda del botón cerrar. */
   accionesEncabezado?: ReactNode;
   children: ReactNode;
@@ -54,6 +58,8 @@ export function FormularioDialogo({
   enviando = false,
   deshabilitado = false,
   minimo = false,
+  pestanas,
+  soloCerrar = false,
   accionesEncabezado,
   children,
   extra,
@@ -63,7 +69,7 @@ export function FormularioDialogo({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', minimo && '[&>button.absolute]:top-[18px]', ANCHOS[tamano])}
+        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', minimo && '[&>button.absolute]:top-[18px]', pestanas && 'h-[min(640px,92vh)]', ANCHOS[tamano])}
         // El foco inicial va al primer campo del formulario, nunca a una acción del encabezado
         // (p. ej. "Eliminar"), que Radix elegiría por ser el primer elemento enfocable.
         onOpenAutoFocus={(e) => {
@@ -76,7 +82,7 @@ export function FormularioDialogo({
           }
         }}
       >
-        <DialogHeader className={cn('shrink-0 space-y-0 border-b border-border px-6 text-left', minimo ? 'pb-3 pt-4' : 'pb-4 pt-5')}>
+        <DialogHeader className={cn('shrink-0 space-y-0 border-b border-border px-6 text-left', pestanas ? 'pb-0 pt-4' : minimo ? 'pb-3 pt-4' : 'pb-4 pt-5')}>
           <div className={cn('flex items-start pr-8', minimo ? 'gap-4' : 'gap-3')}>
             {!minimo && Icon && (
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
@@ -89,6 +95,7 @@ export function FormularioDialogo({
             </div>
             {accionesEncabezado && <div className={cn('flex shrink-0 items-center gap-1', minimo && '-mt-1.5')}>{accionesEncabezado}</div>}
           </div>
+          {pestanas}
         </DialogHeader>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -103,6 +110,7 @@ export function FormularioDialogo({
             textoEnviando={textoEnviando}
             enviando={enviando}
             deshabilitado={deshabilitado}
+            soloCerrar={soloCerrar}
           />
         </form>
         {extra}
@@ -138,9 +146,18 @@ interface PieFormularioProps {
   textoEnviando: string;
   enviando: boolean;
   deshabilitado: boolean;
+  soloCerrar?: boolean;
 }
 
-function PieFormulario({ className, onCancelar, textoEnviar, textoEnviando, enviando, deshabilitado }: PieFormularioProps) {
+function PieFormulario({ className, onCancelar, textoEnviar, textoEnviando, enviando, deshabilitado, soloCerrar = false }: PieFormularioProps) {
+  if (soloCerrar) {
+    return (
+      <footer className={cn('flex items-center justify-between gap-3', className)}>
+        <p className="hidden text-xs text-muted-foreground sm:block">Los cambios de esta pestaña se guardan al instante</p>
+        <Button type="button" variant="ghost" onClick={onCancelar} className="h-10 px-4">Cerrar</Button>
+      </footer>
+    );
+  }
   return (
     <footer className={cn('flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
       <p className="hidden text-xs text-muted-foreground sm:block">

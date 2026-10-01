@@ -48,10 +48,13 @@ export async function crearCandidatoTechLeap(
   const docId = normalizeDocumento(data.documento);
   if (!docId) throw new Error('El documento es obligatorio.');
 
+  const ahora = new Date();
   await setItem(COLLECTION, docId, {
     ...data,
     documento: docId,
-    createdAt: new Date().toISOString(),
+    // Quien entra sin fecha (p. ej. importado desde Excel) empieza a esperar desde hoy.
+    fechaIngresoEtapaElectiva: data.fechaIngresoEtapaElectiva || `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`,
+    createdAt: ahora.toISOString(),
   });
   await registrarEventoHistorial({ entidadTipo: 'Candidato', entidadId: docId, accion: 'Creación', responsable, valorNuevo: data.nombreCompleto });
   return docId;

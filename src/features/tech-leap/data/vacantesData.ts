@@ -4,6 +4,7 @@
 // módulo Tech Leap, sección 5.4.
 
 import { ModalidadVinculacion } from './oportunidadesData';
+import type { Jornada } from './matchingCatalogos';
 import { ESTADOS_VACANTE_ACTIVOS as ESTADOS_ACTIVOS_REGLAS } from '../reglas/alertas';
 
 export type EstadoVacante =
@@ -46,6 +47,17 @@ export interface Vacante {
   /** Misma modalidad de vinculación de la Oportunidad que la originó (SENA/Talent Pool/Staffing) —
    * se precarga desde ahí pero puede ajustarse por vacante si el requerimiento lo exige. */
   tipoVinculacion: ModalidadVinculacion;
+  // ── Requisitos del perfil para el matching (valores de matchingCatalogos.ts). Opcionales: las
+  // vacantes anteriores solo traen `perfilRequerido` en texto libre y el motor lo interpreta. ──
+  /** Áreas técnicas que debe cubrir el candidato (ids de AREAS_TECNICAS). */
+  areasRequeridas?: string[];
+  /** Tecnologías indispensables (ids de TECNOLOGIAS): pesan el doble que las deseables. */
+  tecnologiasRequeridas?: string[];
+  /** Tecnologías que suman pero no son indispensables. */
+  tecnologiasDeseables?: string[];
+  /** Experiencia mínima en años (0 a 5, donde 5 es «5 o más»). */
+  experienciaMinimaAnios?: number | null;
+  jornada?: Jornada | null;
   salarioPresupuesto?: number;
   fechaEsperadaInicio: string;
   duracionEstimada?: string;

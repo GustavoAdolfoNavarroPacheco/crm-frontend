@@ -24,6 +24,9 @@ import { crearVacanteTechLeap, actualizarVacanteTechLeap } from '../data/vacante
 import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { ETIQUETAS_VACANTE, esquemaVacante } from '../data/validacionFormulariosTechLeap';
+import { SelectorMultipleCatalogo } from '@/components/shared/formulario/SelectorMultipleCatalogo';
+import { AREAS_TECNICAS, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, TECNOLOGIAS, type Jornada } from '../data/matchingCatalogos';
+import { inferirAnios, inferirTecnologias } from '../data/matchingCandidatos';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
@@ -53,7 +56,16 @@ const EMPTY_FORM = {
   estado: 'Abierta' as EstadoVacante,
   responsable: '',
   observaciones: '',
+  // Requisitos del perfil para el matching con candidatos.
+  areasRequeridas: [] as string[],
+  tecnologiasRequeridas: [] as string[],
+  tecnologiasDeseables: [] as string[],
+  experienciaMinimaAnios: '',
+  jornada: '' as Jornada | '',
 };
+
+const OPCIONES_TECNOLOGIA = TECNOLOGIAS.map((t) => ({ id: t.id, nombre: t.nombre, grupo: t.categoria }));
+const OPCIONES_AREA = AREAS_TECNICAS.map((a) => ({ id: a.id, nombre: a.nombre }));
 
 export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: VacanteDialogProps) {
   // Lista completa (no solo "Ganada") para poder resolver el nombre de la Oportunidad de origen
@@ -106,6 +118,13 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
         estado: vacante.estado,
         responsable: vacante.responsable,
         observaciones: vacante.observaciones ?? '',
+        areasRequeridas: vacante.areasRequeridas ?? [],
+        // Las vacantes anteriores solo traen el perfil en texto: se proponen las tecnologías y los años que se
+        // leen de ahí para que la persona los confirme (se guardan al pulsar «Guardar cambios»).
+        tecnologiasRequeridas: vacante.tecnologiasRequeridas?.length ? vacante.tecnologiasRequeridas : inferirTecnologias(`${vacante.titulo} ${vacante.perfilRequerido}`),
+        tecnologiasDeseables: vacante.tecnologiasDeseables ?? [],
+        experienciaMinimaAnios: String(vacante.experienciaMinimaAnios ?? inferirAnios(vacante.perfilRequerido) ?? ''),
+        jornada: vacante.jornada ?? '',
       });
       fechaInicioCargadaRef.current = vacante.fechaEsperadaInicio;
     } else {
@@ -147,6 +166,12 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           estado: form.estado,
           responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
+          areasRequeridas: form.areasRequeridas,
+          tecnologiasRequeridas: form.tecnologiasRequeridas,
+          tecnologiasDeseables: form.tecnologiasDeseables,
+          // null (no undefined) para poder borrar un dato ya guardado: Firestore descarta los undefined al actualizar.
+          experienciaMinimaAnios: form.experienciaMinimaAnios === '' ? null : Number(form.experienciaMinimaAnios),
+          jornada: form.jornada || null,
         }, responsable, motivoEstado, { omitirRequisitos: omitir });
         toast.success('Vacante actualizada');
       } else {
@@ -165,6 +190,12 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           estado: form.estado,
           responsable: form.responsable,
           observaciones: form.observaciones.trim() || undefined,
+          areasRequeridas: form.areasRequeridas,
+          tecnologiasRequeridas: form.tecnologiasRequeridas,
+          tecnologiasDeseables: form.tecnologiasDeseables,
+          // null (no undefined) para poder borrar un dato ya guardado: Firestore descarta los undefined al actualizar.
+          experienciaMinimaAnios: form.experienciaMinimaAnios === '' ? null : Number(form.experienciaMinimaAnios),
+          jornada: form.jornada || null,
         }, responsable);
         toast.success('Vacante creada exitosamente');
       }
@@ -334,6 +365,63 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
               maxLength={TEXT_LIMITS.cargo}
               className={CONTROL}
             />
+          </CampoFormulario>
+        </FilaFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario
+        titulo="Requisitos del perfil"
+        descripcion="Ordenan a los candidatos al postular."
+      >
+        <CampoFormulario id="vac-areas" label="Habilidades técnicas (áreas)">
+          <SelectorMultipleCatalogo
+            id="vac-areas"
+            opciones={OPCIONES_AREA}
+            valor={form.areasRequeridas}
+            onChange={(areasRequeridas) => setForm((f) => ({ ...f, areasRequeridas }))}
+            placeholder="Selecciona las áreas"
+            buscarPlaceholder="Buscar área…"
+          />
+        </CampoFormulario>
+        <CampoFormulario id="vac-tec-requeridas" label="Tecnologías requeridas" ayuda="Pesan el doble que las deseables.">
+          <SelectorMultipleCatalogo
+            id="vac-tec-requeridas"
+            opciones={OPCIONES_TECNOLOGIA}
+            valor={form.tecnologiasRequeridas}
+            onChange={(tecnologiasRequeridas) => setForm((f) => ({ ...f, tecnologiasRequeridas, tecnologiasDeseables: f.tecnologiasDeseables.filter((id) => !tecnologiasRequeridas.includes(id)) }))}
+            placeholder="Selecciona las tecnologías"
+            buscarPlaceholder="Buscar tecnología…"
+          />
+        </CampoFormulario>
+        <CampoFormulario id="vac-tec-deseables" label="Tecnologías deseables">
+          <SelectorMultipleCatalogo
+            id="vac-tec-deseables"
+            opciones={OPCIONES_TECNOLOGIA}
+            valor={form.tecnologiasDeseables}
+            onChange={(tecnologiasDeseables) => setForm((f) => ({ ...f, tecnologiasDeseables }))}
+            deshabilitadas={form.tecnologiasRequeridas}
+            placeholder="Selecciona las tecnologías"
+            buscarPlaceholder="Buscar tecnología…"
+          />
+        </CampoFormulario>
+        <FilaFormulario>
+          <CampoFormulario id="vac-experiencia" label="Experiencia mínima">
+            <Select value={form.experienciaMinimaAnios || 'ninguno'} onValueChange={(v) => setForm((f) => ({ ...f, experienciaMinimaAnios: v === 'ninguno' ? '' : v }))}>
+              <SelectTrigger id="vac-experiencia" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ninguno">Sin mínimo</SelectItem>
+                {EXPERIENCIA_NIVELES.map((n) => <SelectItem key={n.anios} value={String(n.anios)}>{n.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+          <CampoFormulario id="vac-jornada" label="Jornada">
+            <Select value={form.jornada || 'ninguna'} onValueChange={(v) => setForm((f) => ({ ...f, jornada: v === 'ninguna' ? '' : (v as Jornada) }))}>
+              <SelectTrigger id="vac-jornada" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ninguna">Sin preferencia</SelectItem>
+                {JORNADAS.map((j) => <SelectItem key={j} value={j}>{j} · {JORNADA_DESCRIPCION[j]}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </CampoFormulario>
         </FilaFormulario>
       </SeccionFormulario>

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
+import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -31,7 +32,6 @@ import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
 import { cn } from '@/lib/utils';
 import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
-import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { useFormularioOportunidad } from '../hooks/useFormularioOportunidad';
 import { requisitosOportunidad, RequisitosPendientesError } from '../data/requisitosEtapaTechLeap';
@@ -57,9 +57,6 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   // valor estimado y la modalidad quedan bloqueados — la etapa en sí se puede seguir revirtiendo.
   const estaCerrada = oportunidad?.etapa === 'Ganada' || oportunidad?.etapa === 'Perdida';
   const [tab, setTab] = useState<PestanaOportunidad>('info');
-  // Fondo de la pestaña activa que se desliza (mismo patrón que las demás pestañas del CRM).
-  const pestanasRef = useRef<HTMLDivElement>(null);
-  const indicadorPestana = useHorizontalSlidingIndicator(pestanasRef, open ? tab : null);
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
   const soloLectura = !permisos.oportunidades;
@@ -168,7 +165,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
 
   const nombreUsuario = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre || correo;
 
-  const pestanas: { clave: PestanaOportunidad; etiqueta: string; contador?: string | number; visible: boolean }[] = [
+  const pestanas: PestanaDialogo<PestanaOportunidad>[] = [
     { clave: 'info', etiqueta: 'Información', visible: true },
     { clave: 'checklist', etiqueta: 'Checklist', contador: `${pctChecklist}%`, visible: true },
     { clave: 'bitacora', etiqueta: 'Bitácora', contador: oportunidad.bitacora?.length || 0, visible: true },
@@ -205,42 +202,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
             </p>
           </div>
 
-          {/* Pestañas: una línea azul se desliza a la activa. */}
-          <div className="-mx-6 mt-3 overflow-x-auto px-6 scrollbar-hide">
-            <div ref={pestanasRef} role="tablist" aria-label="Secciones de la oportunidad" className="relative flex min-w-max gap-1 pb-2">
-              <span
-                aria-hidden="true"
-                className="absolute bottom-2 top-0 transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
-                style={{ left: indicadorPestana.style.left, width: indicadorPestana.style.width, opacity: indicadorPestana.style.opacity }}
-              >
-                <span className="absolute inset-x-2 -bottom-2 h-0.5 rounded-full bg-primary" />
-              </span>
-              {pestanas.filter((p) => p.visible).map((p) => {
-                const activa = tab === p.clave;
-                return (
-                  <button
-                    key={p.clave}
-                    ref={(el) => indicadorPestana.registerItem(p.clave, el)}
-                    type="button"
-                    role="tab"
-                    aria-selected={activa}
-                    onClick={() => setTab(p.clave)}
-                    className={cn(
-                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      activa ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {p.etiqueta}
-                    {p.contador !== undefined && (
-                      <span className={cn('text-xs tabular-nums', activa ? 'text-primary' : 'text-muted-foreground/80')}>
-                        {p.contador}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={setTab} etiqueta="Secciones de la oportunidad" />
         </DialogHeader>
 
         {/* Cuerpo: solo esta parte desplaza. */}

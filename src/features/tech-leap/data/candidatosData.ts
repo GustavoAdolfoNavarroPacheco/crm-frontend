@@ -19,6 +19,8 @@ export interface SoporteCandidato {
   subidoPor: string;
 }
 
+import type { Jornada, ModalidadDisponible, MovilidadId } from './matchingCatalogos';
+
 export interface Candidato {
   id: string;
   nombreCompleto: string;
@@ -28,6 +30,22 @@ export interface Candidato {
   experiencia: string;
   habilidadesTecnicas: string;
   disponibilidad: string;
+  // ── Perfil para el matching con vacantes (valores de matchingCatalogos.ts). Opcionales: los
+  // candidatos anteriores solo traen los textos libres de arriba y el motor los interpreta. ──
+  /** Áreas técnicas (ids de AREAS_TECNICAS). */
+  areasTecnicas?: string[];
+  /** Tecnologías que domina (ids de TECNOLOGIAS). */
+  tecnologias?: string[];
+  /** Años de experiencia, de 0 («menos de 1 año») a 5 («5 o más»). */
+  experienciaAnios?: number | null;
+  /** Modalidades en las que puede trabajar. */
+  modalidadesTrabajo?: ModalidadDisponible[];
+  jornadas?: Jornada[];
+  movilidad?: MovilidadId | null;
+  /** Ciudad de residencia: código DANE del municipio (colombiaDivipola.ts). */
+  ciudad?: string;
+  /** Fecha (AAAA-MM-DD) en que entró a la etapa electiva: de aquí sale el tiempo de espera, que desempata. */
+  fechaIngresoEtapaElectiva?: string;
   hojaVidaUrl?: string;
   hojaVidaNombre?: string;
   resultadosEvaluacion?: string;
