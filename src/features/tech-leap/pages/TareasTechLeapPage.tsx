@@ -1,31 +1,28 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
+  DndContext, DragOverlay, PointerSensor, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
-import { Plus, Calendar, User, Link2, AlertTriangle, Kanban, Table as TableIcon, ChevronDown } from 'lucide-react';
+import { Plus, User, AlertTriangle, Kanban, Table as TableIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
-import { cn } from '@/lib/utils';
 import {
   TareaTechLeap,
   EstadoTareaTechLeap,
   ESTADOS_TAREA_TECH_LEAP,
   PrioridadTareaTechLeap,
   PRIORIDADES_TAREA_TECH_LEAP,
-  PRIORIDAD_TAREA_TECH_LEAP_STYLES,
-  ESTADO_TAREA_TECH_LEAP_STYLES,
   esTareaTechLeapVencida,
   calcularMetricasTareasTechLeap,
-  formatVencimientoRelativo,
   fechaSoloDiaALocal,
 } from '../data/tareasTechLeapData';
 import { useTareasTechLeap, cambiarEstadoTareaTechLeap, eliminarTareaTechLeap } from '../data/tareasTechLeapStore';
 import { TareaDialog } from '../components/TareaDialog';
 import { TareaDetalleDialog } from '../components/TareaDetalleDialog';
 import { TareasSummaryKpis } from '../components/TareasSummaryKpis';
+import { KanbanColumn } from '../components/tareas/TableroTareas';
 import { TareasTechLeapTable } from '../components/TareasTechLeapTable';
 import { columnasTareasTechLeap } from '../components/columnasTareasTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
@@ -35,235 +32,6 @@ import { FiltroTechLeap, ConmutadorVistaTechLeap } from '../components/pagina/Co
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
-
-function iniciales(email: string): string {
-  const local = email.split('@')[0] || email;
-  return local.slice(0, 2).toUpperCase();
-}
-
-function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; onClick: () => void; dragging?: boolean }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: tarea.id });
-  const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
-  const vencida = esTareaTechLeapVencida(tarea);
-  const estiloPrioridad = PRIORIDAD_TAREA_TECH_LEAP_STYLES[tarea.prioridad];
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...attributes}
-      {...listeners}
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-      className={cn(
-        'group relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card pl-3 pr-2.5 py-2.5 shadow-sm transition-all hover:border-primary/50 hover:shadow-md',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        (isDragging || dragging) && 'opacity-40',
-      )}
-    >
-      <span className={cn('absolute inset-y-0 left-0 w-1', estiloPrioridad.bar)} aria-hidden="true" />
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{tarea.titulo}</p>
-        <span className={cn('shrink-0 rounded-full border px-1.5 py-0.5 text-xs font-bold uppercase', estiloPrioridad.badge)}>{tarea.prioridad}</span>
-      </div>
-
-      {tarea.descripcion && (
-        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{tarea.descripcion}</p>
-      )}
-
-      {tarea.entidadNombre && (
-        <div className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-          <Link2 className="h-3 w-3 shrink-0" />
-          <span className="truncate">{tarea.entidadTipo} · {tarea.entidadNombre}</span>
-        </div>
-      )}
-
-      <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
-        <div className={cn('flex items-center gap-1', vencida && 'font-bold text-destructive')}>
-          {vencida ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <Calendar className="h-3 w-3 shrink-0" />}
-          <span>{formatVencimientoRelativo(tarea)}</span>
-        </div>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" title={tarea.responsable}>
-          {iniciales(tarea.responsable)}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// Media columna del masonry (par/impar) — solo apila sus tarjetas, sin decidir por sí misma
-// cuántas mostrar: el corte "cabe / no cabe" es del contenedor de la fila completa en
-// KanbanColumn (mide las DOS mitades juntas contra el alto disponible real), no un número fijo
-// de tarjetas por mitad.
-function MediaColumnaTareas({
-  tareas, onSelectTarea, activeId,
-}: { tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      {tareas.map((t) => (
-        <TareaCard key={t.id} tarea={t} onClick={() => onSelectTarea(t)} dragging={activeId === t.id} />
-      ))}
-    </div>
-  );
-}
-
-function KanbanColumn({
-  estado, tareas, onSelectTarea, activeId, expandido, onToggleExpandido, baselineHeight,
-}: {
-  estado: EstadoTareaTechLeap; tareas: TareaTechLeap[]; onSelectTarea: (t: TareaTechLeap) => void; activeId: string | null;
-  expandido: boolean; onToggleExpandido: () => void; baselineHeight: number | null;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: estado });
-  const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
-
-  // Repartida por índice global (par/impar) — cada mitad conserva sus propias tarjetas de
-  // principio a fin (ver MediaColumnaTareas).
-  const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
-  const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
-
-  // "¿Cabe todo sin necesitar 'Mostrar todo'?" se decide midiendo el alto REAL de la fila de
-  // tarjetas (las dos mitades juntas, sin recortar) contra el espacio que le queda a esa fila
-  // dentro de --kanban-baseline (el alto del encabezado se resta aparte, ver abajo) — nunca
-  // contando tarjetas: dos tarjetas cortas pueden caber donde una sola tarjeta larga no cabría.
-  // `innerRef` apunta al contenido SIN recortar (nunca lleva max-height/overflow), así que su
-  // altura siempre es la altura natural completa, exista o no recorte visual aplicado por fuera.
-  // `headerRef` mide el encabezado (fijo, nunca se recorta) para poder restar SU alto de
-  // --kanban-baseline y comparar manzanas con manzanas.
-  //
-  // Se lee con `getBoundingClientRect()` (alto de caja completa, con padding) en vez de
-  // `entry.contentRect` del propio ResizeObserver (que excluye el padding — con `px-3 py-2.5` en
-  // el encabezado, contentRect subestimaba su alto real en esos mismos ~20px del padding, y la
-  // fila de tarjetas terminaba comparándose contra un "espacio disponible" más generoso del que
-  // en realidad hay). Y se lee de entrada en un `useLayoutEffect` sincrónico (no solo esperando
-  // el primer callback asíncrono del observer) para tener ya un valor correcto en el primer
-  // pintado, en vez de depender de cuándo decida dispararse esa primera notificación.
-  const headerRef = useRef<HTMLDivElement>(null);
-  const [headerHeight, setHeaderHeight] = useState(0);
-  useLayoutEffect(() => {
-    const el = headerRef.current;
-    if (!el) return;
-    const medir = () => setHeaderHeight(el.getBoundingClientRect().height);
-    medir();
-    const observer = new ResizeObserver(medir);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // `useTareasTechLeap()` arranca con `tareas: []` (el useState inicial del hook, antes de que
-  // Firestore responda) — en ESE primer render la columna cae en la rama "Sin tareas" y el div de
-  // `innerRef` ni existe todavía. El efecto de abajo, con dependencias vacías, corría UNA vez en
-  // ese momento, encontraba `innerRef.current == null` y se rendía para siempre: cuando los datos
-  // reales llegaban un instante después y la rama con tarjetas por fin se montaba, el efecto ya no
-  // volvía a correr (sus dependencias no habían cambiado) y el observer nunca llegó a conectarse
-  // (bug real, confirmado con logs: la columna se quedaba con `naturalHeight` en null para
-  // siempre, así que "hayMas" nunca se activaba y las columnas jamás mostraban "Mostrar todo").
-  // Con `hayTareas` en las dependencias, el efecto se vuelve a ejecutar justo cuando la rama con
-  // tarjetas aparece por primera vez.
-  const hayTareas = tareas.length > 0;
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [naturalHeight, setNaturalHeight] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-    const medir = () => setNaturalHeight(el.getBoundingClientRect().height);
-    medir();
-    const observer = new ResizeObserver(medir);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hayTareas]);
-
-  const espacioDisponibleParaFila = baselineHeight !== null ? baselineHeight - headerHeight : null;
-  // Un par de píxeles de tolerancia: evita que un empate casi exacto (redondeos de subpíxel)
-  // haga parpadear el botón de "Mostrar todo" entre aparecer y desaparecer.
-  const hayMas = naturalHeight !== null && espacioDisponibleParaFila !== null && naturalHeight > espacioDisponibleParaFila + 2;
-
-  // El botón "Mostrar todo" solo existe en el DOM cuando `hayMas` ya es true (si no, no hay nada
-  // que medir) — por eso este ref se mide aparte del encabezado: su alto no se conoce de
-  // antemano. Se resta SOLO del alto colapsado (nunca del expandido, que ya no lo necesita): sin
-  // esto, la columna colapsada terminaba unos px más alta que --kanban-baseline (el espacio que
-  // ocupa el propio botón, que --kanban-baseline no había podido prever).
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [buttonHeight, setButtonHeight] = useState(0);
-  useLayoutEffect(() => {
-    const el = buttonRef.current;
-    if (!el) return;
-    const medir = () => setButtonHeight(el.getBoundingClientRect().height);
-    medir();
-    const observer = new ResizeObserver(medir);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hayMas]);
-
-  const alturaColapsada = espacioDisponibleParaFila !== null ? espacioDisponibleParaFila - buttonHeight : null;
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        'flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-sm transition-colors',
-        // Alto mínimo INDEPENDIENTE por columna (--kanban-baseline, medido una vez con todas
-        // colapsadas — ver gridRef/baselineHeight más abajo) en vez de depender de que el grid
-        // las estire a todas por igual: con `align-items: stretch` (el default), al crecer una
-        // columna el grid also estiraba a sus hermanas a esa misma altura mayor — se veían
-        // "abrirse" aunque seguían colapsadas (bug reportado). Con un `min-height` propio, cada
-        // columna llena la página cuando está colapsada, pero solo la que se expande crece más
-        // allá de eso — las demás se quedan exactamente en su alto de siempre.
-        'lg:min-h-[var(--kanban-baseline)]',
-        isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
-      )}
-    >
-      <div ref={headerRef} className={cn('flex shrink-0 items-center justify-between gap-1.5 border-b border-border px-3 py-2.5 rounded-t-lg', estilo.header)}>
-        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-          <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
-          {estado}
-        </span>
-        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-xs font-bold text-foreground">{tareas.length}</span>
-      </div>
-
-      {tareas.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 m-2 py-6 text-center text-xs text-muted-foreground/60">
-          Sin tareas
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col min-h-[120px]">
-          {/* Sin recorte (`!hayMas`): la fila fluye libre y `flex-1` la deja llenar el resto de
-              la columna (que a su vez llena la página, ver needsBoundedHeight en MainLayout) —
-              todas las tarjetas caben, no hace falta botón. Con recorte (`hayMas`): el alto real
-              se fija por `style.maxHeight` (baseline colapsada / natural expandida, ambos medidos
-              — nunca un techo arbitrario) y la transición interpola entre esos dos valores reales,
-              así la revelada avanza al mismo ritmo que se ve crecer el contenido en vez de
-              "aparecer" de golpe. */}
-          <div
-            style={hayMas ? { maxHeight: (expandido ? naturalHeight : alturaColapsada) ?? undefined } : undefined}
-            className={cn(
-              !hayMas && 'flex-1',
-              hayMas && 'overflow-hidden transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none',
-            )}
-          >
-            <div ref={innerRef} className="flex items-start gap-2 p-2">
-              <MediaColumnaTareas tareas={columnaIzquierda} onSelectTarea={onSelectTarea} activeId={activeId} />
-              <MediaColumnaTareas tareas={columnaDerecha} onSelectTarea={onSelectTarea} activeId={activeId} />
-            </div>
-          </div>
-
-          {hayMas && (
-            <button
-              ref={buttonRef}
-              type="button"
-              onClick={onToggleExpandido}
-              className="flex shrink-0 items-center justify-center gap-1.5 rounded-b-lg bg-primary py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-300', expandido && 'rotate-180')} />
-              {expandido ? 'Mostrar menos' : `Mostrar todo (${tareas.length})`}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function TareasTechLeapPage() {
   const tareas = useTareasTechLeap();
