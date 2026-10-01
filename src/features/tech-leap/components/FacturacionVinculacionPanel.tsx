@@ -213,7 +213,7 @@ export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, 
         <div className="mt-3">
           <Label className="font-semibold text-foreground">Fecha de vencimiento</Label>
           <Input type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} className="mt-1 h-8 text-xs sm:max-w-[200px]" />
-          <p className="mt-1 text-[11px] text-muted-foreground">Avisa a Financiera y al responsable Comercial {DIAS_ALERTA_FACTURA_VENCIMIENTO} días antes y cuando venza sin pagarse.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Avisa a Financiera y al responsable Comercial {DIAS_ALERTA_FACTURA_VENCIMIENTO} días antes y cuando venza sin pagarse.</p>
         </div>
 
         <div className="mt-3">
@@ -312,11 +312,11 @@ export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, 
               <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5">
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">{formatMonedaCop(r.valor)} <span className="font-normal text-muted-foreground">· {r.metodoPago}</span></p>
-                  <p className="text-[10px] text-muted-foreground truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {fechaSoloDiaALocal(r.fecha).toLocaleDateString('es-CO')}{r.comentario ? ` — ${r.comentario}` : ''}
                   </p>
                   {r.soporteUrl && (
-                    <a href={r.soporteUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[10px] text-primary hover:underline">
+                    <a href={r.soporteUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline">
                       <Paperclip className="h-2.5 w-2.5 shrink-0" /><span className="truncate">{r.soporteNombre || 'Comprobante'}</span>
                     </a>
                   )}

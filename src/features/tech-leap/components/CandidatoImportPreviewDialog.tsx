@@ -111,12 +111,12 @@ export function CandidatoImportPreviewDialog({ open, fileName, rows, importing, 
                     <TableCell>{row.disponibilidad || '—'}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
-                        <Badge variant="outline" className={`gap-1 text-[11px] font-semibold ${badge.className}`}>
+                        <Badge variant="outline" className={`gap-1 text-xs font-semibold ${badge.className}`}>
                           <Icon className="h-3 w-3" />
                           {badge.label}
                         </Badge>
                         {row.reason && (
-                          <span className="text-[11px] text-muted-foreground leading-tight">{row.reason}</span>
+                          <span className="text-xs text-muted-foreground leading-tight">{row.reason}</span>
                         )}
                       </div>
                     </TableCell>

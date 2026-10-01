@@ -187,7 +187,7 @@ export default function TechLeapDashboardPage() {
                               <Icon className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13px] font-medium text-foreground">{item.titulo}</span>
+                              <span className="block truncate text-sm font-medium text-foreground">{item.titulo}</span>
                               <span className="block truncate text-xs text-muted-foreground">{item.detalle}</span>
                             </span>
                             <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'font-medium text-destructive' : 'text-muted-foreground')}>
@@ -241,7 +241,7 @@ export default function TechLeapDashboardPage() {
                           <Check className={cn('h-2.5 w-2.5', listo ? 'opacity-100' : 'text-primary opacity-0 group-hover/check:opacity-100')} strokeWidth={3} />
                         </button>
                         <button type="button" onClick={() => navigate('/tech-leap/tareas')} className="min-w-0 flex-1 text-left">
-                          <span className={cn('block truncate text-[13px] font-medium text-foreground', listo && 'line-through')}>{tarea.titulo}</span>
+                          <span className={cn('block truncate text-sm font-medium text-foreground', listo && 'line-through')}>{tarea.titulo}</span>
                           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                             <span
                               className={cn('h-1.5 w-1.5 shrink-0 rounded-full', estiloPrioridad.bar)}
@@ -281,10 +281,10 @@ export default function TechLeapDashboardPage() {
                           <Icon className="h-3 w-3" aria-hidden="true" />
                         </span>
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                          <p className="min-w-0 truncate text-sm font-medium text-foreground">
                             {nombrePorEntidad.get(evento.entidadId) || 'Registro eliminado'}
                           </p>
-                          <time className="shrink-0 text-[11px] tabular-nums text-muted-foreground" dateTime={evento.createdAt.toISOString()}>
+                          <time className="shrink-0 text-xs tabular-nums text-muted-foreground" dateTime={evento.createdAt.toISOString()}>
                             {horaEvento(evento.createdAt)}
                           </time>
                         </div>

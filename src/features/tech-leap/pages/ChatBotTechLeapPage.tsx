@@ -296,7 +296,7 @@ export default function ChatBotTechLeapPage() {
               <ArrowUp className="h-4.5 w-4.5" strokeWidth={2.5} />
             </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+          <p className="mt-2 text-center text-xs text-muted-foreground">
             Enter para enviar · Shift + Enter para salto de línea · Los cambios solo se hacen si pulsas Confirmar
           </p>
         </div>
@@ -389,7 +389,7 @@ function SeparadorDia({ etiqueta, saliendo }: { etiqueta: string; saliendo: bool
   return (
     <div className={cn('flex items-center gap-3 py-1 transition-all duration-500 motion-reduce:transition-none', saliendo && 'scale-x-75 opacity-0')} role="separator" aria-label={etiqueta}>
       <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
-      <span className="rounded-full border border-border bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm">{etiqueta}</span>
+      <span className="rounded-full border border-border bg-card px-3 py-0.5 text-xs font-medium text-muted-foreground shadow-sm">{etiqueta}</span>
       <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
     </div>
   );
@@ -464,7 +464,7 @@ function ContenidoAsistente({ texto }: { texto: string }) {
             return (
               <div key={i} className="mt-1 flex items-center gap-2 first:mt-0">
                 <span aria-hidden="true" className="h-3.5 w-1 rounded-full bg-gradient-to-b from-primary to-primary/30" />
-                <h4 className="text-[13px] font-semibold tracking-tight text-foreground">{b.texto}</h4>
+                <h4 className="text-sm font-semibold tracking-tight text-foreground">{b.texto}</h4>
               </div>
             );
           case 'vineta':
@@ -477,7 +477,7 @@ function ContenidoAsistente({ texto }: { texto: string }) {
           case 'numero':
             return (
               <div key={i} className="flex gap-2.5">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary ring-1 ring-inset ring-primary/20">{b.n}</span>
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary ring-1 ring-inset ring-primary/20">{b.n}</span>
                 <span>{renderEnLinea(b.texto)}</span>
               </div>
             );
@@ -486,7 +486,7 @@ function ContenidoAsistente({ texto }: { texto: string }) {
               <div key={i} className="overflow-hidden rounded-xl border border-border/70 bg-muted/40 shadow-inner">
                 {b.filas.map((f, k) => (
                   <div key={k} className={cn('grid grid-cols-[minmax(0,9rem)_1fr] items-baseline gap-3 px-3 py-1.5', k > 0 && 'border-t border-border/60')}>
-                    <span className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{f.etiqueta}</span>
+                    <span className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{f.etiqueta}</span>
                     <span className="min-w-0 break-words text-foreground">{renderEnLinea(f.valor)}</span>
                   </div>
                 ))}
@@ -567,7 +567,7 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
           )}
           {!esUsuario && accion && accion.estado === 'pendiente' && esUltimo && (
             <div className={cn(
-              'mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide',
+              'mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide',
               accion.peligrosa ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
             )}>
               {accion.peligrosa ? <AlertTriangle className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}
@@ -579,7 +579,7 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
         {accion && !esUsuario && (
           <BarraAccion accion={accion} vigente={esUltimo} resolviendo={resolviendo} onAccion={onAccion} />
         )}
-        <div className={cn('flex items-center gap-2 px-1 text-[11px] text-muted-foreground', esUsuario && 'flex-row-reverse')}>
+        <div className={cn('flex items-center gap-2 px-1 text-xs text-muted-foreground', esUsuario && 'flex-row-reverse')}>
           <span className="tabular-nums">{pendiente ? 'Enviando…' : hora}</span>
           {!esUsuario && (
             <button

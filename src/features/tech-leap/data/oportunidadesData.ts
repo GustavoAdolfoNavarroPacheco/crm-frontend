@@ -5,6 +5,7 @@
 // decoraba la tarjeta), así que aquí se omite en vez de copiar un campo que no aporta.
 
 import { EstadoTechLeap } from '@/types/techLeap';
+import { ETAPAS_OPORTUNIDAD_ACTIVAS as ETAPAS_ACTIVAS_REGLAS, DIAS_SIN_MOVIMIENTO_TECH_LEAP as DIAS_SIN_MOVIMIENTO_REGLAS } from '../reglas/alertas';
 
 export type EtapaOportunidadTechLeap =
   | 'Identificada'
@@ -32,14 +33,16 @@ export const ETAPAS_OPORTUNIDAD_TECH_LEAP: EtapaOportunidadTechLeap[] = [
 /** Etapas en las que una Oportunidad sigue "viva" (ni ganada ni perdida) — usado por Reportes
  * (KPI "sin movimiento") y por el Dashboard (feed "Requiere tu atención") para detectar
  * oportunidades estancadas. Ambos deben mirar exactamente el mismo criterio. */
-export const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set<EtapaOportunidadTechLeap>([
-  'Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación',
-]);
+export const ETAPAS_OPORTUNIDAD_ACTIVAS = new Set<EtapaOportunidadTechLeap>([...ETAPAS_ACTIVAS_REGLAS] as EtapaOportunidadTechLeap[]);
 
 /** Días sin actualizar (`updatedAt`/`createdAt`) para considerar una Oportunidad o Vacante
  * activa como "sin movimiento" / estancada. Un solo umbral compartido entre Reportes y el
  * Dashboard. */
-export const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
+export const DIAS_SIN_MOVIMIENTO_TECH_LEAP = DIAS_SIN_MOVIMIENTO_REGLAS;
+
+/** Etapas en las que termina (o se detiene) una oportunidad: el tablero las resume aparte en vez de
+ * dedicarles una columna a cada una. */
+export const ETAPAS_RESULTADO_TECH_LEAP: EtapaOportunidadTechLeap[] = ['Ganada', 'Perdida', 'Pausada'];
 
 export type ModalidadVinculacion = 'Aprendiz SENA' | 'Talent Pool' | 'Staffing';
 

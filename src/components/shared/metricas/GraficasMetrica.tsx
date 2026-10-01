@@ -11,7 +11,7 @@ export interface PuntoGrafica {
   valor2?: number;
 }
 
-const EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 11 };
+const EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 const AZUL = 'hsl(var(--chart-1))';
 const NEUTRO = 'hsl(var(--chart-otros))';
 const alturaDe = (modo: ModoPanel, normal: number) => (modo === 'ampliado' ? Math.round(normal * 1.6) : normal);
@@ -19,7 +19,7 @@ const alturaDe = (modo: ModoPanel, normal: number) => (modo === 'ampliado' ? Mat
 function TooltipGrafica({ titulo, filas }: { titulo: string; filas: { nombre: string; valor: string; color: string }[] }) {
   return (
     <div className="min-w-[150px] rounded-lg border border-border bg-popover px-3 py-2 shadow-lg">
-      <p className="mb-1 text-[11px] font-medium text-muted-foreground">{titulo}</p>
+      <p className="mb-1 text-xs font-medium text-muted-foreground">{titulo}</p>
       {filas.map((f) => (
         <p key={f.nombre} className="flex items-center justify-between gap-3 text-xs">
           <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -39,7 +39,7 @@ function TickDosLineas({ x, y, payload }: { x?: number; y?: number; payload?: { 
   const mitad = Math.ceil(palabras.length / 2);
   const lineas = palabras.length > 1 ? [palabras.slice(0, mitad).join(' '), palabras.slice(mitad).join(' ')] : palabras;
   return (
-    <text x={x} y={y} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize={10.5}>
+    <text x={x} y={y} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize={12}>
       {lineas.map((l, i) => (
         <tspan key={i} x={x} dy={i === 0 ? 12 : 12}>
           {l}
@@ -80,7 +80,7 @@ export function GraficaColumnas({ datos, modo, nombreValor, formatoValor = fmtEn
             {datos.map((d) => (
               <Cell key={d.etiqueta} fill={AZUL} fillOpacity={d.valor === maximo && maximo > 0 ? 1 : 0.4} />
             ))}
-            <LabelList dataKey="valor" position="top" formatter={(v: number) => (v > 0 ? formatoValor(v) : '')} fill="hsl(var(--foreground))" fontSize={11} />
+            <LabelList dataKey="valor" position="top" formatter={(v: number) => (v > 0 ? formatoValor(v) : '')} fill="hsl(var(--foreground))" fontSize={12} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -108,7 +108,7 @@ export function GraficaBarrasH({ datos, modo, nombreValor, nombreValor2, formato
   return (
     <div className="flex w-full flex-col gap-2">
       {conSerie2 && (
-        <div className="flex items-center gap-4 text-[11px] text-muted-foreground" aria-hidden="true">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground" aria-hidden="true">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: NEUTRO, opacity: 0.45 }} />{nombreValor}</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: AZUL }} />{nombreValor2}</span>
         </div>
@@ -132,7 +132,7 @@ export function GraficaBarrasH({ datos, modo, nombreValor, nombreValor2, formato
               {datos.map((d) => (
                 <Cell key={d.etiqueta} fill={conSerie2 ? NEUTRO : AZUL} fillOpacity={conSerie2 ? 0.4 : d.valor === maximo && maximo > 0 ? 1 : 0.45} />
               ))}
-              <LabelList dataKey="valor" position="right" formatter={formatoValor} fill="hsl(var(--foreground))" fontSize={11} />
+              <LabelList dataKey="valor" position="right" formatter={formatoValor} fill="hsl(var(--foreground))" fontSize={12} />
             </Bar>
             {conSerie2 && (
               <Bar dataKey="valor2" fill={AZUL} radius={[0, 5, 5, 0]} barSize={8} animationDuration={900} animationEasing="ease-out" />
@@ -181,7 +181,7 @@ export function GraficaDonut({ datos, modo, etiquetaTotal, altura = 200 }: Donut
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-semibold tabular-nums text-foreground">{fmtEntero(total)}</span>
-          <span className="text-[11px] text-muted-foreground">{etiquetaTotal}</span>
+          <span className="text-xs text-muted-foreground">{etiquetaTotal}</span>
         </div>
       </div>
       <ul className="flex w-full min-w-0 flex-col gap-2 sm:max-w-[200px]">

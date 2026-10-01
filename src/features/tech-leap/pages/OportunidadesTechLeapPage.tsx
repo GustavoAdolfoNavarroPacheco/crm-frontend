@@ -1,12 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
-import { Kanban, Table as TableIcon, Plus, Download, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Kanban, Table as TableIcon, Plus, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
-import { TEXT_LIMITS } from '@/lib/validation';
-import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap, puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
@@ -25,12 +20,17 @@ import {
 import { TechLeapSummaryKpis } from '../components/TechLeapSummaryKpis';
 import { TechLeapPipelineKanban } from '../components/TechLeapPipelineKanban';
 import { TechLeapOportunidadesTable } from '../components/TechLeapOportunidadesTable';
+import { columnasOportunidadesTechLeap } from '../components/columnasOportunidadesTechLeap';
 import { CrearOportunidadTechLeapDialog } from '../components/CrearOportunidadTechLeapDialog';
 import { MotivoCambioEstadoDialog } from '../components/MotivoCambioEstadoDialog';
 import { DetalleOportunidadTechLeapDialog } from '../components/DetalleOportunidadTechLeapDialog';
-import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
+import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
+import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { useNombreResponsable } from '../hooks/useNombreResponsable';
+import { BuscadorTechLeap, FiltroTechLeap, ConmutadorVistaTechLeap } from '../components/pagina/ControlesTechLeap';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
@@ -44,8 +44,6 @@ export default function OportunidadesTechLeapPage() {
   const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
 
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
-  const vistaSwitchRef = useRef<HTMLDivElement>(null);
-  const vistaIndicator = useHorizontalSlidingIndicator(vistaSwitchRef, vista);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEtapa, setFiltroEtapa] = useState('all');
 
@@ -97,6 +95,8 @@ export default function OportunidadesTechLeapPage() {
   const [cambioPendiente, setCambioPendiente] = useState<{ oportunidadId: string; etapa: EtapaOportunidadTechLeap } | null>(null);
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
+  const preferencias = usePreferenciasTabla('oportunidades', ['canalProspeccion']);
+  const nombreResponsable = useNombreResponsable();
   const oportunidadPendiente = cambioPendiente ? oportunidades.find((o) => o.id === cambioPendiente.oportunidadId) : undefined;
 
   const handleCambiarEtapaKanban = (id: string, nuevaEtapa: EtapaOportunidadTechLeap) => {
@@ -130,65 +130,60 @@ export default function OportunidadesTechLeapPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 min-w-fit">
-      {dialogoRequisitos}
-      {/* El título "Oportunidades de Vinculación" ya no se repite aquí: lo muestra la barra
-          superior (TopNavbar). Switch, desplegable, buscador y acciones quedan en una sola fila,
-          todos al mismo alto (h-9), con el switch a la izquierda y el resto agrupado a la derecha. */}
-      <TechLeapSummaryKpis metricas={metricas} puedeVerValores={puedeVerValores} />
-
-      <StickyToolbar>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
-            <span
-              aria-hidden="true"
-              className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
-              style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
-            />
-            <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-              <Kanban className="h-3.5 w-3.5" />
-              Pipeline (Kanban)
-            </button>
-            <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-              <TableIcon className="h-3.5 w-3.5" />
-              Lista ({oportunidadesFiltradas.length})
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-            <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
-              <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
-                <SelectValue placeholder="Etapa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las etapas</SelectItem>
-                {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
-              </SelectContent>
-            </Select>
-
-            <div className="relative w-full sm:w-[280px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar oportunidad o empresa..."
-                maxLength={TEXT_LIMITS.busqueda}
-                className="h-9 pl-9 text-xs md:text-xs placeholder:text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} className="h-9 gap-1.5 text-xs shadow-sm">
-              <Download className="h-4 w-4" />
-              Exportar CSV
-            </Button>
-            <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-9 gap-1.5 text-xs shadow-sm">
-              <Plus className="h-4 w-4" />
-              Nueva Oportunidad
-            </Button>
-          </div>
-        </div>
-      </StickyToolbar>
-
+    <TechLeapPagina
+      variante="libre"
+      resumen={<TechLeapSummaryKpis metricas={metricas} puedeVerValores={puedeVerValores} />}
+      filtros={(
+        <>
+          <ConmutadorVistaTechLeap
+            valor={vista}
+            onChange={setVista}
+            opciones={[
+              { clave: 'kanban', etiqueta: 'Pipeline (Kanban)', icono: Kanban },
+              { clave: 'tabla', etiqueta: `Lista (${oportunidadesFiltradas.length})`, icono: TableIcon },
+            ]}
+          />
+          <FiltroTechLeap
+            valor={filtroEtapa}
+            onChange={setFiltroEtapa}
+            valorTodos="all"
+            todos="Todas las etapas"
+            etiqueta="Filtrar por etapa"
+            opciones={ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => ({ value: et, label: et }))}
+            ancho="w-[210px]"
+          />
+          <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar oportunidad o empresa..." />
+        </>
+      )}
+      acciones={(
+        <>
+          {vista === 'tabla' && <MenuVistaTabla columnas={columnasOportunidadesTechLeap(puedeVerValores, nombreResponsable)} preferencias={preferencias} />}
+          <Button type="button" variant="outline" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} className="h-10 gap-1.5 text-sm shadow-sm">
+            <Download className="h-4 w-4" />
+            Exportar CSV
+          </Button>
+          <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-10 gap-1.5 text-sm shadow-sm">
+            <Plus className="h-4 w-4" />
+            Nueva Oportunidad
+          </Button>
+        </>
+      )}
+      extras={(
+        <>
+          {dialogoRequisitos}
+          <CrearOportunidadTechLeapDialog open={crearOpen} onOpenChange={setCrearOpen} />
+          <MotivoCambioEstadoDialog
+            open={!!cambioPendiente && !!oportunidadPendiente}
+            onOpenChange={(o) => { if (!o) setCambioPendiente(null); }}
+            elemento={`la oportunidad «${oportunidadPendiente?.nombre ?? ''}»`}
+            estadoAnterior={oportunidadPendiente?.etapa ?? ''}
+            estadoNuevo={cambioPendiente?.etapa ?? ''}
+            onConfirmar={confirmarCambioEtapa}
+          />
+          <DetalleOportunidadTechLeapDialog open={detalleOpen} onOpenChange={setDetalleOpen} oportunidad={oportunidadSeleccionada} />
+        </>
+      )}
+    >
       {vista === 'kanban' ? (
         <TechLeapPipelineKanban
           oportunidades={oportunidadesFiltradas}
@@ -205,19 +200,10 @@ export default function OportunidadesTechLeapPage() {
           onEliminarOportunidad={handleEliminarOportunidad}
           puedeEliminar={puedeEliminar}
           puedeVerValores={puedeVerValores}
+          preferencias={preferencias}
         />
       )}
 
-      <CrearOportunidadTechLeapDialog open={crearOpen} onOpenChange={setCrearOpen} />
-      <MotivoCambioEstadoDialog
-        open={!!cambioPendiente && !!oportunidadPendiente}
-        onOpenChange={(o) => { if (!o) setCambioPendiente(null); }}
-        elemento={`la oportunidad «${oportunidadPendiente?.nombre ?? ''}»`}
-        estadoAnterior={oportunidadPendiente?.etapa ?? ''}
-        estadoNuevo={cambioPendiente?.etapa ?? ''}
-        onConfirmar={confirmarCambioEtapa}
-      />
-      <DetalleOportunidadTechLeapDialog open={detalleOpen} onOpenChange={setDetalleOpen} oportunidad={oportunidadSeleccionada} />
-    </div>
+    </TechLeapPagina>
   );
 }

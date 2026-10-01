@@ -5,6 +5,7 @@
 // (sección 5.6 de la especificación) — esa entidad es un incremento aparte, todavía no
 // construido; por ahora "Vinculado" es un estado terminal de la propia Postulación.
 
+import { ESTADOS_POSTULACION_CON_AGENDA as CON_AGENDA_REGLAS } from '../reglas/alertas';
 export type EstadoPostulacion =
   | 'Identificado'
   | 'Preseleccionado'
@@ -39,7 +40,7 @@ export const ESTADOS_POSTULACION_PRESENTADO_O_MAS = new Set<EstadoPostulacion>([
 
 /** Estados en los que el candidato tiene una cita con la empresa (entrevista o prueba técnica):
  * solo en estos se pide/muestra la fecha y hora, y solo estos generan el recordatorio previo. */
-export const ESTADOS_POSTULACION_CON_AGENDA = new Set<EstadoPostulacion>(['En entrevista', 'En prueba técnica']);
+export const ESTADOS_POSTULACION_CON_AGENDA = new Set<EstadoPostulacion>([...CON_AGENDA_REGLAS] as EstadoPostulacion[]);
 
 export const ESTADO_POSTULACION_STYLES: Record<EstadoPostulacion, { badge: string }> = {
   Identificado: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300' },

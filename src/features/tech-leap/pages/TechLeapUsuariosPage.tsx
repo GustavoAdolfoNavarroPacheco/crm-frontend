@@ -70,7 +70,7 @@ export default function TechLeapUsuariosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+      <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
         <UserCog className="h-3 w-3" />
         Administración
       </span>
@@ -90,9 +90,9 @@ export default function TechLeapUsuariosPage() {
           <Table>
             <TableHeader className="bg-popover/80">
               <TableRow>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Usuario</TableHead>
-                <TableHead className="w-[220px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Función en Tech Leap</TableHead>
-                <TableHead className="w-[200px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Celular (WhatsApp)</TableHead>
+                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Usuario</TableHead>
+                <TableHead className="w-[220px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">Función en Tech Leap</TableHead>
+                <TableHead className="w-[200px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">Celular (WhatsApp)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

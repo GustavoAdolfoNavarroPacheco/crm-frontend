@@ -152,7 +152,7 @@ export function GuiaOrbita({ apartados, activo, icono: Icono, onSeleccionar }: G
                   <Icon className="h-5 w-5" />
                   <span
                     className={cn(
-                      'pointer-events-none absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-medium text-popover-foreground opacity-0 shadow-md',
+                      'pointer-events-none absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground opacity-0 shadow-md',
                       'transition-[opacity,transform] duration-200 ease-out',
                       'group-hover/orbita:translate-y-0 group-hover/orbita:opacity-100 group-focus-visible/orbita:translate-y-0 group-focus-visible/orbita:opacity-100',
                     )}

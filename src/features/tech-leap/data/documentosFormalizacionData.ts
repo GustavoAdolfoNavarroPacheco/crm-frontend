@@ -6,6 +6,7 @@
 // DocumentoAdjunto.
 
 import { FuncionTechLeap } from '@/lib/permissions';
+import { AREA_APROBADORA_POR_TIPO as AREA_APROBADORA_REGLAS } from '../reglas/permisos';
 
 export type EstadoDocumentoFormalizacion =
   | 'Borrador'
@@ -59,14 +60,7 @@ export const TIPOS_DOCUMENTO_FORMALIZACION: TipoDocumentoFormalizacion[] = [
  * tipo de documento — §9.1/§9.2 de la especificación. A diferencia de antes, esto SÍ se hace
  * cumplir como permiso real: ver `puedeAprobarDocumentoTechLeap()` en permissions.ts, usado por
  * DocumentosFormalizacionPanel.tsx (UI) y espejado en firestore.rules (la barrera real). */
-export const AREA_APROBADORA_POR_TIPO: Record<TipoDocumentoFormalizacion, FuncionTechLeap> = {
-  Cotización: 'Comercial',
-  'Propuesta comercial': 'Comercial',
-  'Acuerdo comercial': 'Administrativa/Jurídica',
-  Contrato: 'Administrativa/Jurídica',
-  'Formato de vinculación': 'Administrativa/Jurídica',
-  Otro: 'Líderes',
-};
+export const AREA_APROBADORA_POR_TIPO = AREA_APROBADORA_REGLAS as Record<TipoDocumentoFormalizacion, FuncionTechLeap>;
 
 export interface VersionDocumentoFormalizacion {
   version: number;

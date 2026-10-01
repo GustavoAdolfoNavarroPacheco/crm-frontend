@@ -13,17 +13,18 @@ import { Building2, Calendar, CheckCircle2, DollarSign, MoveRight, Trash2 } from
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PipelineColumna, PipelineTablero } from '@/components/shared/pipeline/PipelineKanban';
-import { usePipelineColapsadas } from '@/components/shared/pipeline/usePipelineColapsadas';
 import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
+  ETAPAS_RESULTADO_TECH_LEAP,
   ETAPA_TECH_LEAP_COLOR,
   ETAPA_TECH_LEAP_COLOR_FALLBACK,
   formatMonedaCop,
 } from '../data/oportunidadesData';
 import { cn } from '@/lib/utils';
+import { TechLeapPipelineResultados } from './TechLeapPipelineResultados';
 
 interface TechLeapPipelineKanbanProps {
   oportunidades: OportunidadTechLeap[];
@@ -39,8 +40,8 @@ interface TechLeapPipelineKanbanProps {
   onEliminarOportunidad: (id: string, nombre: string) => void;
 }
 
-/** Salidas del pipeline: arrancan contraídas como franjas (ver PipelineKanban). */
-const ETAPAS_COLAPSADAS_POR_DEFECTO: EtapaOportunidadTechLeap[] = ['Perdida', 'Pausada'];
+/** Etapas de trabajo: columnas siempre abiertas. Ganada, Perdida y Pausada se resumen arriba. */
+const ETAPAS_DE_TRABAJO = ETAPAS_OPORTUNIDAD_TECH_LEAP.filter((e) => !ETAPAS_RESULTADO_TECH_LEAP.includes(e));
 
 function OportunidadCard({
   op,
@@ -85,7 +86,7 @@ function OportunidadCard({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-bold text-foreground line-clamp-2 leading-snug group-hover:text-primary transition-colors">
+        <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug group-hover:text-primary transition-colors">
           {op.nombre}
         </p>
         <div className="flex shrink-0 items-center gap-1">
@@ -140,7 +141,7 @@ function OportunidadCard({
         </div>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-1.5 text-[11px]" title={`${op.empresaNombre} · ${op.contactoNombre}`}>
+      <div className="mt-1.5 flex items-center gap-1.5 text-xs" title={`${op.empresaNombre} · ${op.contactoNombre}`}>
         <Building2 className="h-3 w-3 shrink-0 text-muted-foreground" />
         <span className="truncate font-medium text-foreground">{op.empresaNombre}</span>
       </div>
@@ -148,11 +149,11 @@ function OportunidadCard({
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
         <span className="truncate font-bold text-foreground">{puedeVerValores ? formatMonedaCop(op.valorEstimado) : '•••••'}</span>
         {!!op.cantidadPerfilesEstimada && (
-          <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">{op.cantidadPerfilesEstimada} perfil(es)</span>
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">{op.cantidadPerfilesEstimada} perfil(es)</span>
         )}
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-1">
           <Calendar className="h-3 w-3 shrink-0" />
           <span>{op.fechaEstimadaCierre || 'Sin fecha'}</span>
@@ -171,7 +172,6 @@ function OportunidadCard({
 export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeVerValores, puedeEliminar, onEliminarOportunidad }: TechLeapPipelineKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<OportunidadTechLeap | null>(null);
-  const { colapsadas, alternar } = usePipelineColapsadas('tech-leap:pipeline-colapsadas', ETAPAS_COLAPSADAS_POR_DEFECTO);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const activeOportunidad = activeId ? oportunidades.find((o) => o.id === activeId) ?? null : null;
@@ -197,8 +197,25 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
+      <TechLeapPipelineResultados
+        oportunidades={oportunidades}
+        puedeVerValores={puedeVerValores}
+        arrastrando={!!activeOportunidad}
+        renderTarjeta={(op) => (
+          <OportunidadCard
+            op={op}
+            onSelectOportunidad={onSelectOportunidad}
+            onCambiarEtapa={onCambiarEtapa}
+            puedeVerValores={puedeVerValores}
+            puedeEliminar={puedeEliminar}
+            onRequestDelete={setPendingDelete}
+            dragging={activeId === op.id}
+          />
+        )}
+      />
+
       <PipelineTablero>
-        {ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => {
+        {ETAPAS_DE_TRABAJO.map((etapa) => {
           const opsEtapa = oportunidades.filter((o) => o.etapa === etapa);
           const totalDinero = opsEtapa.reduce((acc, o) => acc + (o.valorEstimado || 0), 0);
 
@@ -209,8 +226,9 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
               cantidad={opsEtapa.length}
               total={puedeVerValores ? formatMonedaCop(totalDinero) : undefined}
               estilo={ETAPA_TECH_LEAP_COLOR[etapa] ?? ETAPA_TECH_LEAP_COLOR_FALLBACK}
-              colapsada={colapsadas.has(etapa)}
-              onAlternar={() => alternar(etapa)}
+              colapsada={false}
+              onAlternar={() => undefined}
+              contraible={false}
               arrastrando={!!activeOportunidad}
             >
               {opsEtapa.map((op) => (
@@ -233,8 +251,8 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
       <DragOverlay>
         {activeOportunidad && (
           <div className="w-[260px] rounded-lg border border-primary/50 bg-card p-3 shadow-lg">
-            <p className="text-xs font-bold text-foreground line-clamp-2 leading-snug">{activeOportunidad.nombre}</p>
-            <div className="mt-2 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+            <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{activeOportunidad.nombre}</p>
+            <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               <Building2 className="h-3 w-3 shrink-0" />
               <span className="truncate font-medium text-foreground">{activeOportunidad.empresaNombre}</span>
             </div>

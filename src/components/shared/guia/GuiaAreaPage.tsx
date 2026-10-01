@@ -79,7 +79,7 @@ export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
                   <Lock className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
                     Fuera del alcance de {config.area}
                   </p>
                   <h2 id="guia-alcance-titulo" className="mt-1 text-base font-bold tracking-tight text-foreground">
@@ -110,7 +110,7 @@ export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
         </GuiaRevelar>
       </section>
 
-      <footer className="-mt-4 text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground/60 md:-mt-8">
+      <footer className="-mt-4 text-center text-xs uppercase tracking-[0.2em] text-muted-foreground/60 md:-mt-8">
         {config.pie}
       </footer>
     </div>

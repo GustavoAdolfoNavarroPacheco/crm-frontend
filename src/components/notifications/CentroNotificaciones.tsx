@@ -203,7 +203,7 @@ export function CentroNotificaciones() {
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">Filtrar por área</DropdownMenuLabel>
+                    <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Filtrar por área</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuRadioGroup value={categoria} onValueChange={(v) => setCategoria(v as FiltroCategoria)}>
                       <DropdownMenuRadioItem value="todas" className="text-xs">Todas las áreas</DropdownMenuRadioItem>
@@ -244,7 +244,7 @@ export function CentroNotificaciones() {
             <>
               {grupos.map((grupo) => (
                 <section key={grupo.clave} aria-label={grupo.etiqueta}>
-                  <h3 className="sticky top-0 z-20 bg-card/95 px-3 pb-1.5 pt-3 text-[11px] font-medium text-muted-foreground backdrop-blur-sm">
+                  <h3 className="sticky top-0 z-20 bg-card/95 px-3 pb-1.5 pt-3 text-xs font-medium text-muted-foreground backdrop-blur-sm">
                     {capitalizar(grupo.etiqueta)}
                   </h3>
                   <ul className="flex flex-col">
@@ -263,7 +263,7 @@ export function CentroNotificaciones() {
                 </section>
               ))}
               {notificaciones.length >= 200 && (
-                <p className="px-3 py-3 text-center text-[11px] text-muted-foreground">Se muestran las 200 más recientes.</p>
+                <p className="px-3 py-3 text-center text-xs text-muted-foreground">Se muestran las 200 más recientes.</p>
               )}
             </>
           )}
@@ -356,7 +356,7 @@ function FilaNotificacion({
         ) : (
           mensaje
         )}
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
           <span>{ETIQUETA_CATEGORIA[categoriaPorTipo(n.tipo)]}</span>
           <span aria-hidden="true">·</span>
           <span>{formatRelativeDate(n.createdAt)}</span>
@@ -372,7 +372,7 @@ function FilaNotificacion({
             type="button"
             disabled={n.deshecho}
             onClick={() => onDeshacer(n)}
-            className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground outline-none transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:bg-primary/5 disabled:text-muted-foreground"
+            className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:bg-primary/5 disabled:text-muted-foreground"
           >
             {n.deshecho ? <Check className="h-3 w-3" aria-hidden="true" /> : <Undo2 className="h-3 w-3" aria-hidden="true" />}
             {n.deshecho ? 'Restaurado' : n.accion?.label}
@@ -418,10 +418,10 @@ function FilaActividad({ a, indice }: { a: RegistroActividad; indice: number }) 
       <div className="min-w-0 flex-1">
         <p className="break-words text-[13px] font-medium leading-snug text-foreground">
           {a.titulo}
-          {a.repeticiones > 1 && <span className="ml-1.5 text-[11px] font-normal tabular-nums text-muted-foreground">×{a.repeticiones}</span>}
+          {a.repeticiones > 1 && <span className="ml-1.5 text-xs font-normal tabular-nums text-muted-foreground">×{a.repeticiones}</span>}
         </p>
         {a.descripcion && <div className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">{a.descripcion}</div>}
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           {ETIQUETA_NIVEL[a.nivel]} · {formatRelativeDate(new Date(a.ts))}
         </p>
       </div>
@@ -466,7 +466,7 @@ function Segmentado({
               <span
                 key={contador}
                 className={cn(
-                  'animate-badge-pop rounded-full px-1.5 text-[10px] font-semibold leading-4 tabular-nums',
+                  'animate-badge-pop rounded-full px-1.5 text-xs font-semibold leading-4 tabular-nums',
                   sel ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary',
                 )}
               >

@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plus, Search, Paperclip, Mail, Phone, Upload, Loader2 } from 'lucide-react';
+import { Plus, Paperclip, Mail, Phone, Upload, Loader2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { toast } from '@/lib/toast';
 import { ColumnConfig } from '@/types';
@@ -16,9 +14,15 @@ import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLea
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
 import { CandidatoDialog } from '../components/CandidatoDialog';
+import { ResumenCandidatos } from '../components/ResumenesTechLeap';
+import { resumirCandidatos } from '../data/resumenesTechLeap';
+import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
+import { BuscadorTechLeap } from '../components/pagina/ControlesTechLeap';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
-import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
+import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 
 type CandidatoImportField = 'nombreCompleto' | 'documento' | 'email' | 'telefono' | 'experiencia' | 'habilidadesTecnicas' | 'disponibilidad';
 
@@ -81,6 +85,7 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 
 export default function CandidatosTechLeapPage() {
   const permisos = usePermisosEscrituraTechLeap();
+  const preferencias = usePreferenciasTabla('candidatos', ['experiencia', 'createdAt']);
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const { currentUser, roles } = useAuth();
@@ -276,7 +281,7 @@ export default function CandidatosTechLeapPage() {
 
   // Mismas columnas/filas que tenía la tabla nativa de este apartado, con el estilo de
   // ExcelTable (el mismo componente/diseño que usan Empresas y Clientes).
-  const columns: ColumnConfig<FilaCandidato>[] = [
+  const columnas: ColumnConfig<FilaCandidato>[] = [
     {
       key: 'nombreCompleto',
       header: 'Candidato',
@@ -287,7 +292,7 @@ export default function CandidatosTechLeapPage() {
             {value}
             {row.hojaVidaUrl && <Paperclip className="h-3 w-3 text-muted-foreground shrink-0" />}
           </p>
-          <p className="text-[11px] text-muted-foreground">Doc. {row.documento}</p>
+          <p className="text-xs text-muted-foreground">Doc. {row.documento}</p>
         </div>
       ),
     },
@@ -316,6 +321,19 @@ export default function CandidatosTechLeapPage() {
       render: (value: string) => value || '—',
     },
     {
+      key: 'experiencia',
+      header: 'Experiencia',
+      headerLabel: 'Experiencia',
+      render: (value: string) => <span className="line-clamp-2 max-w-[260px]">{value || '—'}</span>,
+    },
+    {
+      key: 'createdAt',
+      header: 'Registrado',
+      headerLabel: 'Registrado',
+      className: 'whitespace-nowrap',
+      render: (value: string | Date) => (value ? new Date(value).toLocaleDateString('es-CO') : '—'),
+    },
+    {
       key: 'postulacionesActivas',
       header: 'Postulaciones activas',
       headerLabel: 'Postulaciones activas',
@@ -324,83 +342,74 @@ export default function CandidatosTechLeapPage() {
     },
   ];
 
+  const resumen = useMemo(
+    () => resumirCandidatos(candidatos, procesosPorCandidato, new Set(postulaciones.map((p) => p.candidatoId))),
+    [candidatos, procesosPorCandidato, postulaciones],
+  );
+
   return (
-    <div className="flex flex-col h-full gap-4 min-w-fit">
-      {/* El título "Candidatos" ya no se repite aquí: lo muestra la barra superior (TopNavbar).
-          Buscador y acción quedan en una sola fila, mismo patrón que Empresas: buscador a la
-          izquierda (blanco, alto por defecto h-10), botón a la derecha. Se quitó el recuadro
-          (bg-card/60) que envolvía la fila. */}
-      <StickyToolbar>
-        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="relative w-full sm:w-[380px] md:w-[420px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por nombre, documento o habilidades"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              maxLength={TEXT_LIMITS.busqueda}
-              className="pl-9 bg-card"
-            />
-          </div>
+    <TechLeapPagina
+      resumen={<ResumenCandidatos resumen={resumen} />}
+      filtros={<BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, documento o habilidades" ancho="amplio" />}
+      acciones={(
+        <>
+          <MenuVistaTabla columnas={columnas} preferencias={preferencias} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleFileSelected}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={parsingFile || !permisos.candidatos}
+            title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}
+            className="h-10 bg-card text-sm"
+          >
+            {parsingFile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
+          </Button>
+          <Button type="button" className="h-10 text-sm" onClick={() => setCrearOpen(true)} disabled={!permisos.candidatos} title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nuevo Candidato
+          </Button>
+        </>
+      )}
+      extras={(
+        <>
+          <CandidatoDialog open={crearOpen} onOpenChange={setCrearOpen} />
+          <CandidatoDialog open={!!candidatoEditar} onOpenChange={(open) => { if (!open) setCandidatoEditar(null); }} candidato={candidatoEditar} />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={handleFileSelected}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={parsingFile || !permisos.candidatos}
-              title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}
-              className="bg-card"
-            >
-              {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-              {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-            </Button>
-            <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.candidatos} title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nuevo Candidato
-            </Button>
-          </div>
-        </div>
-      </StickyToolbar>
-
-      <div className="flex-1 min-h-0">
-        <ExcelTable
-          data={filas}
-          columns={columns}
-          onRowClick={(c) => setCandidatoEditar(candidatoDe(c))}
-          onEdit={(c) => setCandidatoEditar(candidatoDe(c))}
-          onDelete={puedeEliminar ? (c) => handleEliminarCandidato(candidatoDe(c)) : undefined}
-          deleteConfirmTitle="Eliminar candidato"
-          deleteConfirmDescription={(c) => `¿Estás seguro de eliminar a "${c.nombreCompleto}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}
-          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-          headerInverted
-        />
-      </div>
-
-      <CandidatoDialog open={crearOpen} onOpenChange={setCrearOpen} />
-      <CandidatoDialog open={!!candidatoEditar} onOpenChange={(open) => { if (!open) setCandidatoEditar(null); }} candidato={candidatoEditar} />
-
-      <CandidatoImportPreviewDialog
-        open={previewOpen}
-        fileName={previewFileName}
-        rows={previewRows}
-        importing={confirmingImport}
-        onCancel={handleCancelImport}
-        onConfirm={handleConfirmImport}
+          <CandidatoImportPreviewDialog
+            open={previewOpen}
+            fileName={previewFileName}
+            rows={previewRows}
+            importing={confirmingImport}
+            onCancel={handleCancelImport}
+            onConfirm={handleConfirmImport}
+          />
+          <ImportErrorsDialog
+            open={importErrorsOpen}
+            onOpenChange={setImportErrorsOpen}
+            errors={importErrors}
+            fileNameHint={previewFileName}
+          />
+        </>
+      )}
+    >
+      <TablaTechLeap
+        data={filas}
+        columnas={columnas}
+        preferencias={preferencias}
+        onRowClick={(c) => setCandidatoEditar(candidatoDe(c))}
+        onEdit={(c) => setCandidatoEditar(candidatoDe(c))}
+        onDelete={puedeEliminar ? (c) => handleEliminarCandidato(candidatoDe(c)) : undefined}
+        deleteConfirmTitle="Eliminar candidato"
+        deleteConfirmDescription={(c) => `¿Estás seguro de eliminar a "${c.nombreCompleto}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}
       />
-      <ImportErrorsDialog
-        open={importErrorsOpen}
-        onOpenChange={setImportErrorsOpen}
-        errors={importErrors}
-        fileNameHint={previewFileName}
-      />
-    </div>
+    </TechLeapPagina>
   );
 }

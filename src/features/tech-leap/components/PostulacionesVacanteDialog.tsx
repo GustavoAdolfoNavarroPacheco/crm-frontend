@@ -262,7 +262,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                     <div className={cn('group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors', editando ? 'bg-muted/50' : 'hover:bg-muted/40')}>
                       <span
                         className={cn(
-                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
                           descartado ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
                         )}
                         aria-hidden="true"
@@ -292,7 +292,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                         )}
                       </div>
 
-                      <span className={cn('hidden shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex', estilo.badge)}>
+                      <span className={cn('hidden shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold sm:inline-flex', estilo.badge)}>
                         {p.estado}
                       </span>
 
@@ -325,7 +325,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                     {editando && (
                       <div className="mx-2 mb-2 mt-1 flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
                         <div className="space-y-1">
-                          <Label htmlFor={`estado-${p.id}`} className="text-[11px] font-semibold">Nuevo estado</Label>
+                          <Label htmlFor={`estado-${p.id}`} className="text-xs font-semibold">Nuevo estado</Label>
                           <Select value={nuevoEstado} onValueChange={(v) => setNuevoEstado(v as EstadoPostulacion)}>
                             <SelectTrigger id={`estado-${p.id}`} className="h-9 bg-card text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
@@ -337,7 +337,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                         {requiereAgenda && (
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div className="space-y-1">
-                              <Label htmlFor={`fecha-entrevista-${p.id}`} className="text-[11px] font-semibold">
+                              <Label htmlFor={`fecha-entrevista-${p.id}`} className="text-xs font-semibold">
                                 Fecha de la {nuevoEstado === 'En prueba técnica' ? 'prueba' : 'entrevista'} <span className="text-destructive">*</span>
                               </Label>
                               <InputFecha
@@ -348,11 +348,11 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                                 className="h-9 bg-card text-xs"
                               />
                               {intentado && !fechaEntrevista && (
-                                <p className="text-[11px] text-destructive">Indica la fecha para poder recordarla.</p>
+                                <p className="text-xs text-destructive">Indica la fecha para poder recordarla.</p>
                               )}
                             </div>
                             <div className="space-y-1">
-                              <Label htmlFor={`hora-entrevista-${p.id}`} className="text-[11px] font-semibold">Hora</Label>
+                              <Label htmlFor={`hora-entrevista-${p.id}`} className="text-xs font-semibold">Hora</Label>
                               <Input
                                 id={`hora-entrevista-${p.id}`}
                                 type="time"
@@ -361,14 +361,14 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                                 className="h-9 bg-card text-xs"
                               />
                             </div>
-                            <p className="text-[11px] text-muted-foreground sm:col-span-2">
+                            <p className="text-xs text-muted-foreground sm:col-span-2">
                               El responsable de la vacante recibirá un recordatorio el día anterior y el mismo día.
                             </p>
                           </div>
                         )}
 
                         <div className="space-y-1">
-                          <Label htmlFor={`motivo-${p.id}`} className="text-[11px] font-semibold">
+                          <Label htmlFor={`motivo-${p.id}`} className="text-xs font-semibold">
                             Motivo {nuevoEstado !== p.estado
                               ? <span className="text-primary" aria-hidden="true">*</span>
                               : <span className="font-normal text-muted-foreground">(opcional al solo reagendar)</span>}
@@ -383,7 +383,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             className="min-h-[56px] bg-card text-xs aria-[invalid=true]:border-destructive"
                           />
                           {intentado && nuevoEstado !== p.estado && !motivo.trim() && (
-                            <p role="alert" className="text-[11px] text-destructive">El motivo es obligatorio para cambiar el estado.</p>
+                            <p role="alert" className="text-xs text-destructive">El motivo es obligatorio para cambiar el estado.</p>
                           )}
                         </div>
 

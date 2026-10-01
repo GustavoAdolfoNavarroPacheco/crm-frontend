@@ -25,7 +25,7 @@ function RelojHoy() {
       className="flex items-center gap-3 rounded-xl border border-border bg-card py-2 pl-2 pr-4 shadow-sm"
     >
       <span className="flex w-11 shrink-0 flex-col overflow-hidden rounded-lg border border-border text-center" aria-hidden="true">
-        <span className="bg-primary py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">{mes}</span>
+        <span className="bg-primary py-0.5 text-xs font-semibold uppercase tracking-wide text-primary-foreground">{mes}</span>
         <span className="py-0.5 text-lg font-bold leading-6 tabular-nums text-foreground">{ahora.getDate()}</span>
       </span>
       <span className="flex flex-col leading-tight">

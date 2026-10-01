@@ -62,7 +62,7 @@ export function GuiaSeccionTitulo({ id, eyebrow, titulo, descripcion, acentoText
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-2xl">
-        <p className={cn('text-[11px] font-semibold uppercase tracking-[0.18em]', acentoTexto)}>{eyebrow}</p>
+        <p className={cn('text-xs font-semibold uppercase tracking-[0.18em]', acentoTexto)}>{eyebrow}</p>
         <h2 id={id} className="mt-1.5 text-xl font-bold tracking-tight text-foreground md:text-2xl">
           {titulo}
         </h2>

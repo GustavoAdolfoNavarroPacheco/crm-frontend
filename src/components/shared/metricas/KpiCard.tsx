@@ -104,7 +104,7 @@ function BarraProgreso({ porcentaje, etiqueta }: { porcentaje: number; etiqueta:
           style={{ width: `${ancho}%` }}
         />
       </div>
-      <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">{etiqueta}</span>
+      <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{etiqueta}</span>
     </div>
   );
 }
@@ -159,14 +159,14 @@ function Sparkline({ valores, etiqueta }: { valores: number[]; etiqueta: string 
 
 function Variacion({ porcentaje, menosEsMejor = false, referencia = 'vs período anterior' }: KpiVariacion) {
   if (porcentaje === null || !Number.isFinite(porcentaje)) {
-    return <p className="truncate text-[11px] text-muted-foreground">Sin base para comparar {referencia.replace(/^vs /, 'con ')}</p>;
+    return <p className="truncate text-xs text-muted-foreground">Sin base para comparar {referencia.replace(/^vs /, 'con ')}</p>;
   }
   const estable = Math.abs(porcentaje) < 0.05;
   const sube = porcentaje > 0;
   const esBueno = estable ? null : sube !== menosEsMejor;
   const Icono = estable ? Minus : sube ? ArrowUpRight : ArrowDownRight;
   return (
-    <p className="flex min-w-0 items-center gap-1.5 text-[11px]">
+    <p className="flex min-w-0 items-center gap-1.5 text-xs">
       <span
         className={cn(
           'inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold tabular-nums',

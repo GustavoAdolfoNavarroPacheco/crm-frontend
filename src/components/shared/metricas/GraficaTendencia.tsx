@@ -21,7 +21,7 @@ interface GraficaTendenciaProps {
   formatoEje?: (valor: number) => string;
 }
 
-const EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 11 };
+const EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 
 /**
  * Serie temporal de Métricas: columnas del valor (azul de marca, una serie; solo la mayor a
@@ -45,7 +45,7 @@ export function GraficaTendencia({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {conMeta && (
-        <div className="flex items-center gap-4 text-[11px] text-muted-foreground" aria-hidden="true">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground" aria-hidden="true">
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-[3px] bg-[hsl(var(--chart-1))]" />
             {nombreValor}
@@ -70,12 +70,12 @@ export function GraficaTendencia({
                 const cumplimiento = punto.meta ? (punto.valor / punto.meta) * 100 : null;
                 return (
                   <div className="min-w-[160px] rounded-lg border border-border bg-popover px-3 py-2 shadow-lg">
-                    <p className="mb-1 text-[11px] font-medium capitalize text-muted-foreground">{label}</p>
+                    <p className="mb-1 text-xs font-medium capitalize text-muted-foreground">{label}</p>
                     <FilaTooltip muestra={<span className="h-2 w-2 rounded-[2px] bg-[hsl(var(--chart-1))]" />} nombre={nombreValor} valor={formatoValor(punto.valor)} />
                     {punto.meta ? (
                       <>
                         <FilaTooltip muestra={<span className="w-2.5 border-t-2 border-dashed border-muted-foreground" />} nombre={nombreMeta} valor={formatoValor(punto.meta)} />
-                        <p className="mt-1 border-t border-border pt-1 text-[11px] tabular-nums text-muted-foreground">
+                        <p className="mt-1 border-t border-border pt-1 text-xs tabular-nums text-muted-foreground">
                           Cumplimiento{' '}
                           <span className="font-semibold text-popover-foreground">{Math.round(cumplimiento ?? 0)}&nbsp;%</span>
                         </p>

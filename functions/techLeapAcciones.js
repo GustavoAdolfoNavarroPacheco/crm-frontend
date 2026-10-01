@@ -8,15 +8,13 @@
 //      confirmación, con la propuesta leída de Firestore (nunca lo que diga el modelo o el
 //      cliente en ese momento) y volviendo a comprobar permisos y estado actual.
 //
-// Como usan Admin SDK (ignora firestore.rules), CADA restricción de las reglas se replica aquí de
-// forma explícita. Espejo de: eliminar Oportunidad/Vacante/Candidato/Vinculación solo Líderes o
-// acceso total (puedeEliminarTechLeap), y de las funciones de escritura de los stores del
+// Como usan Admin SDK (ignora firestore.rules), cada restricción se aplica aquí de forma explícita,
+// con las reglas compartidas (permisos y requisitos). Espejo de las funciones de escritura de los stores del
 // frontend (features/tech-leap/data/*Store.ts) — mismos campos, mismo historial, mismas tareas
 // automáticas y mismas notificaciones. Si cambia alguno de esos stores, cambia aquí también.
 
 const admin = require('firebase-admin');
 
-const FULL_ACCESS_ROLES = ['dev', 'ceo', 'coordinador-operaciones'];
 const MINUTOS_VIGENCIA_PROPUESTA = 30;
 const DIAS_PLAZO_TAREA_AUTOMATICA = 2;
 
@@ -60,67 +58,26 @@ const db = () => admin.firestore();
 const ahoraTs = () => admin.firestore.Timestamp.now();
 const ahoraIso = () => new Date().toISOString();
 
-// Escritura por función (espejo de FUNCIONES_ESCRITURA_TECH_LEAP en frontend/src/lib/permissions.ts
-// y de las reglas tech_leap_* en firestore.rules): Admin SDK ignora las reglas, así que el
-// asistente las aplica aquí de forma explícita. Sin función asignada, solo lectura.
-const FUNCIONES_ESCRITURA = {
-  oportunidades: ['Comercial', 'Líderes'],
-  vacantes: ['Comercial', 'Líderes'],
-  postulaciones: ['Operativo', 'Líderes'],
-  vinculaciones: ['Comercial', 'Líderes', 'Administrativa/Jurídica'],
-};
+// Permisos y requisitos: FUENTE ÚNICA compartida con la web (src/features/tech-leap/reglas,
+// empaquetada en ./reglasTechLeap.generado.js). Admin SDK ignora firestore.rules, así que el
+// asistente las aplica aquí de forma explícita con ese mismo código. Sin función, solo lectura.
+const reglas = require('./reglasTechLeap.generado');
 
-function puedeEscribir(area, permisos) {
-  const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
-  return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || FUNCIONES_ESCRITURA[area].includes(permisos.funcion);
-}
+const puedeEscribir = (area, permisos) => reglas.puedeEscribirTechLeap(area, permisos.roles, permisos.funcion);
+const puedeOmitirRequisitos = (permisos) => reglas.puedeOmitirRequisitosTechLeap(permisos.roles, permisos.funcion);
+const puedeEliminar = (permisos) => reglas.puedeEliminarTechLeap(permisos.roles, permisos.funcion);
+const faltantesOportunidad = reglas.requisitosOportunidad;
+const faltantesPostulacion = reglas.requisitosPostulacion;
+const faltantesVinculacion = reglas.requisitosVinculacion;
+const faltantesVacante = reglas.requisitosVacante;
+const motivoConExcepcion = reglas.motivoConExcepcion;
 
 /** Texto de error si la persona no puede escribir en ese área; null si puede. */
 function errorEscritura(area, nombreArea, permisos) {
   if (puedeEscribir(area, permisos)) return null;
   return permisos.funcion
-    ? `La función ${permisos.funcion} no puede modificar ${nombreArea} (solo ${FUNCIONES_ESCRITURA[area].join(', ')}).`
+    ? `La función ${permisos.funcion} no puede modificar ${nombreArea} (solo ${reglas.FUNCIONES_ESCRITURA_TECH_LEAP[area].join(', ')}).`
     : `Tu usuario no tiene una función asignada en Tech Leap, así que solo puede consultar ${nombreArea}.`;
-}
-
-// Requisitos para avanzar de etapa — espejo de requisitosEtapaTechLeap.ts. Devuelven lo que falta.
-function faltantesOportunidad(op, etapaNueva) {
-  if (etapaNueva !== 'Ganada') return [];
-  const faltan = [];
-  if (!op.modalidad) faltan.push('definir la modalidad de vinculación');
-  if (!(Number(op.valorEstimado) > 0)) faltan.push('registrar un valor estimado mayor a cero');
-  if (!String(op.contactoNombre || '').trim() || !String(op.contactoEmail || '').trim()) faltan.push('completar el contacto (nombre y correo)');
-  return faltan;
-}
-
-function faltantesPostulacion(po, estadoNuevo) {
-  if (estadoNuevo !== 'Seleccionado') return [];
-  const conEntrevista = new Set(['En entrevista', 'En prueba técnica']);
-  const paso = conEntrevista.has(po.estado) || (po.historialEstados || []).some((e) => conEntrevista.has(e.estado));
-  return paso ? [] : ['que el candidato haya pasado por entrevista o prueba técnica'];
-}
-
-function faltantesVinculacion(v, estadoNuevo, documentos) {
-  if (estadoNuevo !== 'Listo para vinculación' && estadoNuevo !== 'Vinculado') return [];
-  const faltan = [];
-  if (documentos.length === 0) faltan.push('cargar los documentos de formalización');
-  else if (documentos.some((d) => d.estado !== 'Aprobado' && d.estado !== 'Firmado')) faltan.push('que todos los documentos estén aprobados o firmados');
-  if (v.modalidad === 'Staffing') {
-    if (!(Number(v.valorAcordado) > 0)) faltan.push('registrar el valor acordado');
-    if (!v.periodicidadFacturacion) faltan.push('definir la periodicidad de facturación');
-    if (!v.fechaInicioFacturacion) faltan.push('definir la fecha de inicio de facturación');
-  }
-  return faltan;
-}
-
-function faltantesVacante(estadoNuevo, postulaciones) {
-  if (estadoNuevo !== 'Cubierta') return [];
-  return postulaciones.some((x) => x.estado === 'Seleccionado' || x.estado === 'Vinculado') ? [] : ['tener al menos un candidato seleccionado o vinculado'];
-}
-
-function puedeOmitirRequisitos(permisos) {
-  const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
-  return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || permisos.funcion === 'Líderes';
 }
 
 /** Con faltantes: quien no es Líder recibe un error; un Líder recibe una propuesta «con excepción». */
@@ -130,15 +87,6 @@ function resolverRequisitos(faltantes, permisos) {
     return { error: `No se puede avanzar: falta ${faltantes.join('; ')}. Solo un Líder puede avanzar como excepción.` };
   }
   return { omitir: true, nota: ` OJO: no cumple los requisitos (falta ${faltantes.join('; ')}); avanzará como excepción de Líderes y quedará en el historial.` };
-}
-
-function motivoConExcepcion(motivo, faltantes) {
-  return `Excepción a requisitos (${faltantes.join('; ')}).${motivo && String(motivo).trim() ? ` ${String(motivo).trim()}` : ''}`;
-}
-
-function puedeEliminar(permisos) {
-  const roles = Array.isArray(permisos.roles) ? permisos.roles : [];
-  return roles.some((r) => FULL_ACCESS_ROLES.includes(r)) || permisos.funcion === 'Líderes';
 }
 
 const ERROR_ELIMINAR = 'Quien pregunta no tiene permiso para eliminar: solo la función Líderes (o acceso total) puede hacerlo.';

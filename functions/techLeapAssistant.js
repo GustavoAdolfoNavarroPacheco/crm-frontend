@@ -20,24 +20,10 @@ const MAX_TURNOS_HERRAMIENTAS = 6;
 const MAX_RESULTADOS_POR_HERRAMIENTA = 15;
 const MAX_MENSAJES_HISTORIAL = 20;
 
-// --- Espejo de lib/permissions.ts (FULL_ACCESS_ROLES, puedeVerValoresComercialesTechLeap,
-// puedeVerValoresVinculacionTechLeap) — si esas cambian allá, deben cambiar aquí también. Ver la
-// misma advertencia ya existente en index.js sobre las alertas de Tech Leap. ---
-const FULL_ACCESS_ROLES = ['dev', 'ceo', 'coordinador-operaciones'];
-
-function tieneAccesoTotal(roles) {
-  return Array.isArray(roles) && roles.some((r) => FULL_ACCESS_ROLES.includes(r));
-}
-
-function puedeVerValoresComerciales(roles, funcion) {
-  if (tieneAccesoTotal(roles)) return true;
-  return funcion === 'Comercial' || funcion === 'Líderes';
-}
-
-function puedeVerValoresVinculacion(roles, funcion) {
-  if (tieneAccesoTotal(roles)) return true;
-  return funcion === 'Comercial' || funcion === 'Líderes' || funcion === 'Financiera' || funcion === 'Administrativa/Jurídica';
-}
+// --- Permisos de valores: fuente única compartida con la web (src/features/tech-leap/reglas). ---
+const reglas = require('./reglasTechLeap.generado');
+const puedeVerValoresComerciales = (roles, funcion) => reglas.puedeVerValoresComercialesTechLeap(roles, funcion);
+const puedeVerValoresVinculacion = (roles, funcion) => reglas.puedeVerValoresVinculacionTechLeap(roles, funcion);
 
 // --- Utilidades ---
 

@@ -154,7 +154,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     </span>
                   </span>
                   <span className="flex flex-col items-center gap-0.5 text-center">
-                    <span className="text-[10px] font-medium tabular-nums tracking-wider text-muted-foreground">
+                    <span className="text-xs font-medium tabular-nums tracking-wider text-muted-foreground">
                       {dosDigitos(i + 1)}
                     </span>
                     <span
@@ -278,7 +278,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     onClick={() => ir(i)}
                     className="flex min-h-9 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="text-[10px] font-medium tabular-nums text-muted-foreground">{dosDigitos(i + 1)}</span>
+                    <span className="text-xs font-medium tabular-nums text-muted-foreground">{dosDigitos(i + 1)}</span>
                     <span className={cn('text-sm font-semibold transition-colors duration-300', esActiva ? 'text-foreground' : 'text-muted-foreground')}>
                       {e.nombre}
                     </span>
@@ -338,7 +338,7 @@ function ArcoReversion({ reversion, total }: { reversion: NonNullable<GuiaRuta['
         )}
         strokeWidth={2.5}
       />
-      <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-[10px] font-semibold text-primary">
+      <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
         {reversion.etiqueta}
       </span>
     </div>

@@ -34,7 +34,7 @@ import { TEXT_LIMITS, clampNumber } from '@/lib/validation';
 
 const PAGE_SIZE = 20;
 
-interface ExcelTableProps<T extends { id: string }> {
+export interface ExcelTableProps<T extends { id: string }> {
   data: T[];
   columns: ColumnConfig<T>[];
   onRowClick?: (row: T) => void;
@@ -716,7 +716,7 @@ export function ExcelTable<T extends { id: string }>({
                       <Badge
                         variant="secondary"
                         className={cn(
-                          "px-1 py-0 text-[10px] h-4 border-none",
+                          "px-1 py-0 text-xs h-4 border-none",
                           headerInverted ? "bg-primary-foreground/15 text-primary-foreground" : "bg-popover-foreground/10 text-popover-foreground",
                         )}
                       >

@@ -51,7 +51,7 @@ export function HistorialTimeline({ entidadId, emptyMessage = 'Todavía no hay e
             <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
               <p className="text-sm font-medium text-foreground">{evt.accion}</p>
-              <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={evt.createdAt.toISOString()}>
+              <time className="text-xs tabular-nums text-muted-foreground" dateTime={evt.createdAt.toISOString()}>
                 {evt.createdAt.toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
               </time>
             </div>
@@ -70,7 +70,7 @@ export function HistorialTimeline({ entidadId, emptyMessage = 'Todavía no hay e
             {evt.motivo && (
               <p className="mt-2 border-l-2 border-primary/30 pl-3 text-xs italic text-muted-foreground">“{evt.motivo}”</p>
             )}
-            <p className="mt-1.5 text-[11px] text-muted-foreground">Por {nombreDe(evt.responsable)}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Por {nombreDe(evt.responsable)}</p>
           </li>
         ))}
       </ol>

@@ -218,7 +218,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
             <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm text-foreground">{archivo.name}</p>
-              <p className="text-[11px] text-muted-foreground">{formatFileSizeMB(archivo.size)}</p>
+              <p className="text-xs text-muted-foreground">{formatFileSizeMB(archivo.size)}</p>
             </div>
             <button
               type="button"
@@ -238,7 +238,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Adjuntar archivo
-            <span className="text-[11px]">· PDF, Word, Excel o imagen, máx. {formatFileSizeMB(FILE_SIZE_LIMITS.documento)}</span>
+            <span className="text-xs">· PDF, Word, Excel o imagen, máx. {formatFileSizeMB(FILE_SIZE_LIMITS.documento)}</span>
           </button>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -284,7 +284,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                       <p className="truncate text-sm font-medium text-foreground" title={doc.nombre}>{doc.nombre}</p>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {bloqueado && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Bloqueado" />}
-                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium', estilo.badge)}>{doc.estado}</span>
+                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', estilo.badge)}>{doc.estado}</span>
                         <button
                           type="button"
                           onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }}
@@ -374,7 +374,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                       <li key={v.version} className="relative pb-3 pl-5 text-xs last:pb-0">
                         <span className={cn('absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-card', i === 0 ? 'bg-primary' : 'bg-muted-foreground/40')} aria-hidden="true" />
                         <a href={v.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">v{v.version} — {v.nombreArchivo}</a>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">{nombreDe(v.subidoPor)} · {new Date(v.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{nombreDe(v.subidoPor)} · {new Date(v.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
                         {v.comentario && <p className="mt-1 italic text-muted-foreground">“{v.comentario}”</p>}
                       </li>
                     ))}

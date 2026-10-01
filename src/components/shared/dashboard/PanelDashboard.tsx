@@ -99,7 +99,7 @@ export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpan
 /** Encabezado de un grupo dentro de una columna ("Agenda · 2", "Vencidas · 1"…). */
 export function EncabezadoGrupo({ titulo, cantidad }: { titulo: string; cantidad: number }) {
   return (
-    <p className="flex items-center gap-1.5 px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-muted-foreground first:pt-1">
+    <p className="flex items-center gap-1.5 px-2.5 pb-1 pt-2.5 text-xs font-semibold text-muted-foreground first:pt-1">
       {titulo}
       <span className="tabular-nums font-normal">· {cantidad}</span>
     </p>

@@ -150,7 +150,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
           );
         })}
 
-        <p className="mt-auto flex items-center gap-1.5 px-3 pb-1.5 pt-4 text-[11px] text-muted-foreground">
+        <p className="mt-auto flex items-center gap-1.5 px-3 pb-1.5 pt-4 text-xs text-muted-foreground">
           <kbd className="rounded border border-border bg-muted px-1 font-sans">↑</kbd>
           <kbd className="rounded border border-border bg-muted px-1 font-sans">↓</kbd>
           para recorrer los apartados
@@ -177,7 +177,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
               <Icono className="h-6 w-6" />
             </span>
             {apartado.etiqueta && (
-              <span className={cn('text-[11px] font-semibold uppercase tracking-[0.18em]', a.texto)}>
+              <span className={cn('text-xs font-semibold uppercase tracking-[0.18em]', a.texto)}>
                 {apartado.etiqueta}
               </span>
             )}

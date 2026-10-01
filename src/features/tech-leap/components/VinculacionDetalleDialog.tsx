@@ -204,7 +204,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
           </button>
           <button type="button" onClick={() => setTab('historial')} className={cn('pb-2 border-b-2 flex items-center gap-1.5 transition-colors', tab === 'historial' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             <span>Historial</span>
-            <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] text-foreground font-bold">{vinculacion.historialEstados?.length || 0}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.2 text-xs text-foreground font-bold">{vinculacion.historialEstados?.length || 0}</span>
           </button>
         </div>
 
@@ -242,7 +242,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                 </SelectContent>
               </Select>
               {requiereClienteYNoExiste && (
-                <p className="mt-1.5 flex items-center gap-1 text-[11px] text-destructive">
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-destructive">
                   <AlertTriangle className="h-3 w-3 shrink-0" />
                   No se puede guardar hasta crear el Cliente de esta empresa.
                 </p>
@@ -259,7 +259,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                     className="mt-2 text-xs min-h-[50px] aria-[invalid=true]:border-destructive"
                   />
                   {intentadoMotivo && !motivo.trim() && (
-                    <p role="alert" className="mt-1 text-[11px] text-destructive">El motivo es obligatorio para cambiar el estado.</p>
+                    <p role="alert" className="mt-1 text-xs text-destructive">El motivo es obligatorio para cambiar el estado.</p>
                   )}
                 </>
               )}
@@ -280,7 +280,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                           className="mt-1 h-8 text-xs font-bold disabled:opacity-70"
                         />
                         {estaCerrada && (
-                          <p className="mt-1 text-[10px] text-muted-foreground">Bloqueado: el proceso ya está {vinculacion.estado.toLowerCase()}.</p>
+                          <p className="mt-1 text-xs text-muted-foreground">Bloqueado: el proceso ya está {vinculacion.estado.toLowerCase()}.</p>
                         )}
                       </>
                     ) : (
@@ -308,7 +308,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
                     </Select>
                   </div>
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground italic">
+                <p className="mt-2 text-xs text-muted-foreground italic">
                   Estas son las condiciones negociadas. Al pasar a &quot;Vinculado&quot; se usan para generar la
                   Factura de Tech Leap — ver la pestaña &quot;Facturación&quot;.
                 </p>
@@ -318,7 +318,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
             <div>
               <Label className="font-semibold text-foreground">Fecha de finalización prevista</Label>
               <Input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className="mt-1 h-8 text-xs sm:max-w-[200px]" />
-              <p className="mt-1 text-[11px] text-muted-foreground">Opcional. Avisa a Comercial, líderes y Jurídica {DIAS_ALERTA_FIN_VINCULACION} días antes de que termine.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Opcional. Avisa a Comercial, líderes y Jurídica {DIAS_ALERTA_FIN_VINCULACION} días antes de que termine.</p>
             </div>
 
             <div>
@@ -357,12 +357,12 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
             {vinculacion.historialEstados.map((evt) => (
               <div key={evt.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', ESTADO_VINCULACION_STYLES[evt.estado].badge)}>
+                  <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VINCULACION_STYLES[evt.estado].badge)}>
                     {evt.estado}
                   </span>
-                  <span className="text-[10px] text-muted-foreground">{new Date(evt.fecha).toLocaleString('es-CO')}</span>
+                  <span className="text-xs text-muted-foreground">{new Date(evt.fecha).toLocaleString('es-CO')}</span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">{evt.responsable}</span>
                   {evt.motivo ? ` — ${evt.motivo}` : ''}
                 </p>

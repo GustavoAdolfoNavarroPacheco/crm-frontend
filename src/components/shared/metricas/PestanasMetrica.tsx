@@ -58,7 +58,7 @@ export function PestanasMetrica<K extends string>({ pestanas, activa, onChange, 
                 <Icon className={cn('h-3.5 w-3.5', seleccionada && 'text-primary')} />
                 {etiqueta}
                 {contador !== undefined && contador > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-primary-foreground">
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold tabular-nums text-primary-foreground">
                     {contador}
                   </span>
                 )}

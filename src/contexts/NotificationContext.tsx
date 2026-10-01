@@ -18,13 +18,9 @@ import { useOportunidadesTechLeap } from '@/features/tech-leap/data/oportunidade
 import { useVacantesTechLeap } from '@/features/tech-leap/data/vacantesStore';
 import { useVinculacionesTechLeap } from '@/features/tech-leap/data/vinculacionesStore';
 import { useTareasTechLeap } from '@/features/tech-leap/data/tareasTechLeapStore';
-import { fechaSoloDiaALocal } from '@/features/tech-leap/data/fechaUtils';
 import { usePostulacionesTechLeap } from '@/features/tech-leap/data/postulacionesStore';
 import { useDocumentosFormalizacionPendientes } from '@/features/tech-leap/data/documentosFormalizacionStore';
-import {
-  alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap,
-  alertasFacturasTechLeap, alertasFinVinculacionTechLeap,
-} from '@/features/tech-leap/data/alertasTechLeapData';
+import { calcularAlertasTechLeap } from '@/features/tech-leap/data/alertasTechLeapData';
 import { useFacturasTechLeap } from '@/features/tech-leap/data/facturasTechLeapStore';
 import { toast, type AccionToast } from '@/lib/toast';
 import { centroNotificaciones } from '@/lib/centroNotificacionesStore';
@@ -34,9 +30,6 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const DIAS_ALERTA_REUNION = 3;
 const DIAS_ALERTA_FACTURA = 5;
 const PLAZO_PAGO_DIAS = 30;
-const DIAS_ALERTA_TAREA_TECH_LEAP = 2;
-const DIAS_ALERTA_INICIO_VINCULACION = 5;
-const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
 /** Más de esto llegando de golpe (p. ej. el escaneo diario de alertas) se resume en UN aviso. */
 const MAX_AVISOS_INDIVIDUALES = 2;
 
@@ -187,94 +180,35 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthorized, cargadas, raw, empresas, facturas, recaudos]);
 
-  // Recordatorios derivados de Tech Leap (§5.9 y §10 de la especificación funcional del
-  // módulo): tarea próxima a vencer/vencida, fecha de inicio de facturación próxima (Staffing)
-  // y oportunidades/vacantes sin movimiento reciente. Mismo mecanismo que el efecto de arriba
-  // (reunion_cercana/factura_cercana): se escanea al cargar/cambiar los datos, con id
-  // determinístico para no duplicar. Esto sigue corriendo en cliente (best-effort, mientras
-  // alguien tenga el CRM abierto) ADEMÁS de `functions/index.js` (alertasTechLeap, Cloud
-  // Function programada diaria) — no se quitó de aquí porque da feedback inmediato mientras el
-  // usuario navega, sin esperar a la próxima corrida programada. El id determinístico es
-  // idéntico entre ambos (mismo esquema `tl_..._<entidadId>_<fecha>`), así que cualquiera de
-  // los dos que corra primero "gana" y el otro simplemente no duplica.
+  // Alertas de Tech Leap (tareas, inicio y fin de vinculaciones, entrevistas, documentos, procesos
+  // sin movimiento y facturas). La lógica es UNA sola, compartida con la Cloud Function programada
+  // `alertasTechLeap` (src/features/tech-leap/reglas/alertas.ts): aquí da aviso inmediato mientras
+  // alguien navega; la función corre cada mañana aunque nadie tenga el CRM abierto. Los ids son
+  // determinísticos e idénticos en ambos lados, así que ninguno duplica. Se crean con
+  // `crearNotificacionSiNoExiste` (comprobado en el servidor), que nunca reescribe una ya leída.
   useEffect(() => {
     if (!canSeeTechLeap || !cargadas) return;
 
     const idsExistentes = new Set(raw.map((n) => n.id));
-    const hoy = new Date();
-
-    tareasTechLeap.forEach((tarea) => {
-      if (tarea.estado === 'Completada' || !tarea.fechaVencimiento) return;
-      const vencimiento = fechaSoloDiaALocal(tarea.fechaVencimiento);
-      const dias = diasEntre(hoy, vencimiento);
-      const origen = tarea.entidadNombre ? ` (${tarea.entidadTipo} · ${tarea.entidadNombre})` : '';
-
-      if (dias < 0) {
-        const id = `tl_tarea_vencida_${tarea.id}`;
-        if (idsExistentes.has(id)) return;
-        crearNotificacionConId(id, {
-          tipo: 'tech_leap_tarea_vencida',
-          mensaje: `Tarea vencida: ${tarea.titulo}${origen}`,
-          // Normalizado a minúsculas: `notificaciones` filtra por igualdad exacta contra
-          // userEmail (también en minúsculas) — sin esto, una diferencia de mayúsculas en
-          // cómo quedó guardado `responsable` dejaría la notificación invisible para su dueño.
-          visibilidad: tarea.responsable.toLowerCase(),
-          creadoPor: 'sistema',
-        }).catch((err) => console.error('Error creando notificación de tarea vencida:', err));
-      } else if (dias <= DIAS_ALERTA_TAREA_TECH_LEAP) {
-        const id = `tl_tarea_proxima_${tarea.id}_${isoDate(vencimiento)}`;
-        if (idsExistentes.has(id)) return;
-        crearNotificacionConId(id, {
-          tipo: 'tech_leap_tarea_proxima',
-          mensaje: `Tarea próxima a vencer ${cuandoTexto(dias)}: ${tarea.titulo}${origen}`,
-          visibilidad: tarea.responsable.toLowerCase(),
-          creadoPor: 'sistema',
-        }).catch((err) => console.error('Error creando notificación de tarea próxima:', err));
-      }
-    });
-
-    vinculacionesTechLeap.forEach((vinculacion) => {
-      if (!vinculacion.fechaInicioFacturacion) return;
-      const fechaInicio = fechaSoloDiaALocal(vinculacion.fechaInicioFacturacion);
-      const dias = diasEntre(hoy, fechaInicio);
-      if (dias < 0 || dias > DIAS_ALERTA_INICIO_VINCULACION) return;
-
-      const id = `tl_vinc_inicio_${vinculacion.id}_${isoDate(fechaInicio)}`;
-      if (idsExistentes.has(id)) return;
-      crearNotificacionConId(id, {
-        tipo: 'tech_leap_vinculacion_inicio_proximo',
-        mensaje: `Inicia ${cuandoTexto(dias)} la vinculación de ${vinculacion.candidatoNombre} con ${vinculacion.empresaNombre} (${formatearFecha(fechaInicio)})`,
-        visibilidad: 'todos',
-        creadoPor: 'sistema',
-        accion: { label: 'Ver', tipo: 'ver', ruta: '/tech-leap/vinculaciones' },
-      }).catch((err) => console.error('Error creando notificación de inicio de vinculación próximo:', err));
-    });
-  }, [canSeeTechLeap, cargadas, raw, tareasTechLeap, vinculacionesTechLeap]);
-
-  // Entrevistas/pruebas de hoy o mañana y documentos pendientes (En revisión, pendiente de
-  // firma, vinculaciones esperando documentos). La lógica vive en alertasTechLeapData.ts y la
-  // espeja functions/index.js con los mismos ids, así que ninguno de los dos duplica.
-  useEffect(() => {
-    if (!canSeeTechLeap || !cargadas) return;
-
-    const idsExistentes = new Set(raw.map((n) => n.id));
-    const hoy = new Date();
-    const aprobadores = allowedUsers
-      .filter((u) => u.roles.includes('tech-leap') && u.funcionTechLeap)
+    const usuarios = allowedUsers
+      .filter((u) => u.roles.includes('tech-leap'))
       .map((u) => ({ email: u.email, funcionTechLeap: u.funcionTechLeap }));
 
-    [
-      ...alertasEntrevistasTechLeap(postulacionesTechLeap, vacantesTechLeap, hoy),
-      ...alertasDocumentosTechLeap(documentosPendientesTechLeap, vinculacionesTechLeap, aprobadores, hoy),
-      ...alertasSinMovimientoTechLeap(oportunidadesTechLeap, vacantesTechLeap, postulacionesTechLeap, aprobadores, hoy),
-      ...alertasFacturasTechLeap(facturasTechLeap, vinculacionesTechLeap, oportunidadesTechLeap, aprobadores, hoy),
-      ...alertasFinVinculacionTechLeap(vinculacionesTechLeap, oportunidadesTechLeap, aprobadores, hoy),
-    ].forEach(({ id, ...alerta }) => {
+    calcularAlertasTechLeap({
+      tareas: tareasTechLeap,
+      oportunidades: oportunidadesTechLeap,
+      vacantes: vacantesTechLeap,
+      postulaciones: postulacionesTechLeap,
+      vinculaciones: vinculacionesTechLeap,
+      facturas: facturasTechLeap,
+      documentos: documentosPendientesTechLeap,
+      usuarios,
+    }, new Date()).forEach(({ id, ...alerta }) => {
       if (idsExistentes.has(id)) return;
       crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })
         .catch((err) => console.error('Error creando alerta de Tech Leap:', err));
     });
-  }, [canSeeTechLeap, cargadas, raw, allowedUsers, postulacionesTechLeap, vacantesTechLeap, oportunidadesTechLeap, facturasTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
+  }, [canSeeTechLeap, cargadas, raw, allowedUsers, tareasTechLeap, postulacionesTechLeap, vacantesTechLeap, oportunidadesTechLeap, facturasTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
 
   const notificaciones = useMemo(() => {
     if (!userEmail) return [];

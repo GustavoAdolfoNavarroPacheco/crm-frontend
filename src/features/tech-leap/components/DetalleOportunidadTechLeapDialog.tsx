@@ -260,8 +260,8 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 {oportunidad.nombre}
               </DialogTitle>
               <DialogDescription asChild>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-                  <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', estiloEtapa.badge)}>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold', estiloEtapa.badge)}>
                     {oportunidad.etapa}
                   </span>
                   <span className="truncate">{oportunidad.empresaNombre}</span>
@@ -271,7 +271,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
               </DialogDescription>
             </div>
             <div className="shrink-0 text-right">
-              <p className="text-[11px] text-muted-foreground">Valor estimado</p>
+              <p className="text-xs text-muted-foreground">Valor estimado</p>
               <p className="text-lg font-semibold tabular-nums text-foreground">{puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}</p>
             </div>
           </div>
@@ -297,13 +297,13 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                     aria-selected={activa}
                     onClick={() => setTab(p.clave)}
                     className={cn(
-                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       activa ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {p.etiqueta}
                     {p.contador !== undefined && (
-                      <span className={cn('rounded-full px-1.5 text-[10px] font-semibold tabular-nums', activa ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('rounded-full px-1.5 text-xs font-semibold tabular-nums', activa ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
                         {p.contador}
                       </span>
                     )}
@@ -323,11 +323,11 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 <TituloSeccion icon={User}>Interlocutor</TituloSeccion>
                 <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] text-muted-foreground">Nombre</p>
+                    <p className="text-xs text-muted-foreground">Nombre</p>
                     <p className="truncate text-sm font-medium text-foreground">{oportunidad.contactoNombre || '—'}</p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] text-muted-foreground">Correo</p>
+                    <p className="text-xs text-muted-foreground">Correo</p>
                     {oportunidad.contactoEmail ? (
                       <button
                         type="button"
@@ -343,7 +343,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] text-muted-foreground">Teléfono</p>
+                    <p className="text-xs text-muted-foreground">Teléfono</p>
                     <p className="flex items-center gap-1.5 text-sm font-medium tabular-nums text-foreground">
                       {oportunidad.contactoTelefono ? (
                         <>
@@ -377,7 +377,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                         <SelectItem value="none">Sin estado</SelectItem>
                         {ESTADOS_TECH_LEAP.map((e) => (
                           <SelectItem key={e} value={e}>
-                            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_TECH_LEAP_STYLES[e].badge)}>{e}</span>
+                            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_TECH_LEAP_STYLES[e].badge)}>{e}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -429,7 +429,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                 <div className="flex items-center justify-between gap-2">
                   <TituloSeccion>Condiciones comerciales</TituloSeccion>
                   {estaCerrada && (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Lock className="h-3 w-3" aria-hidden="true" />
                       Bloqueadas: la oportunidad está {oportunidad.etapa.toLowerCase()}
                     </span>
@@ -465,7 +465,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                   id="op-observaciones"
                   label="Observaciones y requerimientos"
                   accionLabel={
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {observaciones.length.toLocaleString('es-CO')} / {TEXT_LIMITS.comentarioLargo.toLocaleString('es-CO')}
                     </span>
                   }
@@ -507,9 +507,9 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                       <div className="flex items-center justify-between gap-2 px-1">
                         <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                           {grupo.etapa}
-                          {esActual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Etapa actual</span>}
+                          {esActual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Etapa actual</span>}
                         </p>
-                        <span className="text-[11px] tabular-nums text-muted-foreground">{hechas}/{grupo.items.length}</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{hechas}/{grupo.items.length}</span>
                       </div>
                       <ul className="overflow-hidden rounded-xl border border-border divide-y divide-border/70">
                         {grupo.items.map((item) => (
@@ -570,7 +570,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                         <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                           <span className="text-sm font-medium text-foreground">{nombreUsuario(nota.usuario)}</span>
-                          <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={nota.fecha}>
+                          <time className="text-xs tabular-nums text-muted-foreground" dateTime={nota.fecha}>
                             {new Date(nota.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
                           </time>
                         </div>
@@ -607,7 +607,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                           <p className="text-xs text-muted-foreground">{v.cantidadVacantes} {v.cantidadVacantes === 1 ? 'vacante' : 'vacantes'} · {v.modalidadTrabajo}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_VACANTE_STYLES[v.estado].badge)}>{v.estado}</span>
+                          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VACANTE_STYLES[v.estado].badge)}>{v.estado}</span>
                           <ChevronRight className="h-4 w-4 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
                         </div>
                       </button>
@@ -631,7 +631,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
                       <p className="truncate text-xs text-muted-foreground">{v.vacanteTitulo}</p>
                     </div>
                   </div>
-                  <span className={cn('shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', ESTADO_VINCULACION_STYLES[v.estado].badge)}>{v.estado}</span>
+                  <span className={cn('shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VINCULACION_STYLES[v.estado].badge)}>{v.estado}</span>
                 </li>
               ))}
             </ul>

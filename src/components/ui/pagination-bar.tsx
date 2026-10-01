@@ -59,7 +59,7 @@ export function PaginationBar({
         className,
       )}
     >
-      <div className={cn('text-muted-foreground', compact ? 'text-[10px]' : 'text-xs')}>
+      <div className={cn('text-muted-foreground', compact ? 'text-xs' : 'text-xs')}>
         Mostrando{' '}
         <span className="font-medium text-foreground">
           {startIndex + 1}–{endIndex}
@@ -83,7 +83,7 @@ export function PaginationBar({
           </Button>
 
           {/* Móvil: solo "Página X de Y" para evitar desbordamiento horizontal */}
-          <span className={cn('px-2 text-muted-foreground sm:hidden', compact ? 'text-[10px]' : 'text-xs')}>
+          <span className={cn('px-2 text-muted-foreground sm:hidden', compact ? 'text-xs' : 'text-xs')}>
             {page} / {totalPages}
           </span>
 

@@ -48,7 +48,7 @@ export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referenci
             className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-muted-foreground/60 transition-[bottom] duration-700"
             style={{ bottom: `${(referencia.valor / tope) * 100}%` }}
           >
-            <span className="absolute -top-5 right-0 rounded bg-card/90 px-1 text-[10px] font-medium tabular-nums text-muted-foreground">
+            <span className="absolute -top-5 right-0 rounded bg-card/90 px-1 text-xs font-medium tabular-nums text-muted-foreground">
               {referencia.etiqueta}
             </span>
           </div>
@@ -75,14 +75,14 @@ export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referenci
                 )}
                 style={{ bottom: `calc(${Math.max(alturaPct, 2)}% + 8px)` }}
               >
-                <p className="text-[11px] text-muted-foreground">{item.etiqueta}</p>
+                <p className="text-xs text-muted-foreground">{item.etiqueta}</p>
                 <p className="text-xs font-semibold tabular-nums text-popover-foreground">{formatoValor(item.valor)}</p>
-                {item.detalle && <p className="text-[10px] text-muted-foreground">{item.detalle}</p>}
+                {item.detalle && <p className="text-xs text-muted-foreground">{item.detalle}</p>}
               </div>
 
               {esDestacada && (
                 <span
-                  className="absolute left-1/2 -translate-x-1/2 text-[11px] font-semibold tabular-nums text-foreground transition-opacity duration-200 group-hover/col:opacity-0"
+                  className="absolute left-1/2 -translate-x-1/2 text-xs font-semibold tabular-nums text-foreground transition-opacity duration-200 group-hover/col:opacity-0"
                   style={{ bottom: `calc(${alturaPct}% + 4px)` }}
                 >
                   {formatoValor(item.valor)}
@@ -111,7 +111,7 @@ export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referenci
           <span
             key={item.etiqueta}
             className={cn(
-              'min-w-0 flex-1 truncate text-center text-[11px] tabular-nums',
+              'min-w-0 flex-1 truncate text-center text-xs tabular-nums',
               item.etiqueta === destacada ? 'font-semibold text-foreground' : 'text-muted-foreground',
             )}
             title={item.etiqueta}

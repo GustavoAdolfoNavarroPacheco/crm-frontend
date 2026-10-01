@@ -64,7 +64,7 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
           <span className="truncate font-medium text-foreground">{estadoNuevo}</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="motivo-cambio-estado" className="text-[13px]">
+          <Label htmlFor="motivo-cambio-estado" className="text-sm">
             Motivo <span className="text-primary" aria-hidden="true">*</span>
           </Label>
           <Textarea

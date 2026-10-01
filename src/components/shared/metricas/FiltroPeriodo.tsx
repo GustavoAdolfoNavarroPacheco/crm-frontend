@@ -111,7 +111,7 @@ export function FiltroPeriodo({ valor, onChange }: FiltroPeriodoProps) {
         <div className="border-t border-border p-3">
           <p className="mb-2 text-xs font-semibold text-foreground">Personalizado</p>
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Desde
               <Input
                 type="date"
@@ -121,7 +121,7 @@ export function FiltroPeriodo({ valor, onChange }: FiltroPeriodoProps) {
                 className="h-8 px-2 text-xs md:text-xs"
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Hasta
               <Input
                 type="date"

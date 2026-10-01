@@ -5,6 +5,9 @@
 // son la UNIÓN de todos sus roles — si alguno de ellos da acceso total, el usuario tiene
 // acceso total, aunque también tenga roles restringidos.
 
+import * as reglasTL from '@/features/tech-leap/reglas/permisos';
+import type { FuncionTechLeap, AreaEscrituraTechLeap } from '@/features/tech-leap/reglas/permisos';
+
 export type RoleSlug =
   | 'dev'
   | 'fullservice'
@@ -107,9 +110,10 @@ export function isTechLeapUsuariosAdmin(email?: string | null): boolean {
  * features/tech-leap/data/documentosFormalizacionData.ts). No es un rol nuevo — es un campo
  * adicional en `allowed_users` que solo aplica dentro del rol 'tech-leap', mismo tipo de "scope
  * dentro de un rol" que ya resuelve trainerScope.ts para trainers de IA Academy. */
-export type FuncionTechLeap = 'Comercial' | 'Operativo' | 'Líderes' | 'Administrativa/Jurídica' | 'Financiera';
-
-export const FUNCIONES_TECH_LEAP: FuncionTechLeap[] = ['Comercial', 'Operativo', 'Líderes', 'Administrativa/Jurídica', 'Financiera'];
+// Fuente única de las reglas de Tech Leap (compartida con las Cloud Functions): aquí solo se
+// reexportan con la firma de roles del CRM. Ver src/features/tech-leap/reglas/permisos.ts.
+export type { FuncionTechLeap, AreaEscrituraTechLeap } from '@/features/tech-leap/reglas/permisos';
+export { FUNCIONES_TECH_LEAP, FUNCIONES_ESCRITURA_TECH_LEAP } from '@/features/tech-leap/reglas/permisos';
 
 export type ModuleKey =
   | 'empresas'
@@ -311,75 +315,36 @@ export function canEditUser(actorRoles: RoleSlug[], targetRoles: RoleSlug[]): bo
   return true;
 }
 
-/** Puede aprobar/rechazar un documento de formalización de Tech Leap cuyo tipo requiere la
- * función `funcionRequerida` — acceso total (DEV/CEO/Coordinador) siempre puede, igual que el
- * resto de acciones sensibles del módulo (§9.2); cualquier otro usuario con rol 'tech-leap'
- * necesita tener esa función asignada en `allowed_users`. Misma regla espejada en
- * firestore.rules (puedeAprobarDocumentoTechLeap) — esto es solo la UI, no la barrera real. */
+/** Permisos por función de Tech Leap — la UI los usa para ocultar o deshabilitar; la barrera real
+ * son firestore.rules (web) y las mismas reglas en las Cloud Functions (asistente). La lógica vive
+ * en una sola parte: src/features/tech-leap/reglas/permisos.ts. */
 export function puedeAprobarDocumentoTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined, funcionRequerida: FuncionTechLeap): boolean {
-  if (hasFullAccess(roles)) return true;
-  return funcion === funcionRequerida;
+  return reglasTL.puedeAprobarDocumentoTechLeap(roles, funcion, funcionRequerida);
 }
 
-/** Puede eliminar una Oportunidad/Vacante/Candidato/Vinculación de Tech Leap — restringido a
- * Líderes (decisión confirmada con el área, verificación de requerimientos §4.4) además de
- * acceso total. Misma regla espejada en firestore.rules (puedeEliminarTechLeap) — esto es solo
- * la UI (ocultar/deshabilitar el botón), no la barrera real. */
+/** Eliminar Oportunidad/Vacante/Candidato/Vinculación: solo Líderes o acceso total (§4.4). */
 export function puedeEliminarTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
-  if (hasFullAccess(roles)) return true;
-  return funcion === 'Líderes';
+  return reglasTL.puedeEliminarTechLeap(roles, funcion);
 }
 
-/** Ver los valores comerciales (valor estimado de una Oportunidad, valor acordado de una
- * Vinculación) — restringido a Comercial y Líderes además de acceso total (decisión confirmada
- * con el área, verificación de requerimientos §4.3: "información comercial sensible"). Para
- * cualquier otra función, la UI debe mostrar el valor oculto (p. ej. "•••••") en vez del
- * monto real — es una restricción solo de PRESENTACIÓN: Firestore sigue entregando el
- * documento completo (no hay forma práctica de ocultar un campo puntual sin separar el dato en
- * otra colección), así que no reemplaza una barrera real para quien inspeccione la red. */
+/** Valores comerciales (Comercial y Líderes, §4.3). Restricción de PRESENTACIÓN: el dato sigue
+ * llegando al navegador, así que no reemplaza una barrera real. */
 export function puedeVerValoresComercialesTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
-  if (hasFullAccess(roles)) return true;
-  return funcion === 'Comercial' || funcion === 'Líderes';
+  return reglasTL.puedeVerValoresComercialesTechLeap(roles, funcion);
 }
 
-/** Valores de una Vinculación y su facturación (valor acordado, facturas, pagos): además de
- * Comercial y Líderes, los necesitan Financiera (registra facturas y pagos) y Administrativa/
- * Jurídica (formaliza las condiciones) — levantamiento del área, §4.2/§4.3. Queda fuera solo
- * Operativo, que trabaja candidatos y procesos de selección. Igual que los valores comerciales,
- * es una restricción de pantalla y exportación: el dato sigue llegando al navegador. */
+/** Valores de vinculación y facturación (además Financiera y Administrativa/Jurídica). */
 export function puedeVerValoresVinculacionTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
-  if (hasFullAccess(roles)) return true;
-  return funcion === 'Comercial' || funcion === 'Líderes' || funcion === 'Financiera' || funcion === 'Administrativa/Jurídica';
+  return reglasTL.puedeVerValoresVinculacionTechLeap(roles, funcion);
 }
-
-/** Áreas de datos de Tech Leap sobre las que se controla quién puede ESCRIBIR (crear/editar/mover). */
-export type AreaEscrituraTechLeap = 'oportunidades' | 'vacantes' | 'candidatos' | 'postulaciones' | 'vinculaciones' | 'facturacion';
-
-/** Matriz de escritura por función (levantamiento §4.2, confirmada con el área): Comercial lleva
- * oportunidades y vacantes; Operativo, candidatos y sus postulaciones; Administrativa/Jurídica
- * participa en vinculaciones (estado y documentos); Financiera, facturas y pagos; Líderes y acceso
- * total, todo. Leer siempre está permitido a todo el área; tareas, actividades y documentos de
- * formalización quedan abiertos (los documentos ya tienen su propia regla de aprobación).
- * Espejo de las reglas de firestore.rules (tech_leap_*) y de techLeapAcciones.js — si cambia la
- * matriz, cambia en los tres. Quien no tiene función asignada solo puede leer. */
-export const FUNCIONES_ESCRITURA_TECH_LEAP: Record<AreaEscrituraTechLeap, FuncionTechLeap[]> = {
-  oportunidades: ['Comercial', 'Líderes'],
-  vacantes: ['Comercial', 'Líderes'],
-  candidatos: ['Operativo', 'Líderes'],
-  postulaciones: ['Operativo', 'Líderes'],
-  vinculaciones: ['Comercial', 'Líderes', 'Administrativa/Jurídica'],
-  facturacion: ['Financiera', 'Líderes'],
-};
 
 export function puedeEscribirTechLeap(area: AreaEscrituraTechLeap, roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
-  if (hasFullAccess(roles)) return true;
-  return !!funcion && FUNCIONES_ESCRITURA_TECH_LEAP[area].includes(funcion);
+  return reglasTL.puedeEscribirTechLeap(area, roles, funcion);
 }
 
-/** Saltarse los requisitos de una etapa (ver requisitosEtapaTechLeap.ts): solo Líderes o acceso
- * total, y el cambio queda en el historial como excepción. */
+/** Saltarse los requisitos de una etapa: solo Líderes o acceso total. */
 export function puedeOmitirRequisitosTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
-  return hasFullAccess(roles) || funcion === 'Líderes';
+  return reglasTL.puedeOmitirRequisitosTechLeap(roles, funcion);
 }
 
 /** Normaliza cualquier valor leído de Firestore a un array de slugs válidos conocidos. */

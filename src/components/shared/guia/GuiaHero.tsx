@@ -105,11 +105,11 @@ export function GuiaHero({ config, apartadoActivo, onSeleccionarApartado, onIrAS
 
           <dl className="guia-entrada mt-8 flex flex-wrap gap-x-8 gap-y-3 border-t border-border/60 pt-5" style={retraso(180)}>
             <div>
-              <dt className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Apartados</dt>
+              <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Apartados</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{config.apartados.length}</dd>
             </div>
             <div>
-              <dt className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Etapas del ciclo</dt>
+              <dt className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Etapas del ciclo</dt>
               <dd className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{config.ruta.etapas.length}</dd>
             </div>
           </dl>

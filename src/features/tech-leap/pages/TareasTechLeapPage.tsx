@@ -5,10 +5,8 @@ import {
 } from '@dnd-kit/core';
 import { Plus, Calendar, User, Link2, AlertTriangle, Kanban, Table as TableIcon, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { useData } from '@/contexts/DataContext';
 import { cn } from '@/lib/utils';
 import {
@@ -29,7 +27,11 @@ import { TareaDialog } from '../components/TareaDialog';
 import { TareaDetalleDialog } from '../components/TareaDetalleDialog';
 import { TareasSummaryKpis } from '../components/TareasSummaryKpis';
 import { TareasTechLeapTable } from '../components/TareasTechLeapTable';
-import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { columnasTareasTechLeap } from '../components/columnasTareasTechLeap';
+import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
+import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
+import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { FiltroTechLeap, ConmutadorVistaTechLeap } from '../components/pagina/ControlesTechLeap';
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
@@ -63,27 +65,27 @@ function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; onClick
     >
       <span className={cn('absolute inset-y-0 left-0 w-1', estiloPrioridad.bar)} aria-hidden="true" />
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-bold text-foreground line-clamp-2 leading-snug">{tarea.titulo}</p>
-        <span className={cn('shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase', estiloPrioridad.badge)}>{tarea.prioridad}</span>
+        <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{tarea.titulo}</p>
+        <span className={cn('shrink-0 rounded-full border px-1.5 py-0.5 text-xs font-bold uppercase', estiloPrioridad.badge)}>{tarea.prioridad}</span>
       </div>
 
       {tarea.descripcion && (
-        <p className="mt-1 line-clamp-1 text-[10px] text-muted-foreground">{tarea.descripcion}</p>
+        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{tarea.descripcion}</p>
       )}
 
       {tarea.entidadNombre && (
-        <div className="mt-1.5 flex items-center gap-1 truncate text-[10px] text-muted-foreground">
+        <div className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
           <Link2 className="h-3 w-3 shrink-0" />
           <span className="truncate">{tarea.entidadTipo} · {tarea.entidadNombre}</span>
         </div>
       )}
 
-      <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+      <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
         <div className={cn('flex items-center gap-1', vencida && 'font-bold text-destructive')}>
           {vencida ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <Calendar className="h-3 w-3 shrink-0" />}
           <span>{formatVencimientoRelativo(tarea)}</span>
         </div>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary" title={tarea.responsable}>
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary" title={tarea.responsable}>
           {iniciales(tarea.responsable)}
         </span>
       </div>
@@ -217,7 +219,7 @@ function KanbanColumn({
           <span className={cn('h-2 w-2 rounded-full', estilo.dot)} />
           {estado}
         </span>
-        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-[10px] font-bold text-foreground">{tareas.length}</span>
+        <span className="flex h-5 items-center justify-center rounded-full bg-muted px-2 text-xs font-bold text-foreground">{tareas.length}</span>
       </div>
 
       {tareas.length === 0 ? (
@@ -268,9 +270,8 @@ export default function TareasTechLeapPage() {
   const { allowedUsers } = useData();
 
   const [vista, setVista] = useState<VistaTareas>('kanban');
-  const vistaSwitchRef = useRef<HTMLDivElement>(null);
-  const vistaIndicator = useHorizontalSlidingIndicator(vistaSwitchRef, vista);
 
+  const preferencias = usePreferenciasTabla('tareas');
   const [responsableFiltro, setResponsableFiltro] = useState<string>(TODOS);
   const [prioridadFiltro, setPrioridadFiltro] = useState<'todas' | PrioridadTareaTechLeap>('todas');
   const [soloVencidas, setSoloVencidas] = useState(false);
@@ -330,9 +331,10 @@ export default function TareasTechLeapPage() {
     const gridRect = grid.getBoundingClientRect();
     const containerRect = scrollContainer.getBoundingClientRect();
     const gridTopEnElContenido = gridRect.top - containerRect.top + scrollContainer.scrollTop;
-    // 16px: el padding inferior del contenedor de página en MainLayout (p-2 md:p-4) — sin
-    // restarlo, la columna terminaría pegada al borde exacto del contenedor, sin ese respiro.
-    setBaselineHeight(Math.max(scrollContainer.clientHeight - gridTopEnElContenido - 16, 0));
+    // 18px: 16 del padding inferior del contenedor de página en MainLayout (p-2 md:p-4) — sin
+    // restarlos, la columna terminaría pegada al borde exacto del contenedor — más 2 de los bordes
+    // de la columna; con 16 el contenido medía 2 px más que la ventana y aparecía un scroll de página.
+    setBaselineHeight(Math.max(scrollContainer.clientHeight - gridTopEnElContenido - 18, 0));
   }, []);
 
   useEffect(() => {
@@ -346,8 +348,14 @@ export default function TareasTechLeapPage() {
 
   useEffect(() => {
     recomputeBaseline();
+    // Las cifras de arriba entran con una animación de ~0,9 s que las desplaza unos píxeles: medir
+    // antes de que termine deja el tablero 2 px más alto de lo debido (aparece un scroll de página).
+    const medicionFinal = window.setTimeout(recomputeBaseline, 1100);
     window.addEventListener('resize', recomputeBaseline);
-    return () => window.removeEventListener('resize', recomputeBaseline);
+    return () => {
+      window.clearTimeout(medicionFinal);
+      window.removeEventListener('resize', recomputeBaseline);
+    };
   }, [recomputeBaseline]);
 
   const asignables = useMemo(
@@ -456,77 +464,85 @@ export default function TareasTechLeapPage() {
   const filtrosActivos = responsableFiltro !== TODOS || prioridadFiltro !== 'todas' || soloVencidas;
 
   return (
-    // lg:flex-1 (no lg:min-h-full ni lg:h-full): MainLayout vuelve flex-col a su contenedor de
-    // contenido en esta ruta (needsBoundedHeight), pero ese contenedor solo tiene min-height, no
-    // height — un hijo con alto en % (h-full) o min-height:100% no puede referenciar un ancestro
-    // cuyo propio alto viene de min-height (no cuenta como "definido"), así que se quedaba en su
-    // alto de contenido con un hueco vacío debajo (bug reportado, mismo caso que el Dashboard de
-    // IA Academy). `flex-1` sí crece correctamente para llenar ese sobrante, y sigue permitiendo
-    // crecer MÁS ALLÁ cuando una columna del Kanban se expande (ver KanbanColumn) — flex-grow no
-    // recorta el contenido a su porción "justa", así que la página baja con ella y el scroll
-    // suave del layout se encarga de ahí.
-    <div className="flex flex-col gap-4 lg:flex-1 lg:min-h-0 min-w-fit">
-      {/* El título "Tareas" ya no se repite aquí: lo muestra la barra superior (TopNavbar). */}
-      <TareasSummaryKpis metricas={metricas} />
-
-      <StickyToolbar>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
-            <span
-              aria-hidden="true"
-              className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
-              style={{ left: vistaIndicator.style.left, width: vistaIndicator.style.width, opacity: vistaIndicator.style.opacity }}
-            />
-            <button type="button" ref={(el) => vistaIndicator.registerItem('kanban', el)} onClick={() => setVista('kanban')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-              <Kanban className="h-3.5 w-3.5" />
-              Tablero
-            </button>
-            <button type="button" ref={(el) => vistaIndicator.registerItem('tabla', el)} onClick={() => setVista('tabla')} className={cn('relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors', vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
-              <TableIcon className="h-3.5 w-3.5" />
-              Lista ({tareasOrdenadas.length})
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-            {filtrosActivos && (
-              <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}>
-                Limpiar filtros
-              </Button>
-            )}
-            <Select value={responsableFiltro} onValueChange={setResponsableFiltro}>
-              <SelectTrigger className="h-9 w-[190px] text-xs bg-card border-border shadow-sm">
-                <SelectValue placeholder="Responsable" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODOS} className="text-xs">Todos los responsables</SelectItem>
-                {asignables.map((u) => <SelectItem key={u.id} value={u.email} className="text-xs">{u.nombre || u.email}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={prioridadFiltro} onValueChange={(v) => setPrioridadFiltro(v as 'todas' | PrioridadTareaTechLeap)}>
-              <SelectTrigger className="h-9 w-[160px] text-xs bg-card border-border shadow-sm">
-                <SelectValue placeholder="Prioridad" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas" className="text-xs">Toda prioridad</SelectItem>
-                {PRIORIDADES_TAREA_TECH_LEAP.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Button
-              type="button"
-              variant={soloVencidas ? 'default' : 'outline'}
-              size="sm"
-              className="h-9 gap-1.5 text-xs shadow-sm"
-              onClick={() => setSoloVencidas((v) => !v)}
-            >
-              <AlertTriangle className="h-3.5 w-3.5" /> Solo vencidas
+    <TechLeapPagina
+      variante="acotada"
+      resumen={<TareasSummaryKpis metricas={metricas} />}
+      filtros={(
+        <>
+          <ConmutadorVistaTechLeap
+            valor={vista}
+            onChange={setVista}
+            opciones={[
+              { clave: 'kanban', etiqueta: 'Tablero', icono: Kanban },
+              { clave: 'tabla', etiqueta: `Lista (${tareasOrdenadas.length})`, icono: TableIcon },
+            ]}
+          />
+          <FiltroTechLeap
+            valor={responsableFiltro}
+            onChange={setResponsableFiltro}
+            valorTodos={TODOS}
+            todos="Todos los responsables"
+            etiqueta="Filtrar por responsable"
+            opciones={asignables.map((u) => ({ value: u.email, label: u.nombre || u.email }))}
+            ancho="w-[230px]"
+          />
+          <FiltroTechLeap
+            valor={prioridadFiltro}
+            onChange={setPrioridadFiltro}
+            valorTodos="todas"
+            todos="Toda prioridad"
+            etiqueta="Filtrar por prioridad"
+            opciones={PRIORIDADES_TAREA_TECH_LEAP.map((p) => ({ value: p, label: p }))}
+            ancho="w-[180px]"
+          />
+          <Button
+            type="button"
+            variant={soloVencidas ? 'default' : 'outline'}
+            className="h-10 gap-1.5 text-sm shadow-sm"
+            aria-pressed={soloVencidas}
+            onClick={() => setSoloVencidas((v) => !v)}
+          >
+            <AlertTriangle className="h-4 w-4" /> Solo vencidas
+          </Button>
+          {filtrosActivos && (
+            <Button variant="ghost" className="h-10 text-sm" onClick={() => { setResponsableFiltro(TODOS); setPrioridadFiltro('todas'); setSoloVencidas(false); }}>
+              Limpiar filtros
             </Button>
-            <Button type="button" size="sm" className="h-9 gap-1.5 text-xs shadow-sm" onClick={() => setCrearOpen(true)}>
-              <Plus className="h-4 w-4" /> Nueva Tarea
-            </Button>
-          </div>
-        </div>
-      </StickyToolbar>
+          )}
+        </>
+      )}
+      acciones={(
+        <>
+          {vista === 'tabla' && <MenuVistaTabla columnas={columnasTareasTechLeap()} preferencias={preferencias} />}
+          <Button type="button" className="h-10 gap-1.5 text-sm shadow-sm" onClick={() => setCrearOpen(true)}>
+            <Plus className="h-4 w-4" /> Nueva Tarea
+          </Button>
+        </>
+      )}
+      extras={(
+        <>
+          <TareaDetalleDialog
+            open={detalleOpen}
+            onOpenChange={(o) => { setDetalleOpen(o); if (!o) setTareaDetalle(null); }}
+            tarea={tareaDetalle}
+            onEditar={handleEditarDesdeDetalle}
+            onEliminar={handleEliminarDesdeDetalle}
+          />
 
+          <TareaDialog open={crearOpen} onOpenChange={setCrearOpen} />
+          <TareaDialog open={!!tareaEditar} onOpenChange={(o) => { if (!o) setTareaEditar(null); }} tarea={tareaEditar} />
+
+          <ConfirmDialog
+            open={eliminarOpen}
+            onOpenChange={(open) => { if (!open) setEliminarOpen(false); }}
+            title="Eliminar tarea"
+            description={`¿Estás seguro de eliminar la tarea "${eliminarTarget?.titulo}"? Esta acción no se puede deshacer.`}
+            confirmLabel="Eliminar"
+            onConfirm={confirmEliminarTarea}
+          />
+        </>
+      )}
+    >
       {vista === 'kanban' ? (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
           {/* grid en vez de flex+overflow-x-auto: las 3 columnas se achican para caber siempre
@@ -560,8 +576,8 @@ export default function TareasTechLeapPage() {
           <DragOverlay>
             {activeTarea && (
               <div className="w-[260px] rounded-lg border border-primary/50 bg-card p-3 shadow-lg">
-                <p className="text-xs font-bold text-foreground line-clamp-2 leading-snug">{activeTarea.titulo}</p>
-                <div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                <p className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">{activeTarea.titulo}</p>
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <User className="h-3 w-3 shrink-0" />
                   {activeTarea.responsable}
                 </div>
@@ -570,28 +586,8 @@ export default function TareasTechLeapPage() {
           </DragOverlay>
         </DndContext>
       ) : (
-        <TareasTechLeapTable tareas={tareasOrdenadas} onSelectTarea={handleAbrirDetalle} onEliminarTarea={handleEliminarTareaDesdeTabla} />
+        <TareasTechLeapTable tareas={tareasOrdenadas} onSelectTarea={handleAbrirDetalle} onEliminarTarea={handleEliminarTareaDesdeTabla} preferencias={preferencias} />
       )}
-
-      <TareaDetalleDialog
-        open={detalleOpen}
-        onOpenChange={(o) => { setDetalleOpen(o); if (!o) setTareaDetalle(null); }}
-        tarea={tareaDetalle}
-        onEditar={handleEditarDesdeDetalle}
-        onEliminar={handleEliminarDesdeDetalle}
-      />
-
-      <TareaDialog open={crearOpen} onOpenChange={setCrearOpen} />
-      <TareaDialog open={!!tareaEditar} onOpenChange={(o) => { if (!o) setTareaEditar(null); }} tarea={tareaEditar} />
-
-      <ConfirmDialog
-        open={eliminarOpen}
-        onOpenChange={(open) => { if (!open) setEliminarOpen(false); }}
-        title="Eliminar tarea"
-        description={`¿Estás seguro de eliminar la tarea "${eliminarTarget?.titulo}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-        onConfirm={confirmEliminarTarea}
-      />
-    </div>
+    </TechLeapPagina>
   );
 }

@@ -57,6 +57,8 @@ interface PipelineColumnaProps {
   deshabilitada?: boolean;
   /** Alto mínimo del área de tarjetas, para que las columnas vacías sigan siendo un buen destino. */
   altoMinimo?: string;
+  /** false = la columna siempre está abierta: sin botón de contraer ni franja vertical (Tech Leap resume sus etapas de cierre aparte). */
+  contraible?: boolean;
   children: ReactNode;
 }
 
@@ -70,6 +72,7 @@ export function PipelineColumna({
   arrastrando = false,
   deshabilitada = false,
   altoMinimo = 'min-h-[400px]',
+  contraible = true,
   children,
 }: PipelineColumnaProps) {
   const { setNodeRef, isOver } = useDroppable({ id: etapa, disabled: deshabilitada });
@@ -92,7 +95,7 @@ export function PipelineColumna({
     return () => clearTimeout(timer);
   }, [colapsada, arrastrando, isOver, deshabilitada]);
   /** Estado VISUAL: contraída por preferencia y no abierta temporalmente por un arrastre. */
-  const contraida = colapsada && !abiertaPorArrastre;
+  const contraida = contraible && colapsada && !abiertaPorArrastre;
 
   // La capa que no se ve queda inerte: ni el foco con Tab ni los lectores de pantalla entran
   // en tarjetas ocultas (React 18 aún no tipa `inert`, por eso va por el DOM).
@@ -145,23 +148,25 @@ export function PipelineColumna({
           <div className="flex items-center justify-between gap-1.5">
             <span className={cn('truncate text-xs font-bold', estilo.text)}>{etapa}</span>
             <div className="flex shrink-0 items-center gap-1">
-              <span className="flex h-5 items-center justify-center rounded-full bg-card px-2 text-[10px] font-bold shadow-sm">
+              <span className="flex h-5 items-center justify-center rounded-full bg-card px-2 text-xs font-bold shadow-sm">
                 {cantidad}
               </span>
-              <button
-                ref={botonContraerRef}
-                type="button"
-                onClick={alternar}
-                aria-expanded
-                aria-label={`Contraer la columna ${etapa}`}
-                title={`Contraer ${etapa}`}
-                className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <FoldHorizontal className="h-3.5 w-3.5" />
-              </button>
+              {contraible && (
+                <button
+                  ref={botonContraerRef}
+                  type="button"
+                  onClick={alternar}
+                  aria-expanded
+                  aria-label={`Contraer la columna ${etapa}`}
+                  title={`Contraer ${etapa}`}
+                  className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <FoldHorizontal className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
-          {total && <p className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{total}</p>}
+          {total && <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">{total}</p>}
         </div>
 
         <div
@@ -181,29 +186,33 @@ export function PipelineColumna({
         </div>
       </div>
 
+      {contraible && (
+        <>
       {/* Franja de la columna contraída: aparece cuando el ancho ya casi terminó de cerrarse. */}
-      <button
-        ref={botonExpandirRef}
-        type="button"
-        onClick={alternar}
-        aria-expanded={false}
-        aria-hidden={!contraida}
-        aria-label={`Expandir la columna ${etapa} (${cantidad})`}
-        title={`Expandir ${etapa}`}
-        className={cn(
-          'group absolute inset-0 flex flex-col items-center gap-3 rounded-lg px-1 py-3 outline-none',
-          'transition-[opacity,background-color] motion-reduce:transition-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-          contraida ? 'opacity-100 delay-200 duration-300' : 'pointer-events-none opacity-0 duration-100',
-        )}
-      >
-        <UnfoldHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-[10px] font-bold shadow-sm">
-          {cantidad}
-        </span>
-        <span className={cn('rotate-180 whitespace-nowrap text-xs font-bold [writing-mode:vertical-rl]', estilo.text)}>
-          {etapa}
-        </span>
-      </button>
+          <button
+            ref={botonExpandirRef}
+            type="button"
+            onClick={alternar}
+            aria-expanded={false}
+            aria-hidden={!contraida}
+            aria-label={`Expandir la columna ${etapa} (${cantidad})`}
+            title={`Expandir ${etapa}`}
+            className={cn(
+              'group absolute inset-0 flex flex-col items-center gap-3 rounded-lg px-1 py-3 outline-none',
+              'transition-[opacity,background-color] motion-reduce:transition-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              contraida ? 'opacity-100 delay-200 duration-300' : 'pointer-events-none opacity-0 duration-100',
+            )}
+          >
+            <UnfoldHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-xs font-bold shadow-sm">
+              {cantidad}
+            </span>
+            <span className={cn('rotate-180 whitespace-nowrap text-xs font-bold [writing-mode:vertical-rl]', estilo.text)}>
+              {etapa}
+            </span>
+          </button>
+        </>
+      )}
     </div>
   );
 }

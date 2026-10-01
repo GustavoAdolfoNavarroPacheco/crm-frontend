@@ -132,7 +132,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             <kbd className="rounded border border-border bg-muted px-1 font-sans">Ctrl</kbd> + <kbd className="rounded border border-border bg-muted px-1 font-sans">Enter</kbd> para registrar
           </span>
           <Button type="button" size="sm" className="h-9" disabled={guardando || !comentario.trim()} onClick={handleAgregar}>
@@ -169,7 +169,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-sm font-medium text-foreground">{item.canal}</p>
                       <div className="flex shrink-0 items-center gap-1">
-                        <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={item.createdAt.toISOString()}>
+                        <time className="text-xs tabular-nums text-muted-foreground" dateTime={item.createdAt.toISOString()}>
                           {item.createdAt.toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
                         </time>
                         <button
@@ -184,7 +184,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
                       </div>
                     </div>
                     <p className="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">{item.comentario}</p>
-                    <p className="mt-1.5 text-[11px] text-muted-foreground">Por {nombreDe(item.responsable)}</p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">Por {nombreDe(item.responsable)}</p>
                   </div>
                 </li>
               );

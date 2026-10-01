@@ -1,21 +1,39 @@
 import { useMemo, useState } from 'react';
-import { UserCheck, Search, Building2 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { UserCheck, Building2 } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { ExcelTable } from '@/components/shared/ExcelTable';
+import { useAuth } from '@/contexts/AuthContext';
+import { useData } from '@/contexts/DataContext';
+import { puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS } from '@/lib/validation';
 import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
+import { useVacantesTechLeap } from '../data/vacantesStore';
+import { formatMonedaCop } from '../data/oportunidadesData';
+import { useNombreResponsable } from '../hooks/useNombreResponsable';
+import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
+import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { VinculacionDetalleDialog } from '../components/VinculacionDetalleDialog';
-import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { ResumenVinculaciones } from '../components/ResumenesTechLeap';
+import { resumirVinculaciones } from '../data/resumenesTechLeap';
+import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
+import { BuscadorTechLeap, FiltroTechLeap } from '../components/pagina/ControlesTechLeap';
 
 const TODOS_LOS_ESTADOS = 'todos';
 
 export default function VinculacionesTechLeapPage() {
   const vinculaciones = useVinculacionesTechLeap();
+  const vacantes = useVacantesTechLeap();
+  const nombreResponsable = useNombreResponsable();
+  const { currentUser, roles } = useAuth();
+  const { allowedUsers } = useData();
+  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === (currentUser?.email || '').toLowerCase())?.funcionTechLeap;
+  // Dinero de la vinculación: solo Comercial, Líderes, Financiera, Administrativa/Jurídica y acceso total.
+  const puedeVerValoresVinculacion = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
+  const preferencias = usePreferenciasTabla('vinculaciones', ['fechaInicioFacturacion', 'valorAcordado']);
+  // La vinculación no guarda responsable: es el de la vacante de la que nace.
+  const responsablePorVacante = useMemo(() => new Map(vacantes.map((v) => [v.id, v.responsable])), [vacantes]);
 
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<string>(TODOS_LOS_ESTADOS);
@@ -38,7 +56,7 @@ export default function VinculacionesTechLeapPage() {
   // ExcelTable (el mismo componente/diseño que usan Empresas y Clientes). Sin onEdit/onDelete:
   // una Vinculación es un registro de formalización, sin edición ni borrado desde aquí (igual
   // que antes, solo abría el detalle de solo lectura al hacer click).
-  const columns: ColumnConfig<Vinculacion>[] = [
+  const columnas: ColumnConfig<Vinculacion>[] = [
     {
       key: 'candidatoNombre',
       header: 'Candidato',
@@ -46,7 +64,7 @@ export default function VinculacionesTechLeapPage() {
       render: (value: string, row) => (
         <div>
           <p className="font-semibold text-foreground">{value}</p>
-          <p className="text-[11px] text-muted-foreground">Doc. {row.candidatoDocumento}</p>
+          <p className="text-xs text-muted-foreground">Doc. {row.candidatoDocumento}</p>
         </div>
       ),
     },
@@ -60,7 +78,7 @@ export default function VinculacionesTechLeapPage() {
             <Building2 className="h-3 w-3 shrink-0 text-muted-foreground" />
             {value}
           </p>
-          <p className="text-[11px] text-muted-foreground truncate max-w-[220px]">{row.vacanteTitulo}</p>
+          <p className="text-xs text-muted-foreground truncate max-w-[220px]">{row.vacanteTitulo}</p>
         </div>
       ),
     },
@@ -76,12 +94,35 @@ export default function VinculacionesTechLeapPage() {
       render: (value: Vinculacion['estado']) => {
         const estilo = ESTADO_VINCULACION_STYLES[value];
         return (
-          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap', estilo.badge)}>
+          <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap', estilo.badge)}>
             {value}
           </span>
         );
       },
     },
+    {
+      key: 'vacanteId',
+      header: 'Responsable',
+      headerLabel: 'Responsable',
+      className: 'whitespace-nowrap',
+      render: (_value, row) => nombreResponsable(responsablePorVacante.get(row.vacanteId)),
+    },
+    {
+      key: 'fechaInicioFacturacion',
+      header: 'Inicio de facturación',
+      headerLabel: 'Inicio de facturación',
+      className: 'whitespace-nowrap',
+      render: (value: string | undefined, row) => (row.modalidad === 'Staffing' && value ? value : '—'),
+    },
+    ...(puedeVerValoresVinculacion
+      ? [{
+        key: 'valorAcordado',
+        header: 'Valor acordado',
+        headerLabel: 'Valor acordado',
+        className: 'whitespace-nowrap',
+        render: (value: number | undefined, row: Vinculacion) => (row.modalidad === 'Staffing' && value ? formatMonedaCop(value) : '—'),
+      }]
+      : []),
     {
       key: 'updatedAt',
       header: 'Última actualización',
@@ -90,54 +131,44 @@ export default function VinculacionesTechLeapPage() {
     },
   ];
 
-  return (
-    <div className="flex flex-col h-full gap-4 min-w-fit">
-      {/* El título "Vinculaciones" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). Buscador y desplegable, mismo patrón que Empresas: blancos, alto por
-          defecto h-10. Se quitó el recuadro (bg-card/60) que envolvía la fila. */}
-      <StickyToolbar>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="relative w-full sm:w-[340px] md:w-[380px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por candidato, empresa o vacante"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              maxLength={TEXT_LIMITS.busqueda}
-              className="pl-9 bg-card"
-            />
-          </div>
-          <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
-            <SelectTrigger className="w-[210px] bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODOS_LOS_ESTADOS}>Todos los estados</SelectItem>
-              {ESTADOS_VINCULACION.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </StickyToolbar>
+  const resumen = useMemo(() => resumirVinculaciones(vinculaciones), [vinculaciones]);
 
+  return (
+    <TechLeapPagina
+      resumen={<ResumenVinculaciones resumen={resumen} />}
+      filtros={(
+        <>
+          <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Buscar por candidato, empresa o vacante" ancho="amplio" />
+          <FiltroTechLeap
+            valor={estadoFiltro}
+            onChange={setEstadoFiltro}
+            valorTodos={TODOS_LOS_ESTADOS}
+            todos="Todos los estados"
+            etiqueta="Filtrar por estado"
+            opciones={ESTADOS_VINCULACION.map((e) => ({ value: e, label: e }))}
+            ancho="w-[240px]"
+          />
+        </>
+      )}
+      acciones={<MenuVistaTabla columnas={columnas} preferencias={preferencias} />}
+      extras={<VinculacionDetalleDialog open={!!vinculacionAbierta} onOpenChange={(o) => { if (!o) setVinculacionAbierta(null); }} vinculacion={vinculacionAbierta} />}
+    >
       {vinculacionesFiltradas.length === 0 ? (
         <EmptyState
           icon={<UserCheck />}
-          title="Todavía no hay procesos de vinculación"
-          description='Se inician desde una Postulación en estado "Seleccionado" (Candidatos → Vacante → Postulados).'
+          title={vinculaciones.length === 0 ? 'Todavía no hay procesos de vinculación' : 'Ninguna vinculación coincide con los filtros'}
+          description={vinculaciones.length === 0
+            ? 'Se inician desde una Postulación en estado "Seleccionado" (Candidatos → Vacante → Postulados).'
+            : 'Prueba con otra búsqueda o quita el filtro de estado.'}
         />
       ) : (
-        <div className="flex-1 min-h-0">
-          <ExcelTable
-            data={vinculacionesFiltradas}
-            columns={columns}
-            onRowClick={(v) => setVinculacionAbierta(v)}
-            headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-            headerInverted
-          />
-        </div>
+        <TablaTechLeap
+          data={vinculacionesFiltradas}
+          columnas={columnas}
+          preferencias={preferencias}
+          onRowClick={(v) => setVinculacionAbierta(v)}
+        />
       )}
-
-      <VinculacionDetalleDialog open={!!vinculacionAbierta} onOpenChange={(o) => { if (!o) setVinculacionAbierta(null); }} vinculacion={vinculacionAbierta} />
-    </div>
+    </TechLeapPagina>
   );
 }

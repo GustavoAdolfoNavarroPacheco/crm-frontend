@@ -56,7 +56,7 @@ export function ToastViewport() {
         <button
           type="button"
           onClick={() => toast.dismiss()}
-          className="pointer-events-auto mb-2 animate-in fade-in-0 slide-in-from-top-1 rounded-full border border-border bg-popover px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground motion-reduce:animate-none"
+          className="pointer-events-auto mb-2 animate-in fade-in-0 slide-in-from-top-1 rounded-full border border-border bg-popover px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground motion-reduce:animate-none"
         >
           Descartar todo
         </button>
@@ -142,7 +142,7 @@ function ToastItem({ data }: { data: ToastData }) {
                 <p className="flex items-start gap-1.5 text-[13px] font-semibold leading-snug text-foreground">
                   <span className="min-w-0 break-words">{titulo}</span>
                   {repeticiones > 1 && (
-                    <span key={version} className="mt-px shrink-0 animate-badge-pop rounded-full bg-muted px-1.5 text-[10px] font-medium leading-4 tabular-nums text-muted-foreground">
+                    <span key={version} className="mt-px shrink-0 animate-badge-pop rounded-full bg-muted px-1.5 text-xs font-medium leading-4 tabular-nums text-muted-foreground">
                       ×{repeticiones}
                     </span>
                   )}
@@ -159,7 +159,7 @@ function ToastItem({ data }: { data: ToastData }) {
                           if (accion.cierra !== false) toast.dismiss(id);
                         }}
                         className={cn(
-                          'rounded-md px-2.5 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                          'rounded-md px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                           i === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-foreground hover:bg-muted/70',
                         )}
                       >

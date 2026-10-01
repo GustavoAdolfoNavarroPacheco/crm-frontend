@@ -4,6 +4,7 @@
 // módulo Tech Leap, sección 5.4.
 
 import { ModalidadVinculacion } from './oportunidadesData';
+import { ESTADOS_VACANTE_ACTIVOS as ESTADOS_ACTIVOS_REGLAS } from '../reglas/alertas';
 
 export type EstadoVacante =
   | 'Abierta'
@@ -27,9 +28,7 @@ export const ESTADOS_VACANTE: EstadoVacante[] = [
 /** Estados en los que una Vacante sigue en proceso (ni cubierta, pausada ni cerrada) — usado
  * por Reportes (KPI "vacantes activas"/"sin movimiento") y por el Dashboard (feed "Requiere tu
  * atención"). Ambos deben mirar exactamente el mismo criterio. */
-export const ESTADOS_VACANTE_ACTIVOS = new Set<EstadoVacante>([
-  'Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa',
-]);
+export const ESTADOS_VACANTE_ACTIVOS = new Set<EstadoVacante>([...ESTADOS_ACTIVOS_REGLAS] as EstadoVacante[]);
 
 export type ModalidadTrabajo = 'Presencial' | 'Remoto' | 'Híbrido';
 
