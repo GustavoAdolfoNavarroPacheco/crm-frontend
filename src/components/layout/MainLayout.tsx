@@ -6,6 +6,7 @@ import { PageTransitionLoader } from '@/components/layout/PageTransitionLoader';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
+import { useScrollReveal } from '@/hooks/useScrollReveal';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -15,6 +16,8 @@ export function MainLayout({ children }: MainLayoutProps) {
   const location = useLocation();
   const pathname = location.pathname;
   const { wrapperRef, contentRef } = useSmoothScroll<HTMLDivElement, HTMLDivElement>();
+  // Animación de aparición al hacer scroll, común a todos los apartados (ver useScrollReveal).
+  useScrollReveal(contentRef);
 
   // Publica en el contenedor de scroll el ancho VISIBLE del área de contenido (sin el padding)
   // y su margen izquierdo: --main-content-width / --main-content-left. Con tablas más anchas

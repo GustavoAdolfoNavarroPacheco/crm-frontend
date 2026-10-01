@@ -508,6 +508,7 @@ function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo 
 
   return (
     <div
+      data-reveal
       className={cn(
         'group/msg flex items-end gap-2.5',
         // Un mensaje que releva a su versión "pendiente" ya estaba en pantalla: no se re-anima.

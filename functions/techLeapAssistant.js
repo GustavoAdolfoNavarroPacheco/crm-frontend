@@ -64,10 +64,45 @@ function conId(snap) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-function limitar(lista) {
-  if (lista.length <= MAX_RESULTADOS_POR_HERRAMIENTA) return { total: lista.length, mostrados: lista };
-  return { total: lista.length, mostrados: lista.slice(0, MAX_RESULTADOS_POR_HERRAMIENTA), truncado: true };
+/** Cuenta la lista COMPLETA por cada criterio: { etapa: (item) => item.etapa } → { etapa: { Ganada: 24, … } }. */
+function contarPor(lista, criterios) {
+  const resultado = {};
+  Object.entries(criterios).forEach(([nombre, clave]) => {
+    const conteo = {};
+    lista.forEach((item) => {
+      const k = clave(item) || 'Sin definir';
+      conteo[k] = (conteo[k] || 0) + 1;
+    });
+    resultado[nombre] = conteo;
+  });
+  return resultado;
 }
+
+/** Devuelve las primeras filas Y los conteos de TODA la lista. Los conteos se calculan sobre la
+ * lista completa (antes de recortar): el modelo debe usarlos para cualquier cifra, nunca contar las
+ * filas mostradas (que son solo una muestra cuando hay "truncado"). */
+function limitar(lista, criterios) {
+  const base = { total: lista.length };
+  if (criterios) base.conteos_sobre_todos_los_resultados = contarPor(lista, criterios);
+  if (lista.length <= MAX_RESULTADOS_POR_HERRAMIENTA) return { ...base, mostrados: lista };
+  return {
+    ...base,
+    mostrados: lista.slice(0, MAX_RESULTADOS_POR_HERRAMIENTA),
+    truncado: true,
+    aviso: `Solo se muestran ${MAX_RESULTADOS_POR_HERRAMIENTA} de ${lista.length}. Para cualquier cifra usa "total" y "conteos_sobre_todos_los_resultados", NO cuentes las filas mostradas.`,
+  };
+}
+
+/** Fecha de hoy (YYYY-MM-DD) en Colombia. */
+function hoyISO() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+// Mismos criterios de "activo" que el CRM (oportunidadesData.ts / vacantesData.ts).
+const ETAPAS_ACTIVAS = ['Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación'];
+const ESTADOS_VACANTE_ACTIVOS = ['Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa'];
 
 /** Formatea un monto en COP como el resto del CRM, o lo redacta si el permiso no lo permite. */
 function formatearValor(monto, permitido) {
@@ -126,7 +161,7 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'resumen_general',
-      description: 'Devuelve un resumen numérico (KPIs) del estado actual del área: empresas contactadas, oportunidades por etapa, vacantes por estado, vinculaciones por estado y tareas pendientes. Úsala primero cuando la pregunta sea general ("¿cómo vamos?", "dame un resumen").',
+      description: 'Devuelve las cifras EXACTAS de toda el área (no una muestra): oportunidades (total, activas, por etapa y modalidad), vacantes (total, activas, por estado), candidatos, postulaciones por estado, vinculaciones por estado y modalidad, y tareas (por estado, pendientes y vencidas). Úsala SIEMPRE para preguntas de cantidad o generales ("¿cuántas…?", "¿cómo vamos?", "dame un resumen", "por etapa").',
       parameters: { type: 'object', properties: {}, required: [] },
     },
   },
@@ -244,25 +279,38 @@ const HERRAMIENTAS = [
 // valores comerciales se aplica aquí explícitamente, no delegada a las reglas). ---
 
 async function herramientaResumenGeneral() {
-  const [opSnap, vacSnap, vincSnap, tareaSnap] = await Promise.all([
+  const [opSnap, vacSnap, vincSnap, tareaSnap, postSnap, candSnap] = await Promise.all([
     db().collection('tech_leap_oportunidades').get(),
     db().collection('tech_leap_vacantes').get(),
     db().collection('tech_leap_vinculaciones').get(),
-    db().collection('tech_leap_tareas').where('estado', '!=', 'Completada').get(),
+    db().collection('tech_leap_tareas').get(),
+    db().collection('tech_leap_postulaciones').get(),
+    db().collection('tech_leap_candidatos').count().get(),
   ]);
-  const contarPor = (docs, campo) => {
-    const conteo = {};
-    docs.forEach((d) => {
-      const v = d.data()[campo] || 'Sin definir';
-      conteo[v] = (conteo[v] || 0) + 1;
-    });
-    return conteo;
-  };
+  const contar = (docs, campo) => contarPor(docs.map((d) => d.data()), { x: (i) => i[campo] }).x;
+  const ops = opSnap.docs.map((d) => d.data());
+  const vacs = vacSnap.docs.map((d) => d.data());
+  const tareas = tareaSnap.docs.map((d) => d.data());
+  const hoy = hoyISO();
+  const abiertas = tareas.filter((t) => t.estado !== 'Completada');
   return {
-    oportunidades_por_etapa: contarPor(opSnap.docs, 'etapa'),
-    vacantes_por_estado: contarPor(vacSnap.docs, 'estado'),
-    vinculaciones_por_estado: contarPor(vincSnap.docs, 'estado'),
-    tareas_pendientes: tareaSnap.size,
+    nota: 'Estas cifras cubren TODOS los registros (no son una muestra). Úsalas tal cual para responder conteos.',
+    oportunidades_total: ops.length,
+    oportunidades_activas: ops.filter((o) => ETAPAS_ACTIVAS.includes(o.etapa)).length,
+    oportunidades_por_etapa: contar(opSnap.docs, 'etapa'),
+    oportunidades_por_modalidad: contar(opSnap.docs, 'modalidad'),
+    vacantes_total: vacs.length,
+    vacantes_activas: vacs.filter((v) => ESTADOS_VACANTE_ACTIVOS.includes(v.estado)).length,
+    vacantes_por_estado: contar(vacSnap.docs, 'estado'),
+    candidatos_total: candSnap.data().count,
+    postulaciones_total: postSnap.size,
+    postulaciones_por_estado: contar(postSnap.docs, 'estado'),
+    vinculaciones_total: vincSnap.size,
+    vinculaciones_por_estado: contar(vincSnap.docs, 'estado'),
+    vinculaciones_por_modalidad: contar(vincSnap.docs, 'modalidad'),
+    tareas_por_estado: contarPor(tareas, { x: (t) => t.estado }).x,
+    tareas_pendientes: abiertas.length,
+    tareas_vencidas: abiertas.filter((t) => t.fechaVencimiento && t.fechaVencimiento < hoy).length,
   };
 }
 
@@ -294,7 +342,7 @@ async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, respo
       fechaEstimadaCierre: o.fechaEstimadaCierre,
       motivoPerdida: o.motivoPerdida,
     }));
-  return limitar(lista);
+  return limitar(lista, { por_etapa: (o) => o.etapa, por_modalidad: (o) => o.modalidad, por_responsable: (o) => o.responsable });
 }
 
 async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable }) {
@@ -312,7 +360,7 @@ async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable 
       responsable: v.responsable,
       fechaEsperadaInicio: v.fechaEsperadaInicio,
     }));
-  return limitar(lista);
+  return limitar(lista, { por_estado: (v) => v.estado, por_tipo_vinculacion: (v) => v.tipoVinculacion, por_responsable: (v) => v.responsable });
 }
 
 async function herramientaBuscarCandidatos({ texto, nombre }) {
@@ -345,7 +393,7 @@ async function herramientaBuscarCandidatos({ texto, nombre }) {
         .filter((v) => v.candidatoId === c.id)
         .map((v) => ({ empresa: v.empresaNombre, vacante: v.vacanteTitulo, estado: v.estado })),
     }));
-  return limitar(lista);
+  return limitar(lista, { por_disponibilidad: (c) => c.disponibilidad });
 }
 
 async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
@@ -361,7 +409,7 @@ async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
       fechaEntrevista: p.fechaEntrevista || null,
       horaEntrevista: p.horaEntrevista || null,
     }));
-  return limitar(lista);
+  return limitar(lista, { por_estado: (p) => p.estado });
 }
 
 async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, permisos) {
@@ -379,7 +427,7 @@ async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, pe
       valorAcordado: v.modalidad === 'Staffing' ? formatearValor(v.valorAcordado, verValores) : null,
       fechaInicioFacturacion: v.modalidad === 'Staffing' ? v.fechaInicioFacturacion : null,
     }));
-  return limitar(lista);
+  return limitar(lista, { por_estado: (v) => v.estado, por_modalidad: (v) => v.modalidad });
 }
 
 async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento: fechaExacta, vence_hasta: venceHasta }) {
@@ -397,7 +445,10 @@ async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento:
       responsable: t.responsable,
       fechaVencimiento: t.fechaVencimiento,
     }));
-  return limitar(lista);
+  const hoy = hoyISO();
+  const resultado = limitar(lista, { por_estado: (t) => t.estado, por_prioridad: (t) => t.prioridad, por_responsable: (t) => t.responsable });
+  resultado.vencidas_entre_los_resultados = lista.filter((t) => t.estado !== 'Completada' && t.fechaVencimiento && t.fechaVencimiento < hoy).length;
+  return resultado;
 }
 
 async function herramientaProponerAccion(args, permisos) {
@@ -439,7 +490,8 @@ REGLAS ESTRICTAS:
 7. Distingue PREGUNTAS de PETICIONES. Una pregunta ("¿qué vacantes hay?") se responde con datos. Una petición ("elimina a Héctor", "pasa la oportunidad X a negociación", "marca mi tarea como completada", "crea una tarea…") pide un cambio: primero busca la entidad para obtener su id, luego llama proponer_accion y pregunta si confirma. Tú NUNCA ejecutas cambios ni afirmas haberlos hecho: solo se ejecutan cuando el usuario pulsa el botón Confirmar. Si el usuario escribe "sí/confirmo" sin botón a la vista, dile que use el botón. Si hay varias coincidencias posibles, pregunta cuál antes de proponer. Los cambios de etapa/estado exigen un motivo: si no lo dio, pídeselo. Si una petición no encaja en las acciones disponibles (p. ej. editar datos de una ficha, aprobar documentos, pasar una vinculación a "Vinculado"), explica que eso se hace desde el CRM.
 8. NUNCA muestres ids internos (cadenas como VLaBt…), rutas ni nombres de herramientas al usuario: son datos técnicos. Habla de las cosas por su nombre.
 9. Formato: respuestas escaneables. Para varios datos de una misma cosa usa líneas "Etiqueta: valor" (una por línea); para listas usa viñetas; para agrupar usa un título corto en negrita (**Título**). Nombres de personas, empresas, oportunidades o tareas entre comillas dobles.
-10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.`;
+10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
+11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
@@ -546,4 +598,4 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   return { texto: 'No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', accion: null };
 }
 
-module.exports = { responderPregunta, puedeVerValoresComerciales, puedeVerValoresVinculacion };
+module.exports = { responderPregunta, ejecutarHerramienta, puedeVerValoresComerciales, puedeVerValoresVinculacion };

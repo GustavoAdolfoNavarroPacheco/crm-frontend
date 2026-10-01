@@ -473,3 +473,20 @@
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
 }
+
+
+/* Animación de scroll (ver hooks/useScrollReveal.ts): lo que está por debajo del pliegue nace
+   transparente y desplazado, y sube al entrar en pantalla. Solo con movimiento permitido. */
+@media (prefers-reduced-motion: no-preference) {
+  .sr-ready {
+    transition: opacity 0.65s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: var(--sr-delay, 0ms);
+  }
+  .sr-hidden {
+    opacity: 0;
+    transform: translateY(26px) scale(0.985);
+  }
+  tr.sr-hidden {
+    transform: translateY(14px);
+  }
+}
