@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
+import { FormularioDialogo } from '@/components/shared/formulario/FormularioDialogo';
+import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -30,7 +31,6 @@ import { Vacante } from '../data/vacantesData';
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
-import { cn } from '@/lib/utils';
 import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { useFormularioOportunidad } from '../hooks/useFormularioOportunidad';
@@ -176,102 +176,106 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
     { clave: 'historial', etiqueta: 'Historial', visible: true },
   ];
 
+  // Enter dentro de un campo envía el formulario: solo guarda en «Información».
+  const guardarDeshabilitado = isSaving || !form.hayCambios || soloLectura;
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (tab === 'info' && !guardarDeshabilitado) void handleGuardarCambios();
+  };
+
+  const notaPie = tab === 'info'
+    ? form.hayCambios ? 'Tienes cambios sin guardar' : soloLectura ? textoSoloLectura('oportunidades', permisos.funcion) : 'Sin cambios pendientes'
+    : 'Los cambios de esta pestaña se guardan al instante';
+
+  const botonCerrar = <Button key="cerrar" type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-10 px-4">Cerrar</Button>;
+  const acciones = tab === 'info'
+    ? (
+      <>
+        {botonCerrar}
+        <Button key="guardar" type="submit" disabled={guardarDeshabilitado} className="h-10 min-w-[150px] gap-2 px-5 shadow-sm">
+          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSaving ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </>
+    )
+    : botonCerrar;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {dialogoRequisitos}
-      <DialogContent className="flex h-[min(880px,92vh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
-        {/* Encabezado fijo y mínimo: nombre, etapa · empresa · modalidad, valor y pestañas. */}
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-4 text-left">
-          <div className="flex items-start gap-4 pr-8">
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate text-base font-medium leading-tight text-foreground" title={oportunidad.nombre}>
-                {oportunidad.nombre}
-              </DialogTitle>
-              <DialogDescription asChild>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                  <EtiquetaEstado estilo={estiloEtapa.badge}>{oportunidad.etapa}</EtiquetaEstado>
-                  <span className="truncate">{oportunidad.empresaNombre}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{oportunidad.modalidad}</span>
-                </div>
-              </DialogDescription>
-            </div>
-            <p className="shrink-0 text-base font-medium leading-5 tabular-nums text-foreground" title="Valor estimado">
-              <span className="sr-only">Valor estimado: </span>
-              {puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}
-            </p>
-          </div>
-
-          <PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={setTab} etiqueta="Secciones de la oportunidad" />
-        </DialogHeader>
-
-        {/* Cuerpo: solo esta parte desplaza. */}
-        <div key={tab} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
-          {tab === 'info' && (
-            <InformacionOportunidad
-              oportunidad={oportunidad}
-              form={form}
-              asignables={asignables}
-              puedeVerValores={puedeVerValores}
-              estaCerrada={estaCerrada}
-              onEnviarCorreo={() => setEnviarCorreoOpen(true)}
+    <FormularioDialogo
+      open={open}
+      onOpenChange={onOpenChange}
+      minimo
+      sobretitulo="Oportunidad"
+      titulo={oportunidad.nombre}
+      descripcion={
+        <MetaEncabezado
+          estado={<EtiquetaEstado estilo={estiloEtapa.badge}>{oportunidad.etapa}</EtiquetaEstado>}
+          empresa={oportunidad.empresaNombre}
+        >
+          <span>{oportunidad.modalidad}</span>
+          <span className="font-medium tabular-nums text-foreground" title="Valor estimado">
+            <span className="sr-only">Valor estimado: </span>
+            {puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}
+          </span>
+        </MetaEncabezado>
+      }
+      tamano="lg"
+      altura="alta"
+      pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={setTab} etiqueta="Secciones de la oportunidad" className={PESTANAS_BAJO_META} />}
+      onSubmit={handleSubmit}
+      textoEnviar="Guardar cambios"
+      acciones={acciones}
+      notaPie={notaPie}
+      extra={
+        <>
+          {dialogoRequisitos}
+          <VacanteDialog open={crearVacanteOpen} onOpenChange={setCrearVacanteOpen} oportunidadFija={oportunidad} />
+          <VacanteDialog open={!!vacanteEditar} onOpenChange={(o) => { if (!o) setVacanteEditar(null); }} vacante={vacanteEditar} />
+          {oportunidad.contactoEmail && (
+            <EnviarCorreoDialog
+              open={enviarCorreoOpen}
+              onOpenChange={setEnviarCorreoOpen}
+              entidadTipo="Oportunidad"
+              entidadId={oportunidad.id}
+              entidadNombre={oportunidad.nombre}
+              destinatario={oportunidad.contactoEmail}
             />
           )}
+        </>
+      }
+    >
+      <div key={tab} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+        {tab === 'info' && (
+          <InformacionOportunidad
+            oportunidad={oportunidad}
+            form={form}
+            asignables={asignables}
+            puedeVerValores={puedeVerValores}
+            estaCerrada={estaCerrada}
+            onEnviarCorreo={() => setEnviarCorreoOpen(true)}
+          />
+        )}
 
-          {tab === 'checklist' && <ChecklistOportunidad oportunidad={oportunidad} onAlternar={handleToggleChecklist} />}
+        {tab === 'checklist' && <ChecklistOportunidad oportunidad={oportunidad} onAlternar={handleToggleChecklist} />}
 
-          {tab === 'bitacora' && <BitacoraOportunidad oportunidad={oportunidad} nombreUsuario={nombreUsuario} onAgregar={handleAgregarNota} />}
+        {tab === 'bitacora' && <BitacoraOportunidad oportunidad={oportunidad} nombreUsuario={nombreUsuario} onAgregar={handleAgregarNota} />}
 
-          {tab === 'vacantes' && <VacantesOportunidad vacantes={vacantesDeEstaOportunidad} onCrear={() => setCrearVacanteOpen(true)} onEditar={setVacanteEditar} />}
+        {tab === 'vacantes' && <VacantesOportunidad vacantes={vacantesDeEstaOportunidad} onCrear={() => setCrearVacanteOpen(true)} onEditar={setVacanteEditar} />}
 
-          {tab === 'vinculaciones' && <VinculacionesOportunidad vinculaciones={vinculacionesDeEstaOportunidad} />}
+        {tab === 'vinculaciones' && <VinculacionesOportunidad vinculaciones={vinculacionesDeEstaOportunidad} />}
 
-          {tab === 'actividades' && (
-            <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} invitadoSugerido={oportunidad.contactoEmail} />
-          )}
+        {tab === 'actividades' && (
+          <ActividadesTareasPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} invitadoSugerido={oportunidad.contactoEmail} />
+        )}
 
-          {tab === 'documentos' && (
-            <DocumentosFormalizacionPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
-          )}
+        {tab === 'documentos' && (
+          <DocumentosFormalizacionPanel entidadTipo="Oportunidad" entidadId={oportunidad.id} entidadNombre={oportunidad.nombre} />
+        )}
 
-          {tab === 'historial' && (
-            <HistorialTimeline entidadId={oportunidad.id} emptyMessage="Todavía no hay eventos de auditoría para esta oportunidad." />
-          )}
-        </div>
-
-        {/* Pie fijo */}
-        <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-muted/30 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">
-            {tab === 'info'
-              ? form.hayCambios
-                ? <span className="font-medium text-foreground">Tienes cambios sin guardar</span>
-                : soloLectura ? textoSoloLectura('oportunidades', permisos.funcion) : 'Sin cambios pendientes'
-              : 'Los cambios de esta pestaña se guardan al instante'}
-          </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-10 px-4">Cerrar</Button>
-            {tab === 'info' && (
-              <Button type="button" disabled={isSaving || !form.hayCambios || soloLectura} onClick={() => handleGuardarCambios()} className="h-10 min-w-[150px] gap-2 shadow-sm">
-                {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isSaving ? 'Guardando…' : 'Guardar cambios'}
-              </Button>
-            )}
-          </div>
-        </footer>
-      </DialogContent>
-
-      <VacanteDialog open={crearVacanteOpen} onOpenChange={setCrearVacanteOpen} oportunidadFija={oportunidad} />
-      <VacanteDialog open={!!vacanteEditar} onOpenChange={(o) => { if (!o) setVacanteEditar(null); }} vacante={vacanteEditar} />
-      {oportunidad.contactoEmail && (
-        <EnviarCorreoDialog
-          open={enviarCorreoOpen}
-          onOpenChange={setEnviarCorreoOpen}
-          entidadTipo="Oportunidad"
-          entidadId={oportunidad.id}
-          entidadNombre={oportunidad.nombre}
-          destinatario={oportunidad.contactoEmail}
-        />
-      )}
-    </Dialog>
+        {tab === 'historial' && (
+          <HistorialTimeline entidadId={oportunidad.id} emptyMessage="Todavía no hay eventos de auditoría para esta oportunidad." />
+        )}
+      </div>
+    </FormularioDialogo>
   );
 }

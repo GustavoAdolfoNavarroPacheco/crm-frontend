@@ -84,8 +84,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   const [eliminarTarget, setEliminarTarget] = useState<DocumentoFormalizacion | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
 
-  const handleCrear = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCrear = async () => {
     if (!nombre.trim() || !archivo) {
       toast.error('Ponle un nombre al documento y adjunta el archivo.');
       return;
@@ -178,7 +177,8 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={handleCrear} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      {/* div, no <form>: este panel se embebe dentro del <form> de FormularioDialogo (un <form> anidado es HTML inválido). */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-medium text-foreground">Agregar documento</p>
         <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
           <Select value={tipo} onValueChange={(v) => setTipo(v as TipoDocumentoFormalizacion)}>
@@ -190,6 +190,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
           <Input
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleCrear(); } }}
             placeholder="Nombre del documento"
             aria-label="Nombre del documento"
             maxLength={TEXT_LIMITS.titulo}
@@ -248,11 +249,11 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
               {subiendoADrive ? 'Subiendo...' : 'Subir también a Drive'}
             </Button>
           )}
-          <Button type="submit" size="sm" className="h-9" disabled={creando}>
+          <Button type="button" size="sm" className="h-9" disabled={creando} onClick={() => void handleCrear()}>
             {creando ? 'Guardando...' : 'Agregar documento'}
           </Button>
         </div>
-      </form>
+      </div>
 
       {documentos.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">

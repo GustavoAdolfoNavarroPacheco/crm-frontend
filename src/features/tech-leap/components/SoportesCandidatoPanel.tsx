@@ -61,9 +61,9 @@ export function SoportesCandidatoPanel({ candidato: candidatoInicial }: { candid
           <p className="text-sm font-medium text-foreground">Soportes del candidato</p>
           <p className="text-xs text-muted-foreground">Pruebas técnicas, entrevistas e identificación. PDF, Word, Excel o imagen · máx. {formatFileSizeMB(FILE_SIZE_LIMITS.documento)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={tipo} onValueChange={(v) => setTipo(v as TipoSoporteCandidato)} disabled={subiendo}>
-            <SelectTrigger className={cn(CONTROL_SELECT, 'h-9 w-[210px]')} aria-label="Tipo de soporte"><SelectValue /></SelectTrigger>
+            <SelectTrigger className={cn(CONTROL_SELECT, 'h-9 w-full sm:w-[260px]')} aria-label="Tipo de soporte"><SelectValue /></SelectTrigger>
             <SelectContent>{TIPOS_SOPORTE_CANDIDATO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
           </Select>
           <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void handleArchivo(f); }} />

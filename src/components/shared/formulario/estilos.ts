@@ -18,6 +18,10 @@ export const CONTROL_SELECT =
   `h-10 ${BASE} focus:border-primary focus:ring-[3px] focus:ring-primary/15 focus:ring-offset-0 data-[state=open]:border-primary ` +
   'data-[placeholder]:text-muted-foreground';
 
+/** Fila de una lista dentro de un diálogo: línea divisoria suave arriba que no llega a los bordes (la primera no la lleva). */
+export const FILA_LISTA =
+  'relative before:pointer-events-none before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-border/60 first:before:hidden';
+
 /** Textarea. */
 export const CONTROL_AREA =
   `min-h-[88px] resize-y ${BASE} leading-relaxed focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:ring-offset-0`;

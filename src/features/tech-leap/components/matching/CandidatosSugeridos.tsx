@@ -3,6 +3,7 @@ import { AlertCircle, Clock, Info, Loader2, Plus, Search, Users } from 'lucide-r
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { FILA_LISTA } from '@/components/shared/formulario/estilos';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import type { Candidato } from '../../data/candidatosData';
@@ -39,7 +40,7 @@ function Chip({ children, tono = 'neutro' }: { children: React.ReactNode; tono?:
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center whitespace-nowrap rounded-md border px-1.5 text-xs',
+        'inline-flex h-6 items-center whitespace-nowrap rounded-md border px-2 text-xs',
         tono === 'ok' && 'border-primary/25 bg-primary/[0.07] text-primary',
         tono === 'falta' && 'border-dashed border-rose-300/70 text-rose-600/90 dark:text-rose-400',
         tono === 'neutro' && 'border-border bg-muted/40 text-muted-foreground',
@@ -154,7 +155,7 @@ function FilaSugerido({ posicion, item, requisitos, expandida, onAlternar, puede
   ].filter(Boolean).join(' · ');
 
   return (
-    <li className="relative py-1 before:pointer-events-none before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-border/60 first:before:hidden">
+    <li className={FILA_LISTA}>
       <div className={cn('flex items-center gap-3 rounded-lg px-2 py-3 transition-colors', expandida ? 'bg-muted/40' : 'hover:bg-muted/30')}>
         <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground" aria-label={`Puesto ${posicion}`}>{posicion}</span>
 
@@ -165,7 +166,7 @@ function FilaSugerido({ posicion, item, requisitos, expandida, onAlternar, puede
           aria-label={`Ver el desglose de ${candidato.nombreCompleto}`}
           className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary" aria-hidden="true">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary" aria-hidden="true">
             {inicialesCandidato(candidato.nombreCompleto)}
           </span>
           <span className="min-w-0">

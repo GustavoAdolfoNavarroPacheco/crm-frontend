@@ -58,15 +58,16 @@ export interface Vacante {
   /** Experiencia mínima en años (0 a 5, donde 5 es «5 o más»). */
   experienciaMinimaAnios?: number | null;
   jornada?: Jornada | null;
-  salarioPresupuesto?: number;
+  /** `null` borra un dato ya guardado: Firestore descarta los `undefined` al actualizar. */
+  salarioPresupuesto?: number | null;
   fechaEsperadaInicio: string;
-  duracionEstimada?: string;
+  duracionEstimada?: string | null;
   cantidadVacantes: number;
   estado: EstadoVacante;
   /** A quién se le asignó esta vacante — alimenta el KPI "resultados por responsable" de
    * Reportes (§8.2). Por defecto, quien la crea; reasignable desde el detalle. */
   responsable: string;
-  observaciones?: string;
+  observaciones?: string | null;
   createdAt: string;
   updatedAt?: string;
 }

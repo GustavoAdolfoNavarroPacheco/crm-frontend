@@ -1,21 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { EtiquetaEstado } from './pagina/EtiquetaEstado';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { AlertTriangle, CheckCircle2, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { DIAS_ALERTA_FIN_VINCULACION } from '../data/alertasTechLeapData';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { AlertTriangle, Building2, Trash2 } from 'lucide-react';
+import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
+import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { DatosLectura } from '@/components/shared/formulario/DatosLectura';
+import { DetalleDosColumnas } from '@/components/shared/formulario/DetalleDosColumnas';
+import { InputFecha } from '@/components/shared/formulario/InputFecha';
+import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
+import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { fechaLegible } from '@/lib/fechaLegible';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap, puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
+import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
+import { DIAS_ALERTA_FIN_VINCULACION } from '../data/alertasTechLeapData';
 import {
   Vinculacion,
   EstadoVinculacion,
@@ -24,19 +29,38 @@ import {
   PERIODICIDADES_FACTURACION,
   PeriodicidadFacturacion,
 } from '../data/vinculacionesData';
-import { actualizarVinculacionTechLeap, cambiarEstadoVinculacionTechLeap, eliminarVinculacionTechLeap } from '../data/vinculacionesStore';
-import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
+import { actualizarVinculacionTechLeap, cambiarEstadoVinculacionTechLeap, eliminarVinculacionTechLeap, useVinculacionesTechLeap } from '../data/vinculacionesStore';
+import { formatMonedaCop } from '../data/oportunidadesData';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
 import { FacturacionVinculacionPanel } from './FacturacionVinculacionPanel';
+import { AvisoSoloLectura } from './AvisoSoloLectura';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+
+type PestanaVinculacion = 'detalles' | 'facturacion' | 'actividades' | 'documentos' | 'historial';
 
 interface VinculacionDetalleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vinculacion: Vinculacion | null;
 }
+
+/** Valores del formulario a partir de lo guardado. */
+function formDeVinculacion(v: Vinculacion) {
+  return {
+    estado: v.estado,
+    valorAcordado: v.valorAcordado || 0,
+    fechaInicioFacturacion: v.fechaInicioFacturacion || '',
+    periodicidad: (v.periodicidadFacturacion || 'Mensual') as PeriodicidadFacturacion,
+    fechaFin: v.fechaFin || '',
+    observaciones: v.observaciones || '',
+  };
+}
+type FormVinculacion = ReturnType<typeof formDeVinculacion>;
+
+const FORM_VACIO: FormVinculacion = { estado: 'Pendiente de documentos', valorAcordado: 0, fechaInicioFacturacion: '', periodicidad: 'Mensual', fechaFin: '', observaciones: '' };
 
 export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: VinculacionDetalleDialogProps) {
   const { currentUser, roles } = useAuth();
@@ -46,51 +70,92 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
   // Valor acordado y facturación: todas las funciones menos Operativo (Financiera los necesita).
   const puedeVerValores = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
+  const nombreDe = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre?.trim() || correo;
 
-  const [tab, setTab] = useState<'info' | 'facturacion' | 'actividades' | 'documentos' | 'historial'>('info');
-  const [nuevoEstado, setNuevoEstado] = useState<EstadoVinculacion>('Pendiente de documentos');
+  // Al guardar el diálogo sigue abierto: se lee la vinculación en vivo para mostrar lo recién guardado.
+  const vinculacionesVivas = useVinculacionesTechLeap(open && !!vinculacion);
+  const actual = vinculacion ? (vinculacionesVivas.find((v) => v.id === vinculacion.id) ?? vinculacion) : null;
+
+  const [tab, setTab] = useState<PestanaVinculacion>('detalles');
+  const [editando, setEditando] = useState(false);
+  const [pestanaPendiente, setPestanaPendiente] = useState<PestanaVinculacion | null>(null);
+  const [form, setForm] = useState<FormVinculacion>(FORM_VACIO);
+  // Motivo del cambio de estado (solo si el estado cambia) — va al historial.
   const [motivo, setMotivo] = useState('');
   const [intentadoMotivo, setIntentadoMotivo] = useState(false);
-  const [valorAcordado, setValorAcordado] = useState(0);
-  const [fechaInicioFacturacion, setFechaInicioFacturacion] = useState('');
-  const [periodicidad, setPeriodicidad] = useState<PeriodicidadFacturacion>('Mensual');
-  const [fechaFin, setFechaFin] = useState('');
-  const [observaciones, setObservaciones] = useState('');
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
   const [guardando, setGuardando] = useState(false);
   const [crearClienteOpen, setCrearClienteOpen] = useState(false);
   const [eliminarOpen, setEliminarOpen] = useState(false);
+  const contenidoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!vinculacion) return;
-    setNuevoEstado(vinculacion.estado);
+    if (!open || !vinculacion) return;
+    setForm(formDeVinculacion(vinculacion));
     setMotivo('');
-    setValorAcordado(vinculacion.valorAcordado || 0);
-    setFechaInicioFacturacion(vinculacion.fechaInicioFacturacion || '');
-    setPeriodicidad(vinculacion.periodicidadFacturacion || 'Mensual');
-    setFechaFin(vinculacion.fechaFin || '');
-    setObservaciones(vinculacion.observaciones || '');
-  }, [vinculacion]);
+    setIntentadoMotivo(false);
+    setTab('detalles');
+    setEditando(false);
+    setPestanaPendiente(null);
+  }, [open, vinculacion]);
+
+  // Al pasar a editar, el primer campo recibe el foco.
+  useEffect(() => {
+    if (!editando) return;
+    const id = requestAnimationFrame(() => {
+      contenidoRef.current?.querySelector<HTMLElement>('input:not([disabled]):not([type=hidden]), textarea:not([disabled]), button[role=combobox]:not([disabled])')?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [editando, tab]);
 
   const clienteDeLaEmpresa = useMemo(
-    () => (vinculacion ? getClientesByEmpresa(vinculacion.empresaId)[0] : undefined),
-    [vinculacion, getClientesByEmpresa],
+    () => (actual ? getClientesByEmpresa(actual.empresaId)[0] : undefined),
+    [actual, getClientesByEmpresa],
   );
 
-  if (!vinculacion) return null;
+  if (!vinculacion || !actual) return null;
 
-  const esStaffing = vinculacion.modalidad === 'Staffing';
+  const esStaffing = actual.modalidad === 'Staffing';
   // Mismo criterio que firestore.rules (vinculacionEstaCerrada): una vez Vinculado/Finalizado,
   // las condiciones de facturación quedan bloqueadas — el estado en sí se puede seguir cambiando.
-  const estaCerrada = vinculacion.estado === 'Vinculado' || vinculacion.estado === 'Finalizado';
-  const estilo = ESTADO_VINCULACION_STYLES[vinculacion.estado];
-  const cambioDeEstadoPendiente = nuevoEstado !== vinculacion.estado;
+  const estaCerrada = actual.estado === 'Vinculado' || actual.estado === 'Finalizado';
+  const cambioDeEstadoPendiente = form.estado !== actual.estado;
   // "Listo para vinculación" exige que la empresa ya tenga un Cliente formal (RUT / Cámara de
   // Comercio) — ver especificación §5.6/§6.2. Se bloquea el guardado en vez de crear el
   // Cliente automáticamente, porque `addCliente()` requiere datos de contacto (nombre, cédula,
   // celular) que esta pantalla no captura.
-  const requiereClienteYNoExiste = nuevoEstado === 'Listo para vinculación' && !clienteDeLaEmpresa;
+  const requiereClienteYNoExiste = form.estado === 'Listo para vinculación' && !clienteDeLaEmpresa;
+  const faltaMotivo = cambioDeEstadoPendiente && !motivo.trim();
+
+  const hayCambiosSinGuardar = (() => {
+    if (!editando) return false;
+    const guardado = formDeVinculacion(actual);
+    return (Object.keys(guardado) as (keyof FormVinculacion)[]).some((k) => form[k] !== guardado[k]) || motivo.trim() !== '';
+  })();
+
+  /** Deja el formulario como está guardado y sale del modo edición. */
+  const descartarCambios = () => {
+    setForm(formDeVinculacion(actual));
+    setMotivo('');
+    setIntentadoMotivo(false);
+    setEditando(false);
+  };
+
+  const iniciarEdicion = () => {
+    descartarCambios();
+    setEditando(true);
+  };
+
+  const cambiarPestana = (nueva: PestanaVinculacion) => {
+    if (nueva === tab) return;
+    if (hayCambiosSinGuardar) {
+      setPestanaPendiente(nueva);
+      return;
+    }
+    descartarCambios();
+    setTab(nueva);
+  };
 
   const handleGuardarCambios = async (omitir = false) => {
     if (requiereClienteYNoExiste) {
@@ -99,7 +164,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       });
       return;
     }
-    if (cambioDeEstadoPendiente && !motivo.trim()) {
+    if (faltaMotivo) {
       setIntentadoMotivo(true);
       toast.error('Escribe el motivo del cambio de estado.');
       return;
@@ -108,14 +173,14 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     setGuardando(true);
     try {
       const camposFormulario: Partial<Vinculacion> = {
-        observaciones: observaciones.trim() || undefined,
-        fechaFin: fechaFin || undefined,
-        clienteId: clienteDeLaEmpresa?.id ?? vinculacion.clienteId,
+        observaciones: form.observaciones.trim() || undefined,
+        fechaFin: form.fechaFin || undefined,
+        clienteId: clienteDeLaEmpresa?.id ?? actual.clienteId,
         ...(esStaffing
           ? {
-              valorAcordado: Number(valorAcordado) || 0,
-              fechaInicioFacturacion: fechaInicioFacturacion || undefined,
-              periodicidadFacturacion: periodicidad,
+              valorAcordado: Number(form.valorAcordado) || 0,
+              fechaInicioFacturacion: form.fechaInicioFacturacion || undefined,
+              periodicidadFacturacion: form.periodicidad,
             }
           : {}),
       };
@@ -123,14 +188,15 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       if (cambioDeEstadoPendiente) {
         // Una sola escritura a Firestore: el cambio de estado y los campos del formulario
         // van en el mismo updateItem (ver cambiarEstadoVinculacionTechLeap).
-        await cambiarEstadoVinculacionTechLeap(vinculacion, nuevoEstado, responsable, motivo, camposFormulario, { omitirRequisitos: omitir });
-        setMotivo('');
-        setIntentadoMotivo(false);
+        await cambiarEstadoVinculacionTechLeap(actual, form.estado, responsable, motivo, camposFormulario, { omitirRequisitos: omitir });
       } else {
-        await actualizarVinculacionTechLeap(vinculacion.id, camposFormulario);
+        await actualizarVinculacionTechLeap(actual.id, camposFormulario);
       }
 
       toast.success('Vinculación actualizada');
+      setMotivo('');
+      setIntentadoMotivo(false);
+      setEditando(false);
     } catch (err) {
       if (manejarRequisitos(err, () => handleGuardarCambios(true))) return;
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -140,9 +206,14 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     }
   };
 
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (tab === 'detalles' && editando) void handleGuardarCambios();
+  };
+
   const confirmEliminar = async () => {
     try {
-      await eliminarVinculacionTechLeap(vinculacion.id);
+      await eliminarVinculacionTechLeap(actual.id);
       toast.success('Proceso de vinculación eliminado');
       onOpenChange(false);
     } catch (err) {
@@ -152,243 +223,333 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {dialogoRequisitos}
-      {/* [&>button.absolute]:top-[26px]: la X de cerrar queda en el mismo eje que el título. */}
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto [&>button.absolute]:top-[26px]">
-        <DialogHeader className="space-y-0">
-          {/* El botón «Eliminar» va absolute dentro de esta fila (no como hijo directo del encabezado) para
-              que ni el espacio entre hijos ni el flujo lo desplacen: queda en el eje del título, junto a la X.
-              pr-16 reserva sitio para ambos botones. */}
-          <div className="relative pr-16">
-            <DialogTitle className="truncate text-base font-medium leading-5 text-foreground">{vinculacion.candidatoNombre}</DialogTitle>
-            {puedeEliminar && (
-              <button type="button" onClick={() => setEliminarOpen(true)} className="absolute right-10 top-0.5 flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive" title="Eliminar proceso de vinculación">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+  // ── Campos ──
+  const fEstado = (
+    <CampoFormulario id="vin-estado" label="Estado" error={requiereClienteYNoExiste && 'No se puede guardar hasta crear el Cliente de esta empresa.'}>
+      <Select value={form.estado} onValueChange={(v) => setForm((f) => ({ ...f, estado: v as EstadoVinculacion }))}>
+        <SelectTrigger id="vin-estado" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {ESTADOS_VINCULACION.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </CampoFormulario>
+  );
+
+  const fMotivo = cambioDeEstadoPendiente && !requiereClienteYNoExiste && (
+    <CampoFormulario
+      id="vin-motivo"
+      label={`Motivo del cambio a «${form.estado}»`}
+      requerido
+      error={intentadoMotivo && faltaMotivo && 'El motivo es obligatorio para cambiar el estado.'}
+      className="animate-in fade-in-0 slide-in-from-top-1 duration-200"
+    >
+      <Textarea
+        id="vin-motivo"
+        value={motivo}
+        onChange={(e) => setMotivo(e.target.value)}
+        placeholder="Por qué cambia; queda en el historial con tu nombre y la fecha."
+        maxLength={TEXT_LIMITS.comentarioCorto}
+        aria-invalid={intentadoMotivo && faltaMotivo}
+        className={cn(CONTROL_AREA, 'min-h-[72px]')}
+      />
+    </CampoFormulario>
+  );
+
+  const fFechaFin = (
+    <CampoFormulario id="vin-fin" label="Finalización prevista" ayuda={`Opcional. Avisa a Comercial, líderes y Jurídica ${DIAS_ALERTA_FIN_VINCULACION} días antes.`}>
+      <InputFecha id="vin-fin" value={form.fechaFin} onChange={(e) => setForm((f) => ({ ...f, fechaFin: e.target.value }))} />
+    </CampoFormulario>
+  );
+
+  const fObservaciones = (
+    <CampoFormulario id="vin-observaciones" label="Observaciones">
+      <Textarea
+        id="vin-observaciones"
+        value={form.observaciones}
+        onChange={(e) => setForm((f) => ({ ...f, observaciones: e.target.value }))}
+        placeholder="Notas de formalización, acuerdos o pendientes…"
+        maxLength={TEXT_LIMITS.comentarioLargo}
+        className={cn(CONTROL_AREA, 'min-h-[112px]')}
+      />
+    </CampoFormulario>
+  );
+
+  const fValor = (
+    <CampoFormulario id="vin-valor" label="Valor acordado (COP)">
+      {puedeVerValores ? (
+        <CurrencyInput
+          id="vin-valor"
+          value={form.valorAcordado}
+          onChange={(val) => setForm((f) => ({ ...f, valorAcordado: val }))}
+          disabled={estaCerrada}
+          className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
+        />
+      ) : (
+        <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="No tienes acceso a los valores de vinculación">•••••</p>
+      )}
+    </CampoFormulario>
+  );
+
+  const fInicioFacturacion = (
+    <CampoFormulario id="vin-inicio" label="Inicio de facturación">
+      <InputFecha
+        id="vin-inicio"
+        value={form.fechaInicioFacturacion}
+        onChange={(e) => setForm((f) => ({ ...f, fechaInicioFacturacion: e.target.value }))}
+        max={dateInputMaxYearsFromNow(3)}
+        disabled={estaCerrada}
+      />
+    </CampoFormulario>
+  );
+
+  const fPeriodicidad = (
+    <CampoFormulario id="vin-periodicidad" label="Periodicidad">
+      <Select value={form.periodicidad} onValueChange={(v) => setForm((f) => ({ ...f, periodicidad: v as PeriodicidadFacturacion }))} disabled={estaCerrada}>
+        <SelectTrigger id="vin-periodicidad" className={cn(CONTROL_SELECT, 'disabled:opacity-70')}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {PERIODICIDADES_FACTURACION.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </CampoFormulario>
+  );
+
+  // ── «Detalles»: seguimiento y notas a la izquierda; cliente formal y condiciones de facturación en la ficha lateral ──
+  const guardado = formDeVinculacion(actual);
+  const textoLectura = (texto: string) => (
+    texto.trim() ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{texto}</p> : <p className="text-sm text-muted-foreground">—</p>
+  );
+
+  const columnaPrincipal = (
+    <>
+      <SeccionFormulario titulo="Seguimiento">
+        {editando ? (
+          <>
+            {fEstado}
+            {fMotivo}
+            <FilaFormulario>{fFechaFin}</FilaFormulario>
+          </>
+        ) : (
+          <DatosLectura
+            apilado
+            columnas={2}
+            datos={[
+              { etiqueta: 'Estado', valor: <EtiquetaEstado estilo={ESTADO_VINCULACION_STYLES[actual.estado].badge}>{actual.estado}</EtiquetaEstado> },
+              { etiqueta: 'Finalización prevista', valor: guardado.fechaFin ? fechaLegible(guardado.fechaFin) : null },
+            ]}
+          />
+        )}
+      </SeccionFormulario>
+      <SeccionFormulario titulo="Notas">
+        {editando ? fObservaciones : textoLectura(guardado.observaciones)}
+      </SeccionFormulario>
+    </>
+  );
+
+  const columnaLateral = (
+    <>
+      <SeccionFormulario titulo="Cliente formal">
+        {clienteDeLaEmpresa ? (
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>
+              <span className="font-medium text-foreground">{actual.empresaNombre}</span> ya tiene un Cliente registrado
+              (contacto: {clienteDeLaEmpresa.nombre || clienteDeLaEmpresa.contacto || '—'}).
+            </span>
+          </p>
+        ) : (
+          <>
+            <p className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              Esta empresa aún no tiene Cliente (RUT / Cámara de Comercio) registrado.
+            </p>
+            {permisos.vinculaciones && (
+              <Button type="button" variant="outline" size="sm" className="h-8 self-start text-xs" onClick={() => setCrearClienteOpen(true)}>
+                Crear Cliente
+              </Button>
             )}
-          </div>
-          <DialogDescription asChild>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              <EtiquetaEstado estilo={estilo.badge}>{vinculacion.estado}</EtiquetaEstado>
-              <span className="truncate">{vinculacion.vacanteTitulo}</span>
-              <span aria-hidden="true">·</span>
-              <span>{vinculacion.empresaNombre}</span>
-              <span aria-hidden="true">·</span>
-              <span>{vinculacion.modalidad}</span>
-            </div>
-          </DialogDescription>
-        </DialogHeader>
+          </>
+        )}
+      </SeccionFormulario>
+      {esStaffing && (
+        <SeccionFormulario
+          titulo="Facturación (Staffing)"
+          descripcion={estaCerrada
+            ? `Bloqueadas: el proceso ya está ${actual.estado.toLowerCase()}.`
+            : 'Se usan para generar la factura al pasar a «Vinculado».'}
+        >
+          {editando ? (
+            <>
+              {fValor}
+              <FilaFormulario>{fInicioFacturacion}{fPeriodicidad}</FilaFormulario>
+            </>
+          ) : (
+            <DatosLectura
+              apilado
+              columnas={2}
+              datos={[
+                { etiqueta: 'Valor acordado', valor: puedeVerValores ? (guardado.valorAcordado ? formatMonedaCop(guardado.valorAcordado) : null) : '•••••', completo: true },
+                { etiqueta: 'Inicio de facturación', valor: guardado.fechaInicioFacturacion ? fechaLegible(guardado.fechaInicioFacturacion) : null },
+                { etiqueta: 'Periodicidad', valor: guardado.periodicidad },
+              ]}
+            />
+          )}
+        </SeccionFormulario>
+      )}
+    </>
+  );
 
-        <div role="tablist" className="mt-2 flex gap-5 border-b border-border text-sm">
-          {([
-            { clave: 'info', etiqueta: 'Información & Estado', visible: true },
-            { clave: 'facturacion', etiqueta: 'Facturación', visible: esStaffing },
-            { clave: 'actividades', etiqueta: 'Actividades', visible: true },
-            { clave: 'documentos', etiqueta: 'Documentos', visible: true },
-            { clave: 'historial', etiqueta: 'Historial', visible: true, contador: vinculacion.historialEstados?.length || 0 },
-          ] as const).filter((p) => p.visible).map((p) => (
-            <button
-              key={p.clave}
-              type="button"
-              role="tab"
-              aria-selected={tab === p.clave}
-              onClick={() => setTab(p.clave)}
-              className={cn(
-                '-mb-px flex items-center gap-1.5 border-b-2 pb-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                tab === p.clave ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {p.etiqueta}
-              {'contador' in p && <span className={cn('text-xs tabular-nums', tab === p.clave ? 'text-primary' : 'text-muted-foreground/80')}>{p.contador}</span>}
-            </button>
-          ))}
-        </div>
+  const pestanas: PestanaDialogo<PestanaVinculacion>[] = [
+    { clave: 'detalles', etiqueta: 'Detalles' },
+    { clave: 'facturacion', etiqueta: 'Facturación', visible: esStaffing },
+    { clave: 'actividades', etiqueta: 'Actividades' },
+    { clave: 'documentos', etiqueta: 'Documentos' },
+    { clave: 'historial', etiqueta: 'Historial', contador: actual.historialEstados?.length || 0 },
+  ];
 
-        {tab === 'info' && (
-          <div className="flex flex-col gap-4 mt-3 text-xs">
-            <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-              <p className="font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                <Building2 className="h-3.5 w-3.5 text-primary" />
-                Cliente formal
-              </p>
-              {clienteDeLaEmpresa ? (
-                <p className="text-muted-foreground">
-                  <span className="font-semibold text-foreground">{vinculacion.empresaNombre}</span> ya tiene un Cliente registrado
-                  (contacto: {clienteDeLaEmpresa.nombre || clienteDeLaEmpresa.contacto || '—'}).
-                </p>
-              ) : (
-                <div className="flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                    Esta empresa aún no tiene Cliente (RUT / Cámara de Comercio) registrado.
-                  </p>
-                  <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 text-xs" onClick={() => setCrearClienteOpen(true)}>
-                    Crear Cliente
-                  </Button>
+  const contenido = (
+    <div ref={contenidoRef} key={`${tab}-${editando}`} className="flex flex-col gap-4 animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+      {tab === 'detalles' && (
+        <>
+          {!permisos.vinculaciones && <AvisoSoloLectura texto={textoSoloLectura('vinculaciones', permisos.funcion)} />}
+          <DetalleDosColumnas principal={columnaPrincipal} lateral={columnaLateral} etiquetaLateral="Cliente formal y facturación" />
+        </>
+      )}
+
+      {tab === 'facturacion' && esStaffing && (
+        puedeVerValores ? (
+          <FacturacionVinculacionPanel vinculacion={actual} soloLectura={!permisos.facturacion} avisoSoloLectura={textoSoloLectura('la facturación', permisos.funcion)} />
+        ) : (
+          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+            La facturación y los pagos de esta vinculación solo los ven Comercial, Líderes, Administrativa/Jurídica y Financiera.
+          </p>
+        )
+      )}
+
+      {tab === 'actividades' && <ActividadesTareasPanel entidadTipo="Vinculacion" entidadId={actual.id} entidadNombre={actual.candidatoNombre} />}
+
+      {tab === 'documentos' && <DocumentosFormalizacionPanel entidadTipo="Vinculacion" entidadId={actual.id} entidadNombre={actual.candidatoNombre} />}
+
+      {tab === 'historial' && (
+        actual.historialEstados?.length ? (
+          <ol className="flex flex-col gap-2">
+            {actual.historialEstados.map((evt) => (
+              <li key={evt.id} className="rounded-lg border border-border bg-card px-3.5 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <EtiquetaEstado estilo={ESTADO_VINCULACION_STYLES[evt.estado].badge}>{evt.estado}</EtiquetaEstado>
+                  <time className="text-xs tabular-nums text-muted-foreground" dateTime={evt.fecha}>
+                    {new Date(evt.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  </time>
                 </div>
-              )}
-            </div>
-
-            <div>
-              <Label className="font-semibold text-foreground">Cambiar estado</Label>
-              <Select value={nuevoEstado} onValueChange={(v) => setNuevoEstado(v as EstadoVinculacion)}>
-                <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {ESTADOS_VINCULACION.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              {requiereClienteYNoExiste && (
-                <p className="mt-1.5 flex items-center gap-1 text-xs text-destructive">
-                  <AlertTriangle className="h-3 w-3 shrink-0" />
-                  No se puede guardar hasta crear el Cliente de esta empresa.
-                </p>
-              )}
-              {cambioDeEstadoPendiente && !requiereClienteYNoExiste && (
-                <>
-                  <Textarea
-                    value={motivo}
-                    onChange={(e) => setMotivo(e.target.value)}
-                    placeholder="Motivo del cambio de estado (obligatorio): queda en el historial."
-                    maxLength={TEXT_LIMITS.comentarioCorto}
-                    aria-label="Motivo del cambio de estado"
-                    aria-invalid={intentadoMotivo && !motivo.trim()}
-                    className="mt-2 text-xs min-h-[50px] aria-[invalid=true]:border-destructive"
-                  />
-                  {intentadoMotivo && !motivo.trim() && (
-                    <p role="alert" className="mt-1 text-xs text-destructive">El motivo es obligatorio para cambiar el estado.</p>
-                  )}
-                </>
-              )}
-            </div>
-
-            {esStaffing && (
-              <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-                <p className="font-semibold text-foreground mb-2">Datos de facturación (Staffing)</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <Label className="font-semibold text-foreground">Valor acordado (COP)</Label>
-                    {puedeVerValores ? (
-                      <>
-                        <CurrencyInput
-                          value={valorAcordado}
-                          onChange={setValorAcordado}
-                          disabled={estaCerrada}
-                          className="mt-1 h-8 text-xs font-bold disabled:opacity-70"
-                        />
-                        {estaCerrada && (
-                          <p className="mt-1 text-xs text-muted-foreground">Bloqueado: el proceso ya está {vinculacion.estado.toLowerCase()}.</p>
-                        )}
-                      </>
-                    ) : (
-                      <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted/40 px-3 text-xs font-bold text-muted-foreground">•••••</p>
-                    )}
-                  </div>
-                  <div>
-                    <Label className="font-semibold text-foreground">Fecha de inicio</Label>
-                    <Input
-                      type="date"
-                      value={fechaInicioFacturacion}
-                      onChange={(e) => setFechaInicioFacturacion(e.target.value)}
-                      max={dateInputMaxYearsFromNow(3)}
-                      disabled={estaCerrada}
-                      className="mt-1 h-8 text-xs disabled:opacity-70"
-                    />
-                  </div>
-                  <div>
-                    <Label className="font-semibold text-foreground">Periodicidad</Label>
-                    <Select value={periodicidad} onValueChange={(v) => setPeriodicidad(v as PeriodicidadFacturacion)} disabled={estaCerrada}>
-                      <SelectTrigger className="mt-1 h-8 text-xs disabled:opacity-70"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {PERIODICIDADES_FACTURACION.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground italic">
-                  Estas son las condiciones negociadas. Al pasar a &quot;Vinculado&quot; se usan para generar la
-                  Factura de Tech Leap — ver la pestaña &quot;Facturación&quot;.
-                </p>
-              </div>
-            )}
-
-            <div>
-              <Label className="font-semibold text-foreground">Fecha de finalización prevista</Label>
-              <Input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className="mt-1 h-8 text-xs sm:max-w-[200px]" />
-              <p className="mt-1 text-xs text-muted-foreground">Opcional. Avisa a Comercial, líderes y Jurídica {DIAS_ALERTA_FIN_VINCULACION} días antes de que termine.</p>
-            </div>
-
-            <div>
-              <Label className="font-semibold text-foreground">Observaciones</Label>
-              <Textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas de formalización, acuerdos o pendientes..." maxLength={TEXT_LIMITS.comentarioLargo} className="mt-1 text-xs min-h-[60px]" />
-            </div>
-          </div>
-        )}
-
-        {tab === 'facturacion' && esStaffing && (
-          <div className="mt-3">
-            {puedeVerValores ? (
-              <FacturacionVinculacionPanel vinculacion={vinculacion} soloLectura={!permisos.facturacion} avisoSoloLectura={textoSoloLectura('la facturación', permisos.funcion)} />
-            ) : (
-              <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-                La facturación y los pagos de esta vinculación solo los ven Comercial, Líderes, Administrativa/Jurídica y Financiera.
-              </p>
-            )}
-          </div>
-        )}
-
-        {tab === 'actividades' && (
-          <div className="mt-3">
-            <ActividadesTareasPanel entidadTipo="Vinculacion" entidadId={vinculacion.id} entidadNombre={vinculacion.candidatoNombre} />
-          </div>
-        )}
-
-        {tab === 'documentos' && (
-          <div className="mt-3">
-            <DocumentosFormalizacionPanel entidadTipo="Vinculacion" entidadId={vinculacion.id} entidadNombre={vinculacion.candidatoNombre} />
-          </div>
-        )}
-
-        {tab === 'historial' && (
-          <div className="flex flex-col gap-2 mt-3 max-h-[320px] overflow-y-auto pr-1 text-xs">
-            {vinculacion.historialEstados.map((evt) => (
-              <div key={evt.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VINCULACION_STYLES[evt.estado].badge)}>
-                    {evt.estado}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{new Date(evt.fecha).toLocaleString('es-CO')}</span>
-                </div>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground">{evt.responsable}</span>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">{nombreDe(evt.responsable)}</span>
                   {evt.motivo ? ` — ${evt.motivo}` : ''}
                 </p>
-              </div>
+              </li>
             ))}
-          </div>
-        )}
+          </ol>
+        ) : (
+          <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay cambios de estado registrados.</p>
+        )
+      )}
+    </div>
+  );
 
-        <DialogFooter className="mt-4 gap-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cerrar</Button>
-          {tab === 'info' && (
-            <Button size="sm" disabled={guardando || requiereClienteYNoExiste || !permisos.vinculaciones} title={permisos.vinculaciones ? undefined : textoSoloLectura('vinculaciones', permisos.funcion)} onClick={() => handleGuardarCambios()}>
-              {guardando ? 'Guardando...' : 'Guardar Cambios'}
+  const botonCerrar = <Button key="cerrar" type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-10 px-4">Cerrar</Button>;
+  // Los `key` distintos hacen que «Editar» (type=button) y «Guardar» (type=submit) sean botones distintos:
+  // si React reutilizara el mismo, el clic en «Editar» enviaría el formulario al cambiar su tipo.
+  const acciones = tab !== 'detalles'
+    ? botonCerrar
+    : editando
+      ? (
+        <>
+          <Button key="cancelar" type="button" variant="ghost" onClick={descartarCambios} disabled={guardando} className="h-10 px-4">Cancelar</Button>
+          <Button key="guardar" type="submit" disabled={guardando || requiereClienteYNoExiste || !permisos.vinculaciones} className="h-10 min-w-[140px] gap-2 px-5 shadow-sm">
+            {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
+            {guardando ? 'Guardando…' : 'Guardar cambios'}
+          </Button>
+        </>
+      )
+      : (
+        <>
+          {botonCerrar}
+          {permisos.vinculaciones && (
+            <Button key="editar" type="button" variant="outline" onClick={iniciarEdicion} className="h-10 gap-2 px-4">
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Editar
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
+        </>
+      );
+  const notaPie = tab === 'detalles'
+    ? editando ? (hayCambiosSinGuardar ? 'Tienes cambios sin guardar' : 'Editando: los cambios se aplican al guardar') : undefined
+    : tab === 'historial' ? '' : 'Los cambios de esta pestaña se guardan al instante';
 
-      <ClienteDialog open={crearClienteOpen} onClose={() => setCrearClienteOpen(false)} cliente={null} empresaId={vinculacion.empresaId} />
+  return (
+    <>
+      <FormularioDialogo
+        open={open}
+        onOpenChange={onOpenChange}
+        minimo
+        sobretitulo="Editar vinculación"
+        titulo={actual.candidatoNombre}
+        descripcion={
+          <MetaEncabezado
+            estado={<EtiquetaEstado estilo={ESTADO_VINCULACION_STYLES[actual.estado].badge}>{actual.estado}</EtiquetaEstado>}
+            empresa={actual.empresaNombre}
+          >
+            <span className="min-w-0 truncate">{actual.vacanteTitulo}</span>
+            <span>{actual.modalidad}</span>
+          </MetaEncabezado>
+        }
+        accionesEncabezado={puedeEliminar ? (
+          <button
+            type="button"
+            onClick={() => setEliminarOpen(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+            title="Eliminar proceso de vinculación"
+            aria-label="Eliminar proceso de vinculación"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ) : undefined}
+        tamano="lg"
+        altura="alta"
+        pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones de la vinculación" className={PESTANAS_BAJO_META} />}
+        onSubmit={handleSubmit}
+        textoEnviar="Guardar cambios"
+        acciones={acciones}
+        notaPie={notaPie}
+        extra={
+          <>
+            {dialogoRequisitos}
+            <ConfirmDialog
+              open={pestanaPendiente !== null}
+              onOpenChange={(o) => { if (!o) setPestanaPendiente(null); }}
+              title="Hay cambios sin guardar"
+              description="Si cambias de pestaña ahora, lo que editaste se descartará."
+              confirmLabel="Descartar cambios"
+              cancelLabel="Seguir editando"
+              onConfirm={() => {
+                descartarCambios();
+                if (pestanaPendiente) setTab(pestanaPendiente);
+                setPestanaPendiente(null);
+              }}
+            />
+            <ConfirmDialog
+              open={eliminarOpen}
+              onOpenChange={(o) => { if (!o) setEliminarOpen(false); }}
+              title="Eliminar proceso de vinculación"
+              description={`¿Estás seguro de eliminar el proceso de vinculación de "${actual.candidatoNombre}"? Esta acción no se puede deshacer.`}
+              confirmLabel="Eliminar"
+              onConfirm={confirmEliminar}
+            />
+          </>
+        }
+      >
+        {contenido}
+      </FormularioDialogo>
 
-      <ConfirmDialog
-        open={eliminarOpen}
-        onOpenChange={(o) => { if (!o) setEliminarOpen(false); }}
-        title="Eliminar proceso de vinculación"
-        description={`¿Estás seguro de eliminar el proceso de vinculación de "${vinculacion.candidatoNombre}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-        onConfirm={confirmEliminar}
-      />
-    </Dialog>
+      {/* Fuera del diálogo: tiene su propio formulario y, anidado, su envío se propagaría al formulario de este. */}
+      <ClienteDialog open={crearClienteOpen} onClose={() => setCrearClienteOpen(false)} cliente={null} empresaId={actual.empresaId} />
+    </>
   );
 }

@@ -15,9 +15,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PestanasDialogo } from '@/components/shared/formulario/PestanasDialogo';
+import { FILA_LISTA } from '@/components/shared/formulario/estilos';
 import { CandidatosSugeridos } from './matching/CandidatosSugeridos';
 import type { Candidato } from '../data/candidatosData';
-import { Vacante } from '../data/vacantesData';
+import { Vacante, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
+import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import {
   Postulacion, EstadoPostulacion, ESTADOS_POSTULACION, ESTADO_POSTULACION_STYLES, ESTADOS_POSTULACION_CON_AGENDA,
   inicialesCandidato, nivelAvancePostulacion,
@@ -200,13 +202,26 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
       {dialogoRequisitos}
       <DialogContent className="flex max-h-[90vh] h-[min(720px,90vh)] max-w-3xl flex-col gap-0 overflow-hidden p-0 [&>button.absolute]:top-[18px]">
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-0 pt-4 text-left">
-          <div className="min-w-0 pr-6">
-            <DialogTitle className="text-base font-medium leading-5 text-foreground">Candidatos de la vacante</DialogTitle>
-            <DialogDescription className="mt-1 truncate text-sm">
-              {vacante.titulo} · {vacante.empresaNombre}
+          {/* Qué vacante es: nombre, y debajo su estado · empresa · modalidad · puestos. */}
+          <div className="min-w-0 pb-4 pr-8">
+            <DialogTitle className="truncate text-base font-medium leading-tight text-foreground" title={vacante.titulo}>
+              {vacante.titulo}
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                {vacante.estado && ESTADO_VACANTE_STYLES[vacante.estado] && (
+                  <EtiquetaEstado estilo={ESTADO_VACANTE_STYLES[vacante.estado].badge}>{vacante.estado}</EtiquetaEstado>
+                )}
+                <span className="truncate">{vacante.empresaNombre}</span>
+                {vacante.modalidadTrabajo && <><span aria-hidden="true">·</span><span>{vacante.modalidadTrabajo}</span></>}
+                {vacante.cantidadVacantes > 0 && (
+                  <><span aria-hidden="true">·</span><span>{vacante.cantidadVacantes} {vacante.cantidadVacantes === 1 ? 'puesto' : 'puestos'}</span></>
+                )}
+              </div>
             </DialogDescription>
           </div>
 
+          {/* Línea divisoria entre el título y las pestañas. */}
           <PestanasDialogo
             pestanas={[
               { clave: 'postulados', etiqueta: 'Postulados', contador: postulacionesDeEstaVacante.length },
@@ -215,6 +230,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
             activa={tab}
             onCambiar={setTab}
             etiqueta="Candidatos de la vacante"
+            className="mt-0 border-t border-border pt-1.5"
           />
         </DialogHeader>
 
@@ -241,7 +257,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
               </Button>
             </div>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul aria-label="Candidatos postulados a la vacante">
               {postulacionesDeEstaVacante.map((p) => {
                 const estilo = ESTADO_POSTULACION_STYLES[p.estado];
                 const editando = editandoId === p.id;
@@ -250,11 +266,11 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                 const conCita = ESTADOS_POSTULACION_CON_AGENDA.has(p.estado) && !!p.fechaEntrevista;
                 const vinculacionExistente = p.estado === 'Seleccionado' ? vinculaciones.find((v) => v.postulacionId === p.id) : undefined;
                 return (
-                  <li key={p.id} className="py-1">
-                    <div className={cn('group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors', editando ? 'bg-muted/50' : 'hover:bg-muted/40')}>
+                  <li key={p.id} className={FILA_LISTA}>
+                    <div className={cn('group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors', editando ? 'bg-muted/50' : 'hover:bg-muted/30')}>
                       <span
                         className={cn(
-                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs',
                           descartado ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary',
                         )}
                         aria-hidden="true"
@@ -263,9 +279,16 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <p className={cn('truncate text-sm font-medium', descartado ? 'text-muted-foreground' : 'text-foreground')}>{p.candidatoNombre}</p>
-                        {conCita ? (
-                          <p className="flex min-w-0 items-center gap-1 text-xs font-medium text-primary">
+                        <p className={cn('truncate text-sm', descartado ? 'text-muted-foreground' : 'text-foreground')}>{p.candidatoNombre}</p>
+                        <p
+                          className="mt-0.5 truncate text-xs text-muted-foreground"
+                          title={ultimo?.motivo && ultimo.motivo !== 'Postulación creada' ? `“${ultimo.motivo}” — ${nombreDe(ultimo.responsable)}` : undefined}
+                        >
+                          Doc. {p.candidatoDocumento}
+                          {ultimo && ` · ${haceCuanto(ultimo.fecha) === 'hoy' ? 'movido hoy' : `movido ${haceCuanto(ultimo.fecha)}`}`}
+                        </p>
+                        {conCita && (
+                          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-primary">
                             <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span className="truncate first-letter:uppercase">
                               {p.estado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'}:{' '}
@@ -273,20 +296,14 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                               {p.horaEntrevista ? ` · ${horaLegible(p.horaEntrevista)}` : ''}
                             </span>
                           </p>
-                        ) : (
-                          <p
-                            className="truncate text-xs text-muted-foreground"
-                            title={ultimo?.motivo && ultimo.motivo !== 'Postulación creada' ? `“${ultimo.motivo}” — ${nombreDe(ultimo.responsable)}` : undefined}
-                          >
-                            Doc. {p.candidatoDocumento}
-                            {ultimo && ` · ${haceCuanto(ultimo.fecha) === 'hoy' ? 'movido hoy' : `movido ${haceCuanto(ultimo.fecha)}`}`}
-                          </p>
                         )}
+                        {/* En pantallas angostas la etiqueta baja bajo el nombre. */}
+                        <EtiquetaEstado estilo={estilo.badge} className="mt-1.5 sm:hidden">{p.estado}</EtiquetaEstado>
                       </div>
 
-                      <span className={cn('hidden shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold sm:inline-flex', estilo.badge)}>
-                        {p.estado}
-                      </span>
+                      <div className="hidden w-44 shrink-0 sm:block">
+                        <EtiquetaEstado estilo={estilo.badge}>{p.estado}</EtiquetaEstado>
+                      </div>
 
                       <div className={cn('flex shrink-0 items-center transition-opacity', editando ? 'opacity-100' : 'opacity-60 group-hover:opacity-100 focus-within:opacity-100')}>
                         <button
@@ -389,7 +406,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                     )}
 
                     {!editando && p.estado === 'Seleccionado' && (
-                      <div className="ml-[3.25rem] mr-2 pb-1">
+                      <div className="ml-[3.5rem] mr-2 pb-2">
                         {vinculacionExistente ? (
                           <button
                             type="button"

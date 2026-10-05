@@ -18,9 +18,13 @@ interface FormularioDialogoProps {
   /** Ícono del registro; solo se muestra en el encabezado estándar (no en `minimo`). */
   icon?: LucideIcon;
   titulo: string;
-  /** Una línea que explica para qué sirve el formulario. */
-  descripcion?: string;
+  /** Texto pequeño sobre el título (p. ej. «Editar vacante» cuando el título es el nombre del registro). */
+  sobretitulo?: string;
+  /** Una línea que explica para qué sirve el formulario (o, al editar, qué registro es). */
+  descripcion?: ReactNode;
   tamano?: keyof typeof ANCHOS;
+  /** Con pestañas, `alta` da más espacio al cuerpo (formularios en dos columnas). */
+  altura?: 'normal' | 'alta';
   onSubmit: (e: FormEvent) => void;
   textoEnviar: string;
   textoEnviando?: string;
@@ -32,6 +36,10 @@ interface FormularioDialogoProps {
   pestanas?: ReactNode;
   /** El pie solo ofrece «Cerrar» (pestañas cuyos cambios se guardan al instante). */
   soloCerrar?: boolean;
+  /** Reemplaza los botones del pie (p. ej. «Editar» / «Guardar» por pestaña). Con esto `textoEnviar` no se usa. */
+  acciones?: ReactNode;
+  /** Nota a la izquierda del pie cuando se usan `acciones` o `soloCerrar`. */
+  notaPie?: string;
   /** Acciones secundarias en el encabezado (p. ej. eliminar), a la izquierda del botón cerrar. */
   accionesEncabezado?: ReactNode;
   children: ReactNode;
@@ -50,8 +58,10 @@ export function FormularioDialogo({
   onOpenChange,
   icon: Icon,
   titulo,
+  sobretitulo,
   descripcion,
   tamano = 'md',
+  altura = 'normal',
   onSubmit,
   textoEnviar,
   textoEnviando = 'Guardando…',
@@ -60,26 +70,29 @@ export function FormularioDialogo({
   minimo = false,
   pestanas,
   soloCerrar = false,
+  acciones,
+  notaPie,
   accionesEncabezado,
   children,
   extra,
 }: FormularioDialogoProps) {
   const { formRef, handleSubmit } = useEnvioConFoco(onSubmit);
+  const contenidoRef = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', minimo && '[&>button.absolute]:top-[18px]', pestanas && 'h-[min(640px,92vh)]', ANCHOS[tamano])}
+        ref={contenidoRef}
+        className={cn('flex max-h-[92vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0', minimo && '[&>button.absolute]:top-[18px]', pestanas && (altura === 'alta' ? 'h-[min(760px,92vh)]' : 'h-[min(640px,92vh)]'), ANCHOS[tamano])}
         // El foco inicial va al primer campo del formulario, nunca a una acción del encabezado
         // (p. ej. "Eliminar"), que Radix elegiría por ser el primer elemento enfocable.
         onOpenAutoFocus={(e) => {
           const primero = formRef.current?.querySelector<HTMLElement>(
             'input:not([disabled]):not([type=hidden]), textarea:not([disabled]), button[role=combobox]:not([disabled]), button[role=checkbox]:not([disabled]), [role=radio][tabindex="0"]',
           );
-          if (primero) {
-            e.preventDefault();
-            primero.focus();
-          }
+          e.preventDefault();
+          // Sin campos (pestañas en modo lectura) el foco queda en el propio diálogo: no en la primera pestaña.
+          (primero ?? contenidoRef.current)?.focus();
         }}
       >
         <DialogHeader className={cn('shrink-0 space-y-0 border-b border-border px-6 text-left', pestanas ? 'pb-0 pt-4' : minimo ? 'pb-3 pt-4' : 'pb-4 pt-5')}>
@@ -90,8 +103,9 @@ export function FormularioDialogo({
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <DialogTitle className={cn('text-base leading-tight tracking-tight text-foreground', minimo ? 'font-medium' : 'font-semibold')}>{titulo}</DialogTitle>
-              {descripcion && <DialogDescription className={cn('leading-snug', minimo ? 'mt-1 text-sm' : 'mt-1 text-[13px]')}>{descripcion}</DialogDescription>}
+              {sobretitulo && <p className="mb-1 text-xs font-medium leading-none text-muted-foreground">{sobretitulo}</p>}
+              <DialogTitle className={cn('leading-tight tracking-tight text-foreground', sobretitulo ? 'line-clamp-2 break-words text-lg font-semibold' : cn('text-base', minimo ? 'font-medium' : 'font-semibold'))} title={sobretitulo ? titulo : undefined}>{titulo}</DialogTitle>
+              {descripcion && <DialogDescription className={cn('leading-snug', minimo ? 'mt-1.5 text-sm' : 'mt-1 text-[13px]')}>{descripcion}</DialogDescription>}
             </div>
             {accionesEncabezado && <div className={cn('flex shrink-0 items-center gap-1', minimo && '-mt-1.5')}>{accionesEncabezado}</div>}
           </div>
@@ -111,6 +125,8 @@ export function FormularioDialogo({
             enviando={enviando}
             deshabilitado={deshabilitado}
             soloCerrar={soloCerrar}
+            acciones={acciones}
+            notaPie={notaPie}
           />
         </form>
         {extra}
@@ -147,13 +163,23 @@ interface PieFormularioProps {
   enviando: boolean;
   deshabilitado: boolean;
   soloCerrar?: boolean;
+  acciones?: ReactNode;
+  notaPie?: string;
 }
 
-function PieFormulario({ className, onCancelar, textoEnviar, textoEnviando, enviando, deshabilitado, soloCerrar = false }: PieFormularioProps) {
+function PieFormulario({ className, onCancelar, textoEnviar, textoEnviando, enviando, deshabilitado, soloCerrar = false, acciones, notaPie }: PieFormularioProps) {
+  if (acciones) {
+    return (
+      <footer className={cn('flex items-center justify-between gap-3', className)}>
+        {notaPie ? <p className="hidden text-xs text-muted-foreground sm:block">{notaPie}</p> : <span />}
+        <div className="flex items-center gap-2">{acciones}</div>
+      </footer>
+    );
+  }
   if (soloCerrar) {
     return (
       <footer className={cn('flex items-center justify-between gap-3', className)}>
-        <p className="hidden text-xs text-muted-foreground sm:block">Los cambios de esta pestaña se guardan al instante</p>
+        <p className="hidden text-xs text-muted-foreground sm:block">{notaPie ?? 'Los cambios de esta pestaña se guardan al instante'}</p>
         <Button type="button" variant="ghost" onClick={onCancelar} className="h-10 px-4">Cerrar</Button>
       </footer>
     );

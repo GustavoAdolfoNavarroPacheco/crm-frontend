@@ -1,9 +1,11 @@
-import { Lock, Mail, Phone, User } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CampoFormulario, FilaFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
+import { CampoFormulario, FilaFormulario, SeccionFormulario } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
+import { DatosLectura } from '@/components/shared/formulario/DatosLectura';
+import { DetalleDosColumnas } from '@/components/shared/formulario/DetalleDosColumnas';
 import { ESTADOS_TECH_LEAP, ESTADO_TECH_LEAP_STYLES, type EstadoTechLeap } from '@/types/techLeap';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
@@ -12,7 +14,6 @@ import {
   type CanalProspeccionTechLeap, type EtapaOportunidadTechLeap, type ModalidadVinculacion, type OportunidadTechLeap,
 } from '../../data/oportunidadesData';
 import type { FormularioOportunidad } from '../../hooks/useFormularioOportunidad';
-import { TituloSeccion } from './TituloSeccion';
 
 interface InformacionOportunidadProps {
   oportunidad: OportunidadTechLeap;
@@ -25,49 +26,15 @@ interface InformacionOportunidadProps {
   onEnviarCorreo: () => void;
 }
 
-/** Pestaña «Información» del detalle de una oportunidad: interlocutor, seguimiento, condiciones y notas. */
+/**
+ * Pestaña «Información» del detalle de una oportunidad, con la misma distribución que la de Vacante
+ * (`DetalleDosColumnas`): seguimiento y notas a la izquierda; interlocutor y condiciones comerciales en la ficha
+ * lateral. Los campos son siempre editables y se guardan juntos con «Guardar cambios».
+ */
 export function InformacionOportunidad({ oportunidad, form, asignables, puedeVerValores, estaCerrada, onEnviarCorreo }: InformacionOportunidadProps) {
-  return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3">
-        <TituloSeccion icon={User}>Interlocutor</TituloSeccion>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-3">
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Nombre</p>
-            <p className="truncate text-sm font-medium text-foreground">{oportunidad.contactoNombre || '—'}</p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Correo</p>
-            {oportunidad.contactoEmail ? (
-              <button
-                type="button"
-                onClick={onEnviarCorreo}
-                title="Enviar correo por Gmail"
-                className="group flex max-w-full items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
-              >
-                <span className="truncate">{oportunidad.contactoEmail}</span>
-                <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
-              </button>
-            ) : (
-              <p className="text-sm text-muted-foreground">—</p>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Teléfono</p>
-            <p className="flex items-center gap-1.5 text-sm font-medium tabular-nums text-foreground">
-              {oportunidad.contactoTelefono ? (
-                <>
-                  <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {oportunidad.contactoTelefono}
-                </>
-              ) : '—'}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4 border-t border-border/70 pt-5">
-        <TituloSeccion>Seguimiento</TituloSeccion>
+  const principal = (
+    <>
+      <SeccionFormulario titulo="Seguimiento">
         <FilaFormulario>
           <CampoFormulario id="op-etapa" label="Etapa en el pipeline">
             <Select value={form.etapa} onValueChange={(v) => form.setEtapa(v as EtapaOportunidadTechLeap)}>
@@ -77,7 +44,7 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
               </SelectContent>
             </Select>
           </CampoFormulario>
-          <CampoFormulario id="op-estado-empresa" label="Estado de la empresa con Tech Leap">
+          <CampoFormulario id="op-estado-empresa" label="Estado de la empresa">
             <Select value={form.estadoTechLeap} onValueChange={(v) => form.setEstadoTechLeap(v as EstadoTechLeap | 'none')}>
               <SelectTrigger id="op-estado-empresa" className={CONTROL_SELECT}>
                 <SelectValue placeholder="Sin estado" />
@@ -131,43 +98,9 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
             />
           </CampoFormulario>
         )}
-      </section>
+      </SeccionFormulario>
 
-      <section className="flex flex-col gap-4 border-t border-border/70 pt-5">
-        <div className="flex items-center justify-between gap-2">
-          <TituloSeccion>Condiciones comerciales</TituloSeccion>
-          {estaCerrada && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Bloqueadas: la oportunidad está {oportunidad.etapa.toLowerCase()}
-            </span>
-          )}
-        </div>
-        <FilaFormulario>
-          <CampoFormulario id="op-modalidad" label="Modalidad de vinculación">
-            {estaCerrada ? (
-              <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground">{form.modalidad}</p>
-            ) : (
-              <SelectorSegmentado<ModalidadVinculacion> id="op-modalidad" etiqueta="Modalidad de vinculación" opciones={MODALIDADES_VINCULACION} valor={form.modalidad} onChange={form.setModalidad} />
-            )}
-          </CampoFormulario>
-          <CampoFormulario id="op-valor" label="Valor estimado (COP)">
-            {puedeVerValores ? (
-              <CurrencyInput
-                id="op-valor"
-                value={form.valorEstimado}
-                onChange={form.setValorEstimado}
-                disabled={estaCerrada}
-                className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
-              />
-            ) : (
-              <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="Solo Comercial y Líderes ven los valores">•••••</p>
-            )}
-          </CampoFormulario>
-        </FilaFormulario>
-      </section>
-
-      <section className="flex flex-col gap-3 border-t border-border/70 pt-5">
+      <SeccionFormulario titulo="Notas">
         <CampoFormulario
           id="op-observaciones"
           label="Observaciones y requerimientos"
@@ -183,10 +116,68 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
             onChange={(e) => form.setObservaciones(e.target.value)}
             placeholder="Notas de negociación, acuerdos especiales o detalles del requerimiento…"
             maxLength={TEXT_LIMITS.comentarioLargo}
-            className={cn(CONTROL_AREA, 'min-h-[96px]')}
+            className={cn(CONTROL_AREA, 'min-h-[132px]')}
           />
         </CampoFormulario>
-      </section>
-    </div>
+      </SeccionFormulario>
+    </>
   );
+
+  const lateral = (
+    <>
+      <SeccionFormulario titulo="Interlocutor">
+        <DatosLectura
+          apilado
+          datos={[
+            { etiqueta: 'Nombre', valor: oportunidad.contactoNombre },
+            {
+              etiqueta: 'Correo',
+              valor: oportunidad.contactoEmail ? (
+                <button
+                  type="button"
+                  onClick={onEnviarCorreo}
+                  title={`Enviar correo a ${oportunidad.contactoEmail} por Gmail`}
+                  className="group inline-flex max-w-full items-center gap-1.5 text-left font-medium transition-colors hover:text-primary"
+                >
+                  <span className="min-w-0 truncate">{oportunidad.contactoEmail}</span>
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
+                </button>
+              ) : null,
+            },
+            { etiqueta: 'Teléfono', valor: oportunidad.contactoTelefono ? <span className="tabular-nums">{oportunidad.contactoTelefono}</span> : null },
+          ]}
+        />
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Condiciones comerciales" descripcion={estaCerrada ? `Bloqueadas: la oportunidad está ${oportunidad.etapa.toLowerCase()}.` : undefined}>
+        <CampoFormulario id="op-modalidad" label="Modalidad de vinculación">
+          {estaCerrada ? (
+            <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground">{form.modalidad}</p>
+          ) : (
+            <Select value={form.modalidad} onValueChange={(v) => form.setModalidad(v as ModalidadVinculacion)}>
+              <SelectTrigger id="op-modalidad" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MODALIDADES_VINCULACION.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+        </CampoFormulario>
+        <CampoFormulario id="op-valor" label="Valor estimado (COP)">
+          {puedeVerValores ? (
+            <CurrencyInput
+              id="op-valor"
+              value={form.valorEstimado}
+              onChange={form.setValorEstimado}
+              disabled={estaCerrada}
+              className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
+            />
+          ) : (
+            <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="Solo Comercial y Líderes ven los valores">•••••</p>
+          )}
+        </CampoFormulario>
+      </SeccionFormulario>
+    </>
+  );
+
+  return <DetalleDosColumnas principal={principal} lateral={lateral} etiquetaLateral="Interlocutor y condiciones comerciales" />;
 }

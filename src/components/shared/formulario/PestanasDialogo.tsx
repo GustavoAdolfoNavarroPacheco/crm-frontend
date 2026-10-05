@@ -17,6 +17,8 @@ interface PestanasDialogoProps<T extends string> {
   onCambiar: (clave: NoInfer<T>) => void;
   /** Nombre accesible de la lista de pestañas. */
   etiqueta: string;
+  /** Ajusta el contenedor (por defecto lleva una línea que lo separa del título). */
+  className?: string;
 }
 
 /**
@@ -24,12 +26,12 @@ interface PestanasDialogoProps<T extends string> {
  * que se desliza a la pestaña activa y contadores como números simples. Va dentro del
  * `DialogHeader`, pegada a su borde inferior (el encabezado debe tener `pb-0`).
  */
-export function PestanasDialogo<T extends string>({ pestanas, activa, onCambiar, etiqueta }: PestanasDialogoProps<T>) {
+export function PestanasDialogo<T extends string>({ pestanas, activa, onCambiar, etiqueta, className }: PestanasDialogoProps<T>) {
   const contenedor = useRef<HTMLDivElement>(null);
   const indicador = useHorizontalSlidingIndicator(contenedor, activa);
 
   return (
-    <div className="-mx-6 mt-3 overflow-x-auto px-6 scrollbar-hide">
+    <div className={cn('-mx-6 mt-4 overflow-x-auto border-t border-border px-6 pt-1.5 scrollbar-hide', className)}>
       <div ref={contenedor} role="tablist" aria-label={etiqueta} className="relative flex min-w-max gap-1 pb-2">
         <span
           aria-hidden="true"
@@ -49,7 +51,7 @@ export function PestanasDialogo<T extends string>({ pestanas, activa, onCambiar,
               aria-selected={esActiva}
               onClick={() => onCambiar(p.clave)}
               className={cn(
-                'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40',
                 esActiva ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >

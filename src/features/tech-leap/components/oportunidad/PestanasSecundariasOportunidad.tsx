@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { Check, ChevronRight, Plus, Send, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,25 +93,31 @@ export function BitacoraOportunidad({
   onAgregar: (nota: string) => Promise<boolean>;
 }) {
   const [nuevaNota, setNuevaNota] = useState('');
-  const enviar = async (e: FormEvent) => {
-    e.preventDefault();
+  const enviar = async () => {
     if (!nuevaNota.trim()) return;
     if (await onAgregar(nuevaNota.trim())) setNuevaNota('');
+  };
+  // div, no <form>: el detalle ya vive dentro del <form> de FormularioDialogo (un <form> anidado es HTML inválido).
+  const alTeclear = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    void enviar();
   };
 
   return (
     <div className="flex flex-col gap-5">
-      <form onSubmit={enviar} className="flex gap-2">
+      <div className="flex gap-2">
         <Input
           value={nuevaNota}
           onChange={(e) => setNuevaNota(e.target.value)}
+          onKeyDown={alTeclear}
           placeholder="Registrar llamada, acuerdo o avance…"
           maxLength={TEXT_LIMITS.comentarioCorto}
           aria-label="Nueva nota de bitácora"
           className={cn(CONTROL, 'flex-1')}
         />
-        <Button type="submit" disabled={!nuevaNota.trim()} className="h-10 gap-2"><Send className="h-4 w-4" />Registrar</Button>
-      </form>
+        <Button type="button" onClick={() => void enviar()} disabled={!nuevaNota.trim()} className="h-10 gap-2"><Send className="h-4 w-4" />Registrar</Button>
+      </div>
       {(!oportunidad.bitacora || oportunidad.bitacora.length === 0) ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No hay notas en la bitácora aún.</p>
       ) : (

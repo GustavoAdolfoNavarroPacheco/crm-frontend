@@ -9,7 +9,7 @@ import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { ChipOpcion } from '@/components/shared/formulario/FormularioDialogo';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CONTROL_AREA } from '@/components/shared/formulario/estilos';
 import { cn } from '@/lib/utils';
 import { CanalActividad, CANALES_ACTIVIDAD, EntidadActividadTechLeap } from '../data/actividadesData';
@@ -103,7 +103,22 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-foreground">Registrar actividad</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={canal} onValueChange={(v) => setCanal(v as CanalActividad)}>
+              <SelectTrigger aria-label="Canal de la actividad" className="h-8 w-[185px] gap-2 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CANALES_ACTIVIDAD.map((c) => {
+                  const Icono = ICONO_CANAL[c];
+                  return (
+                    <SelectItem key={c} value={c} className="text-xs">
+                      <span className="flex items-center gap-2"><Icono className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />{c}</span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setCrearTareaOpen(true)}>
               <ListPlus className="h-3.5 w-3.5" aria-hidden="true" /> Crear tarea
             </Button>
@@ -113,12 +128,6 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
               </Button>
             )}
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Canal de la actividad">
-          {CANALES_ACTIVIDAD.map((c) => (
-            <ChipOpcion key={c} activo={canal === c} onClick={() => setCanal(c)}>{c}</ChipOpcion>
-          ))}
         </div>
 
         <Textarea
