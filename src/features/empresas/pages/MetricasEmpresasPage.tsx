@@ -7,16 +7,37 @@ import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { MetricPanel, Destacado } from '@/components/shared/metricas/MetricPanel';
 import { RankingBarras, type RankingItem } from '@/components/shared/metricas/RankingBarras';
+import { ColumnasSerie, type ColumnaItem } from '@/components/shared/metricas/ColumnasSerie';
 import { FiltrosMetricas, FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
-import { contarPor, fmtCOP, fmtPct, mediana, pct, plural } from '@/components/shared/metricas/formatos';
+import { fmtCOP, fmtPct, mediana, pct, plural } from '@/components/shared/metricas/formatos';
 
 /** Tamaño por número de empleados — rangos de la Ley 905 de 2004 (Colombia). */
-const TAMANOS: { etiqueta: string; hasta: number }[] = [
-  { etiqueta: 'Micro (1–10)', hasta: 10 },
-  { etiqueta: 'Pequeña (11–50)', hasta: 50 },
-  { etiqueta: 'Mediana (51–200)', hasta: 200 },
-  { etiqueta: 'Grande (más de 200)', hasta: Infinity },
+const TAMANOS: { etiqueta: string; rango: string; hasta: number }[] = [
+  { etiqueta: 'Micro', rango: '1–10 empleados', hasta: 10 },
+  { etiqueta: 'Pequeña', rango: '11–50 empleados', hasta: 50 },
+  { etiqueta: 'Mediana', rango: '51–200 empleados', hasta: 200 },
+  { etiqueta: 'Grande', rango: 'más de 200 empleados', hasta: Infinity },
 ];
+
+/**
+ * Cuenta elementos por categoría para el ranking, agrupando por nombre visible. Si todas las empresas de una
+ * categoría comparten el mismo identificador, la fila lo lleva (y se puede elegir para filtrar la página);
+ * si no, la fila queda sin identificador.
+ */
+function agruparPorEtiqueta<T>(lista: T[], idDe: (e: T) => string | undefined, etiquetaDe: (e: T) => string): RankingItem[] {
+  const grupos = new Map<string, { valor: number; ids: Set<string> }>();
+  for (const e of lista) {
+    const etiqueta = etiquetaDe(e);
+    const grupo = grupos.get(etiqueta) ?? { valor: 0, ids: new Set<string>() };
+    grupo.valor += 1;
+    grupo.ids.add(idDe(e) ?? '');
+    grupos.set(etiqueta, grupo);
+  }
+  return [...grupos].map(([etiqueta, g]) => {
+    const unico = g.ids.size === 1 ? [...g.ids][0] : '';
+    return { etiqueta, valor: g.valor, id: unico || undefined };
+  });
+}
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
@@ -31,9 +52,16 @@ export default function MetricasEmpresasPage() {
     );
     const total = filtradas.length;
     const nombreSector = (id: string) => sectores.find((s) => s.id === id)?.nombre || 'Sin sector';
+    const nombreCiudad = (e: (typeof empresas)[number]) => getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
 
-    const porCiudad = contarPor(filtradas, (e) => getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais));
-    const porSector = contarPor(filtradas, (e) => nombreSector(e.sector));
+    // Filtro cruzado: los rankings de ciudad y de sector no se recortan con su propio filtro (siguen mostrando todas
+    // las categorías, con la elegida resaltada); lo que cambia con la elección son los demás paneles y los KPIs.
+    const baseCiudad = empresas.filter((e) => sectorFilter === FILTRO_TODOS || e.sector === sectorFilter);
+    const baseSector = empresas.filter((e) => ciudadFilter === FILTRO_TODOS || e.ciudad === ciudadFilter);
+    const porCiudad = agruparPorEtiqueta(baseCiudad, (e) => e.ciudad, nombreCiudad);
+    const porSector = agruparPorEtiqueta(baseSector, (e) => e.sector, (e) => nombreSector(e.sector));
+    const ciudadesEnVista = new Set(filtradas.map(nombreCiudad)).size;
+    const sectoresEnVista = new Set(filtradas.map((e) => nombreSector(e.sector))).size;
 
     const facturaciones = filtradas.map((e) => e.facturacionAnual || 0).filter((v) => v > 0);
     const facturacionTotal = facturaciones.reduce((a, v) => a + v, 0);
@@ -59,16 +87,24 @@ export default function MetricasEmpresasPage() {
       .map((e) => ({ etiqueta: e.nombre || e.razonSocial, valor: e.facturacionAnual || 0 }));
 
     const conEmpleados = filtradas.filter((e) => (e.cantidadEmpleados || 0) > 0);
-    const porTamano: RankingItem[] = TAMANOS.map((t, i) => ({
-      etiqueta: t.etiqueta,
-      valor: conEmpleados.filter((e) => {
+    const conteoTamano = TAMANOS.map((t, i) =>
+      conEmpleados.filter((e) => {
         const n = e.cantidadEmpleados || 0;
         return n <= t.hasta && n > (i === 0 ? 0 : TAMANOS[i - 1].hasta);
       }).length,
+    );
+    const porTamano: ColumnaItem[] = TAMANOS.map((t, i) => ({
+      etiqueta: t.etiqueta,
+      valor: conteoTamano[i],
+      detalle: `${fmtPct(pct(conteoTamano[i], conEmpleados.length))} · ${t.rango}`,
     }));
 
     return {
       total,
+      totalCiudad: baseCiudad.length,
+      totalSector: baseSector.length,
+      ciudadesEnVista,
+      sectoresEnVista,
       porCiudad,
       porSector,
       facturacionTotal,
@@ -84,8 +120,13 @@ export default function MetricasEmpresasPage() {
     };
   }, [empresas, proyectos, sectores, ciudades, sectorFilter, ciudadFilter]);
 
-  const lider = (items: RankingItem[]) => [...items].sort((a, b) => b.valor - a.valor)[0];
+  const lider = (items: { etiqueta: string; valor: number }[]) => [...items].sort((a, b) => b.valor - a.valor)[0];
+  const alternar = (actual: string, setter: (v: string) => void) => (item: RankingItem) => {
+    if (item.id) setter(actual === item.id ? FILTRO_TODOS : item.id);
+  };
 
+  const ciudadSeleccionada = ciudadFilter === FILTRO_TODOS ? undefined : m.porCiudad.find((c) => c.id === ciudadFilter);
+  const sectorSeleccionado = sectorFilter === FILTRO_TODOS ? undefined : m.porSector.find((c) => c.id === sectorFilter);
   const ciudadLider = lider(m.porCiudad);
   const sectorLider = lider(m.porSector);
   const tamanoLider = lider(m.porTamano.filter((t) => t.valor > 0));
@@ -123,7 +164,7 @@ export default function MetricasEmpresasPage() {
           icon={Landmark}
           label="Empresas"
           value={m.total}
-          contexto={`En ${plural(m.porCiudad.length, 'ciudad', 'ciudades')} · ${plural(m.porSector.length, 'sector', 'sectores')}`}
+          contexto={`En ${plural(m.ciudadesEnVista, 'ciudad', 'ciudades')} · ${plural(m.sectoresEnVista, 'sector', 'sectores')}`}
         />
         <KpiCard
           indice={1}
@@ -167,15 +208,29 @@ export default function MetricasEmpresasPage() {
             resumen={`${m.porCiudad.length} ciudades`}
             className="lg:col-span-7"
             hallazgo={
-              ciudadLider && (
+              ciudadSeleccionada ? (
                 <>
-                  <Destacado>{ciudadLider.etiqueta}</Destacado> concentra el{' '}
-                  <Destacado>{fmtPct(pct(ciudadLider.valor, m.total))}</Destacado> de las empresas.
+                  Filtrando por <Destacado>{ciudadSeleccionada.etiqueta}</Destacado>: {plural(ciudadSeleccionada.valor, 'empresa')}. Haz clic de nuevo para quitarlo.
                 </>
+              ) : (
+                ciudadLider && (
+                  <>
+                    <Destacado>{ciudadLider.etiqueta}</Destacado> concentra el{' '}
+                    <Destacado>{fmtPct(pct(ciudadLider.valor, m.totalCiudad))}</Destacado> de las empresas. Haz clic en una ciudad para filtrar.
+                  </>
+                )
               )
             }
           >
-            {(modo) => <RankingBarras items={m.porCiudad} modo={modo} unidad="empresas" />}
+            {(modo) => (
+              <RankingBarras
+                items={m.porCiudad}
+                modo={modo}
+                unidad="empresas"
+                seleccionadoId={ciudadFilter === FILTRO_TODOS ? undefined : ciudadFilter}
+                onSeleccionar={alternar(ciudadFilter, setCiudadFilter)}
+              />
+            )}
           </MetricPanel>
 
           <MetricPanel
@@ -186,15 +241,29 @@ export default function MetricasEmpresasPage() {
             resumen={`${m.porSector.length} sectores`}
             className="lg:col-span-5"
             hallazgo={
-              sectorLider && (
+              sectorSeleccionado ? (
                 <>
-                  <Destacado>{sectorLider.etiqueta}</Destacado> es el sector principal, con el{' '}
-                  <Destacado>{fmtPct(pct(sectorLider.valor, m.total))}</Destacado>.
+                  Filtrando por <Destacado>{sectorSeleccionado.etiqueta}</Destacado>: {plural(sectorSeleccionado.valor, 'empresa')}. Haz clic de nuevo para quitarlo.
                 </>
+              ) : (
+                sectorLider && (
+                  <>
+                    <Destacado>{sectorLider.etiqueta}</Destacado> es el sector principal, con el{' '}
+                    <Destacado>{fmtPct(pct(sectorLider.valor, m.totalSector))}</Destacado>. Haz clic en un sector para filtrar.
+                  </>
+                )
               )
             }
           >
-            {(modo) => <RankingBarras items={m.porSector} modo={modo} unidad="empresas" />}
+            {(modo) => (
+              <RankingBarras
+                items={m.porSector}
+                modo={modo}
+                unidad="empresas"
+                seleccionadoId={sectorFilter === FILTRO_TODOS ? undefined : sectorFilter}
+                onSeleccionar={alternar(sectorFilter, setSectorFilter)}
+              />
+            )}
           </MetricPanel>
 
           <MetricPanel
@@ -219,6 +288,8 @@ export default function MetricasEmpresasPage() {
                 modo={modo}
                 total={m.facturacionTotal}
                 formatoValor={(v) => fmtCOP(v)}
+                maxFilas={6}
+                concentracion
               />
             )}
           </MetricPanel>
@@ -239,7 +310,7 @@ export default function MetricasEmpresasPage() {
               )
             }
           >
-            {(modo) => <RankingBarras items={m.porTamano} modo={modo} ordenar={false} unidad="empresas" />}
+            {(modo) => <ColumnasSerie items={m.porTamano} modo={modo} alto="h-[236px]" />}
           </MetricPanel>
         </div>
       )}

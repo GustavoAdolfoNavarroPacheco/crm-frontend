@@ -19,6 +19,8 @@ interface ColumnasSerieProps {
   maximo?: number;
   /** Etiqueta de la columna a destacar; por defecto, la de mayor valor. */
   destacar?: string;
+  /** Clase de alto de la zona de columnas en el panel (por defecto `h-[200px]`). */
+  alto?: string;
 }
 
 /**
@@ -29,10 +31,10 @@ interface ColumnasSerieProps {
  * Una sola serie → sin leyenda; la columna destacada es la única a opacidad plena, así el
  * énfasis no depende de un segundo color.
  */
-export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referencia, maximo, destacar }: ColumnasSerieProps) {
+export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referencia, maximo, destacar, alto: altoPanel = 'h-[200px]' }: ColumnasSerieProps) {
   const tope = Math.max(maximo ?? 0, ...items.map((i) => i.valor), referencia?.valor ?? 0) || 1;
   const destacada = destacar ?? items.reduce<ColumnaItem | undefined>((a, i) => (!a || i.valor > a.valor ? i : a), undefined)?.etiqueta;
-  const alto = modo === 'ampliado' ? 'h-[360px]' : 'h-[200px]';
+  const alto = modo === 'ampliado' ? 'h-[360px]' : altoPanel;
 
   return (
     <div className={cn('relative flex min-h-0 flex-1 flex-col', modo === 'panel' && 'justify-end')}>
