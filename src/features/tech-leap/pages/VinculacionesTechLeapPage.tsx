@@ -4,7 +4,6 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
-import { cn } from '@/lib/utils';
 import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';

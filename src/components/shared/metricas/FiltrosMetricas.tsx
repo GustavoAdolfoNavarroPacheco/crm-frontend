@@ -21,8 +21,18 @@ export interface FiltroMetrica {
   onChange: (valor: string) => void;
 }
 
+/** Selección hecha fuera del popover de filtros (p. ej. un clic en una barra del ranking): se ve como chip removible. */
+export interface SeleccionMetrica {
+  id: string;
+  label: string;
+  valor: string;
+  onQuitar: () => void;
+}
+
 interface FiltrosMetricasProps {
   filtros: FiltroMetrica[];
+  /** Selecciones activas hechas desde las gráficas; cuentan para «Limpiar» pero no para el contador de «Filtros». */
+  seleccionados?: SeleccionMetrica[];
   /** Selector de período estándar (FiltroPeriodo), primero a la izquierda. */
   periodo?: { valor: RangoFechas; onChange: (rango: RangoFechas) => void };
   /** Búsqueda de texto libre (p. ej. por cliente). */
@@ -40,14 +50,15 @@ interface FiltrosMetricasProps {
  * un solo botón "Filtros" con contador en vez de una fila de selects distinta en cada página, y
  * los filtros activos visibles como etiquetas removibles.
  */
-export function FiltrosMetricas({ filtros, periodo, busqueda, inicio, acciones, resumen }: FiltrosMetricasProps) {
+export function FiltrosMetricas({ filtros, seleccionados = [], periodo, busqueda, inicio, acciones, resumen }: FiltrosMetricasProps) {
   const activos = filtros.filter((f) => f.valor !== FILTRO_TODOS);
   const periodoActivo = !!(periodo && (periodo.valor.desde || periodo.valor.hasta));
   const busquedaActiva = !!busqueda?.valor.trim();
-  const totalActivos = activos.length + (periodoActivo ? 1 : 0) + (busquedaActiva ? 1 : 0);
+  const totalActivos = activos.length + seleccionados.length + (periodoActivo ? 1 : 0) + (busquedaActiva ? 1 : 0);
   const limpiarFiltros = () => activos.forEach((f) => f.onChange(FILTRO_TODOS));
   const limpiarTodo = () => {
     limpiarFiltros();
+    seleccionados.forEach((s) => s.onQuitar());
     if (periodoActivo) periodo?.onChange(RANGO_VACIO);
     if (busquedaActiva) busqueda?.onChange('');
   };
@@ -127,6 +138,24 @@ export function FiltrosMetricas({ filtros, periodo, busqueda, inicio, acciones, 
                 type="button"
                 onClick={() => f.onChange(FILTRO_TODOS)}
                 aria-label={`Quitar filtro ${f.label}`}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          {seleccionados.map((s) => (
+            <span
+              key={s.id}
+              className="inline-flex h-7 max-w-[260px] items-center gap-1 rounded-full border border-primary/30 bg-primary/10 pl-2.5 pr-1 text-xs text-foreground animate-in fade-in zoom-in-95 duration-200"
+            >
+              <span className="truncate">
+                <span className="text-muted-foreground">{s.label}:</span> {s.valor}
+              </span>
+              <button
+                type="button"
+                onClick={s.onQuitar}
+                aria-label={`Quitar selección ${s.label}`}
                 className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" />

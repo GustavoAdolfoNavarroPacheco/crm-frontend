@@ -1,4 +1,3 @@
-import React from 'react';
 import { MessageSquare } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { useChatBot } from '../hooks/useChatBot';

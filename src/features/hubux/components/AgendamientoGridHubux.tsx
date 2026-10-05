@@ -156,7 +156,6 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                   )}
                 </td>
                 {segmentos.map((seg) => {
-                  const franja = FRANJAS_HORA_HUBUX.find((f) => f.horaInicio === seg.horaInicio)!;
                   const estilo = seg.agendamiento ? ESTADO_AGENDAMIENTO_HUBUX_COLOR[seg.agendamiento.estado] : null;
                   const enArrastre = !seg.agendamiento && arrastre?.espacioId === espacio.id && arrastre.horas.has(seg.horaInicio);
 

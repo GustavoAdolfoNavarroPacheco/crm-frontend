@@ -122,7 +122,6 @@ describe('Asistencia Data & Matrix Logic', () => {
     };
 
     const csv = generarCSVMatrizAsistencia(
-      'AI Mastery 2026',
       [estudianteConFormula, estudiantes[1]],
       sesiones,
       registros,

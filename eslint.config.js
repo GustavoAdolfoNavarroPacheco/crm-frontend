@@ -20,7 +20,9 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      "@typescript-eslint/no-unused-vars": "off",
+      // Variables y argumentos sin uso: aviso (tsc ya los rechaza con noUnusedLocals/noUnusedParameters en el
+      // build). Los nombres que empiezan con "_" son intencionales (argumento posicional que no se usa).
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" }],
     },
   },
 );

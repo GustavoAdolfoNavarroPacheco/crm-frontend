@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useData } from '@/contexts/DataContext';
-import { Proyecto, EntregaItem } from '@/types';
+import { Proyecto, EntregaItem, FaseProyecto } from '@/types';
 import { TEXT_LIMITS, FECHA_HISTORICA_MIN, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { cn } from '@/lib/utils';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
@@ -84,9 +84,9 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
             lastUpdated: now
           }
         },
-        faseActual: faseId as any,
+        faseActual: faseId as FaseProyecto,
         etapaActual: 'DEVELOP',
-        faseGuardada: faseId as any,
+        faseGuardada: faseId as FaseProyecto,
         etapaGuardada: 'DEVELOP'
       });
 

@@ -13,74 +13,79 @@ import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
-import { useEffect } from "react";
+import { PuntosCarga } from "@/components/layout/PageTransitionLoader";
+import { lazyConReintento } from "@/lib/cargaDiferida";
+import { Suspense, useEffect } from "react";
 import { toast } from "@/lib/toast";
 import { db } from "@/firebase";
 import { disableNetwork, enableNetwork } from "firebase/firestore";
 
 import LoginPage from "@/features/auth/pages/LoginPage";
 // Ruta condicionada a import.meta.env.DEV más abajo (ver DevLoginPage.tsx) — Vite reemplaza
-// ese flag por `false` en `npm run build` y elimina la rama muerta junto con este import,
+// ese flag por `false` en `npm run build` y elimina el import() junto con la rama muerta,
 // así que nunca llega a producción.
-import DevLoginPage from "@/features/auth/pages/DevLoginPage";
-import EmpresasPage from "@/features/empresas/pages/EmpresasPage";
-import ClientesGlobalPage from "@/features/clientes/pages/ClientesGlobalPage";
-import ProyectosPage from "@/features/proyectos/pages/ProyectosPage";
-import DashboardFullServicePage from "@/features/fullservice/pages/DashboardFullServicePage";
-import MetasFullServicePage from "@/features/fullservice/pages/MetasFullServicePage";
-import { CategoriasFullServicePage, ComercialesFullServicePage, LineasFullServicePage } from "@/features/fullservice/pages/CatalogosFullServicePages";
-import SeguimientoPage from "@/features/proyectos/pages/SeguimientoPage";
-import FacturacionPage from "@/features/finanzas/pages/FacturacionPage";
-import CarteraPage from "@/features/finanzas/pages/CarteraPage";
-import CarteraEmpresaDetallePage from "@/features/finanzas/pages/CarteraEmpresaDetallePage";
-import MetricasProyectosPage from "@/features/proyectos/pages/MetricasProyectosPage";
-import MetricasEmpresasPage from "@/features/empresas/pages/MetricasEmpresasPage";
-import MetricasCarteraPage from "@/features/finanzas/pages/MetricasCarteraPage";
-import ConfiguracionPage from "@/features/configuracion/pages/ConfiguracionPage";
-import PermisosPage from "@/features/configuracion/pages/PermisosPage";
-import ProyeccionPage from "@/features/proyectos/pages/ProyeccionPage";
-import ListaClientesPage from "@/features/clientes/pages/ListaClientesPage";
-import ChatBotPage from "@/features/chatbot/pages/ChatBotPage";
-import MetricasComercialPage from "@/features/comercial/pages/MetricasComercialPage";
-import GuiaIaAcademyPage from "@/features/ia-academy/pages/GuiaIaAcademyPage";
-import IaAcademyDashboardPage from "@/features/ia-academy/pages/IaAcademyDashboardPage";
-import GuiaTechLeapPage from "@/features/tech-leap/pages/GuiaTechLeapPage";
-import TechLeapDashboardPage from "@/features/tech-leap/pages/TechLeapDashboardPage";
-import OportunidadesTechLeapPage from "@/features/tech-leap/pages/OportunidadesTechLeapPage";
-import VacantesTechLeapPage from "@/features/tech-leap/pages/VacantesTechLeapPage";
-import CandidatosTechLeapPage from "@/features/tech-leap/pages/CandidatosTechLeapPage";
-import VinculacionesTechLeapPage from "@/features/tech-leap/pages/VinculacionesTechLeapPage";
-import ReportesTechLeapPage from "@/features/tech-leap/pages/ReportesTechLeapPage";
-import TareasTechLeapPage from "@/features/tech-leap/pages/TareasTechLeapPage";
-import { PrivacyPage, DataDeletionPage } from "@/features/legal/pages/LegalPages";
-import ChatBotTechLeapPage from "@/features/tech-leap/pages/ChatBotTechLeapPage";
-import TechLeapUsuariosPage from "@/features/tech-leap/pages/TechLeapUsuariosPage";
-import GuiaHubuxPage from "@/features/hubux/pages/GuiaHubuxPage";
-import DashboardHubuxPage from "@/features/hubux/pages/DashboardHubuxPage";
-import OportunidadesHubuxPage from "@/features/hubux/pages/OportunidadesHubuxPage";
-import AgendamientoHubuxPage from "@/features/hubux/pages/AgendamientoHubuxPage";
-import FacturacionHubuxPage from "@/features/hubux/pages/FacturacionHubuxPage";
-import ReportesHubuxPage from "@/features/hubux/pages/ReportesHubuxPage";
-import FormacionesPage from "@/features/ia-academy/pages/FormacionesPage";
-import NuevaFormacionPage from "@/features/ia-academy/pages/NuevaFormacionPage";
-import FormacionDetallePage from "@/features/ia-academy/pages/FormacionDetallePage";
-import EditarFormacionPage from "@/features/ia-academy/pages/EditarFormacionPage";
-import SesionDetallePage from "@/features/ia-academy/pages/SesionDetallePage";
-import CalendarioPage from "@/features/ia-academy/pages/CalendarioPage";
-import IntegracionesPage from "@/features/ia-academy/pages/IntegracionesPage";
-import EstudiantesPage from "@/features/ia-academy/pages/EstudiantesPage";
-import NuevoEstudiantePage from "@/features/ia-academy/pages/NuevoEstudiantePage";
-import EditarEstudiantePage from "@/features/ia-academy/pages/EditarEstudiantePage";
-import UsuariosIaAcademyPage from "@/features/ia-academy/pages/UsuariosIaAcademyPage";
-import SolicitudesPage from "@/features/ia-academy/pages/SolicitudesPage";
-import OportunidadesCrmPage from "@/features/ia-academy/pages/OportunidadesCrmPage";
-import HerramientasIaPage from "@/features/ia-academy/pages/HerramientasIaPage";
-import RegistroAsistentePage from "@/features/ia-academy/pages/RegistroAsistentePage";
-import EncuestaPublicaPage from "@/features/ia-academy/pages/EncuestaPublicaPage";
-import AsistenciaPublicaPage from "@/features/ia-academy/pages/AsistenciaPublicaPage";
-import InfoEmpresaPage from "@/features/empresas/pages/InfoEmpresaPage";
-import DocumentacionPage from "@/features/documentacion/pages/DocumentacionPage";
-import PerfilPage from "@/features/perfil/pages/PerfilPage";
+const DevLoginPage = import.meta.env.DEV ? lazyConReintento(() => import("@/features/auth/pages/DevLoginPage")) : null;
+const EmpresasPage = lazyConReintento(() => import("@/features/empresas/pages/EmpresasPage"));
+const ClientesGlobalPage = lazyConReintento(() => import("@/features/clientes/pages/ClientesGlobalPage"));
+const ProyectosPage = lazyConReintento(() => import("@/features/proyectos/pages/ProyectosPage"));
+const DashboardFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/DashboardFullServicePage"));
+const MetasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/MetasFullServicePage"));
+const CategoriasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.CategoriasFullServicePage })));
+const ComercialesFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.ComercialesFullServicePage })));
+const LineasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.LineasFullServicePage })));
+const SeguimientoPage = lazyConReintento(() => import("@/features/proyectos/pages/SeguimientoPage"));
+const FacturacionPage = lazyConReintento(() => import("@/features/finanzas/pages/FacturacionPage"));
+const CarteraPage = lazyConReintento(() => import("@/features/finanzas/pages/CarteraPage"));
+const CarteraEmpresaDetallePage = lazyConReintento(() => import("@/features/finanzas/pages/CarteraEmpresaDetallePage"));
+const MetricasProyectosPage = lazyConReintento(() => import("@/features/proyectos/pages/MetricasProyectosPage"));
+const MetricasEmpresasPage = lazyConReintento(() => import("@/features/empresas/pages/MetricasEmpresasPage"));
+const MetricasCarteraPage = lazyConReintento(() => import("@/features/finanzas/pages/MetricasCarteraPage"));
+const ConfiguracionPage = lazyConReintento(() => import("@/features/configuracion/pages/ConfiguracionPage"));
+const PermisosPage = lazyConReintento(() => import("@/features/configuracion/pages/PermisosPage"));
+const ProyeccionPage = lazyConReintento(() => import("@/features/proyectos/pages/ProyeccionPage"));
+const ListaClientesPage = lazyConReintento(() => import("@/features/clientes/pages/ListaClientesPage"));
+const ChatBotPage = lazyConReintento(() => import("@/features/chatbot/pages/ChatBotPage"));
+const MetricasComercialPage = lazyConReintento(() => import("@/features/comercial/pages/MetricasComercialPage"));
+const GuiaIaAcademyPage = lazyConReintento(() => import("@/features/ia-academy/pages/GuiaIaAcademyPage"));
+const IaAcademyDashboardPage = lazyConReintento(() => import("@/features/ia-academy/pages/IaAcademyDashboardPage"));
+const GuiaTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/GuiaTechLeapPage"));
+const TechLeapDashboardPage = lazyConReintento(() => import("@/features/tech-leap/pages/TechLeapDashboardPage"));
+const OportunidadesTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/OportunidadesTechLeapPage"));
+const VacantesTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/VacantesTechLeapPage"));
+const CandidatosTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/CandidatosTechLeapPage"));
+const VinculacionesTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/VinculacionesTechLeapPage"));
+const ReportesTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/ReportesTechLeapPage"));
+const TareasTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/TareasTechLeapPage"));
+const PrivacyPage = lazyConReintento(() => import("@/features/legal/pages/LegalPages").then((m) => ({ default: m.PrivacyPage })));
+const DataDeletionPage = lazyConReintento(() => import("@/features/legal/pages/LegalPages").then((m) => ({ default: m.DataDeletionPage })));
+const ChatBotTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/ChatBotTechLeapPage"));
+const TechLeapUsuariosPage = lazyConReintento(() => import("@/features/tech-leap/pages/TechLeapUsuariosPage"));
+const GuiaHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/GuiaHubuxPage"));
+const DashboardHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/DashboardHubuxPage"));
+const OportunidadesHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/OportunidadesHubuxPage"));
+const AgendamientoHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/AgendamientoHubuxPage"));
+const FacturacionHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/FacturacionHubuxPage"));
+const ReportesHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/ReportesHubuxPage"));
+const FormacionesPage = lazyConReintento(() => import("@/features/ia-academy/pages/FormacionesPage"));
+const NuevaFormacionPage = lazyConReintento(() => import("@/features/ia-academy/pages/NuevaFormacionPage"));
+const FormacionDetallePage = lazyConReintento(() => import("@/features/ia-academy/pages/FormacionDetallePage"));
+const EditarFormacionPage = lazyConReintento(() => import("@/features/ia-academy/pages/EditarFormacionPage"));
+const SesionDetallePage = lazyConReintento(() => import("@/features/ia-academy/pages/SesionDetallePage"));
+const CalendarioPage = lazyConReintento(() => import("@/features/ia-academy/pages/CalendarioPage"));
+const IntegracionesPage = lazyConReintento(() => import("@/features/ia-academy/pages/IntegracionesPage"));
+const EstudiantesPage = lazyConReintento(() => import("@/features/ia-academy/pages/EstudiantesPage"));
+const NuevoEstudiantePage = lazyConReintento(() => import("@/features/ia-academy/pages/NuevoEstudiantePage"));
+const EditarEstudiantePage = lazyConReintento(() => import("@/features/ia-academy/pages/EditarEstudiantePage"));
+const UsuariosIaAcademyPage = lazyConReintento(() => import("@/features/ia-academy/pages/UsuariosIaAcademyPage"));
+const SolicitudesPage = lazyConReintento(() => import("@/features/ia-academy/pages/SolicitudesPage"));
+const OportunidadesCrmPage = lazyConReintento(() => import("@/features/ia-academy/pages/OportunidadesCrmPage"));
+const HerramientasIaPage = lazyConReintento(() => import("@/features/ia-academy/pages/HerramientasIaPage"));
+const RegistroAsistentePage = lazyConReintento(() => import("@/features/ia-academy/pages/RegistroAsistentePage"));
+const EncuestaPublicaPage = lazyConReintento(() => import("@/features/ia-academy/pages/EncuestaPublicaPage"));
+const AsistenciaPublicaPage = lazyConReintento(() => import("@/features/ia-academy/pages/AsistenciaPublicaPage"));
+const InfoEmpresaPage = lazyConReintento(() => import("@/features/empresas/pages/InfoEmpresaPage"));
+const DocumentacionPage = lazyConReintento(() => import("@/features/documentacion/pages/DocumentacionPage"));
+const PerfilPage = lazyConReintento(() => import("@/features/perfil/pages/PerfilPage"));
 import NotFound from "@/features/core/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -143,9 +148,10 @@ const App = () => {
           <SincronizarTema />
           <NotificationProvider>
             <CentroNotificaciones />
+            <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><PuntosCarga /></div>}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
+              {DevLoginPage && <Route path="/dev-login" element={<DevLoginPage />} />}
               <Route path="/registro/:id" element={<RegistroAsistentePage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/data-deletion" element={<DataDeletionPage />} />
@@ -158,6 +164,7 @@ const App = () => {
                 element={
                   <ProtectedRoute>
                     <MainLayout>
+                      <Suspense fallback={<div className="flex min-h-[50vh] w-full items-center justify-center"><PuntosCarga /></div>}>
                       <Routes>
                         <Route path="/" element={<DefaultRedirect />} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
@@ -289,11 +296,13 @@ const App = () => {
 
                         <Route path="*" element={<NotFound />} />
                       </Routes>
+                      </Suspense>
                     </MainLayout>
                   </ProtectedRoute>
                 }
               />
             </Routes>
+            </Suspense>
           </NotificationProvider>
           </BrowserRouter>
         </DataProvider>

@@ -42,6 +42,7 @@ import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
 interface VacanteDialogProps {
   open: boolean;
@@ -150,8 +151,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   // Al guardar por pestañas el diálogo sigue abierto: se lee la vacante en vivo para mostrar lo recién guardado.
   const vacantesVivas = useVacantesTechLeap(open && isEdit);
   const vacanteActual = vacante ? (vacantesVivas.find((v) => v.id === vacante.id) ?? vacante) : null;
-  // Mismo criterio que TareaDialog.tsx / CrearOportunidadTechLeapDialog.tsx.
-  const asignables = allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r)));
+  const asignables = useUsuariosAsignablesTechLeap();
   const nombreResponsable = (email: string) => allowedUsers.find((u) => u.email.toLowerCase() === email.toLowerCase())?.nombre?.trim() || email;
 
   const [oportunidadId, setOportunidadId] = useState(oportunidadFija?.id ?? '');

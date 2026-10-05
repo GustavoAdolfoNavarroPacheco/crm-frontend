@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useFormaciones, updateFormacion } from '../data/formacionesStore';
-import { FormacionForm } from '../components/formaciones/FormacionForm';
+import { FormacionForm, type FormacionFormData } from '../components/formaciones/FormacionForm';
 
 export default function EditarFormacionPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,7 +21,7 @@ export default function EditarFormacionPage() {
   };
 
   const handleSubmit = async (
-    formData: any,
+    formData: FormacionFormData,
     newFile?: File | null,
     removeOldFile?: boolean,
   ) => {
@@ -45,10 +45,10 @@ export default function EditarFormacionPage() {
         description: `"${formData.nombre}" fue actualizada exitosamente.`,
       });
       navigate(`/ia-academy/formaciones/${formacion.id}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al actualizar formación:', err);
       toast.error('Error al actualizar formación', {
-        description: err?.message || 'Ocurrió un error inesperado al guardar los cambios.',
+        description: (err instanceof Error && err.message) || 'Ocurrió un error inesperado al guardar los cambios.',
       });
     } finally {
       setIsSubmitting(false);

@@ -40,9 +40,10 @@ const LoginPage: React.FC = () => {
         setIsLoggingIn(true);
         try {
             await login();
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error(err);
-            if (err?.code === 'auth/popup-closed-by-user') {
+            const codigo = (err as { code?: string } | null)?.code;
+            if (codigo === 'auth/popup-closed-by-user') {
                 // Operación cancelada por el usuario al cerrar la ventana emergente
             } else {
                 setError("Error al iniciar sesión con Google.");
@@ -56,15 +57,16 @@ const LoginPage: React.FC = () => {
         setIsLoggingIn(true);
         try {
             await loginWithMicrosoft();
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error(err);
-            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+            const codigo = (err as { code?: string } | null)?.code;
+            if (codigo === 'auth/popup-closed-by-user' || codigo === 'auth/cancelled-popup-request') {
                 // Operación cancelada por el usuario al cerrar la ventana emergente
-            } else if (err?.code === 'auth/popup-blocked') {
+            } else if (codigo === 'auth/popup-blocked') {
                 setError("Tu navegador bloqueó la ventana emergente. Permite las ventanas emergentes para este sitio e intenta de nuevo.");
-            } else if (err?.code === 'auth/account-exists-with-different-credential') {
+            } else if (codigo === 'auth/account-exists-with-different-credential') {
                 setError("Este correo ya tiene cuenta con otro método de acceso. Entra una última vez con Google o con tu contraseña: vincularemos Microsoft automáticamente y después podrás usarlo siempre.");
-            } else if (err?.code === 'auth/unauthorized-domain') {
+            } else if (codigo === 'auth/unauthorized-domain') {
                 setError("Este dominio no está autorizado en Firebase Authentication.");
             } else {
                 setError("Error al iniciar sesión con Microsoft. Verifica que el proveedor esté configurado.");

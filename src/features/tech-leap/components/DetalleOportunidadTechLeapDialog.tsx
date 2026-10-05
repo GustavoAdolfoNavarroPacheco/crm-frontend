@@ -36,6 +36,7 @@ import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { useFormularioOportunidad } from '../hooks/useFormularioOportunidad';
 import { requisitosOportunidad, RequisitosPendientesError } from '../data/requisitosEtapaTechLeap';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
 type PestanaOportunidad = 'info' | 'checklist' | 'bitacora' | 'actividades' | 'documentos' | 'vacantes' | 'vinculaciones' | 'historial';
 
@@ -49,8 +50,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
-  // Mismo criterio que TareaDialog.tsx / CrearOportunidadTechLeapDialog.tsx.
-  const asignables = allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r)));
+  const asignables = useUsuariosAsignablesTechLeap();
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
   const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
   // Mismo criterio que firestore.rules (oportunidadEstaCerrada): una vez Ganada/Perdida, el

@@ -1,6 +1,5 @@
 import React from 'react';
 import { FileText, ExternalLink, Eye } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 interface FilePreviewProps {
     filename: string;

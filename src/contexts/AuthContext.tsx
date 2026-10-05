@@ -13,6 +13,7 @@ import {
 } from "firebase/auth";
 import { toast } from '@/lib/toast';
 import { doc, onSnapshot } from "firebase/firestore";
+import type { FirebaseError } from "firebase/app";
 import { auth, db } from "../firebase";
 import { RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
@@ -195,13 +196,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         try {
             await signInWithPopup(auth, provider);
-        } catch (error: any) {
+        } catch (error: unknown) {
             // El correo ya existe con otro proveedor (Google o contraseña). Guardamos la
             // credencial de Microsoft para vincularla en cuanto el usuario se identifique
             // con su método original; solo puede usarse una vez.
-            if (error?.code === 'auth/account-exists-with-different-credential') {
-                const credential = OAuthProvider.credentialFromError(error);
-                const email = error?.customData?.email;
+            const errorFirebase = error as FirebaseError;
+            if (errorFirebase?.code === 'auth/account-exists-with-different-credential') {
+                const credential = OAuthProvider.credentialFromError(errorFirebase);
+                const email = (errorFirebase.customData as { email?: string } | undefined)?.email;
                 if (credential && email) {
                     setPendingMicrosoftLink({ email, credential });
                 }

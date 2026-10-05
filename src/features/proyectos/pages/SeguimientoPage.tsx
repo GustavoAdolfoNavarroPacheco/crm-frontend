@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, CheckCircle2, Loader2, RefreshCw, Building2, Calculator, Check } from 'lucide-react';
+import { ArrowLeft, Clock, Plus, Receipt, Box, Trash2, RefreshCw, Building2, Calculator, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,7 +19,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { useData } from '@/contexts/DataContext';
-import { EtapaProyecto, FaseStart, FaseDevelop } from '@/types';
+import { EtapaProyecto, FaseStart, FaseDevelop, FaseProyecto } from '@/types';
 import { FaseIdentificacion } from '@/features/proyectos/components/fases/FaseIdentificacion';
 import { FaseTrazabilidad } from '@/features/proyectos/components/fases/FaseTrazabilidad';
 import { FaseAlcances } from '@/features/proyectos/components/fases/FaseAlcances';
@@ -149,21 +149,6 @@ export default function SeguimientoPage() {
     return dynamicFases;
   }, [proyecto?.fasesOrden, proyecto?.facturas]);
 
-  // Totales financieros para el resumen
-  const finanzas = useMemo(() => {
-    if (!proyecto) return null;
-    const year = new Date().getFullYear().toString();
-    const proyeccionAnual = Object.values(proyecto.proyeccion?.[year] || {}).reduce((acc: number, val) => acc + (val as number), 0);
-    const facturadoAnual = (proyecto.facturas || []).reduce((acc, f) => acc + f.valor, 0);
-
-    return {
-      year,
-      proyeccionAnual,
-      facturadoAnual,
-      pendiente: Math.max(0, proyeccionAnual - facturadoAnual)
-    };
-  }, [proyecto?.proyeccion, proyecto?.facturas]);
-
   // If no project, return not found view
   if (!proyecto) {
     return (
@@ -248,8 +233,8 @@ export default function SeguimientoPage() {
     try {
       await updateProyecto(proyecto.id, {
         fasesOrden: [...currentFases, newFase],
-        faseActual: id as any,
-        faseGuardada: id as any,
+        faseActual: id as FaseProyecto,
+        faseGuardada: id as FaseProyecto,
         fechasFases: {
           ...proyecto.fechasFases,
           [id]: now
@@ -280,7 +265,7 @@ export default function SeguimientoPage() {
     if (proyecto.faseActual === faseId) {
       const index = currentFases.findIndex(f => f.id === faseId);
       const newIndex = index > 0 ? index - 1 : 0;
-      newActiveFase = newFases[newIndex]?.id as any;
+      newActiveFase = newFases[newIndex]?.id as FaseProyecto;
     }
 
     try {
@@ -407,7 +392,7 @@ export default function SeguimientoPage() {
               <div role="radiogroup" aria-label="Etapa del proyecto" className="relative grid h-10 w-[232px] grid-cols-2 rounded-lg border border-border bg-muted/40 p-1">
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary shadow-sm transition-transform duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                   style={{ transform: activeEtapa === 'DEVELOP' ? 'translateX(100%)' : 'none' }}
                 />
                 {([
@@ -447,7 +432,7 @@ export default function SeguimientoPage() {
             >
               <span
                 aria-hidden="true"
-                className="absolute bottom-1.5 top-1.5 overflow-hidden rounded-lg bg-primary/[0.08] transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                className="absolute bottom-1.5 top-1.5 overflow-hidden rounded-lg bg-primary/[0.08] transition-[left,width,opacity] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                 style={{ left: indicadorFase.style.left, width: indicadorFase.style.width, opacity: indicadorFase.style.opacity }}
               >
                 <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" />

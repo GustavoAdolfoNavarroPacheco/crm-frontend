@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { ROLE_LABELS, RoleSlug, isIaAcademyUsuariosAdmin, isTechLeapUsuariosAdmin } from '@/lib/permissions';
+import { ROLE_LABELS, RoleSlug, hasFullAccess, isIaAcademyUsuariosAdmin, isTechLeapUsuariosAdmin } from '@/lib/permissions';
 
 interface NavItem {
   key: string;
@@ -570,7 +570,7 @@ export function AppSidebar() {
   // DEV, CEO y Coordinador de Operaciones "supervisan" todas las áreas desde desplegables
   // agrupados bajo "Áreas" (sin importar qué otros roles tengan además) — el resto de roles
   // con acceso (fullservice incluido) ve su propia área aplanada bajo su propia sección.
-  const isAdminSupervisor = roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+  const isAdminSupervisor = hasFullAccess(roles);
   const hasAnyAccess = canModify || hasRestrictedView;
   // Vista propia del rol fullservice (no supervisor): sus 3 métricas van en su propio
   // desplegable anidado "Métricas ▾" — para DEV/CEO/Coordinador de Operaciones no cambia nada.
@@ -647,7 +647,7 @@ export function AppSidebar() {
   // (FullService) ni los demás roles de solo-vista lo ven. Para los roles admin vive dentro
   // del desplegable "IA Academy ▾" (filteredIaAcademyAdminItems), no aquí — de ahí el
   // "&& !isAdminSupervisor" para no mostrarlo dos veces.
-  const canSeePermisos = roles.includes('ia-academy') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+  const canSeePermisos = roles.includes('ia-academy') || hasFullAccess(roles);
 
   // Usuarios de IA Academy: mismo patrón que Permisos, pero además restringido por correo —
   // dentro del rol ia-academy solo los admins del área (por correo) lo ven, no los trainers.
@@ -870,7 +870,7 @@ export function AppSidebar() {
                               </SidebarMenuItem>
                               <div
                                 className={cn(
-                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                                   collapsed && 'hidden'
                                 )}
                                 style={{ gridTemplateRows: fullServiceOpen ? '1fr' : '0fr' }}
@@ -922,7 +922,7 @@ export function AppSidebar() {
                               </SidebarMenuItem>
                               <div
                                 className={cn(
-                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                                   collapsed && 'hidden'
                                 )}
                                 style={{ gridTemplateRows: iaAcademyOpen ? '1fr' : '0fr' }}
@@ -974,7 +974,7 @@ export function AppSidebar() {
                               </SidebarMenuItem>
                               <div
                                 className={cn(
-                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                                   collapsed && 'hidden'
                                 )}
                                 style={{ gridTemplateRows: techLeapOpen ? '1fr' : '0fr' }}
@@ -1026,7 +1026,7 @@ export function AppSidebar() {
                               </SidebarMenuItem>
                               <div
                                 className={cn(
-                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                                   collapsed && 'hidden'
                                 )}
                                 style={{ gridTemplateRows: hubuxOpen ? '1fr' : '0fr' }}
@@ -1101,7 +1101,7 @@ export function AppSidebar() {
                               </SidebarMenuItem>
                               <div
                                 className={cn(
-                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                                  'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                                   collapsed && 'hidden'
                                 )}
                                 style={{ gridTemplateRows: fullServiceMetricasOpen ? '1fr' : '0fr' }}
@@ -1205,7 +1205,7 @@ export function AppSidebar() {
                 <div className="relative flex flex-col gap-1">
                   <div
                     className={cn(
-                      'grid overflow-hidden transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]',
+                      'grid overflow-hidden transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)]',
                       collapsed && 'hidden'
                     )}
                     style={{ gridTemplateRows: configOpen ? '1fr' : '0fr' }}

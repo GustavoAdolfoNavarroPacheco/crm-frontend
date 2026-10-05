@@ -42,10 +42,10 @@ export function BulkSesionesActionsBar({
         description: `Se actualizaron ${count} sesión(es) correctamente.`,
       });
       onClearSelection();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al actualizar estado en lote:', err);
       toast.error('Error al actualizar sesiones', {
-        description: err?.message || 'No se pudieron actualizar las sesiones seleccionadas.',
+        description: (err instanceof Error && err.message) || 'No se pudieron actualizar las sesiones seleccionadas.',
       });
     } finally {
       setIsUpdating(false);
@@ -92,10 +92,10 @@ export function BulkSesionesActionsBar({
         description: `Se reasignaron ${count} sesión(es) a ${trainer}.`,
       });
       onClearSelection();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al reasignar trainer en lote:', err);
       toast.error('Error al reasignar trainer', {
-        description: err?.message || 'No se pudo actualizar el trainer de las sesiones.',
+        description: (err instanceof Error && err.message) || 'No se pudo actualizar el trainer de las sesiones.',
       });
     } finally {
       setIsUpdating(false);
@@ -110,10 +110,10 @@ export function BulkSesionesActionsBar({
         description: `Se eliminaron ${count} sesión(es) y sus bloques de calendario.`,
       });
       onClearSelection();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al eliminar sesiones en lote:', err);
       toast.error('Error al eliminar', {
-        description: err?.message || 'No se pudieron eliminar las sesiones seleccionadas.',
+        description: (err instanceof Error && err.message) || 'No se pudieron eliminar las sesiones seleccionadas.',
       });
     } finally {
       setIsUpdating(false);

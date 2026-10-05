@@ -7,7 +7,6 @@ import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
-import { FilePreview } from '@/components/shared/FilePreview';
 import { useData } from '@/contexts/DataContext';
 import { Cliente, ColumnConfig, ROL_CLIENTE_OPTIONS } from '@/types';
 import * as XLSX from 'xlsx';
@@ -28,7 +27,7 @@ const CLIENTE_GLOBAL_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombr
     'Cedula': 'cedula',
 };
 
-type PendingImportRow = ImportPreviewRow & { empresaId?: string; correo?: string; rol?: string; observaciones?: string };
+type PendingImportRow = ImportPreviewRow & { empresaId?: string; correo?: string; rol?: string; observaciones?: string; nombreFacturacion?: string; contacto?: string };
 
 export default function ClientesGlobalPage() {
     const navigate = useNavigate();

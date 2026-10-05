@@ -36,7 +36,7 @@ export function TrainerHoursCard({ className }: { className?: string }) {
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value: number, name: string) => [`${value}%`, name]}
+                formatter={(value, name) => [`${value}%`, String(name)]}
                 contentStyle={{
                   background: 'hsl(var(--popover))',
                   color: 'hsl(var(--popover-foreground))',

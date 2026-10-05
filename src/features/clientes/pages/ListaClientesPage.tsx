@@ -26,7 +26,7 @@ export default function ListaClientesPage() {
         };
     });
 
-    const columns: ColumnConfig<any>[] = [
+    const columns: ColumnConfig<(typeof displayData)[number]>[] = [
         { key: 'empresaNombre', header: 'Empresa', editable: false },
         { key: 'nombre', header: 'Contacto', editable: true },
         { key: 'cargo', header: 'Cargo', editable: true },
@@ -47,8 +47,8 @@ export default function ListaClientesPage() {
         deleteCliente(cliente.id);
     };
 
-    const handleCellEdit = (rowId: string, key: string, value: any) => {
-        updateCliente(rowId, { [key]: value });
+    const handleCellEdit = (rowId: string, key: string, value: unknown) => {
+        updateCliente(rowId, { [key]: value } as Partial<Cliente>);
     };
 
     const handleExportExcel = () => {

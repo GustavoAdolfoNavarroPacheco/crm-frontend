@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Plus, Building2, ChevronRight, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
 import { ColumnConfig } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';

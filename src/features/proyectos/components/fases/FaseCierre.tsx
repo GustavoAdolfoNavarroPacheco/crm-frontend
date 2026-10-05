@@ -21,7 +21,7 @@ export function FaseCierre({ proyecto }: FaseCierreProps) {
   const { updateProyecto, uploadFile } = useData();
   const [precioFinal, setPrecioFinal] = useState(proyecto.cierre?.precioFinal || proyecto.valorAproximado || 0);
   const [contratoPdf, setContratoPdf] = useState(proyecto.cierre?.contratoPdf || '');
-  const [porcentajeFacturacion, setPorcentajeFacturacion] = useState(proyecto.cierre?.porcentajeFacturacion || 33);
+  const [, setPorcentajeFacturacion] = useState(proyecto.cierre?.porcentajeFacturacion || 33);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [facturasPorcentaje, setFacturasPorcentaje] = useState<number[]>(proyecto.cierre?.porcentajesDistribucion || [100]);

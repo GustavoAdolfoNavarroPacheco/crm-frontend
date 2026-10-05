@@ -187,7 +187,9 @@ service cloud.firestore {
       return collection in [
         'proyectos', 'facturas', 'recaudos', 'metas',
         'categorias', 'estados', 'comerciales', 'lineas',
-        'proyecciones_productos'
+        'proyecciones_productos',
+        // Parámetros del Cotizador (salario mínimo, cargas, salarios por perfil): un solo documento "vigente".
+        'parametros_cotizacion'
       ];
     }
 

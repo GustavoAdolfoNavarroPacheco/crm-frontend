@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,6 +30,7 @@ import {
   CanalProspeccionTechLeap,
 } from '../data/oportunidadesData';
 import { crearOportunidadTechLeap } from '../data/oportunidadesStore';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
 interface CrearOportunidadTechLeapDialogProps {
   open: boolean;
@@ -37,7 +38,7 @@ interface CrearOportunidadTechLeapDialogProps {
 }
 
 export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOportunidadTechLeapDialogProps) {
-  const { empresas, allowedUsers } = useData();
+  const { empresas } = useData();
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [nombre, setNombre] = useState('');
@@ -59,10 +60,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
 
   // Mismo criterio que TareaDialog.tsx: solo se puede asignar a quien realmente tiene acceso
   // al módulo (canAccessModule() en permissions.ts para los módulos propios de Tech Leap).
-  const asignables = useMemo(
-    () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
-    [allowedUsers],
-  );
+  const asignables = useUsuariosAsignablesTechLeap();
 
   const empresaSeleccionada = empresas.find((e) => e.id === empresaId);
   const emailInvalido = contactoEmail.trim().length > 0 && !isValidEmail(contactoEmail);

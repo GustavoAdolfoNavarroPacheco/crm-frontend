@@ -8,12 +8,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lightbulb,
-  Info,
   Layers,
-  ArrowRight,
   BookOpen,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 

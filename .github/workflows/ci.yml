@@ -1,0 +1,43 @@
+# Verificación mínima de cada cambio: tipos, estilo, pruebas y compilación de producción.
+# Es la misma secuencia que se corre en local; si algo falla aquí, falla igual en tu máquina.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Un solo CI por rama a la vez: un push nuevo cancela el anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias (exactamente las del package-lock)
+        run: npm ci
+
+      - name: Tipos (tsc, modo estricto)
+        run: npm run typecheck
+
+      # Errores = 0. Los avisos no bloquean, pero no pueden crecer: baja este número a medida que se resuelvan
+      # (hoy: react-hooks/exhaustive-deps y react-refresh/only-export-components).
+      - name: ESLint
+        run: npx eslint . --max-warnings 22
+
+      - name: Pruebas
+        run: npm test
+
+      # `npm run build` ya corre `typecheck` y sube el heap de Node (el paquete es grande).
+      - name: Compilación de producción
+        run: npm run build

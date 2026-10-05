@@ -288,7 +288,7 @@ export function GestorCatalogo({
         {/* Fila de creación: se despliega sobre la lista. */}
         {!soloLectura && (
           <div
-            className="grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+            className="grid transition-[grid-template-rows] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
             style={{ gridTemplateRows: creando ? '1fr' : '0fr' }}
           >
             <div className="overflow-hidden">
@@ -526,7 +526,7 @@ function FiltroUso({ valor, onChange, conteos }: { valor: Filtro; onChange: (f: 
     <div role="radiogroup" aria-label="Filtrar por uso" className="relative grid h-10 grid-cols-3 rounded-lg border border-border bg-card p-1">
       <span
         aria-hidden="true"
-        className="absolute inset-y-1 left-1 rounded-md bg-primary/10 transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+        className="absolute inset-y-1 left-1 rounded-md bg-primary/10 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
         style={{ width: 'calc((100% - 0.5rem) / 3)', transform: `translateX(${activo * 100}%)` }}
       />
       {opciones.map((o) => (

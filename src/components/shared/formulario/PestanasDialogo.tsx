@@ -35,7 +35,7 @@ export function PestanasDialogo<T extends string>({ pestanas, activa, onCambiar,
       <div ref={contenedor} role="tablist" aria-label={etiqueta} className="relative flex min-w-max gap-1 pb-2">
         <span
           aria-hidden="true"
-          className="absolute bottom-2 top-0 transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+          className="absolute bottom-2 top-0 transition-[left,width,opacity] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
           style={{ left: indicador.style.left, width: indicador.style.width, opacity: indicador.style.opacity }}
         >
           <span className="absolute inset-x-2 -bottom-2 h-0.5 rounded-full bg-primary" />

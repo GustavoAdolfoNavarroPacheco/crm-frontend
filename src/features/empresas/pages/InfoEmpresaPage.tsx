@@ -17,7 +17,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { cn } from '@/lib/utils';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { Empresa } from '@/types';
 import {
@@ -157,7 +156,7 @@ export default function InfoEmpresaPage() {
     const updates: Partial<Empresa> = {};
     SEGUIMIENTO_STAGES.forEach((stage, i) => {
       const val = i <= targetIndex;
-      stage.fields.forEach(f => { (updates as any)[f] = val; });
+      stage.fields.forEach(f => { (updates as Record<string, unknown>)[f] = val; });
     });
     handleField(updates);
   };

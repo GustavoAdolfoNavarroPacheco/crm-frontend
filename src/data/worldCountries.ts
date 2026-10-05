@@ -487,6 +487,9 @@ export interface WorldCountriesApi {
   getCountryByCode: (isoCode: string) => WorldCountry | undefined;
 }
 
+/** Forma del JSON de nombres de países de i18n-iso-countries (según el empaquetado puede venir bajo `default`). */
+type NombresPaises = { countries?: Record<string, string | string[]> };
+
 let cachedCountries: Promise<WorldCountriesApi> | null = null;
 
 export function loadWorldCountries(): Promise<WorldCountriesApi> {
@@ -498,7 +501,8 @@ export function loadWorldCountries(): Promise<WorldCountriesApi> {
       const Country = countryModule.default;
       // i18n-iso-countries a veces trae más de un nombre oficial para un mismo país (ej. Irán:
       // ["Irán", "República Islámica de Irán"]) — en esos casos se usa el primero.
-      const esCountryNamesRaw: Record<string, string | string[]> = (esNamesModule as any).default?.countries || (esNamesModule as any).countries || {};
+      const nombresEs = esNamesModule as unknown as NombresPaises & { default?: NombresPaises };
+      const esCountryNamesRaw: Record<string, string | string[]> = nombresEs.default?.countries || nombresEs.countries || {};
       const esCountryNames: Record<string, string> = Object.fromEntries(
         Object.entries(esCountryNamesRaw).map(([code, name]) => [code, Array.isArray(name) ? name[0] : name])
       );

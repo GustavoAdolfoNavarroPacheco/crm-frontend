@@ -20,7 +20,7 @@ export interface ProductoRow {
     nombre: string;
     ticketPromedio: number;
     isTotal?: boolean;
-    [key: string]: string | number | boolean | undefined | any;
+    [key: string]: string | number | boolean | undefined;
 }
 
 export const useProyeccion = () => {
@@ -63,8 +63,10 @@ export const useProyeccion = () => {
                 const proyeccion = p.proyeccion || {};
                 let proyectado = 0;
 
-                if (selectedYear === '2026' && (proyeccion as any)['Enero'] !== undefined && !proyeccion['2026']) {
-                    proyectado = (proyeccion as any)[mes] || 0;
+                // Datos antiguos de 2026: los meses colgaban directamente de `proyeccion` (sin el nivel del año).
+                const legado = proyeccion as unknown as Record<string, number | undefined>;
+                if (selectedYear === '2026' && legado['Enero'] !== undefined && !proyeccion['2026']) {
+                    proyectado = legado[mes] || 0;
                 } else {
                     proyectado = proyeccion[selectedYear]?.[mes] || 0;
                 }
@@ -197,7 +199,7 @@ export const useProyeccion = () => {
         return [...filteredRows, totalRow];
     }, [productosProyeccion, selectedYear, selectedColorFilter]);
 
-    const handleProjectCellEdit = async (rowId: string, key: string, value: any) => {
+    const handleProjectCellEdit = async (rowId: string, key: string, value: unknown) => {
         const isTotalRow = rowId === 'total-row';
         const targetId = isTotalRow ? 'PROJECT_TOTALS_OVERRIDE' : rowId;
 
@@ -266,7 +268,7 @@ export const useProyeccion = () => {
         }
     };
 
-    const handleProductCellEdit = async (rowId: string, key: string, value: any) => {
+    const handleProductCellEdit = async (rowId: string, key: string, value: unknown) => {
         const isTotalRow = rowId === 'total-row-prod';
         const targetId = isTotalRow ? 'PRODUCT_TOTALS_OVERRIDE' : rowId;
 
@@ -286,7 +288,7 @@ export const useProyeccion = () => {
 
         if (key === 'nombre') {
             if (!isTotalRow) {
-                await updateProductoProyeccion(targetId, { nombre: value });
+                await updateProductoProyeccion(targetId, { nombre: String(value) });
             }
         } else if (key === 'ticketPromedio') {
             await updateProductoProyeccion(targetId, { ticketPromedio: Number(value) });
@@ -344,7 +346,7 @@ export const useProyeccion = () => {
 
     const handleExportExcel = () => {
         const dataToExport = tableData.map(row => {
-            const exportRow: any = {
+            const exportRow: Record<string, string | number | boolean | undefined> = {
                 'Empresa': row.empresa,
                 'Proyecto': row.proyecto,
             };

@@ -154,7 +154,7 @@ export function requisitosDeVacante(v: Vacante, ciudadVacante?: string): Requisi
     deseables,
     anios: anioRegistrado ? Math.min(v.experienciaMinimaAnios!, EXPERIENCIA_MAXIMA) : inferirAnios(v.perfilRequerido),
     modalidad: v.modalidadTrabajo,
-    jornada: v.jornada,
+    jornada: v.jornada ?? undefined,
     ciudad: ciudadVacante || undefined,
     inferido: { tecnologias: !requeridasRegistradas && requeridas.length > 0, anios: !anioRegistrado && inferirAnios(v.perfilRequerido) !== undefined },
   };

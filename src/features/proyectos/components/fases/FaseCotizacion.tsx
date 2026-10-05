@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Proyecto, CotizacionItem, EstadoCotizacion } from '@/types';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Save, ChevronDown, ChevronRight, Calculator, FilePlus, FolderPlus, Clock, Loader2, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/lib/toast';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import autoTable, { type RowInput } from 'jspdf-autotable';
 import { FileDown, Check } from 'lucide-react';
 import {
   Dialog,
@@ -36,43 +36,15 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { CONTROL_AREA } from '@/components/shared/formulario/estilos';
+import { valorHoraRol } from '../../data/parametrosCotizacionData';
+import { useParametrosCotizacion } from '../../data/parametrosCotizacionStore';
+import { ParametrosCotizacionDialog } from '../ParametrosCotizacionDialog';
 
 interface FaseCotizacionProps {
   proyecto: Proyecto;
 }
 
-const CARGA_LABORAL = 1.405; // 1 + 0.18 + 0.225
-const HORAS_MENSUALES = 156.36923076923077;
-const JORNADA = 8;
-const HOUR_FACTOR = 1 / JORNADA;
-const COSTOS_FIJOS = 520000;
-const SALARIO_MINIMO = 1750905;
-const AUXILIO_TRANSPORTE = 249095;
 const MONTH_COLS = Array.from({ length: 12 }, (_, i) => `M${i + 1}`);
-
-const ROLES_COTIZACION = [
-  { id: 'DB', label: 'DB', fullLabel: 'DB, Lider, Arquitecto, Scrum', basico: 6480000, bono: 1080000, otros: 0 },
-  { id: 'UX', label: 'UX', fullLabel: 'Diseño UI/UX', basico: 3240000, bono: 540000, otros: 0 },
-  { id: 'FM', label: 'FM', fullLabel: 'FrontEnd Medium', basico: 3240000, bono: 540000, otros: 0 },
-  { id: 'BS', label: 'BS', fullLabel: 'BackEnd Senior', basico: 4320000, bono: 1620000, otros: 0 },
-  { id: 'BM', label: 'BM', fullLabel: 'BackEnd Semi-Senior', basico: 3780000, bono: 1080000, otros: 0 },
-  { id: 'QA', label: 'QA', fullLabel: 'QA, Test', basico: 2700000, bono: 1080000, otros: 54000 },
-  { id: 'IM', label: 'IM', fullLabel: 'Implementación, Capacitación', basico: 2700000, bono: 1080000, otros: 0 },
-  { id: 'MS', label: 'MS', fullLabel: 'Mobile Semi-Senior', basico: 8100000, bono: 2160000, otros: 132000 },
-  { id: 'MM', label: 'MM', fullLabel: 'Mobile Medium', basico: 3240000, bono: 1080000, otros: 132000 },
-  { id: 'IA', label: 'IA', fullLabel: 'BackEnd IA', basico: 3240000, bono: 1080000, otros: 0 },
-];
-
-const getValorHora = (roleId: string) => {
-  const role = ROLES_COTIZACION.find(r => r.id === roleId);
-  if (!role) return 0;
-
-  const aplicaAuxilio = role.basico <= (SALARIO_MINIMO * 2);
-  const valorAuxilio = aplicaAuxilio ? AUXILIO_TRANSPORTE : 0;
-
-  const costoMensual = (role.basico * CARGA_LABORAL) + role.bono + role.otros + COSTOS_FIJOS + valorAuxilio;
-  return costoMensual / HORAS_MENSUALES;
-};
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('es-CO', {
@@ -86,6 +58,11 @@ const formatCurrency = (value: number) => {
 export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
   const { updateProyecto, empresas } = useData();
   const { isCotizador, canModify } = useAuth();
+  // Parámetros vigentes (Firestore, con respaldo en los valores que antes estaban escritos aquí).
+  const { parametros, guardados: parametrosGuardados } = useParametrosCotizacion();
+  const rolesCotizacion = parametros.roles;
+  const jornada = parametros.jornada;
+  const [parametrosOpen, setParametrosOpen] = useState(false);
 
   const canEditRolesAndPhases = canModify || isCotizador;
   const [items, setItems] = useState<CotizacionItem[]>(() => {
@@ -116,11 +93,11 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
 
   const rolesValorHora = useMemo(() => {
     const map: Record<string, number> = {};
-    ROLES_COTIZACION.forEach(r => {
-      map[r.id] = getValorHora(r.id);
+    rolesCotizacion.forEach(r => {
+      map[r.id] = valorHoraRol(r.id, parametros);
     });
     return map;
-  }, []);
+  }, [rolesCotizacion, parametros]);
 
   const handleAddItem = (parentId: string | null = null) => {
     const newItem: CotizacionItem = {
@@ -172,7 +149,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     const updateDeep = (nodes: CotizacionItem[]): CotizacionItem[] => {
       return nodes.map(node => {
         if (node.id === id) {
-          if (ROLES_COTIZACION.some(r => r.id === field)) {
+          if (rolesCotizacion.some(r => r.id === field)) {
             let numValue = typeof value === 'string' ? parseFloat(value) || 0 : typeof value === 'number' ? value : 0;
 
             // Si la unidad de vista es horas, convertimos a días antes de guardar
@@ -226,11 +203,11 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     let totalDiasPropio = 0;
     const totalesRoles: Record<string, number> = {};
     
-    ROLES_COTIZACION.forEach(rol => {
+    rolesCotizacion.forEach(rol => {
       const d = node.dias?.[rol.id] || 0;
       totalesRoles[rol.id] = d;
       totalDiasPropio += d;
-      if (d > 0) costoPropio += d * JORNADA * rolesValorHora[rol.id];
+      if (d > 0) costoPropio += d * jornada * rolesValorHora[rol.id];
     });
 
     let costoAcumulado = costoPropio;
@@ -242,7 +219,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
         const childStats = calcNodeStats(child);
         costoAcumulado += childStats.costo;
         totalDiasAcumulado += childStats.totalDias;
-        ROLES_COTIZACION.forEach(rol => {
+        rolesCotizacion.forEach(rol => {
           totalesRoles[rol.id] += childStats.totalesRoles[rol.id];
         });
       });
@@ -255,12 +232,12 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     let totalCosto = 0;
     const totalesRoles: Record<string, number> = {};
 
-    ROLES_COTIZACION.forEach(rol => totalesRoles[rol.id] = 0);
+    rolesCotizacion.forEach(rol => totalesRoles[rol.id] = 0);
 
     items.forEach(item => {
       const stats = calcNodeStats(item);
       totalCosto += stats.costo;
-      ROLES_COTIZACION.forEach(rol => {
+      rolesCotizacion.forEach(rol => {
         totalesRoles[rol.id] += stats.totalesRoles[rol.id];
       });
     });
@@ -274,7 +251,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
       precioEstimado,
       totalesRoles
     };
-  }, [items, rolesValorHora, margen]);
+  }, [items, rolesValorHora, rolesCotizacion, jornada, margen]);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -294,7 +271,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
   };
 
   const getFlattenedRows = (nodes: CotizacionItem[], level = 0): (CotizacionItem & { level: number })[] => {
-    let result: any[] = [];
+    let result: (CotizacionItem & { level: number })[] = [];
     nodes.forEach(node => {
       result.push({ ...node, level });
       if (node.isOpen !== false && node.children && node.children.length > 0) {
@@ -326,7 +303,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     }
     
     // Recalculate totals for the PDF based only on selected items
-    let filteredTotalCosto = 0;
     const calculateFilteredCosto = (nodes: CotizacionItem[]) => {
       let total = 0;
       nodes.forEach(node => {
@@ -347,7 +323,6 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     const DARK_BLUE = [30, 58, 138]; // #1e3a8a
     const TEXT_GRAY = [60, 60, 60];
     const LIGHT_GRAY = [245, 247, 250];
-    const ACCENT_BLUE = [59, 130, 246];
 
     // --- HEADER: BRANDING ---
     // Dark Blue Accent Bar at the top
@@ -456,7 +431,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
 
     // Footer/Totals Data
     const totalCols = columns.length;
-    const tableFoot = [
+    const tableFoot: RowInput[] = [
       [
         {
           content: 'TOTAL INVERSIÓN COP',
@@ -507,8 +482,8 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
     });
 
     // Final Y position after table
-    const finalY = (doc as any).lastAutoTable.finalY + 15;
-    let currentY = finalY;
+    const finalY = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 15;
+    const currentY = finalY;
 
     // Observations Section
     if (observaciones) {
@@ -577,6 +552,12 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canModify && (
+              <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => setParametrosOpen(true)} title="Salario mínimo, cargas y salarios por perfil que usa el cálculo">
+                <SlidersHorizontal className="h-4 w-4" />
+                Parámetros
+              </Button>
+            )}
             <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => openExportModal()}>
               <FileDown className="h-4 w-4" />
               Exportar PDF
@@ -620,7 +601,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               <div role="radiogroup" aria-label="Unidad de tiempo" className="relative grid h-10 w-40 grid-cols-2 rounded-lg border border-border bg-card p-1">
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary/10 transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary/10 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                   style={{ transform: viewUnit === 'horas' ? 'translateX(100%)' : 'none' }}
                 />
                 {(['dias', 'horas'] as const).map((u) => (
@@ -686,7 +667,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
           <TableHeader className="bg-muted/60 sticky top-0 z-10">
             <TableRow>
               <TableHead className="w-[350px] align-middle border-r text-xs font-semibold text-muted-foreground">Nombre de tarea / módulo</TableHead>
-              {ROLES_COTIZACION.map(rol => (
+              {rolesCotizacion.map(rol => (
                 <TableHead
                   key={rol.id}
                   className="bg-primary text-primary-foreground text-center w-14 px-1 text-xs font-semibold border-r border-primary-foreground/15"
@@ -731,7 +712,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                     </div>
                   </TableCell>
 
-                  {ROLES_COTIZACION.map(rol => {
+                  {rolesCotizacion.map(rol => {
                     const storedVal = item.dias?.[rol.id] || 0;
                     const displayVal = viewUnit === 'horas' ? (storedVal / HOUR_FACTOR) : storedVal;
 
@@ -782,7 +763,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             })}
             {items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={ROLES_COTIZACION.length + 4} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={rolesCotizacion.length + 4} className="h-32 text-center text-muted-foreground">
                   No hay módulos ni tareas. Haz clic en "Módulo principal" para comenzar a cotizar.
                 </TableCell>
               </TableRow>
@@ -793,7 +774,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
               <>
                 <TableRow className="bg-muted/60 hover:bg-muted/60 font-semibold text-[13px]">
                   <TableCell className="text-right p-3">Total {viewUnit === 'horas' ? 'horas' : 'días'} estimados</TableCell>
-                  {ROLES_COTIZACION.map(rol => {
+                  {rolesCotizacion.map(rol => {
                     const totalStored = totales.totalesRoles[rol.id] || 0;
                     const totalDisplay = viewUnit === 'horas' ? (totalStored / HOUR_FACTOR) : totalStored;
 
@@ -811,7 +792,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
                 </TableRow>
 
                 <TableRow className="bg-primary text-primary-foreground font-bold hover:bg-primary">
-                  <TableCell colSpan={ROLES_COTIZACION.length + 2} className="bg-primary text-right p-4 uppercase tracking-wider text-sm">
+                  <TableCell colSpan={rolesCotizacion.length + 2} className="bg-primary text-right p-4 uppercase tracking-wider text-sm">
                     Precio sugerido de venta ({margen}% margen)
                   </TableCell>
                   <TableCell className="bg-primary p-4 text-right text-base tabular-nums border-l border-primary-foreground/20">
@@ -1047,6 +1028,7 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ParametrosCotizacionDialog open={parametrosOpen} onOpenChange={setParametrosOpen} parametros={parametros} guardados={parametrosGuardados} />
     </div>
   );
 }

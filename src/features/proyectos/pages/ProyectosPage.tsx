@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Eye, EyeOff, Search } from 'lucide-react';
+import { Plus, Download, Briefcase, Building2, Activity, DollarSign, Layers, Tag, Archive, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -11,25 +11,9 @@ import { Proyecto, ColumnConfig, EstadoProyecto } from '@/types';
 import { getEstadoProyectoConfig } from '@/features/proyectos/data/estadosProyecto';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
-import { useProyectoStats } from '@/features/proyectos/hooks/useProyectStats';
 import { useAuth } from '@/contexts/AuthContext';
 import { TEXT_LIMITS } from '@/lib/validation';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
-
-// Colores diferenciados por estado: "cerrado" (ganado) usa azul para distinguirlo
-// claramente de "perdido" (rojo/rosa) y "cancelado" (gris) — antes los tres se veían
-// idénticos (el mismo gris neutro), imposibles de distinguir de un vistazo en la tabla.
-const estadoColors: Record<EstadoProyecto, string> = {
-  activo: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-  pausado: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  cerrado: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
-  perdido: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
-  perdida: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
-  cancelado: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
-  cancelada: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
-  archivado: 'bg-muted text-muted-foreground border-border',
-  archivada: 'bg-muted text-muted-foreground border-border',
-};
 
 const estadoIndicatorColors: Record<EstadoProyecto, string> = {
   activo: 'bg-emerald-500',
@@ -66,7 +50,6 @@ export default function ProyectosPage() {
   const [editingProyecto, setEditingProyecto] = useState<Proyecto | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const { stats } = useProyectoStats();
 
   const filteredProyectos = useMemo(() => {
     let result = proyectos.filter(p => {
@@ -134,7 +117,7 @@ export default function ProyectosPage() {
     }
   };
 
-  let columns: ColumnConfig<Proyecto>[] = [
+  const columns: ColumnConfig<Proyecto>[] = [
     {
       key: 'empresaId',
       header: (
@@ -291,8 +274,8 @@ export default function ProyectosPage() {
     deleteProyecto(proyecto.id);
   };
 
-  const handleCellEdit = (rowId: string, key: string, value: any) => {
-    updateProyecto(rowId, { [key]: value });
+  const handleCellEdit = (rowId: string, key: string, value: unknown) => {
+    updateProyecto(rowId, { [key]: value } as Partial<Proyecto>);
   };
 
   const handleCloseDialog = () => {

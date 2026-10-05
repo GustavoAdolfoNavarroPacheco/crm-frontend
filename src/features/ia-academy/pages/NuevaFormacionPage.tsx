@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/lib/toast';
 import { addFormacion } from '../data/formacionesStore';
-import { FormacionForm } from '../components/formaciones/FormacionForm';
+import { FormacionForm, type FormacionFormData } from '../components/formaciones/FormacionForm';
 
 export default function NuevaFormacionPage() {
   const navigate = useNavigate();
@@ -11,7 +11,7 @@ export default function NuevaFormacionPage() {
   const handleCancel = () => navigate('/ia-academy/formaciones');
 
   const handleSubmit = async (
-    formData: any,
+    formData: FormacionFormData,
     file?: File | null,
   ) => {
     try {
@@ -32,10 +32,10 @@ export default function NuevaFormacionPage() {
         description: `"${formData.nombre}" quedó registrada exitosamente.`,
       });
       navigate('/ia-academy/formaciones');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al registrar formación:', err);
       toast.error('Error al registrar la formación', {
-        description: err?.message || 'Ocurrió un error inesperado al guardar.',
+        description: (err instanceof Error && err.message) || 'Ocurrió un error inesperado al guardar.',
       });
     } finally {
       setIsSubmitting(false);

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Kanban,
   Table as TableIcon,
@@ -102,7 +102,7 @@ export default function OportunidadesCrmPage() {
 
   // La confirmación ya la muestra ExcelTable (ConfirmDialog integrado) antes de llamar esto —
   // por eso ya no envuelve la eliminación en un confirm() nativo del navegador.
-  const handleEliminarOportunidad = async (id: string, nombre: string) => {
+  const handleEliminarOportunidad = async (id: string) => {
     try {
       await eliminarOportunidad(id);
       toast.success('Oportunidad eliminada');
@@ -127,7 +127,7 @@ export default function OportunidadesCrmPage() {
     setCrearContactoOpen(true);
   };
 
-  const handleEliminarContacto = async (id: string, nombre: string) => {
+  const handleEliminarContacto = async (id: string) => {
     try {
       await eliminarContacto(id);
       toast.success('Contacto comercial eliminado');

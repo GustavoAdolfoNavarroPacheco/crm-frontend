@@ -8,7 +8,7 @@ import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { MetricPanel, Destacado } from '@/components/shared/metricas/MetricPanel';
 import { RankingBarras, type RankingItem } from '@/components/shared/metricas/RankingBarras';
 import { ColumnasSerie, type ColumnaItem } from '@/components/shared/metricas/ColumnasSerie';
-import { FiltrosMetricas, FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
+import { FiltrosMetricas, FILTRO_TODOS, type SeleccionMetrica } from '@/components/shared/metricas/FiltrosMetricas';
 import { fmtCOP, fmtPct, mediana, pct, plural } from '@/components/shared/metricas/formatos';
 
 /** Tamaño por número de empleados — rangos de la Ley 905 de 2004 (Colombia). */
@@ -20,46 +20,45 @@ const TAMANOS: { etiqueta: string; rango: string; hasta: number }[] = [
 ];
 
 /**
- * Cuenta elementos por categoría para el ranking, agrupando por nombre visible. Si todas las empresas de una
- * categoría comparten el mismo identificador, la fila lo lleva (y se puede elegir para filtrar la página);
- * si no, la fila queda sin identificador.
+ * Cuenta elementos por categoría para el ranking, agrupando por nombre visible. El nombre es también el `id` de la
+ * fila: una misma ciudad llega con representaciones distintas (código DANE, id del catálogo, texto libre), así que
+ * el nombre que ve la persona es la única clave estable para elegirla y filtrar el resto de la página.
  */
-function agruparPorEtiqueta<T>(lista: T[], idDe: (e: T) => string | undefined, etiquetaDe: (e: T) => string): RankingItem[] {
-  const grupos = new Map<string, { valor: number; ids: Set<string> }>();
+function contarPorEtiqueta<T>(lista: T[], etiquetaDe: (e: T) => string): RankingItem[] {
+  const conteo = new Map<string, number>();
   for (const e of lista) {
     const etiqueta = etiquetaDe(e);
-    const grupo = grupos.get(etiqueta) ?? { valor: 0, ids: new Set<string>() };
-    grupo.valor += 1;
-    grupo.ids.add(idDe(e) ?? '');
-    grupos.set(etiqueta, grupo);
+    conteo.set(etiqueta, (conteo.get(etiqueta) ?? 0) + 1);
   }
-  return [...grupos].map(([etiqueta, g]) => {
-    const unico = g.ids.size === 1 ? [...g.ids][0] : '';
-    return { etiqueta, valor: g.valor, id: unico || undefined };
-  });
+  return [...conteo].map(([etiqueta, valor]) => ({ etiqueta, valor, id: etiqueta }));
 }
 
 export default function MetricasEmpresasPage() {
   const { empresas, proyectos, sectores, ciudades } = useData();
   const [sectorFilter, setSectorFilter] = useState<string>(FILTRO_TODOS);
   const [ciudadFilter, setCiudadFilter] = useState<string>(FILTRO_TODOS);
+  // Elegidos con un clic en una barra de los rankings (por nombre visible, ver `contarPorEtiqueta`).
+  const [ciudadElegida, setCiudadElegida] = useState<string>(FILTRO_TODOS);
+  const [sectorElegido, setSectorElegido] = useState<string>(FILTRO_TODOS);
 
   const m = useMemo(() => {
-    const filtradas = empresas.filter(
-      (e) =>
-        (sectorFilter === FILTRO_TODOS || e.sector === sectorFilter) &&
-        (ciudadFilter === FILTRO_TODOS || e.ciudad === ciudadFilter),
-    );
-    const total = filtradas.length;
     const nombreSector = (id: string) => sectores.find((s) => s.id === id)?.nombre || 'Sin sector';
     const nombreCiudad = (e: (typeof empresas)[number]) => getLocationDisplayName(e.ciudad, e.departamento, ciudades, e.pais);
 
-    // Filtro cruzado: los rankings de ciudad y de sector no se recortan con su propio filtro (siguen mostrando todas
+    const pasaFiltros = (e: (typeof empresas)[number]) =>
+      (sectorFilter === FILTRO_TODOS || e.sector === sectorFilter) && (ciudadFilter === FILTRO_TODOS || e.ciudad === ciudadFilter);
+    const pasaCiudadElegida = (e: (typeof empresas)[number]) => ciudadElegida === FILTRO_TODOS || nombreCiudad(e) === ciudadElegida;
+    const pasaSectorElegido = (e: (typeof empresas)[number]) => sectorElegido === FILTRO_TODOS || nombreSector(e.sector) === sectorElegido;
+
+    const filtradas = empresas.filter((e) => pasaFiltros(e) && pasaCiudadElegida(e) && pasaSectorElegido(e));
+    const total = filtradas.length;
+
+    // Filtro cruzado: los rankings de ciudad y de sector no se recortan con su propia elección (siguen mostrando todas
     // las categorías, con la elegida resaltada); lo que cambia con la elección son los demás paneles y los KPIs.
-    const baseCiudad = empresas.filter((e) => sectorFilter === FILTRO_TODOS || e.sector === sectorFilter);
-    const baseSector = empresas.filter((e) => ciudadFilter === FILTRO_TODOS || e.ciudad === ciudadFilter);
-    const porCiudad = agruparPorEtiqueta(baseCiudad, (e) => e.ciudad, nombreCiudad);
-    const porSector = agruparPorEtiqueta(baseSector, (e) => e.sector, (e) => nombreSector(e.sector));
+    const baseCiudad = empresas.filter((e) => pasaFiltros(e) && pasaSectorElegido(e));
+    const baseSector = empresas.filter((e) => pasaFiltros(e) && pasaCiudadElegida(e));
+    const porCiudad = contarPorEtiqueta(baseCiudad, nombreCiudad);
+    const porSector = contarPorEtiqueta(baseSector, (e) => nombreSector(e.sector));
     const ciudadesEnVista = new Set(filtradas.map(nombreCiudad)).size;
     const sectoresEnVista = new Set(filtradas.map((e) => nombreSector(e.sector))).size;
 
@@ -118,15 +117,19 @@ export default function MetricasEmpresasPage() {
       porTamano,
       conEmpleados: conEmpleados.length,
     };
-  }, [empresas, proyectos, sectores, ciudades, sectorFilter, ciudadFilter]);
+  }, [empresas, proyectos, sectores, ciudades, sectorFilter, ciudadFilter, ciudadElegida, sectorElegido]);
 
   const lider = (items: { etiqueta: string; valor: number }[]) => [...items].sort((a, b) => b.valor - a.valor)[0];
   const alternar = (actual: string, setter: (v: string) => void) => (item: RankingItem) => {
     if (item.id) setter(actual === item.id ? FILTRO_TODOS : item.id);
   };
 
-  const ciudadSeleccionada = ciudadFilter === FILTRO_TODOS ? undefined : m.porCiudad.find((c) => c.id === ciudadFilter);
-  const sectorSeleccionado = sectorFilter === FILTRO_TODOS ? undefined : m.porSector.find((c) => c.id === sectorFilter);
+  const ciudadSeleccionada = ciudadElegida === FILTRO_TODOS ? undefined : m.porCiudad.find((c) => c.id === ciudadElegida);
+  const sectorSeleccionado = sectorElegido === FILTRO_TODOS ? undefined : m.porSector.find((c) => c.id === sectorElegido);
+  const seleccionados: SeleccionMetrica[] = [
+    ...(ciudadElegida !== FILTRO_TODOS ? [{ id: 'ciudad-elegida', label: 'Ciudad', valor: ciudadElegida, onQuitar: () => setCiudadElegida(FILTRO_TODOS) }] : []),
+    ...(sectorElegido !== FILTRO_TODOS ? [{ id: 'sector-elegido', label: 'Sector', valor: sectorElegido, onQuitar: () => setSectorElegido(FILTRO_TODOS) }] : []),
+  ];
   const ciudadLider = lider(m.porCiudad);
   const sectorLider = lider(m.porSector);
   const tamanoLider = lider(m.porTamano.filter((t) => t.valor > 0));
@@ -138,6 +141,7 @@ export default function MetricasEmpresasPage() {
     <div className="flex min-w-fit flex-col gap-4">
       <FiltrosMetricas
         resumen={plural(m.total, 'empresa')}
+        seleccionados={seleccionados}
         filtros={[
           {
             id: 'sector',
@@ -227,8 +231,8 @@ export default function MetricasEmpresasPage() {
                 items={m.porCiudad}
                 modo={modo}
                 unidad="empresas"
-                seleccionadoId={ciudadFilter === FILTRO_TODOS ? undefined : ciudadFilter}
-                onSeleccionar={alternar(ciudadFilter, setCiudadFilter)}
+                seleccionadoId={ciudadElegida === FILTRO_TODOS ? undefined : ciudadElegida}
+                onSeleccionar={alternar(ciudadElegida, setCiudadElegida)}
               />
             )}
           </MetricPanel>
@@ -260,8 +264,8 @@ export default function MetricasEmpresasPage() {
                 items={m.porSector}
                 modo={modo}
                 unidad="empresas"
-                seleccionadoId={sectorFilter === FILTRO_TODOS ? undefined : sectorFilter}
-                onSeleccionar={alternar(sectorFilter, setSectorFilter)}
+                seleccionadoId={sectorElegido === FILTRO_TODOS ? undefined : sectorElegido}
+                onSeleccionar={alternar(sectorElegido, setSectorElegido)}
               />
             )}
           </MetricPanel>

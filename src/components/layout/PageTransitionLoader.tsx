@@ -3,9 +3,29 @@ import { useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 
 /** Cuánto se mantiene visible el loader como mínimo: aunque la navegación sea instantánea
- * (las rutas no están code-split, así que no hay una espera real de red/JS), esta duración
+ * (las páginas se cargan por demanda, pero tras la primera visita quedan en caché), esta duración
  * mínima es lo que hace que la transición se sienta intencional en vez de un parpadeo. */
 const MIN_VISIBLE_MS = 550;
+
+/** Los tres puntos que rebotan: los usa el overlay de transición y el `fallback` mientras llega
+ * el fragmento de una página que se carga por demanda (`Suspense` en App.tsx), para que ambos
+ * se vean como un solo indicador. */
+export function PuntosCarga() {
+  return (
+    <div className="flex items-center gap-3" role="status" aria-label="Cargando">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="h-3.5 w-3.5 rounded-full bg-primary animate-page-loader-bounce motion-reduce:animate-none motion-reduce:opacity-80"
+          style={{
+            animationDelay: `${i * 150}ms`,
+            boxShadow: '0 0 14px 1px hsl(var(--primary) / 0.4)',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** Overlay de transición que se muestra automáticamente cada vez que cambia la ruta (pathname),
  * escalado únicamente al área de contenido de MainLayout (nunca cubre la barra lateral ni la
@@ -47,18 +67,7 @@ export function PageTransitionLoader() {
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >
-      <div className="flex items-center gap-3">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="h-3.5 w-3.5 rounded-full bg-primary animate-page-loader-bounce motion-reduce:animate-none motion-reduce:opacity-80"
-            style={{
-              animationDelay: `${i * 150}ms`,
-              boxShadow: '0 0 14px 1px hsl(var(--primary) / 0.4)',
-            }}
-          />
-        ))}
-      </div>
+      <PuntosCarga />
     </div>
   );
 }

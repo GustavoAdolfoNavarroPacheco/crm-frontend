@@ -41,8 +41,9 @@ export async function enviarRespuestaEncuesta(
     fechaCreacion: new Date().toISOString(),
   };
 
-  const id = await addItem(ENCUESTAS_COLLECTION, docData);
-  return id;
+  // addItem devuelve la DocumentReference; esta función promete el id (string).
+  const ref = await addItem(ENCUESTAS_COLLECTION, docData);
+  return ref.id;
 }
 
 const csvSafe = (val: unknown): string => {

@@ -44,7 +44,7 @@ export interface ExcelTableProps<T extends { id: string }> {
   /** Descripción mostrada en el ConfirmDialog antes de eliminar. Si se omite, usa un mensaje genérico. */
   deleteConfirmDescription?: (row: T) => string;
   deleteConfirmTitle?: string;
-  onCellEdit?: (rowId: string, key: string, value: any) => void;
+  onCellEdit?: (rowId: string, key: string, value: unknown) => void;
   getRowIndicatorColor?: (row: T) => string;
   headerClassName?: string;
   /** Cuando `headerClassName` pone un fondo de color/oscuro (p. ej. el azul de marca), este
@@ -235,16 +235,10 @@ export function ExcelTable<T extends { id: string }>({
     });
   };
 
-  const getCellValue = (row: T, key: string): any => {
-    const keys = key.split('.');
-    let value: any = row;
-    for (const k of keys) {
-      value = value?.[k];
-    }
-    return value;
-  };
+  const getCellValue = (row: T, key: string): unknown =>
+    key.split('.').reduce<unknown>((valor, k) => (valor as Record<string, unknown> | null | undefined)?.[k], row);
 
-  const formatCellValue = (value: any, column: ColumnConfig<T>): string => {
+  const formatCellValue = (value: unknown, column: ColumnConfig<T>): string => {
     if (value === null || value === undefined) return '';
     if (column.format) return column.format(value);
     if (value instanceof Date) return value.toLocaleDateString('es-CO');
@@ -252,7 +246,7 @@ export function ExcelTable<T extends { id: string }>({
     return String(value);
   };
 
-  const extractTextFromReactElement = (element: any): string => {
+  const extractTextFromReactElement = (element: unknown): string => {
     if (typeof element === 'string') return element;
     if (typeof element === 'number') return String(element);
     if (typeof element === 'boolean') return '';
@@ -262,8 +256,8 @@ export function ExcelTable<T extends { id: string }>({
       return element.map(extractTextFromReactElement).join('');
     }
 
-    if (element?.props?.children) {
-      const children = element.props.children;
+    const children = (element as { props?: { children?: unknown } }).props?.children;
+    if (children) {
       if (Array.isArray(children)) {
         return children.map(extractTextFromReactElement).join('');
       }
@@ -392,7 +386,7 @@ export function ExcelTable<T extends { id: string }>({
     [filteredAndSortedData, startIndex, endIndex],
   );
 
-  const startEditing = (rowId: string, key: string, value: any) => {
+  const startEditing = (rowId: string, key: string, value: unknown) => {
     setEditingCell({ rowId, key });
     setEditValue(value instanceof Date ? value.toISOString().split('T')[0] : String(value ?? ''));
   };
@@ -400,7 +394,7 @@ export function ExcelTable<T extends { id: string }>({
   const saveEdit = () => {
     if (editingCell && onCellEdit) {
       const column = columns.find(c => c.key === editingCell.key);
-      let finalValue: any = editValue;
+      let finalValue: unknown = editValue;
 
       if (column?.type === 'percentage') {
         // El input nativo solo bloquea las flechitas; sin este clamp se podía guardar

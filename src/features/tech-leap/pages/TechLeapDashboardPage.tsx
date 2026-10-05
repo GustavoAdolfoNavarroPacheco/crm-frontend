@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Plus, Handshake, Briefcase, IdCard, ListChecks, UserCheck, ArrowRight, Check, History, AlertTriangle,
+  Handshake, Briefcase, IdCard, ListChecks, UserCheck, ArrowRight, Check, History, AlertTriangle,
   FileClock, CalendarClock, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';

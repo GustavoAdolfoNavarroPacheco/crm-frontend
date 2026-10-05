@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -177,12 +177,12 @@ export default function ProyeccionPage() {
                 width: '220px',
                 sticky: true,
                 // Nombres largos pasan a 2 líneas en vez de ensanchar la columna (sin scroll horizontal).
-                render: (value: any, row: ProyeccionRow) => (
+                render: (value: unknown, row: ProyeccionRow) => (
                     row.isTotal ? (
                         <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total general</span>
                     ) : (
                         <span className="line-clamp-2 block min-w-[170px] break-words text-[13px] font-medium leading-snug text-foreground" title={String(value)}>
-                            {value}
+                            {value == null ? '' : String(value)}
                         </span>
                     )
                 )
@@ -209,7 +209,7 @@ export default function ProyeccionPage() {
                         onChange={(val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
                     />
                 ),
-                render: (value: any, row: ProyeccionRow) => (
+                render: (value: unknown, row: ProyeccionRow) => (
                     <CeldaMes
                         valor={Number(value) || 0}
                         probabilidad={row[mes + '_probabilidad'] as number | undefined}
@@ -234,7 +234,7 @@ export default function ProyeccionPage() {
                 headerLabel: 'Total',
                 width: '132px',
                 className: 'text-right',
-                render: (_: any, row: ProyeccionRow) => {
+                render: (_: unknown, row: ProyeccionRow) => {
                     const total = mesesVisibles.reduce((acc, mes) => acc + (Number(row[mes]) || 0), 0);
                     return (
                         <span className={cn('block text-right tabular-nums', row.isTotal ? 'text-sm font-bold text-primary' : 'text-xs font-semibold text-foreground')}>
@@ -311,7 +311,7 @@ export default function ProyeccionPage() {
                                 onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
                             />
                         ),
-                        render: (val: any, row: ProductoRow) => (
+                        render: (val: unknown, row: ProductoRow) => (
                             <CeldaMes
                                 valor={Number(val) || 0}
                                 probabilidad={row[`${mes}_probabilidad`] as number | undefined}
@@ -376,7 +376,7 @@ export default function ProyeccionPage() {
                                 onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
                             />
                         ),
-                        render: (val: any, row: ProductoRow) => (
+                        render: (val: unknown, row: ProductoRow) => (
                             <CeldaMes
                                 valor={Number(val) || 0}
                                 probabilidad={row[`${mes}_probabilidad`] as number | undefined}
@@ -399,7 +399,7 @@ export default function ProyeccionPage() {
                 header: 'Total anual',
                 width: '132px',
                 className: 'text-right',
-                render: (_: any, row: ProductoRow) => {
+                render: (_: unknown, row: ProductoRow) => {
                     let total = 0;
                     meses.forEach(mes => {
                         const val = row[`${mes}_total`];
@@ -614,6 +614,8 @@ export default function ProyeccionPage() {
                     </span>
                 </CardHeader>
                 <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
+                    {/* `any` deliberado: una sola tabla alterna entre dos tipos de fila (proyectos / productos) según la vista. */}
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     <ExcelTable<any>
                         data={viewMode === 'project' ? tableData : productTableData}
                         columns={viewMode === 'project' ? columns : productColumns}

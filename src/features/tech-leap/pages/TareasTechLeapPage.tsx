@@ -7,7 +7,6 @@ import { Plus, User, AlertTriangle, Kanban, Table as TableIcon } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { useData } from '@/contexts/DataContext';
 import {
   TareaTechLeap,
   EstadoTareaTechLeap,
@@ -30,13 +29,13 @@ import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
 import { CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { Switch } from '@/components/ui/switch';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
 
 export default function TareasTechLeapPage() {
   const tareas = useTareasTechLeap();
-  const { allowedUsers } = useData();
 
   const [vista, setVista] = useState<VistaTareas>('kanban');
 
@@ -127,10 +126,7 @@ export default function TareasTechLeapPage() {
     };
   }, [recomputeBaseline]);
 
-  const asignables = useMemo(
-    () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
-    [allowedUsers],
-  );
+  const asignables = useUsuariosAsignablesTechLeap();
 
   const metricas = useMemo(() => calcularMetricasTareasTechLeap(tareas), [tareas]);
 

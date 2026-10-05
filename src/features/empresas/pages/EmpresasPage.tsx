@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, User, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';

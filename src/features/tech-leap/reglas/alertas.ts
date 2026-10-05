@@ -140,7 +140,7 @@ export interface PostulacionAlerta {
   vacanteTitulo: string;
   empresaNombre: string;
   fechaEntrevista?: string;
-  horaEntrevista?: string;
+  horaEntrevista?: string | null;
   fechaPostulacion?: FechaEntrada;
   updatedAt?: FechaEntrada;
 }

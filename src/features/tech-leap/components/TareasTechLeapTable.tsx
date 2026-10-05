@@ -1,27 +1,15 @@
-import { Link2, AlertTriangle } from 'lucide-react';
 import { TablaTechLeap } from './pagina/TablaTechLeap';
 import { columnasTareasTechLeap } from './columnasTareasTechLeap';
 import type { PreferenciasTablaControl } from '../hooks/usePreferenciasTabla';
-import { ColumnConfig } from '@/types';
 import {
   TareaTechLeap,
-  PRIORIDAD_TAREA_TECH_LEAP_STYLES,
-  ESTADO_TAREA_TECH_LEAP_STYLES,
-  esTareaTechLeapVencida,
-  formatVencimientoRelativo,
 } from '../data/tareasTechLeapData';
-import { cn } from '@/lib/utils';
 
 interface TareasTechLeapTableProps {
   tareas: TareaTechLeap[];
   onSelectTarea: (tarea: TareaTechLeap) => void;
   onEliminarTarea: (id: string, titulo: string) => void;
   preferencias: PreferenciasTablaControl;
-}
-
-function iniciales(email: string): string {
-  const local = email.split('@')[0] || email;
-  return local.slice(0, 2).toUpperCase();
 }
 
 /** Vista de tabla para Tareas — mismo patrón que `TechLeapOportunidadesTable` (Oportunidades):

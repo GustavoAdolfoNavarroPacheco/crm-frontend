@@ -144,7 +144,8 @@ export default function MetricasCarteraPage() {
   const cumplimientoAnual = m.metaAnual > 0 ? pct(m.total, m.metaAnual) : null;
   const mejorMes = [...m.serie].sort((a, b) => b.valor - a.valor)[0];
   const empresaLider = [...m.porEmpresa].sort((a, b) => b.valor - a.valor)[0];
-  const anioPrevio = m.porAnio.length > 1 && m.anio !== null ? m.porAnio.find((a) => a.etiqueta === String(m.anio - 1)) : undefined;
+  const etiquetaAnioPrevio = m.anio !== null ? String(m.anio - 1) : null;
+  const anioPrevio = m.porAnio.length > 1 && etiquetaAnioPrevio ? m.porAnio.find((a) => a.etiqueta === etiquetaAnioPrevio) : undefined;
   const trimestreLider = [...m.porTrimestre].sort((a, b) => b.valor - a.valor)[0];
   const etiquetaPeriodo = m.anio !== null ? String(m.anio) : 'histórico';
 

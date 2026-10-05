@@ -89,7 +89,7 @@ describe('alertasDocumentosTechLeap', () => {
     expect(alertas[0].id).toBe('tl_doc_revision_d1_v2_juridica@campuslands.com');
     expect(alertas[0].visibilidad).toBe('juridica@campuslands.com');
     expect(alertas[0].mensaje).toBe('Documento por aprobar (Administrativa/Jurídica): Contrato "Contrato Staffing" — Vinculación · Ana Ruiz · Acme');
-    expect(alertas[0].accion.ruta).toBe('/tech-leap/vinculaciones');
+    expect(alertas[0].accion?.ruta).toBe('/tech-leap/vinculaciones');
   });
 
   it('si nadie tiene la función aprobadora, avisa a todos', () => {

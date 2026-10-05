@@ -195,7 +195,7 @@ export function useChatBot() {
   };
 
   // Send human manual message
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const handleSendMessage = async (e: Pick<React.SyntheticEvent, 'preventDefault'>) => {
     e.preventDefault();
     if (!selectedChat || !messageInput.trim() || isSendingMessage) return;
 
@@ -233,7 +233,7 @@ export function useChatBot() {
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage(e as any);
+      handleSendMessage(e);
     }
   };
 

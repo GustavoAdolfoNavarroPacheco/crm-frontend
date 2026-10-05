@@ -32,7 +32,7 @@ import { ETIQUETAS_CANDIDATO, esquemaCandidato } from '../data/validacionFormula
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
 import {
-  AREAS_TECNICAS, AREA_POR_ID, CATEGORIAS_TECNOLOGIA, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, MODALIDADES_DISPONIBLES, MOVILIDADES, MOVILIDAD_POR_ID, TECNOLOGIAS, TECNOLOGIA_POR_ID, nombreExperiencia,
+  AREAS_TECNICAS, AREA_POR_ID, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, MODALIDADES_DISPONIBLES, MOVILIDADES, MOVILIDAD_POR_ID, TECNOLOGIAS, TECNOLOGIA_POR_ID, nombreExperiencia,
   type Jornada, type ModalidadDisponible, type MovilidadId,
 } from '../data/matchingCatalogos';
 import { areasDesdeTecnologias, diasDeEspera, inferirAnios, inferirTecnologias } from '../data/matchingCandidatos';

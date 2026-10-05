@@ -1,4 +1,3 @@
-import React from 'react';
 import { TrendingUp, Award, Percent, DollarSign } from 'lucide-react';
 import { MetricasCrm, formatMonedaCop } from '../../data/crmOportunidadesData';
 

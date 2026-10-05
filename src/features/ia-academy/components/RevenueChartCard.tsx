@@ -47,7 +47,7 @@ export function RevenueChartCard({ className }: { className?: string }) {
               />
               <Tooltip
                 cursor={{ fill: 'hsl(var(--muted))' }}
-                formatter={(value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value)}
+                formatter={(value) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(value))}
                 contentStyle={{
                   background: 'hsl(var(--popover))',
                   color: 'hsl(var(--popover-foreground))',

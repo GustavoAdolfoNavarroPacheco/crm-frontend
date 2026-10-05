@@ -80,7 +80,7 @@ export function GraficaColumnas({ datos, modo, nombreValor, formatoValor = fmtEn
             {datos.map((d) => (
               <Cell key={d.etiqueta} fill={AZUL} fillOpacity={d.valor === maximo && maximo > 0 ? 1 : 0.4} />
             ))}
-            <LabelList dataKey="valor" position="top" formatter={(v: number) => (v > 0 ? formatoValor(v) : '')} fill="hsl(var(--foreground))" fontSize={12} />
+            <LabelList dataKey="valor" position="top" formatter={(v: unknown) => (Number(v) > 0 ? formatoValor(Number(v)) : '')} fill="hsl(var(--foreground))" fontSize={12} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -132,7 +132,7 @@ export function GraficaBarrasH({ datos, modo, nombreValor, nombreValor2, formato
               {datos.map((d) => (
                 <Cell key={d.etiqueta} fill={conSerie2 ? NEUTRO : AZUL} fillOpacity={conSerie2 ? 0.4 : d.valor === maximo && maximo > 0 ? 1 : 0.45} />
               ))}
-              <LabelList dataKey="valor" position="right" formatter={formatoValor} fill="hsl(var(--foreground))" fontSize={12} />
+              <LabelList dataKey="valor" position="right" formatter={(v: unknown) => formatoValor(Number(v))} fill="hsl(var(--foreground))" fontSize={12} />
             </Bar>
             {conSerie2 && (
               <Bar dataKey="valor2" fill={AZUL} radius={[0, 5, 5, 0]} barSize={8} animationDuration={900} animationEasing="ease-out" />

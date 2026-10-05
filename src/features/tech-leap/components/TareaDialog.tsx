@@ -5,12 +5,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Link2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { useData } from '@/contexts/DataContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CampoFormulario, ChipOpcion, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
-import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
 import { ETIQUETAS_TAREA, esquemaTarea } from '../data/validacionFormulariosTechLeap';
@@ -27,6 +25,7 @@ import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
 interface EntidadFija {
   tipo: EntidadTareaTechLeap;
@@ -71,15 +70,11 @@ const ENTIDAD_TAREA_LABEL: Record<EntidadTareaTechLeap, string> = {
  * opcionalmente a una Oportunidad, Vacante, Candidato o Vinculación existente. */
 export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDialogProps) {
   const { currentUser } = useAuth();
-  const { allowedUsers } = useData();
   const isEdit = !!tarea;
 
   // Solo se puede asignar a quien realmente puede ver/trabajar el módulo — mismo criterio que
   // canAccessModule() en permissions.ts para los módulos propios de Tech Leap.
-  const asignables = useMemo(
-    () => allowedUsers.filter((u) => u.roles.includes('tech-leap') || u.roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r))),
-    [allowedUsers],
-  );
+  const asignables = useUsuariosAsignablesTechLeap();
 
   const oportunidades = useOportunidadesTechLeap();
   const vacantes = useVacantesTechLeap();

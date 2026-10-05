@@ -47,8 +47,8 @@ export interface Formacion {
   propuestaUrl?: string | null;
   /** Nombre original del archivo de propuesta adjunto. */
   propuestaNombre?: string | null;
-  createdAt?: any;
-  updatedAt?: any;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
   createdBy?: string | null;
 }
 
@@ -141,8 +141,8 @@ export interface Sesion {
   outlookSincronizado?: boolean;
   /** Fecha/hora del último sync con Outlook. */
   ultimoSyncOutlook?: string | null;
-  createdAt?: any;
-  updatedAt?: any;
+  createdAt?: Date | string | null;
+  updatedAt?: Date | string | null;
 }
 
 export interface OutlookIntegrationState {

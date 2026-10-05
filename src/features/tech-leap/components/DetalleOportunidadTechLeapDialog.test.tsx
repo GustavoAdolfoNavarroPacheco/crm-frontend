@@ -15,7 +15,11 @@ const { actualizar, agregarNota, cambiarEtapa, usuario, datos, permisos } = vi.h
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => usuario }));
 vi.mock('@/contexts/DataContext', () => ({ useData: () => datos }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@/lib/permissions', () => ({ puedeVerValoresComercialesTechLeap: () => true, puedeOmitirRequisitosTechLeap: () => false }));
+vi.mock('@/lib/permissions', async (importarOriginal) => ({
+  ...(await importarOriginal<typeof import('@/lib/permissions')>()),
+  puedeVerValoresComercialesTechLeap: () => true,
+  puedeOmitirRequisitosTechLeap: () => false,
+}));
 vi.mock('../data/oportunidadesStore', () => ({
   actualizarOportunidadTechLeap: actualizar,
   cambiarEtapaOportunidadTechLeap: cambiarEtapa,

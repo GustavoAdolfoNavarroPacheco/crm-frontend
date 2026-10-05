@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { docSections, DocSection } from '../data/docData';
+import { docSections } from '../data/docData';
 import { DocSectionCard } from '../components/DocSectionCard';
 import {
   BookOpen,
@@ -11,11 +11,7 @@ import {
   Users,
   Cpu,
   Printer,
-  Sparkles,
-  CheckCircle2,
-  Info,
   Shield,
-  HelpCircle,
   X,
   Layers,
 } from 'lucide-react';

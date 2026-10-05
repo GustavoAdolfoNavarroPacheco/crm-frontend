@@ -4,7 +4,7 @@ import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useData } from '@/contexts/DataContext';
-import { Proyecto, FacturaProyecto, RecaudoProyecto } from '@/types';
+import { Proyecto, FacturaProyecto, FaseProyecto } from '@/types';
 import { cn, formatCurrency } from '@/lib/utils';
 import {
   Popover,
@@ -73,9 +73,9 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
           }
         },
         // Sincronizar progreso oficial al guardar la fase
-        faseActual: faseId as any,
+        faseActual: faseId as FaseProyecto,
         etapaActual: 'DEVELOP',
-        faseGuardada: faseId as any,
+        faseGuardada: faseId as FaseProyecto,
         etapaGuardada: 'DEVELOP'
       });
 

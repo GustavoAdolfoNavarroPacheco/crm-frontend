@@ -152,7 +152,6 @@ export function MatrizAsistenciaFormacion({
 
     try {
       const csv = generarCSVMatrizAsistencia(
-        formacion.nombre,
         estudiantes,
         sesionesOrdenadas,
         registros,

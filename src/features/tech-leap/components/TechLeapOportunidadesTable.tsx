@@ -1,16 +1,10 @@
-import { Building2 } from 'lucide-react';
 import { TablaTechLeap } from './pagina/TablaTechLeap';
 import { columnasOportunidadesTechLeap } from './columnasOportunidadesTechLeap';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import type { PreferenciasTablaControl } from '../hooks/usePreferenciasTabla';
-import { ColumnConfig } from '@/types';
 import {
   OportunidadTechLeap,
-  ETAPA_TECH_LEAP_COLOR,
-  ETAPA_TECH_LEAP_COLOR_FALLBACK,
-  formatMonedaCop,
 } from '../data/oportunidadesData';
-import { cn } from '@/lib/utils';
 
 interface TechLeapOportunidadesTableProps {
   oportunidades: OportunidadTechLeap[];

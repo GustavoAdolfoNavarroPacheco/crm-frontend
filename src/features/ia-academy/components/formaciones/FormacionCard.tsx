@@ -27,10 +27,10 @@ export function FormacionCard({ formacion }: { formacion: Formacion }) {
       toast.success('Formación eliminada', {
         description: `"${formacion.nombre}" fue eliminada correctamente junto con sus sesiones asociadas.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al eliminar formación:', err);
       toast.error('Error al eliminar', {
-        description: err?.message || 'No se pudo eliminar la formación.',
+        description: (err instanceof Error && err.message) || 'No se pudo eliminar la formación.',
       });
     } finally {
       setIsDeleting(false);

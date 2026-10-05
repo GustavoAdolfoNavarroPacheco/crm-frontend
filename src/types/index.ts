@@ -1,4 +1,3 @@
-import { StringToBoolean } from "class-variance-authority/types";
 import { ContactoSeguimiento, DocumentoAdjunto, NotaEtapaEntry } from './etapa';
 
 // Tipos base
@@ -327,7 +326,12 @@ export interface ColumnConfig<T> {
    *  TEXT_LIMITS.nombreLargo (150) como techo genérico — ver ExcelTable.tsx. */
   maxLength?: number;
   options?: { value: string; label: string }[];
+  // `any` deliberado: las columnas de una misma tabla tienen valores de tipos distintos (texto, número, fecha…) y
+  // cada `render: (v) => …` / `format: (v) => …` recibe el suyo por inferencia contextual. Con `unknown` habría que
+  // anotar a mano el valor en cada definición de columna del CRM (~50 sitios) sin ganar seguridad real.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   render?: (value: any, row: T) => React.ReactNode;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   format?: (value: any) => string;
   className?: string;
   /** Contenido adicional mostrado dentro del popover de edición de la celda (p. ej. un

@@ -3,23 +3,16 @@ import {
   Building2,
   FolderKanban,
   Receipt,
-  Wallet,
   BarChart3,
   Search,
   Plus,
   Filter,
-  CheckCircle2,
-  AlertTriangle,
-  Send,
   Bot,
   User,
-  ArrowUpRight,
   TrendingUp,
   FileSpreadsheet,
-  Clock,
   Shield,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 interface DocMockUIProps {
   type: 'empresas' | 'proyectos' | 'facturacion' | 'cartera' | 'metricas' | 'chatbot' | 'sync';

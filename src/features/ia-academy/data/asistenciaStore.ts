@@ -195,7 +195,6 @@ function csvSafe(value: string | number | null | undefined): string {
 
 /** Genera un archivo CSV consolidado con la matriz completa de asistencia */
 export function generarCSVMatrizAsistencia(
-  formacionNombre: string,
   estudiantes: Estudiante[],
   sesiones: Sesion[],
   registros: RegistroAsistencia[],

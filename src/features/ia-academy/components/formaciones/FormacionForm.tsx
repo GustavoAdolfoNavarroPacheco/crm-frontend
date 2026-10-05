@@ -48,26 +48,29 @@ function formatPrecio(digits: string): string {
   return `$${Number(digits).toLocaleString('es-CO')}`;
 }
 
+/** Datos que entrega el formulario al guardar (las páginas de crear y editar completan el resto). */
+export interface FormacionFormData {
+  nombre: string;
+  descripcion: string;
+  estado: EstadoFormacion;
+  tipoOrganizacion: TipoOrganizacion;
+  empresa: string | null;
+  empresaId: string | null;
+  plan: PlanFormacion;
+  modalidad?: ModalidadFormacion;
+  dinero: number;
+  trainer: string | null;
+  personasCapacidad: number;
+  horasTotales: number;
+  sesionesTotales: number;
+}
+
 export interface FormacionFormProps {
   mode: 'create' | 'edit';
   initialData?: Formacion;
   isSubmitting?: boolean;
   onSubmit: (
-    formData: {
-      nombre: string;
-      descripcion: string;
-      estado: EstadoFormacion;
-      tipoOrganizacion: TipoOrganizacion;
-      empresa: string | null;
-      empresaId: string | null;
-      plan: PlanFormacion;
-      modalidad?: ModalidadFormacion;
-      dinero: number;
-      trainer: string | null;
-      personasCapacidad: number;
-      horasTotales: number;
-      sesionesTotales: number;
-    },
+    formData: FormacionFormData,
     newFile?: File | null,
     removeOldFile?: boolean,
   ) => Promise<void>;
@@ -424,7 +427,7 @@ export function FormacionForm({
               archivo
                 ? { nombre: archivo.name, detalle: `Se subirá al guardar · ${(archivo.size / 1024 / 1024).toFixed(2)} MB` }
                 : hasExistingProposal
-                  ? { nombre: initialData?.propuestaNombre ?? 'Propuesta adjunta', detalle: 'Guardada · clic para abrir', url: initialData?.propuestaUrl }
+                  ? { nombre: initialData?.propuestaNombre ?? 'Propuesta adjunta', detalle: 'Guardada · clic para abrir', url: initialData?.propuestaUrl ?? undefined }
                   : null
             }
             onSeleccionar={handleArchivo}

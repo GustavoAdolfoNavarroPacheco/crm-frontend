@@ -1,17 +1,18 @@
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment, writeBatch } from 'firebase/firestore';
+import {
+    collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment, writeBatch,
+    type DocumentData, type DocumentSnapshot, type Query, type SetOptions, type UpdateData, type WithFieldValue,
+} from 'firebase/firestore';
 import { db } from '@/firebase';
 
 // Helper to recursively convert Firestore Timestamps to JS Dates
-export const convertFirestoreData = (data: any): any => {
+export const convertFirestoreData = (data: unknown): unknown => {
     if (data === null || data === undefined) return data;
     if (data instanceof Timestamp) return data.toDate();
     if (Array.isArray(data)) return data.map(item => convertFirestoreData(item));
     if (typeof data === 'object' && !(data instanceof Date)) {
-        const converted: any = {};
-        for (const key in data) {
-            if (Object.prototype.hasOwnProperty.call(data, key)) {
-                converted[key] = convertFirestoreData(data[key]);
-            }
+        const converted: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(data)) {
+            converted[key] = convertFirestoreData(value);
         }
         return converted;
     }
@@ -19,26 +20,28 @@ export const convertFirestoreData = (data: any): any => {
 };
 
 // Helper to sanitize data for Firestore (removes undefined values)
-export const sanitizeForFirestore = (data: any): any => {
+export const sanitizeForFirestore = (data: unknown): unknown => {
     if (data === null || data === undefined) return data;
     if (data instanceof Date || data instanceof Timestamp) return data;
     if (Array.isArray(data)) return data.map(v => sanitizeForFirestore(v));
     if (typeof data === 'object') {
-        const sanitized: any = {};
-        for (const key in data) {
-            if (Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined) {
-                sanitized[key] = sanitizeForFirestore(data[key]);
-            }
+        const sanitized: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(data)) {
+            if (value !== undefined) sanitized[key] = sanitizeForFirestore(value);
         }
         return sanitized;
     }
     return data;
 };
 
+/** Datos ya saneados, con el tipo que esperan `addDoc`/`setDoc`/`batch.set` (Firestore no distingue más). */
+const paraEscribir = (data: object) => sanitizeForFirestore(data) as WithFieldValue<DocumentData>;
+/** Igual, con el tipo de `updateDoc`/`batch.update`. */
+const paraActualizar = (data: object) => sanitizeForFirestore(data) as UpdateData<DocumentData>;
+
 // Helper to convert Firestore types to our types
-export const convertDoc = <T extends { id: string }>(doc: any): T => {
-    const data = doc.data();
-    const converted = convertFirestoreData(data);
+export const convertDoc = <T extends { id: string }>(doc: DocumentSnapshot): T => {
+    const converted = convertFirestoreData(doc.data()) as object | undefined;
     return {
         ...converted,
         id: doc.id,
@@ -50,27 +53,31 @@ export const subscribeToCollection = <T extends { id: string }>(
     callback: (data: T[]) => void,
     orderField?: string
 ) => {
-    let q = collection(db, collectionName) as any;
-    if (orderField) {
-        q = query(q, orderBy(orderField, 'desc'));
-    }
-    return onSnapshot(q, (snapshot: any) => {
-        callback(snapshot.docs.map(convertDoc));
+    const base = collection(db, collectionName);
+    const q: Query<DocumentData> = orderField ? query(base, orderBy(orderField, 'desc')) : base;
+    return onSnapshot(q, (snapshot) => {
+        callback(snapshot.docs.map((d) => convertDoc<T>(d)));
     });
 };
 
 export const subscribeToDoc = <T extends { id: string }>(
     collectionName: string,
     docId: string,
-    callback: (data: T | null) => void
+    callback: (data: T | null) => void,
+    /** Se invoca si Firestore rechaza la lectura (permisos, red); sin él, el error queda sin manejar en la consola. */
+    onError?: (error: Error) => void
 ) => {
-    return onSnapshot(doc(db, collectionName, docId), (snap: any) => {
-        callback(snap.exists() ? convertDoc<T>(snap) : null);
-    });
+    return onSnapshot(
+        doc(db, collectionName, docId),
+        (snap) => {
+            callback(snap.exists() ? convertDoc<T>(snap) : null);
+        },
+        onError,
+    );
 };
 
-export const addItem = async (collectionName: string, data: any) => {
-    return await addDoc(collection(db, collectionName), sanitizeForFirestore({
+export const addItem = async (collectionName: string, data: object) => {
+    return await addDoc(collection(db, collectionName), paraEscribir({
         ...data,
         createdAt: Timestamp.now()
     }));
@@ -98,10 +105,10 @@ export const escribirLote = async (operaciones: OperacionLote[]): Promise<string
         for (const op of operaciones.slice(i, i + MAX_OPERACIONES_BATCH)) {
             if (op.tipo === 'crear') {
                 const ref = op.id ? doc(db, op.coleccion, op.id) : doc(collection(db, op.coleccion));
-                batch.set(ref, sanitizeForFirestore({ ...op.data, createdAt: Timestamp.now() }));
+                batch.set(ref, paraEscribir({ ...op.data, createdAt: Timestamp.now() }));
                 ids.push(ref.id);
             } else if (op.tipo === 'actualizar') {
-                batch.update(doc(db, op.coleccion, op.id), sanitizeForFirestore(op.data));
+                batch.update(doc(db, op.coleccion, op.id), paraActualizar(op.data));
             } else {
                 batch.delete(doc(db, op.coleccion, op.id));
             }
@@ -115,12 +122,12 @@ export const escribirLote = async (operaciones: OperacionLote[]): Promise<string
  * del mismo lote (p. ej. el registro de historial que apunta al agendamiento recién creado). */
 export const nuevoIdDocumento = (collectionName: string): string => doc(collection(db, collectionName)).id;
 
-export const updateItem = async (collectionName: string, id: string, data: any) => {
-    return await updateDoc(doc(db, collectionName, id), sanitizeForFirestore(data));
+export const updateItem = async (collectionName: string, id: string, data: object) => {
+    return await updateDoc(doc(db, collectionName, id), paraActualizar(data));
 };
 
-export const setItem = async (collectionName: string, id: string, data: any, options = { merge: true }) => {
-    return await setDoc(doc(db, collectionName, id), sanitizeForFirestore(data), options);
+export const setItem = async (collectionName: string, id: string, data: object, options: SetOptions = { merge: true }) => {
+    return await setDoc(doc(db, collectionName, id), paraEscribir(data), options);
 };
 
 export const deleteItem = async (collectionName: string, id: string) => {

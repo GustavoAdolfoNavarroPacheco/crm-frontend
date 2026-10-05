@@ -26,7 +26,6 @@ import {
   ETAPA_HUBUX_COLOR,
   ETAPA_HUBUX_COLOR_FALLBACK,
   etapasDestinoValidasHubux,
-  formatMonedaCop,
 } from '../data/oportunidadesHubuxData';
 import {
   actualizarOportunidadHubux,
