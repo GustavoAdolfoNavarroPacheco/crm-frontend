@@ -1,83 +1,92 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { IA_TOOLS_CATALOG, CATEGORIAS_IA_TOOLS, CATEGORIA_DESCRIPCION } from '../data/iaToolsData';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
+import { IA_TOOLS_CATALOG, CATEGORIAS_IA_TOOLS, CATEGORIA_DESCRIPCION, type CategoriaIaTool, type IaTool } from '../data/iaToolsData';
 import { IaToolListItem } from '../components/iatools/IaToolListItem';
 
-function BuscadorHerramienta({
-  value,
-  onChange,
-  className,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  className?: string;
-}) {
-  return (
-    <div className={cn('relative w-full sm:w-72', className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Buscar herramienta"
-        className="pl-9 bg-card"
-      />
-    </div>
-  );
+const CHIP_NEUTRO = 'border-border bg-muted/40 text-muted-foreground';
+
+/** Minúsculas y sin tildes: «automatizacion» encuentra «Automatización». */
+const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Cada palabra escrita debe aparecer en algún campo de la herramienta (el orden no importa). */
+function coincide(tool: IaTool, terminos: string[]): boolean {
+  if (terminos.length === 0) return true;
+  const campos = normalizar([tool.name, tool.provider, tool.objective, ...tool.keyFeatures].join(' '));
+  return terminos.every((t) => campos.includes(t));
 }
 
 export default function HerramientasIaPage() {
   const [busqueda, setBusqueda] = useState('');
+  const [categoria, setCategoria] = useState<CategoriaIaTool | 'todas'>('todas');
 
-  const q = busqueda.trim().toLowerCase();
+  const terminos = useMemo(() => normalizar(busqueda).split(/\s+/).filter(Boolean), [busqueda]);
 
-  const categoriasConHerramientas = useMemo(() => {
-    return CATEGORIAS_IA_TOOLS.map((categoria) => {
-      const herramientas = IA_TOOLS_CATALOG.filter((tool) => {
-        if (tool.category !== categoria) return false;
-        if (q === '') return true;
-        return (
-          tool.name.toLowerCase().includes(q) ||
-          tool.provider.toLowerCase().includes(q) ||
-          tool.objective.toLowerCase().includes(q) ||
-          tool.keyFeatures.some((f) => f.toLowerCase().includes(q))
-        );
-      });
-      return { categoria, herramientas };
-    }).filter((grupo) => grupo.herramientas.length > 0);
-  }, [q]);
+  const grupos = useMemo(
+    () =>
+      CATEGORIAS_IA_TOOLS.filter((c) => categoria === 'todas' || c === categoria)
+        .map((c) => ({ categoria: c, herramientas: IA_TOOLS_CATALOG.filter((t) => t.category === c && coincide(t, terminos)) }))
+        .filter((g) => g.herramientas.length > 0),
+    [categoria, terminos],
+  );
+
+  const total = grupos.reduce((suma, g) => suma + g.herramientas.length, 0);
+  const activos = (terminos.length > 0 ? 1 : 0) + (categoria !== 'todas' ? 1 : 0);
+  const limpiar = () => {
+    setBusqueda('');
+    setCategoria('todas');
+  };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* El título "Herramientas" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar). El buscador vive junto al título de la primera categoría (alineado a la
-          derecha de "Modelos de IA Conversacional...") en vez de en su propia fila arriba — pero
-          si el filtro no deja ninguna categoría visible, se muestra suelto arriba del mensaje de
-          "sin resultados" para que el usuario siempre pueda verlo y limpiarlo. */}
-      {categoriasConHerramientas.length === 0 ? (
-        <>
-          <BuscadorHerramienta value={busqueda} onChange={setBusqueda} className="max-w-sm" />
-          <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
-            No se encontraron herramientas con los filtros actuales.
-          </div>
-        </>
-      ) : (
-        categoriasConHerramientas.map(({ categoria, herramientas }, index) => (
-          <section key={categoria} className="flex flex-col gap-2.5">
-            <div className={cn('flex flex-wrap items-start gap-3', index === 0 && 'justify-between')}>
-              <div>
-                <h2 className="text-lg font-bold text-foreground">{categoria}</h2>
-                <p className="text-xs text-muted-foreground">{CATEGORIA_DESCRIPCION[categoria]}</p>
-              </div>
-              {index === 0 && <BuscadorHerramienta value={busqueda} onChange={setBusqueda} className="shrink-0" />}
-            </div>
+    <div className="flex flex-col gap-4">
+      {/* La barra vive siempre en el mismo lugar (antes el buscador cambiaba de sitio al filtrar, se desmontaba y perdía el foco). */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FiltrosDesplegable activos={activos} onLimpiar={limpiar}>
+          <CampoFiltro etiqueta="Buscar">
+            <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Herramienta, proveedor o función…" ancho="completo" />
+          </CampoFiltro>
+          <CampoFiltro etiqueta="Categoría">
+            <SelectorFiltro
+              valor={categoria}
+              onChange={setCategoria}
+              valorTodos="todas"
+              todos="Todas las categorías"
+              etiqueta="Filtrar por categoría"
+              opciones={CATEGORIAS_IA_TOOLS.map((c) => ({ value: c, label: c }))}
+              ancho="w-full"
+            />
+          </CampoFiltro>
+        </FiltrosDesplegable>
 
-            <div className="flex flex-col gap-2">
+        <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+          {total} {total === 1 ? 'herramienta' : 'herramientas'}
+        </p>
+      </div>
+
+      {grupos.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
+          No se encontraron herramientas con los filtros actuales.
+        </div>
+      ) : (
+        grupos.map(({ categoria: nombre, herramientas }) => (
+          <section key={nombre} className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+            <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-medium text-foreground">{nombre}</h2>
+                <p className="text-xs text-muted-foreground">{CATEGORIA_DESCRIPCION[nombre]}</p>
+              </div>
+              <EtiquetaEstado estilo={CHIP_NEUTRO} punto={false}>
+                {herramientas.length} {herramientas.length === 1 ? 'herramienta' : 'herramientas'}
+              </EtiquetaEstado>
+            </header>
+
+            <ul className="divide-y divide-border">
               {herramientas.map((tool) => (
-                <IaToolListItem key={tool.id} tool={tool} />
+                <li key={tool.id}>
+                  <IaToolListItem tool={tool} />
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         ))
       )}

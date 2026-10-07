@@ -15,11 +15,18 @@ import { useIndicatorGeometry } from './useIndicadorSidebar';
 
 
 export function AppSidebar() {
-  const { state, setOpen, isMobile } = useSidebar();
+  const { state, setOpen, isMobile, setOpenMobile } = useSidebar();
   const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles, admins } = useAuth();
   const { allowedUsers } = useData();
-  const collapsed = state === 'collapsed';
+  // En celular la barra va dentro de un panel (Sheet) y siempre se muestra completa: `state` (colapsada/expandida) solo describe
+  // la barra de escritorio, que arranca colapsada. Sin esta salvedad, los desplegables y sus flechas quedaban ocultos en el panel.
+  const collapsed = state === 'collapsed' && !isMobile;
   const location = useLocation();
+
+  // En celular, al navegar a un apartado el panel se cierra para dejar ver la página.
+  useEffect(() => {
+    if (isMobile) setOpenMobile(false);
+  }, [location.pathname, isMobile, setOpenMobile]);
 
   const isActivePath = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
 

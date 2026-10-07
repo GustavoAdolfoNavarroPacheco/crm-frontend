@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
+import { Button } from '@/components/ui/button';
 import { IaTool } from '../../data/iaToolsData';
 import { cn } from '@/lib/utils';
 
 interface IaToolListItemProps {
   tool: IaTool;
 }
+
+const CHIP_NEUTRO = 'border-border bg-muted/40 text-muted-foreground';
+const CHIP_PRIMARIO = 'border-primary/20 bg-primary/5 text-primary';
 
 /** Fila desplegable de una herramienta: colapsada muestra logo, nombre, descripción y horas
  * totales; expandida muestra el currículo completo por niveles y la ruta rápida (FastTrack). */
@@ -14,129 +19,114 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
   const panelId = `ia-tool-panel-${tool.id}`;
 
   return (
-    <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+    <div>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <img
           src={tool.logo}
           alt=""
           aria-hidden="true"
-          className="h-9 w-9 shrink-0 rounded-xl border border-border/60 object-cover"
+          className="h-10 w-10 shrink-0 rounded-lg border border-border/60 object-cover"
         />
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-foreground">{tool.name}</p>
+          <p className="truncate text-sm font-medium text-foreground">{tool.name}</p>
           <p className="truncate text-xs text-muted-foreground">{tool.objective}</p>
         </div>
 
-        <span className="shrink-0 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-          Total: {tool.totalHours}
-        </span>
+        <EtiquetaEstado estilo={CHIP_NEUTRO} punto={false} className="hidden shrink-0 sm:inline-flex">
+          Total {tool.totalHours}
+        </EtiquetaEstado>
 
         <ChevronDown
+          aria-hidden="true"
           className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
         />
       </button>
 
-      {/* Animación de expansión suave: el contenedor exterior transiciona su única fila de
-          grid entre 0fr y 1fr (en vez de max-height, que necesitaría un valor fijo adivinado)
-          — la fila crece hasta la altura real del contenido sin importar cuánto mida cada
-          herramienta. El contenido sigue siempre montado (oculto por overflow-hidden a 0fr)
-          para que la transición tenga algo que medir desde el primer clic. */}
+      {/* Expansión suave: la fila única del grid pasa de 0fr a 1fr (no max-height, que exigiría un valor fijo). El elemento que se
+          colapsa NO lleva padding ni borde (un padding no se puede encoger por debajo de sí mismo y dejaba asomar los bordes del
+          contenido en cada fila cerrada); el relleno va en el contenedor interior. Cerrado, además queda `invisible`, para que
+          sus enlaces no entren en el orden del teclado. */}
       <div
         className={cn(
-          // minmax(0, Nfr), no solo `Nfr`: con un contenedor de alto automático (como este,
-          // sin alto propio fijo), la especificación resuelve un track `<flex>` "suelto" como
-          // minmax(auto, <flex>) — y ese "auto" vuelve a colar el alto mínimo de contenido del
-          // panel (el padding, ~24px) aunque el panel ya tenga min-h-0. Fijar el mínimo del
-          // track en 0 explícitamente evita esa sustitución y sí colapsa a 0 real.
-          'grid transition-[grid-template-rows] duration-300 ease-in-out',
-          open ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[minmax(0,0fr)]',
+          'grid transition-[grid-template-rows,visibility] duration-300 ease-in-out',
+          open ? 'visible grid-rows-[minmax(0,1fr)]' : 'invisible grid-rows-[minmax(0,0fr)]',
         )}
       >
-        <div
-          id={panelId}
-          aria-hidden={!open}
-          className={cn(
-            // min-h-0 es necesario: un hijo de grid con `min-height: auto` (el default) nunca
-            // baja de su "automatic minimum size" (el alto mínimo de su contenido), así que sin
-            // esto la fila `grid-rows-[0fr]` no llegaba a 0 real — se veía una rendija con el
-            // borde del panel asomando debajo de cada fila colapsada.
-            'flex min-h-0 flex-col gap-3 overflow-hidden bg-muted/20 px-3 py-3',
-            open && 'border-t border-border/60',
-          )}
-        >
-          {tool.levels.map((level) => (
-            <div key={level.name} className="rounded-lg border border-border bg-card p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-foreground">{level.name}</p>
-                <span className="shrink-0 text-xs font-semibold text-primary">Duración: {level.duration}</span>
-              </div>
-
-              <div className="mt-2.5 flex flex-col gap-2.5">
-                {level.sections.map((section) => (
-                  <div key={section.title}>
-                    <p className="text-xs font-semibold text-foreground">{section.title}</p>
-                    <p className="text-xs text-muted-foreground">{section.description}</p>
-                    <p className="mt-0.5 text-[11px] font-semibold text-primary">Horas: {section.hours}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          {/* Ruta rápida (FastTrack) */}
-          <div className="rounded-lg border border-primary/25 bg-primary/5 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-foreground">Ruta rápida</p>
-                <p className="text-xs text-muted-foreground">{tool.fastTrack.objective}</p>
-              </div>
-              <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">
-                Total: {tool.fastTrack.total}
-              </span>
-            </div>
-
-            <div className="mt-2.5 flex flex-col gap-1.5">
-              {tool.fastTrack.blocks.map((block) => (
-                <div key={block.title} className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-foreground">{block.title}</span>
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                    {block.hours}
-                  </span>
-                </div>
-              ))}
-            </div>
+        <div id={panelId} aria-hidden={!open} className="min-h-0 overflow-hidden">
+        <div className="flex flex-col gap-4 border-t border-border bg-muted/20 p-4">
+          {/* Niveles: uno al lado del otro cuando hay sitio. */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {tool.levels.map((level) => (
+              <section key={level.name} className="rounded-lg border border-border bg-card">
+                <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                  <h3 className="text-sm font-medium text-foreground">{level.name}</h3>
+                  <EtiquetaEstado estilo={CHIP_NEUTRO} punto={false}>
+                    {level.duration}
+                  </EtiquetaEstado>
+                </header>
+                <ul className="divide-y divide-border">
+                  {level.sections.map((section) => (
+                    <li key={section.title} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm text-foreground">{section.title}</p>
+                        <p className="text-xs text-muted-foreground">{section.description}</p>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{section.hours}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
 
-          {tool.keyFeatures.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {tool.keyFeatures.map((feature) => (
-                <span
-                  key={feature}
-                  className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground"
-                >
-                  {feature}
-                </span>
+          {/* Ruta rápida (FastTrack) */}
+          <section className="rounded-lg border border-primary/20 bg-primary/5">
+            <header className="flex items-start justify-between gap-3 border-b border-primary/20 px-4 py-2.5">
+              <div className="min-w-0">
+                <h3 className="text-sm font-medium text-foreground">Ruta rápida</h3>
+                <p className="text-xs text-muted-foreground">{tool.fastTrack.objective}</p>
+              </div>
+              <EtiquetaEstado estilo={CHIP_PRIMARIO} punto={false} className="shrink-0">
+                Total {tool.fastTrack.total}
+              </EtiquetaEstado>
+            </header>
+            <ul className="divide-y divide-primary/10">
+              {tool.fastTrack.blocks.map((block) => (
+                <li key={block.title} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                  <span className="text-foreground">{block.title}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{block.hours}</span>
+                </li>
               ))}
+            </ul>
+          </section>
+
+          {(tool.keyFeatures.length > 0 || tool.websiteUrl) && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {tool.keyFeatures.map((feature) => (
+                  <EtiquetaEstado key={feature} estilo={CHIP_NEUTRO} punto={false} className="bg-card">
+                    {feature}
+                  </EtiquetaEstado>
+                ))}
+              </div>
+              {tool.websiteUrl && (
+                <Button asChild variant="outline" size="sm" className="bg-card shadow-xs hover:border-primary/30 hover:text-primary">
+                  <a href={tool.websiteUrl} target="_blank" rel="noopener noreferrer">
+                    Sitio oficial
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              )}
             </div>
           )}
-
-          {tool.websiteUrl && (
-            <a
-              href={tool.websiteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="self-start text-xs font-semibold text-primary hover:underline"
-            >
-              Ir al sitio oficial de {tool.name} ↗
-            </a>
-          )}
+        </div>
         </div>
       </div>
     </div>
