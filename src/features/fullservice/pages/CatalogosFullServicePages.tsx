@@ -11,7 +11,7 @@ import { useData } from '@/contexts/DataContext';
 
 /** Categorías de proyecto: uso = proyectos con esa categoría (se guarda el id). */
 export function CategoriasFullServicePage() {
-  const { categorias, proyectos, addCategoria, updateCategoria, deleteCategoria } = useData();
+  const { categorias, proyectos, addCategoria, updateCategoria, deleteCategoria, estaCargada } = useData();
   const { canModify } = useAuth();
   const uso = useMemo(() => usoPorId(proyectos, (p) => p.categoriaId), [proyectos]);
 
@@ -27,6 +27,7 @@ export function CategoriasFullServicePage() {
       onUpdate={updateCategoria}
       onDelete={deleteCategoria}
       soloLectura={!canModify}
+      cargando={!estaCargada('categorias') || !estaCargada('proyectos')}
     />
   );
 }
@@ -46,7 +47,7 @@ const avisoRenombrar = (cantidad: string) => `Las ${cantidad} ya registradas con
 const consecuenciaFacturas = () => 'Las facturas conservan el nombre, pero ya no podrá elegirse en facturas nuevas.';
 
 export function ComercialesFullServicePage() {
-  const { comerciales, addComercial, updateComercial, deleteComercial } = useData();
+  const { comerciales, addComercial, updateComercial, deleteComercial, estaCargada } = useData();
   const { canModify } = useAuth();
   const uso = useCatalogoDeFacturas('comercial');
 
@@ -64,12 +65,13 @@ export function ComercialesFullServicePage() {
       onUpdate={updateComercial}
       onDelete={deleteComercial}
       soloLectura={!canModify}
+      cargando={!estaCargada('comerciales') || !estaCargada('facturas')}
     />
   );
 }
 
 export function LineasFullServicePage() {
-  const { lineas, addLinea, updateLinea, deleteLinea } = useData();
+  const { lineas, addLinea, updateLinea, deleteLinea, estaCargada } = useData();
   const { canModify } = useAuth();
   const uso = useCatalogoDeFacturas('linea');
 
@@ -87,6 +89,7 @@ export function LineasFullServicePage() {
       onUpdate={updateLinea}
       onDelete={deleteLinea}
       soloLectura={!canModify}
+      cargando={!estaCargada('lineas') || !estaCargada('facturas')}
     />
   );
 }

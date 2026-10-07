@@ -2,29 +2,27 @@
 // de 'tech_leap_actividades' (ver nota en tareasTechLeapData.ts). Suscripción simple (no
 // filtrada como historial/actividades): las tareas son el contenido central de su propia
 // página (Kanban), así que siempre se necesita la lista completa, no un recorte por entidad.
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import {
   TareaTechLeap,
   EstadoTareaTechLeap,
   EntidadTareaTechLeap,
   PrioridadTareaTechLeap,
 } from './tareasTechLeapData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_tareas';
 
 /** `enabled` (default true) permite NO suscribirse — usado por NotificationContext.tsx, que
  * corre para cualquier usuario autenticado: sin esto, alguien sin el rol 'tech-leap' abriría
  * igual un listener que firestore.rules le niega, llenando la consola de errores de permisos. */
+/** Igual que `useTareasTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useTareasTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<TareaTechLeap>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useTareasTechLeap(enabled = true): TareaTechLeap[] {
-  const [tareas, setTareas] = useState<TareaTechLeap[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<TareaTechLeap>(COLLECTION, setTareas, 'createdAt');
-  }, [enabled]);
-
-  return tareas;
+  return useTareasTechLeapConEstado(enabled).datos;
 }
 
 export async function crearTareaTechLeap(data: {

@@ -7,10 +7,11 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage
 import { storage } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { subscribeToCollection, setItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
+import { setItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
 import { registrarEventoHistorial } from './historialStore';
 import { Candidato, SoporteCandidato, TipoSoporteCandidato } from './candidatosData';
 import { eliminarPostulacionesPorCandidato } from './postulacionesStore';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_candidatos';
 
@@ -18,14 +19,13 @@ export function normalizeDocumento(documento: string): string {
   return documento.replace(/\s+/g, '').trim();
 }
 
+/** Igual que `useCandidatosTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useCandidatosTechLeapConEstado() {
+  return useColeccionFirestore<Candidato>(COLLECTION, 'createdAt');
+}
+
 export function useCandidatosTechLeap(): Candidato[] {
-  const [candidatos, setCandidatos] = useState<Candidato[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<Candidato>(COLLECTION, setCandidatos, 'createdAt');
-  }, []);
-
-  return candidatos;
+  return useCandidatosTechLeapConEstado().datos;
 }
 
 /** Un candidato en vivo por id — para que un panel que escribe en su ficha (soportes) vea el

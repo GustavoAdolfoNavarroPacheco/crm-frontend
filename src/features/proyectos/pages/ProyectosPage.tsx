@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { Aparecer, EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { ProyectoDialog } from '@/features/proyectos/components/ProyectoDialog';
 import { useData } from '@/contexts/DataContext';
 import { Proyecto, ColumnConfig, EstadoProyecto } from '@/types';
@@ -44,7 +45,8 @@ const faseLabels: Record<string, string> = {
 
 export default function ProyectosPage() {
   const navigate = useNavigate();
-  const { proyectos, empresas, categorias, updateProyecto, deleteProyecto } = useData();
+  const { proyectos, empresas, categorias, updateProyecto, deleteProyecto, estaCargada } = useData();
+  const cargando = !estaCargada('proyectos') || !estaCargada('empresas') || !estaCargada('categorias');
   const { isCotizador, canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProyecto, setEditingProyecto] = useState<Proyecto | null>(null);
@@ -138,7 +140,6 @@ export default function ProyectosPage() {
         </span>
       ),
       headerLabel: 'Nombre',
-      editable: canModify
     },
     {
       key: 'categoriaId',
@@ -209,7 +210,6 @@ export default function ProyectosPage() {
     {
       key: 'porcentajeCierre',
       header: '% Cierre',
-      editable: canModify,
       type: 'percentage',
       format: (value) => value ? `${value}%` : '-',
     },
@@ -217,7 +217,6 @@ export default function ProyectosPage() {
       key: 'costo',
       header: 'Costo',
       format: (value) => `$${(value || 0).toLocaleString('es-CO')}`,
-      editable: canModify,
       type: 'number',
     },
     {
@@ -272,10 +271,6 @@ export default function ProyectosPage() {
 
   const handleDelete = (proyecto: Proyecto) => {
     deleteProyecto(proyecto.id);
-  };
-
-  const handleCellEdit = (rowId: string, key: string, value: unknown) => {
-    updateProyecto(rowId, { [key]: value } as Partial<Proyecto>);
   };
 
   const handleCloseDialog = () => {
@@ -345,19 +340,24 @@ export default function ProyectosPage() {
       </StickyToolbar>
 
       <div className="flex-1 min-h-0">
-        <ExcelTable
-          data={filteredProyectos}
-          columns={columns}
-          onRowClick={handleRowClick}
-          onEdit={canModify ? handleEdit : undefined}
-          onDelete={canModify ? handleDelete : undefined}
-          deleteConfirmTitle="Eliminar proyecto"
-          deleteConfirmDescription={(proyecto) => `¿Está seguro de eliminar el proyecto "${proyecto.nombre}"?`}
-          onCellEdit={canModify ? handleCellEdit : undefined}
-          getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-muted-foreground'}
-          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-          headerInverted
-        />
+        {cargando ? (
+          <EsqueletoTabla filas={10} columnas={6} />
+        ) : (
+          <Aparecer className="h-full">
+            <ExcelTable
+              data={filteredProyectos}
+              columns={columns}
+              onRowClick={handleRowClick}
+              onEdit={canModify ? handleEdit : undefined}
+              onDelete={canModify ? handleDelete : undefined}
+              deleteConfirmTitle="Eliminar proyecto"
+              deleteConfirmDescription={(proyecto) => `¿Está seguro de eliminar el proyecto "${proyecto.nombre}"?`}
+              getRowIndicatorColor={(row) => estadoIndicatorColors[row.estado] || 'bg-muted-foreground'}
+              headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+              headerInverted
+            />
+          </Aparecer>
+        )}
       </div>
 
       <ProyectoDialog

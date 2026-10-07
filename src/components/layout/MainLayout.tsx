@@ -2,7 +2,6 @@ import { ReactNode, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TopNavbar } from '@/components/layout/TopNavbar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
-import { PageTransitionLoader } from '@/components/layout/PageTransitionLoader';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
@@ -78,6 +77,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname === '/ia-academy' ||
     pathname === '/ia-academy/formaciones' ||
     esDetalleSesion ||
+    pathname === '/ia-academy/permisos' ||
     pathname.startsWith('/ia-academy/calendario') ||
     pathname === '/ia-academy/estudiantes/nuevo' ||
     /^\/ia-academy\/estudiantes\/[^/]+\/editar$/.test(pathname) ||
@@ -88,7 +88,8 @@ export function MainLayout({ children }: MainLayoutProps) {
   // Páginas que ocupan EXACTAMENTE la ventana, sin scroll de página (sus tarjetas se adaptan al alto que les toca). `min-h-full`
   // por sí solo deja que el contenido empuje el alto; `lg:h-full` lo fija. Si el contenido no cabe ni en su alto mínimo, el
   // contenedor de scroll sigue permitiendo desplazarse.
-  const needsFixedHeight = pathname === '/ia-academy' || pathname === '/ia-academy/formaciones' || esDetalleSesion;
+  const needsFixedHeight =
+    pathname === '/ia-academy' || pathname === '/ia-academy/formaciones' || pathname === '/ia-academy/permisos' || esDetalleSesion;
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';
@@ -119,13 +120,12 @@ export function MainLayout({ children }: MainLayoutProps) {
         <div className="flex-1 flex overflow-hidden min-h-0">
           <AppSidebar />
           <main className="relative flex-1 flex flex-col overflow-hidden min-w-0">
-            <PageTransitionLoader />
             {/* `isolate`: páginas individuales usan z-index altos y variados para sus propios
                 encabezados/columnas sticky y barras flotantes (tablas con z-20/z-30, docks
                 `fixed` como el de Reportes Tech Leap con z-40, toasts puntuales con z-50...). Sin
                 esto, cualquiera de esos z-index —incluso los de elementos `fixed`, que igual
                 quedan anidados en el árbol de stacking de su ancestro DOM— podía terminar por
-                encima del z-10 de PageTransitionLoader y asomar sobre el blur de la transición.
+                encima de elementos del layout que deben quedar debajo.
                 `isolation: isolate` contiene TODO ese desorden de z-index como una sola unidad,
                 sin tener que perseguir cada valor nuevo que aparezca en cada página. */}
             <div ref={wrapperRef} data-main-scroll className="flex-1 overflow-y-auto scrollbar-gutter-stable isolate">

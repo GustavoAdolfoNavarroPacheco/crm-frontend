@@ -1,23 +1,22 @@
 // Store respaldado por Firestore (colección 'ia_academy_formaciones') — mismo patrón
 // genérico que el resto del CRM (ver src/services/firebaseService.ts y DataContext.tsx).
-import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
-import { subscribeToCollection, addItem, updateItem, deleteItem, incrementField } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem, incrementField } from '@/services/firebaseService';
 import { Formacion } from './formacionesData';
 import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_formaciones';
 
+/** Igual que `useFormaciones`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useFormacionesConEstado() {
+  return useColeccionFirestore<Formacion>(COLLECTION, 'createdAt');
+}
+
 export function useFormaciones(): Formacion[] {
-  const [formaciones, setFormaciones] = useState<Formacion[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<Formacion>(COLLECTION, setFormaciones, 'createdAt');
-  }, []);
-
-  return formaciones;
+  return useFormacionesConEstado().datos;
 }
 
 /** Sube un archivo de propuesta a Firebase Storage */

@@ -131,6 +131,7 @@ export const MODULE_KEYS = [
   'config-comerciales',
   'config-lineas',
   'config-metas',
+  'config-catalogos',
   'config-usuarios',
   'config-permisos',
   'usuarios-ia-academy',
@@ -183,6 +184,7 @@ const FULLSERVICE_MODULES: ModuleKey[] = [
   'config-comerciales',
   'config-lineas',
   'config-metas',
+  'config-catalogos',
 ];
 
 export function hasFullAccess(roles: RoleSlug[]): boolean {

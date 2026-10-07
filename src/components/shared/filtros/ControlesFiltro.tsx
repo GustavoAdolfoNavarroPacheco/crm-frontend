@@ -97,14 +97,16 @@ interface FiltrosDesplegableProps {
   activos: number;
   onLimpiar: () => void;
   children: ReactNode;
+  /** Clases extra para el botón (p. ej. ocupar el ancho de una celda en móvil). */
+  className?: string;
 }
 
 /** Botón «Filtros» que reúne la búsqueda y los desplegables en un panel, para dejar la barra limpia. */
-export function FiltrosDesplegable({ activos, onLimpiar, children }: FiltrosDesplegableProps) {
+export function FiltrosDesplegable({ activos, onLimpiar, children, className }: FiltrosDesplegableProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <BotonFiltros activos={activos} />
+        <BotonFiltros activos={activos} className={className} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[320px] max-w-[calc(100vw-2rem)] p-4">
         <div className="mb-3 flex items-center justify-between">

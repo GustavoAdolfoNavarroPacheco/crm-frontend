@@ -4,26 +4,25 @@
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from '@/firebase';
-import { addItem, updateItem, deleteItem, convertDoc, subscribeToCollection } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { FacturaTechLeap, EstadoFacturaTechLeap } from './facturasTechLeapData';
 import { Vinculacion } from './vinculacionesData';
 import { eliminarRecaudosPorFactura } from './recaudosTechLeapStore';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_facturas';
 
 /** Todas las Facturas del módulo — usado por Reportes para el panel "Pendientes por Función"
  * (§13.3 de la verificación de requerimientos): Financiera necesita ver el total pendiente en
  * cualquier estado que no sea "Pagado", no solo la de una Vinculación puntual. */
+/** Igual que `useFacturasTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useFacturasTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<FacturaTechLeap>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useFacturasTechLeap(enabled = true): FacturaTechLeap[] {
-  const [facturas, setFacturas] = useState<FacturaTechLeap[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<FacturaTechLeap>(COLLECTION, setFacturas, 'createdAt');
-  }, [enabled]);
-
-  return facturas;
+  return useFacturasTechLeapConEstado(enabled).datos;
 }
 
 /** Una Vinculación Staffing tiene, como mucho, una Factura — ver idempotencia más abajo. */

@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { EsqueletoKpis, EsqueletoLista } from '@/components/shared/esqueleto/Esqueletos';
 import { fmtCOP, fmtPct, pct } from '@/components/shared/metricas/formatos';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -44,7 +45,8 @@ function kpiAnual(total: TotalMetaAnio, etiquetaTipo: string) {
  * futuros no muestran avance.
  */
 export default function MetasFullServicePage() {
-  const { metas, facturas, recaudos, addMeta, updateMeta, deleteMeta } = useData();
+  const { metas, facturas, recaudos, addMeta, updateMeta, deleteMeta, estaCargada } = useData();
+  const cargando = !estaCargada('metas') || !estaCargada('facturas') || !estaCargada('recaudos');
   const { canModify } = useAuth();
 
   const hoy = new Date();
@@ -120,17 +122,21 @@ export default function MetasFullServicePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <KpiGrid>
-        <KpiCard indice={0} icon={Receipt} label={`Facturado en ${anio}`} value={totalFacturacion.real} formato={fmtCOP} {...kpiAnual(totalFacturacion, 'Facturación')} />
-        <KpiCard indice={1} icon={Wallet} label={`Recaudado en ${anio}`} value={totalRecaudo.real} formato={fmtCOP} {...kpiAnual(totalRecaudo, 'Recaudo')} />
-        <KpiCard
-          indice={2}
-          icon={CalendarCheck}
-          label="Meses con meta"
-          value={`${mesesConMeta} de 12`}
-          progreso={{ porcentaje: pct(mesesConMeta, 12), etiqueta: mesesSinMeta.length === 0 ? 'Todo el año definido' : `Sin meta: ${mesesSinMeta.join(', ')}` }}
-        />
-      </KpiGrid>
+      {cargando ? (
+        <EsqueletoKpis cantidad={3} />
+      ) : (
+        <KpiGrid>
+          <KpiCard indice={0} icon={Receipt} label={`Facturado en ${anio}`} value={totalFacturacion.real} formato={fmtCOP} {...kpiAnual(totalFacturacion, 'Facturación')} />
+          <KpiCard indice={1} icon={Wallet} label={`Recaudado en ${anio}`} value={totalRecaudo.real} formato={fmtCOP} {...kpiAnual(totalRecaudo, 'Recaudo')} />
+          <KpiCard
+            indice={2}
+            icon={CalendarCheck}
+            label="Meses con meta"
+            value={`${mesesConMeta} de 12`}
+            progreso={{ porcentaje: pct(mesesConMeta, 12), etiqueta: mesesSinMeta.length === 0 ? 'Todo el año definido' : `Sin meta: ${mesesSinMeta.join(', ')}` }}
+          />
+        </KpiGrid>
+      )}
 
       {/* Año: flechas + selector de chips. */}
       <div className="flex flex-wrap items-center gap-2">
@@ -168,68 +174,72 @@ export default function MetasFullServicePage() {
           ))}
         </div>
 
-        <ul
-          key={anio}
-          className={cn(
-            'divide-y divide-border/70 animate-in fade-in-0 duration-300 motion-reduce:animate-none',
-            direccion.current === 'der' ? 'slide-in-from-right-2' : 'slide-in-from-left-2',
-          )}
-        >
-          {filas.map((fila, indice) => {
-            const actual = esMesActual(fila.mes);
-            return (
-              <li
-                key={fila.mes}
-                className={cn(
-                  'relative grid grid-cols-1 gap-3 px-4 py-3 transition-colors animate-in fade-in-0 fill-mode-backwards motion-reduce:animate-none md:grid-cols-[8.5rem_1fr_1fr] md:items-center md:gap-6',
-                  actual ? 'bg-primary/4' : 'hover:bg-muted/30',
-                )}
-                style={{ animationDelay: `${indice * 20}ms`, animationDuration: '300ms' }}
-              >
-                {actual && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
-                <div className="flex items-center gap-2">
-                  <span className={cn('text-sm', actual ? 'font-semibold text-foreground' : 'font-medium text-foreground')}>{NOMBRES_MES[fila.mes]}</span>
-                  {actual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
-                </div>
+        {cargando ? (
+          <EsqueletoLista filas={12} />
+        ) : (
+          <ul
+            key={anio}
+            className={cn(
+              'divide-y divide-border/70 animate-in fade-in-0 duration-300 motion-reduce:animate-none',
+              direccion.current === 'der' ? 'slide-in-from-right-2' : 'slide-in-from-left-2',
+            )}
+          >
+            {filas.map((fila, indice) => {
+              const actual = esMesActual(fila.mes);
+              return (
+                <li
+                  key={fila.mes}
+                  className={cn(
+                    'relative grid grid-cols-1 gap-3 px-4 py-3 transition-colors animate-in fade-in-0 fill-mode-backwards motion-reduce:animate-none md:grid-cols-[8.5rem_1fr_1fr] md:items-center md:gap-6',
+                    actual ? 'bg-primary/4' : 'hover:bg-muted/30',
+                  )}
+                  style={{ animationDelay: `${indice * 20}ms`, animationDuration: '300ms' }}
+                >
+                  {actual && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
+                  <div className="flex items-center gap-2">
+                    <span className={cn('text-sm', actual ? 'font-semibold text-foreground' : 'font-medium text-foreground')}>{NOMBRES_MES[fila.mes]}</span>
+                    {actual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
+                  </div>
 
-                {TIPOS_META.map((t) => {
-                  const celda = fila.celdas[t.tipo];
-                  const enEdicion = editando?.mes === fila.mes && editando.tipo === t.tipo;
-                  return (
-                    <div key={t.tipo} className="grid grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1.2fr)] items-center gap-3">
-                      <span className="col-span-3 -mb-1 text-[11px] font-medium text-muted-foreground md:hidden">{t.etiqueta}</span>
-                      {enEdicion ? (
-                        <EditorMeta
-                          valor={valorEditado}
-                          onChange={setValorEditado}
-                          onGuardar={() => guardar(celda)}
-                          onCancelar={() => setEditando(null)}
-                          guardando={guardando}
-                          etiqueta={etiquetaMeta(fila.mes, t.tipo)}
-                        />
-                      ) : (
-                        <CeldaMetaValor
-                          celda={celda}
-                          soloLectura={!canModify}
-                          onEditar={() => abrirEdicion(fila.mes, t.tipo, celda)}
-                          onQuitar={() => celda.meta && setPorEliminar({ id: celda.meta.id, etiqueta: etiquetaMeta(fila.mes, t.tipo) })}
-                          etiqueta={etiquetaMeta(fila.mes, t.tipo)}
-                        />
-                      )}
-                      <span
-                        className={cn('text-right text-sm tabular-nums', celda.real > 0 ? 'text-foreground' : 'text-muted-foreground/60')}
-                        title={formatCurrency(celda.real)}
-                      >
-                        {celda.real > 0 ? fmtCOP(celda.real) : '—'}
-                      </span>
-                      <Avance celda={celda} futuro={esFuturo(fila.mes)} />
-                    </div>
-                  );
-                })}
-              </li>
-            );
-          })}
-        </ul>
+                  {TIPOS_META.map((t) => {
+                    const celda = fila.celdas[t.tipo];
+                    const enEdicion = editando?.mes === fila.mes && editando.tipo === t.tipo;
+                    return (
+                      <div key={t.tipo} className="grid grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1.2fr)] items-center gap-3">
+                        <span className="col-span-3 -mb-1 text-[11px] font-medium text-muted-foreground md:hidden">{t.etiqueta}</span>
+                        {enEdicion ? (
+                          <EditorMeta
+                            valor={valorEditado}
+                            onChange={setValorEditado}
+                            onGuardar={() => guardar(celda)}
+                            onCancelar={() => setEditando(null)}
+                            guardando={guardando}
+                            etiqueta={etiquetaMeta(fila.mes, t.tipo)}
+                          />
+                        ) : (
+                          <CeldaMetaValor
+                            celda={celda}
+                            soloLectura={!canModify}
+                            onEditar={() => abrirEdicion(fila.mes, t.tipo, celda)}
+                            onQuitar={() => celda.meta && setPorEliminar({ id: celda.meta.id, etiqueta: etiquetaMeta(fila.mes, t.tipo) })}
+                            etiqueta={etiquetaMeta(fila.mes, t.tipo)}
+                          />
+                        )}
+                        <span
+                          className={cn('text-right text-sm tabular-nums', celda.real > 0 ? 'text-foreground' : 'text-muted-foreground/60')}
+                          title={formatCurrency(celda.real)}
+                        >
+                          {celda.real > 0 ? fmtCOP(celda.real) : '—'}
+                        </span>
+                        <Avance celda={celda} futuro={esFuturo(fila.mes)} />
+                      </div>
+                    );
+                  })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <ConfirmDialog

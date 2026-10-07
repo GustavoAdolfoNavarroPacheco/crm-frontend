@@ -6,8 +6,8 @@ import { useData } from '@/contexts/DataContext';
 import { puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
 import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
-import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
-import { useVacantesTechLeap } from '../data/vacantesStore';
+import { useVinculacionesTechLeapConEstado } from '../data/vinculacionesStore';
+import { useVacantesTechLeapConEstado } from '../data/vacantesStore';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
@@ -23,8 +23,8 @@ import { BuscadorTechLeap, CampoFiltroTechLeap, FiltroTechLeap, FiltrosDesplegab
 const TODOS_LOS_ESTADOS = 'todos';
 
 export default function VinculacionesTechLeapPage() {
-  const vinculaciones = useVinculacionesTechLeap();
-  const vacantes = useVacantesTechLeap();
+  const { datos: vinculaciones, cargando: cargandoVinculaciones } = useVinculacionesTechLeapConEstado();
+  const { datos: vacantes, cargando: cargandoVacantes } = useVacantesTechLeapConEstado();
   const nombreResponsable = useNombreResponsable();
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
@@ -131,6 +131,7 @@ export default function VinculacionesTechLeapPage() {
 
   return (
     <TechLeapPagina
+      cargando={cargandoVinculaciones || cargandoVacantes}
       resumen={<ResumenVinculaciones resumen={resumen} />}
       filtros={(
         <FiltrosDesplegableTechLeap activos={(busqueda.trim() ? 1 : 0) + (estadoFiltro !== TODOS_LOS_ESTADOS ? 1 : 0)} onLimpiar={() => { setBusqueda(''); setEstadoFiltro(TODOS_LOS_ESTADOS); }}>

@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
 import { crearTareaTechLeap } from './tareasTechLeapStore';
@@ -11,6 +10,7 @@ import {
   CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP,
   generarChecklistInicialTechLeap,
 } from './oportunidadesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_oportunidades';
 
@@ -63,15 +63,13 @@ async function crearTareasAutomaticasPorEtapa(
 /** `enabled` (default true) permite NO suscribirse — usado por NotificationContext.tsx, que
  * corre para cualquier usuario autenticado: sin esto, alguien sin el rol 'tech-leap' abriría
  * igual un listener que firestore.rules le niega, llenando la consola de errores de permisos. */
+/** Igual que `useOportunidadesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useOportunidadesTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<OportunidadTechLeap>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useOportunidadesTechLeap(enabled = true): OportunidadTechLeap[] {
-  const [oportunidades, setOportunidades] = useState<OportunidadTechLeap[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<OportunidadTechLeap>(COLLECTION, setOportunidades, 'createdAt');
-  }, [enabled]);
-
-  return oportunidades;
+  return useOportunidadesTechLeapConEstado(enabled).datos;
 }
 
 export async function crearOportunidadTechLeap(

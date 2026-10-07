@@ -3,6 +3,7 @@ import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, Dol
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
 import { Factura, ColumnConfig } from '@/types';
@@ -21,7 +22,8 @@ const meses = [
 const availableYears = ['2023', '2024', '2025', '2026', '2027', '2028', '2029', '2030'];
 
 export default function FacturacionPage() {
-  const { facturas, deleteFactura, comerciales, lineas } = useData();
+  const { facturas, deleteFactura, comerciales, lineas, estaCargada } = useData();
+  const cargando = !estaCargada('facturas') || !estaCargada('comerciales') || !estaCargada('lineas');
   const { canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingFactura, setEditingFactura] = useState<Factura | null>(null);
@@ -258,16 +260,22 @@ export default function FacturacionPage() {
       </StickyToolbar>
 
       <div className="flex-1 min-h-0">
-        <ExcelTable
-          data={filteredFacturas}
-          columns={columns}
-          onEdit={canModify ? handleEdit : undefined}
-          onDelete={canModify ? handleDelete : undefined}
-          deleteConfirmTitle="Eliminar factura"
-          deleteConfirmDescription={(factura) => `¿Está seguro de eliminar la factura "${factura.numeroFactura}"?`}
-          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-          headerInverted
-        />
+        {cargando ? (
+          <EsqueletoTabla filas={10} columnas={6} />
+        ) : (
+          <div className="h-full animate-in fade-in-0 duration-500">
+            <ExcelTable
+              data={filteredFacturas}
+              columns={columns}
+              onEdit={canModify ? handleEdit : undefined}
+              onDelete={canModify ? handleDelete : undefined}
+              deleteConfirmTitle="Eliminar factura"
+              deleteConfirmDescription={(factura) => `¿Está seguro de eliminar la factura "${factura.numeroFactura}"?`}
+              headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+              headerInverted
+            />
+          </div>
+        )}
       </div>
 
       <div className="shrink-0 pt-1 text-[10px] md:text-xs text-muted-foreground">

@@ -6,9 +6,10 @@ import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from 
 import { cn } from '@/lib/utils';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { ESTADOS_SOLICITUD, FORMACIONES_INTERES, HORARIOS_SOLICITUD, EstadoSolicitud } from '../data/solicitudesData';
-import { useSolicitudesContacto, aprobarSolicitudContacto, rechazarSolicitudContacto } from '../data/solicitudesStore';
+import { useSolicitudesContactoConEstado, aprobarSolicitudContacto, rechazarSolicitudContacto } from '../data/solicitudesStore';
 import { SolicitudCard } from '../components/solicitudes/SolicitudCard';
 import { MasterclassDialog } from '../components/solicitudes/MasterclassDialog';
+import { EsqueletoTarjetas } from '@/components/shared/esqueleto/Esqueletos';
 
 const PAGE_SIZE = 6;
 
@@ -25,7 +26,7 @@ const ESTADO_INDICATOR_CLASS: Record<EstadoSolicitud, string> = {
 };
 
 export default function SolicitudesPage() {
-  const solicitudes = useSolicitudesContacto();
+  const { datos: solicitudes, cargando } = useSolicitudesContactoConEstado();
   const [busqueda, setBusqueda] = useState('');
   const [formacionFiltro, setFormacionFiltro] = useState('all');
   const [horarioFiltro, setHorarioFiltro] = useState('all');
@@ -128,7 +129,9 @@ export default function SolicitudesPage() {
         </Button>
       </div>
 
-      {pageItems.length === 0 ? (
+      {cargando ? (
+        <EsqueletoTarjetas cantidad={PAGE_SIZE} />
+      ) : pageItems.length === 0 ? (
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
           No hay solicitudes que coincidan con los filtros aplicados.
         </div>

@@ -1,20 +1,7 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-const MEDIA_ESCRITORIO = '(min-width: 1024px)';
-
-/** En escritorio las columnas se recortan al alto de la página; en móvil fluyen completas. */
-function useEsEscritorio(): boolean {
-  const [esEscritorio, setEsEscritorio] = useState(() => window.matchMedia(MEDIA_ESCRITORIO).matches);
-  useEffect(() => {
-    const media = window.matchMedia(MEDIA_ESCRITORIO);
-    const actualizar = () => setEsEscritorio(media.matches);
-    media.addEventListener('change', actualizar);
-    return () => media.removeEventListener('change', actualizar);
-  }, []);
-  return esEscritorio;
-}
+import { useEsEscritorio } from '@/hooks/useEsEscritorio';
 
 /** Alto real (con padding) de un elemento, siguiendo sus cambios. Usa un ref de callback para
  * engancharse aunque el elemento aparezca después del primer render (p. ej. el botón, que solo

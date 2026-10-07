@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { OportunidadHubux, EtapaOportunidadHubux, transicionEtapaValidaHubux } from './oportunidadesHubuxData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'hubux_oportunidades';
 
+/** Igual que `useOportunidadesHubux`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useOportunidadesHubuxConEstado(enabled = true) {
+  return useColeccionFirestore<OportunidadHubux>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useOportunidadesHubux(enabled = true): OportunidadHubux[] {
-  const [oportunidades, setOportunidades] = useState<OportunidadHubux[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<OportunidadHubux>(COLLECTION, setOportunidades, 'createdAt');
-  }, [enabled]);
-
-  return oportunidades;
+  return useOportunidadesHubuxConEstado(enabled).datos;
 }
 
 export async function crearOportunidadHubux(

@@ -15,7 +15,7 @@ import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
 import { ROLES_CON_BLOQUEO_EN_DESARROLLO } from "@/lib/permissions";
 import { ErrorBoundary, ErrorBoundaryDeRuta } from "@/components/shared/ErrorBoundary";
-import { PuntosCarga } from "@/components/layout/PageTransitionLoader";
+import { EsqueletoPagina } from "@/components/shared/esqueleto/Esqueletos";
 import { lazyConReintento } from "@/lib/cargaDiferida";
 import { Suspense, useEffect } from "react";
 import { toast } from "@/lib/toast";
@@ -30,10 +30,7 @@ const EmpresasPage = lazyConReintento(() => import("@/features/empresas/pages/Em
 const ClientesGlobalPage = lazyConReintento(() => import("@/features/clientes/pages/ClientesGlobalPage"));
 const ProyectosPage = lazyConReintento(() => import("@/features/proyectos/pages/ProyectosPage"));
 const DashboardFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/DashboardFullServicePage"));
-const MetasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/MetasFullServicePage"));
-const CategoriasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.CategoriasFullServicePage })));
-const ComercialesFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.ComercialesFullServicePage })));
-const LineasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosFullServicePages").then((m) => ({ default: m.LineasFullServicePage })));
+const CatalogosYMetasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosYMetasFullServicePage"));
 const SeguimientoPage = lazyConReintento(() => import("@/features/proyectos/pages/SeguimientoPage"));
 const FacturacionPage = lazyConReintento(() => import("@/features/finanzas/pages/FacturacionPage"));
 const CarteraPage = lazyConReintento(() => import("@/features/finanzas/pages/CarteraPage"));
@@ -150,7 +147,7 @@ const App = () => {
           <SincronizarTema />
           <NotificationProvider>
             <CentroNotificaciones />
-            <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><PuntosCarga /></div>}>
+            <Suspense fallback={<div className="h-screen w-full overflow-hidden p-4"><EsqueletoPagina /></div>}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               {DevLoginPage && <Route path="/dev-login" element={<DevLoginPage />} />}
@@ -167,7 +164,7 @@ const App = () => {
                   <ProtectedRoute>
                     <MainLayout>
                       <ErrorBoundaryDeRuta>
-                      <Suspense fallback={<div className="flex min-h-[50vh] w-full items-center justify-center"><PuntosCarga /></div>}>
+                      <Suspense fallback={<EsqueletoPagina />}>
                       <Routes>
                         <Route path="/" element={<DefaultRedirect />} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
@@ -194,10 +191,13 @@ const App = () => {
                         <Route path="/fullservice/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
                         {/* Catálogos y metas de FullService (antes en Configuración). */}
-                        <Route path="/fullservice/categorias" element={<RequireModuleAccess module="config-categorias"><CategoriasFullServicePage /></RequireModuleAccess>} />
-                        <Route path="/fullservice/comerciales" element={<RequireModuleAccess module="config-comerciales"><ComercialesFullServicePage /></RequireModuleAccess>} />
-                        <Route path="/fullservice/lineas" element={<RequireModuleAccess module="config-lineas"><LineasFullServicePage /></RequireModuleAccess>} />
-                        <Route path="/fullservice/metas" element={<RequireModuleAccess module="config-metas"><MetasFullServicePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/catalogos" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
+                        <Route path="/fullservice/catalogos/:seccion" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
+                        {/* Rutas anteriores de cada catálogo: ahora son pestañas de /fullservice/catalogos. */}
+                        <Route path="/fullservice/categorias" element={<Navigate to="/fullservice/catalogos/categorias" replace />} />
+                        <Route path="/fullservice/comerciales" element={<Navigate to="/fullservice/catalogos/comerciales" replace />} />
+                        <Route path="/fullservice/lineas" element={<Navigate to="/fullservice/catalogos/lineas" replace />} />
+                        <Route path="/fullservice/metas" element={<Navigate to="/fullservice/catalogos/metas" replace />} />
                         <Route path="/fullservice/metricas/proyectos" element={<RequireModuleAccess module="metricas-proyectos"><MetricasProyectosPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/cartera" element={<RequireModuleAccess module="metricas-cartera"><MetricasCarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/metricas/comercial" element={<RequireModuleAccess module="metricas-comercial"><MetricasComercialPage /></RequireModuleAccess>} />
@@ -255,10 +255,10 @@ const App = () => {
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />
                         {/* Direcciones anteriores de los catálogos que se trasladaron a FullService. */}
-                        <Route path="/configuracion/categorias" element={<Navigate to="/fullservice/categorias" replace />} />
-                        <Route path="/configuracion/comerciales" element={<Navigate to="/fullservice/comerciales" replace />} />
-                        <Route path="/configuracion/lineas" element={<Navigate to="/fullservice/lineas" replace />} />
-                        <Route path="/configuracion/metas" element={<Navigate to="/fullservice/metas" replace />} />
+                        <Route path="/configuracion/categorias" element={<Navigate to="/fullservice/catalogos/categorias" replace />} />
+                        <Route path="/configuracion/comerciales" element={<Navigate to="/fullservice/catalogos/comerciales" replace />} />
+                        <Route path="/configuracion/lineas" element={<Navigate to="/fullservice/catalogos/lineas" replace />} />
+                        <Route path="/configuracion/metas" element={<Navigate to="/fullservice/catalogos/metas" replace />} />
                         {/* La restricción por pestaña (categorías/usuarios/...) la resuelve ConfiguracionPage;
                             aquí solo se exige poder entrar a la sección (acceso a sus propios
                             catálogos, incluido FullService, o solo-vista de Usuarios). */}

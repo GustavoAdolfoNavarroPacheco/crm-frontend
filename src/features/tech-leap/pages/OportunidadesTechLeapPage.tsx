@@ -12,7 +12,7 @@ import {
   calcularMetricasTechLeap,
 } from '../data/oportunidadesData';
 import {
-  useOportunidadesTechLeap,
+  useOportunidadesTechLeapConEstado,
   eliminarOportunidadTechLeap,
   exportarOportunidadesTechLeapCSV,
   cambiarEtapaOportunidadTechLeap,
@@ -31,11 +31,12 @@ import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
 import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
+import { EsqueletoKanban } from '@/components/shared/esqueleto/Esqueletos';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
 export default function OportunidadesTechLeapPage() {
-  const oportunidades = useOportunidadesTechLeap();
+  const { datos: oportunidades, cargando: cargandoOportunidades } = useOportunidadesTechLeapConEstado();
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
@@ -132,6 +133,8 @@ export default function OportunidadesTechLeapPage() {
 
   return (
     <TechLeapPagina
+      cargando={cargandoOportunidades}
+      esqueletoContenido={vista === 'kanban' ? <EsqueletoKanban columnas={5} /> : undefined}
       variante="libre"
       resumen={<TechLeapSummaryKpis metricas={metricas} puedeVerValores={puedeVerValores} />}
       filtros={(

@@ -1,19 +1,18 @@
 // Store respaldado por Firestore (colección 'ia_academy_permisos_solicitudes') — mismo
 // patrón que src/features/ia-academy/data/formacionesStore.ts.
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, updateItem } from '@/services/firebaseService';
+import { updateItem } from '@/services/firebaseService';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 import { SolicitudPermiso } from './permisosData';
 
 const COLLECTION = 'ia_academy_permisos_solicitudes';
 
+/** Solicitudes con su estado de carga (para mostrar un esqueleto mientras llegan). */
+export function useSolicitudesPermisoConEstado() {
+  return useColeccionFirestore<SolicitudPermiso>(COLLECTION, 'createdAt');
+}
+
 export function useSolicitudesPermiso(): SolicitudPermiso[] {
-  const [solicitudes, setSolicitudes] = useState<SolicitudPermiso[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<SolicitudPermiso>(COLLECTION, setSolicitudes, 'createdAt');
-  }, []);
-
-  return solicitudes;
+  return useSolicitudesPermisoConEstado().datos;
 }
 
 export async function aprobarSolicitud(id: string) {

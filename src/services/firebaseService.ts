@@ -51,13 +51,20 @@ export const convertDoc = <T extends { id: string }>(doc: DocumentSnapshot): T =
 export const subscribeToCollection = <T extends { id: string }>(
     collectionName: string,
     callback: (data: T[]) => void,
-    orderField?: string
+    orderField?: string,
+    /** Se invoca si Firestore rechaza la lectura (permisos, red). Quien espera la primera respuesta (p. ej. un esqueleto
+     * de carga) la necesita para dejar de esperar; sin él, el error queda sin manejar en la consola. */
+    onError?: (error: Error) => void
 ) => {
     const base = collection(db, collectionName);
     const q: Query<DocumentData> = orderField ? query(base, orderBy(orderField, 'desc')) : base;
-    return onSnapshot(q, (snapshot) => {
-        callback(snapshot.docs.map((d) => convertDoc<T>(d)));
-    });
+    return onSnapshot(
+        q,
+        (snapshot) => {
+            callback(snapshot.docs.map((d) => convertDoc<T>(d)));
+        },
+        onError,
+    );
 };
 
 export const subscribeToDoc = <T extends { id: string }>(

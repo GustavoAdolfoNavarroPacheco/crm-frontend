@@ -12,7 +12,7 @@ import {
   calcularMetricasHubux,
 } from '../data/oportunidadesHubuxData';
 import {
-  useOportunidadesHubux,
+  useOportunidadesHubuxConEstado,
   eliminarOportunidadHubux,
   cambiarEtapaOportunidadHubux,
 } from '../data/oportunidadesHubuxStore';
@@ -22,11 +22,12 @@ import { HubuxOportunidadesTable } from '../components/HubuxOportunidadesTable';
 import { CrearOportunidadHubuxDialog } from '../components/CrearOportunidadHubuxDialog';
 import { DetalleOportunidadHubuxDialog } from '../components/DetalleOportunidadHubuxDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { EsqueletoKanban, EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 
 type VistaOportunidades = 'kanban' | 'tabla';
 
 export default function OportunidadesHubuxPage() {
-  const oportunidades = useOportunidadesHubux();
+  const { datos: oportunidades, cargando } = useOportunidadesHubuxConEstado();
 
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
   const vistaSwitchRef = useRef<HTMLDivElement>(null);
@@ -138,7 +139,9 @@ export default function OportunidadesHubuxPage() {
         </div>
       </StickyToolbar>
 
-      {vista === 'kanban' ? (
+      {cargando ? (
+        vista === 'kanban' ? <EsqueletoKanban /> : <EsqueletoTabla filas={8} columnas={6} />
+      ) : vista === 'kanban' ? (
         <HubuxPipelineKanban
           oportunidades={oportunidadesFiltradas}
           onSelectOportunidad={handleSelectOportunidad}

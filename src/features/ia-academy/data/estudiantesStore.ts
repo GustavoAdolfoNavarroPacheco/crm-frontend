@@ -4,9 +4,9 @@
 // cédula apuntan al mismo doc), incluyendo desde /registro/:id, una página pública sin login
 // que por seguridad no puede leer la colección completa para comparar cédulas del lado del
 // cliente — ver reglas de 'ia_academy_estudiantes' en firestore.rules.
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, setItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { setItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { Estudiante } from './estudiantesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_estudiantes';
 
@@ -16,14 +16,13 @@ export function normalizeCedula(cedula: string): string {
   return cedula.replace(/\s+/g, '').trim();
 }
 
+/** Igual que `useEstudiantes`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useEstudiantesConEstado() {
+  return useColeccionFirestore<Estudiante>(COLLECTION, 'createdAt');
+}
+
 export function useEstudiantes(): Estudiante[] {
-  const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<Estudiante>(COLLECTION, setEstudiantes, 'createdAt');
-  }, []);
-
-  return estudiantes;
+  return useEstudiantesConEstado().datos;
 }
 
 /** Lanza si la cédula está vacía o si el documento ya existe y quien escribe no tiene permiso

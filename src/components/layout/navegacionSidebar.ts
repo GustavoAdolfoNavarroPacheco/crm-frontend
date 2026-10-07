@@ -1,7 +1,7 @@
 // Datos de navegación de la barra lateral: qué ítems existen, a qué ruta llevan y cómo se agrupan por rol/área.
 // El componente (AppSidebar.tsx) decide cuáles mostrar según los permisos de la persona.
 
-import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Layers, UserRound, GitBranch, Target } from 'lucide-react';
+import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Library } from 'lucide-react';
 import { RoleSlug } from '@/lib/permissions';
 
 export interface NavItem {
@@ -126,16 +126,14 @@ export const fullServiceMainItems: NavItem[] = [
   { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
 ];
 
-// Catálogos y metas propios de FullService. Para quien supervisa (DEV/CEO/Coordinador de
-// Operaciones) van al final del desplegable "FullService ▾", sin cambios. Para el propio rol
-// fullservice (su vista, sin supervisión admin) viven dentro de "Configuración ▾" en vez de
-// aplanados en su sección de área — ver filteredConfiguracionItems e isConfiguracionRoute más
-// abajo, y fullServiceOwnItems, que ya NO los incluye.
+// Catálogos y metas propios de FullService: un único apartado con un switch arriba (Categorías,
+// Comerciales, Líneas y Metas; ver CatalogosYMetasFullServicePage). Para quien supervisa (DEV/CEO/
+// Coordinador de Operaciones) va al final del desplegable "FullService ▾". Para el propio rol
+// fullservice (su vista, sin supervisión admin) vive dentro de "Configuración ▾" en vez de
+// aplanado en su sección de área — ver filteredConfiguracionItems e isConfiguracionRoute en
+// AppSidebar, y fullServiceOwnItems, que ya NO lo incluye.
 export const fullServiceCatalogoItems: NavItem[] = [
-  { key: 'config-categorias', title: 'Categorías', url: '/fullservice/categorias', icon: Layers },
-  { key: 'config-comerciales', title: 'Comerciales', url: '/fullservice/comerciales', icon: UserRound },
-  { key: 'config-lineas', title: 'Líneas', url: '/fullservice/lineas', icon: GitBranch },
-  { key: 'config-metas', title: 'Metas', url: '/fullservice/metas', icon: Target },
+  { key: 'config-catalogos', title: 'Catálogos y metas', url: '/fullservice/catalogos', icon: Library },
 ];
 
 const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };

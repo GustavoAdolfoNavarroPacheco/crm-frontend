@@ -1,22 +1,20 @@
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { aplicarRequisitos, requisitosVacante, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { cargarPostulacionesDeVacante } from './postulacionesStore';
 import { registrarEventoHistorial } from './historialStore';
 import { Vacante } from './vacantesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_vacantes';
 
 /** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
+/** Igual que `useVacantesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useVacantesTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<Vacante>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useVacantesTechLeap(enabled = true): Vacante[] {
-  const [vacantes, setVacantes] = useState<Vacante[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<Vacante>(COLLECTION, setVacantes, 'createdAt');
-  }, [enabled]);
-
-  return vacantes;
+  return useVacantesTechLeapConEstado(enabled).datos;
 }
 
 export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt'>, responsable: string): Promise<string> {

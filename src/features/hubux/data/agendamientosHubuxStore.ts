@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react';
 import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { subscribeToCollection, convertDoc, escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
+import { convertDoc, escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
 import { AgendamientoHubux, SlotAgendamientoHubux } from './agendamientosHubuxData';
 import {
   EventoHistorialAgendamientoHubux,
   diferenciasAgendamientoHubux,
   fotoHistorialAgendamientoHubux,
 } from './historialAgendamientosHubuxData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'hubux_agendamientos';
 /** Solo lectura y creación (ver firestore.rules): el historial nunca se edita ni se borra. */
 const COLLECTION_HISTORIAL = 'hubux_agendamientos_historial';
 
+/** Igual que `useAgendamientosHubux`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useAgendamientosHubuxConEstado(enabled = true) {
+  return useColeccionFirestore<AgendamientoHubux>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useAgendamientosHubux(enabled = true): AgendamientoHubux[] {
-  const [agendamientos, setAgendamientos] = useState<AgendamientoHubux[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<AgendamientoHubux>(COLLECTION, setAgendamientos, 'createdAt');
-  }, [enabled]);
-
-  return agendamientos;
+  return useAgendamientosHubuxConEstado(enabled).datos;
 }
 
 /**

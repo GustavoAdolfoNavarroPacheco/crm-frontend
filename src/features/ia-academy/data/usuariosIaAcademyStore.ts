@@ -1,20 +1,19 @@
 // Store respaldado por Firestore (colección 'ia_academy_usuarios') — mismo patrón que
 // formacionesStore.ts. Gestiona el rol/estado de la persona DENTRO del área; no crea ni
 // modifica su acceso real a la web (allowed_users en Firestore), que se maneja aparte.
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { UsuarioIaAcademy, RolUsuarioIaAcademy, EstadoUsuarioIaAcademy, formatFechaLarga } from './usuariosIaAcademyData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_usuarios';
 
+/** Igual que `useUsuariosIaAcademy`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useUsuariosIaAcademyConEstado() {
+  return useColeccionFirestore<UsuarioIaAcademy>(COLLECTION, 'createdAt');
+}
+
 export function useUsuariosIaAcademy(): UsuarioIaAcademy[] {
-  const [usuarios, setUsuarios] = useState<UsuarioIaAcademy[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<UsuarioIaAcademy>(COLLECTION, setUsuarios, 'createdAt');
-  }, []);
-
-  return usuarios;
+  return useUsuariosIaAcademyConEstado().datos;
 }
 
 export async function addUsuario(input: { nombre: string; correo: string; rol: RolUsuarioIaAcademy }) {

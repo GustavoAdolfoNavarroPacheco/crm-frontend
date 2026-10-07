@@ -7,22 +7,24 @@ import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
 import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
-import { useEstudiantes, deleteEstudiante } from '../data/estudiantesStore';
-import { useFormaciones } from '../data/formacionesStore';
+import { useEstudiantesConEstado, deleteEstudiante } from '../data/estudiantesStore';
+import { useFormacionesConEstado } from '../data/formacionesStore';
 import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
 import { SeleccionarEstudianteCertificadoDialog } from '../components/certificados/SeleccionarEstudianteCertificadoDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
+import { EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 
 const ESTADOS_FILTRO = ['En formación', 'Inscrito', 'Formado', 'Sin iniciar', 'Retirado'];
 const PLANES_FILTRO = ['Odyssey', 'Booster'];
 
 export default function EstudiantesPage() {
   const navigate = useNavigate();
-  const estudiantes = useEstudiantes();
-  const formaciones = useFormaciones();
+  const { datos: estudiantes, cargando: cargandoEstudiantes } = useEstudiantesConEstado();
+  const { datos: formaciones, cargando: cargandoFormaciones } = useFormacionesConEstado();
   const scope = useTrainerScope();
+  const cargando = cargandoEstudiantes || cargandoFormaciones;
 
   // Estados de filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -312,19 +314,25 @@ export default function EstudiantesPage() {
       </StickyToolbar>
 
       <div className="flex-1 min-h-0">
-        <ExcelTable
-          data={filteredEstudiantes}
-          columns={columns}
-          onEdit={(estudiante) => navigate(`/ia-academy/estudiantes/${estudiante.id}/editar`)}
-          onDelete={handleDelete}
-          deleteConfirmTitle="Eliminar estudiante"
-          deleteConfirmDescription={(estudiante) =>
-            `¿Está seguro de eliminar a "${estudiante.nombre}"? Esta acción no se puede deshacer.`
-          }
-          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-          headerInverted
-          iconOnlyActions
-        />
+        {cargando ? (
+          <EsqueletoTabla filas={10} columnas={6} />
+        ) : (
+          <div className="h-full animate-in fade-in-0 duration-500">
+            <ExcelTable
+              data={filteredEstudiantes}
+              columns={columns}
+              onEdit={(estudiante) => navigate(`/ia-academy/estudiantes/${estudiante.id}/editar`)}
+              onDelete={handleDelete}
+              deleteConfirmTitle="Eliminar estudiante"
+              deleteConfirmDescription={(estudiante) =>
+                `¿Está seguro de eliminar a "${estudiante.nombre}"? Esta acción no se puede deshacer.`
+              }
+              headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+              headerInverted
+              iconOnlyActions
+            />
+          </div>
+        )}
       </div>
 
       {/* Diálogos de certificado */}

@@ -19,9 +19,10 @@ import {
   EstadoUsuarioIaAcademy,
   UsuarioIaAcademy,
 } from '../data/usuariosIaAcademyData';
-import { useUsuariosIaAcademy, addUsuario, updateUsuario, toggleEstadoUsuario, removeUsuario } from '../data/usuariosIaAcademyStore';
+import { useUsuariosIaAcademyConEstado, addUsuario, updateUsuario, toggleEstadoUsuario, removeUsuario } from '../data/usuariosIaAcademyStore';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
+import { EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -81,7 +82,7 @@ interface FormErrors {
 }
 
 export default function UsuariosIaAcademyPage() {
-  const usuarios = useUsuariosIaAcademy();
+  const { datos: usuarios, cargando } = useUsuariosIaAcademyConEstado();
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState('all');
   const [rolFiltro, setRolFiltro] = useState('all');
@@ -232,35 +233,41 @@ export default function UsuariosIaAcademyPage() {
       </StickyToolbar>
 
       <div className="flex-1 min-h-0">
-        <ExcelTable
-          data={rows}
-          columns={usuariosColumns}
-          onEdit={(u) => openEdit(u.id)}
-          onDelete={handleEliminarUsuario}
-          deleteConfirmTitle="Eliminar usuario"
-          deleteConfirmDescription={(u) => `¿Eliminar a ${u.nombre} de la gestión de usuarios de IA Academy?`}
-          headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-          headerInverted
-          renderExtraActions={(u) => (
-            <DropdownMenuItem
-              className="cursor-pointer gap-2"
-              disabled={togglingId === u.id}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleEstado(u.id, u.estado);
-              }}
-            >
-              {togglingId === u.id ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : u.estado === 'Activo' ? (
-                <UserX className="h-3.5 w-3.5 text-muted-foreground" />
-              ) : (
-                <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        {cargando ? (
+          <EsqueletoTabla filas={8} columnas={6} />
+        ) : (
+          <div className="h-full animate-in fade-in-0 duration-500">
+            <ExcelTable
+              data={rows}
+              columns={usuariosColumns}
+              onEdit={(u) => openEdit(u.id)}
+              onDelete={handleEliminarUsuario}
+              deleteConfirmTitle="Eliminar usuario"
+              deleteConfirmDescription={(u) => `¿Eliminar a ${u.nombre} de la gestión de usuarios de IA Academy?`}
+              headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+              headerInverted
+              renderExtraActions={(u) => (
+                <DropdownMenuItem
+                  className="cursor-pointer gap-2"
+                  disabled={togglingId === u.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleEstado(u.id, u.estado);
+                  }}
+                >
+                  {togglingId === u.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : u.estado === 'Activo' ? (
+                    <UserX className="h-3.5 w-3.5 text-muted-foreground" />
+                  ) : (
+                    <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  <span>{u.estado === 'Activo' ? 'Desactivar' : 'Activar'}</span>
+                </DropdownMenuItem>
               )}
-              <span>{u.estado === 'Activo' ? 'Desactivar' : 'Activar'}</span>
-            </DropdownMenuItem>
-          )}
-        />
+            />
+          </div>
+        )}
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

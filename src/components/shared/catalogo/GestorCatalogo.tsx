@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { Aparecer, EsqueletoKpis, EsqueletoLista } from '@/components/shared/esqueleto/Esqueletos';
 import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { cn } from '@/lib/utils';
 import { nombreRepetido, normalizarNombre, type ItemCatalogo, type UsoCatalogo } from './usoCatalogo';
@@ -50,6 +51,8 @@ interface GestorCatalogoProps {
   onUpdate: (id: string, nombre: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   soloLectura?: boolean;
+  /** Mientras llegan los datos: se muestra el esqueleto de KPIs y de la lista en lugar de un estado vacío. */
+  cargando?: boolean;
 }
 
 /**
@@ -72,6 +75,7 @@ export function GestorCatalogo({
   onUpdate,
   onDelete,
   soloLectura = false,
+  cargando = false,
 }: GestorCatalogoProps) {
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -97,6 +101,7 @@ export function GestorCatalogo({
   const enUso = items.filter((i) => usoDe(i.id).cantidad > 0).length;
   const sinUso = items.length - enUso;
   const maxUso = Math.max(0, ...items.map((i) => usoDe(i.id).cantidad));
+  const totalUsos = items.reduce((s, i) => s + usoDe(i.id).cantidad, 0);
   const valorTotal = conValor ? items.reduce((s, i) => s + (usoDe(i.id).valor ?? 0), 0) : 0;
   const lider = maxUso > 0 ? items.find((i) => usoDe(i.id).cantidad === maxUso) : undefined;
 
@@ -202,44 +207,50 @@ export function GestorCatalogo({
 
   return (
     <div className="flex flex-col gap-4">
-      <KpiGrid>
-        <KpiCard
-          indice={0}
-          icon={Icon}
-          label={`Total de ${textos.plural}`}
-          value={items.length}
-          contexto={items.length > 0 ? `${enUso} en uso · ${sinUso} sin uso` : `Aún no hay ${textos.plural}`}
-        />
-        <KpiCard
-          indice={1}
-          icon={Layers}
-          label="En uso"
-          value={enUso}
-          progreso={items.length > 0 ? { porcentaje: pct(enUso, items.length), etiqueta: `${fmtPct(pct(enUso, items.length))} del catálogo` } : undefined}
-          contexto={items.length > 0 ? undefined : 'Sin registros asociados'}
-        />
-        <KpiCard
-          indice={2}
-          icon={CircleSlash}
-          label="Sin uso"
-          value={sinUso}
-          contexto={sinUso > 0 ? `Ningún ${unidadUso[0]} los usa todavía` : `Todos tienen ${unidadUso[1]} asociados`}
-        />
-        {conValor && (
+      {cargando ? (
+        <EsqueletoKpis cantidad={conValor ? 4 : 3} />
+      ) : (
+      <Aparecer>
+        <KpiGrid>
           <KpiCard
-            indice={3}
-            icon={ArrowDownWideNarrow}
-            label="Total facturado"
-            value={valorTotal}
-            formato={fmtCOP}
-            contexto={lider ? `Mayor uso: ${lider.nombre}` : 'Sin facturas asociadas'}
+            indice={0}
+            icon={Icon}
+            label={`Total de ${textos.plural}`}
+            value={items.length}
+            contexto={items.length === 0 ? `Aún no hay ${textos.plural}` : lider ? `Mayor uso: ${lider.nombre}` : 'Ninguno tiene uso todavía'}
           />
-        )}
-      </KpiGrid>
+          <KpiCard
+            indice={1}
+            icon={Layers}
+            label="En uso"
+            value={enUso}
+            progreso={items.length > 0 ? { porcentaje: pct(enUso, items.length), etiqueta: `${fmtPct(pct(enUso, items.length))} del catálogo` } : undefined}
+            contexto={items.length > 0 ? undefined : 'Sin registros asociados'}
+          />
+          <KpiCard
+            indice={2}
+            icon={CircleSlash}
+            label="Sin uso"
+            value={sinUso}
+            contexto={sinUso > 0 ? `Ningún ${unidadUso[0]} los usa todavía` : `Todos tienen ${unidadUso[1]} asociados`}
+          />
+          {conValor && (
+            <KpiCard
+              indice={3}
+              icon={ArrowDownWideNarrow}
+              label="Total facturado"
+              value={valorTotal}
+              formato={fmtCOP}
+              contexto={totalUsos > 0 ? plural(totalUsos, unidadUso[0], unidadUso[1]) : 'Sin facturas asociadas'}
+            />
+          )}
+        </KpiGrid>
+      </Aparecer>
+      )}
 
       {/* Barra de herramientas: filtros a la izquierda, acción principal a la derecha. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+        <div className="relative min-w-[220px] flex-1 sm:w-72 sm:flex-none">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             value={busqueda}
@@ -260,11 +271,7 @@ export function GestorCatalogo({
           )}
         </div>
 
-        <FiltroUso
-          valor={filtro}
-          onChange={setFiltro}
-          conteos={{ todos: items.length, 'en-uso': enUso, 'sin-uso': sinUso }}
-        />
+        <FiltroUso valor={filtro} onChange={setFiltro} />
 
         <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
           <SelectTrigger className="h-10 w-auto min-w-[150px] gap-2 bg-card" aria-label="Ordenar">
@@ -330,7 +337,9 @@ export function GestorCatalogo({
           </div>
         )}
 
-        {items.length === 0 ? (
+        {cargando ? (
+          <EsqueletoLista filas={6} />
+        ) : items.length === 0 ? (
           <EmptyState
             icon={<Icon />}
             title={`Aún no hay ${textos.plural}`}
@@ -513,9 +522,8 @@ export function GestorCatalogo({
   );
 }
 
-/** Filtro por uso en forma de control segmentado, con el conteo de cada opción. El fondo del
- * segmento activo se desliza entre opciones. */
-function FiltroUso({ valor, onChange, conteos }: { valor: Filtro; onChange: (f: Filtro) => void; conteos: Record<Filtro, number> }) {
+/** Filtro por uso en forma de control segmentado. El fondo del segmento activo se desliza entre opciones. */
+function FiltroUso({ valor, onChange }: { valor: Filtro; onChange: (f: Filtro) => void }) {
   const opciones: { valor: Filtro; etiqueta: string }[] = [
     { valor: 'todos', etiqueta: 'Todos' },
     { valor: 'en-uso', etiqueta: 'En uso' },
@@ -542,7 +550,6 @@ function FiltroUso({ valor, onChange, conteos }: { valor: Filtro; onChange: (f: 
           )}
         >
           {o.etiqueta}
-          <span className="tabular-nums opacity-70">{conteos[o.valor]}</span>
         </button>
       ))}
     </div>

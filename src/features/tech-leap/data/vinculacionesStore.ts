@@ -1,26 +1,24 @@
 // Store respaldado por Firestore (colección 'tech_leap_vinculaciones') — mismo patrón que el
 // resto de Tech Leap (oportunidadesStore.ts, postulacionesStore.ts).
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { aplicarRequisitos, requisitosVinculacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { cargarDocumentosDeEntidad } from './documentosFormalizacionStore';
 import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
 import { crearFacturaDesdeVinculacionTechLeap, eliminarFacturaDeVinculacion } from './facturasTechLeapStore';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_vinculaciones';
 
 /** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
+/** Igual que `useVinculacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useVinculacionesTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<Vinculacion>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useVinculacionesTechLeap(enabled = true): Vinculacion[] {
-  const [vinculaciones, setVinculaciones] = useState<Vinculacion[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<Vinculacion>(COLLECTION, setVinculaciones, 'createdAt');
-  }, [enabled]);
-
-  return vinculaciones;
+  return useVinculacionesTechLeapConEstado(enabled).datos;
 }
 
 /** Crea el Proceso de Vinculación a partir de una Postulación en estado "Seleccionado" —

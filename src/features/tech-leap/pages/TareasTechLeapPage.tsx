@@ -17,7 +17,7 @@ import {
   calcularMetricasTareasTechLeap,
   fechaSoloDiaALocal,
 } from '../data/tareasTechLeapData';
-import { useTareasTechLeap, cambiarEstadoTareaTechLeap, eliminarTareaTechLeap } from '../data/tareasTechLeapStore';
+import { useTareasTechLeapConEstado, cambiarEstadoTareaTechLeap, eliminarTareaTechLeap } from '../data/tareasTechLeapStore';
 import { TareaDialog } from '../components/TareaDialog';
 import { TareaDetalleDialog } from '../components/TareaDetalleDialog';
 import { TareasSummaryKpis } from '../components/TareasSummaryKpis';
@@ -30,12 +30,13 @@ import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
 import { CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { Switch } from '@/components/ui/switch';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
+import { EsqueletoKanban } from '@/components/shared/esqueleto/Esqueletos';
 
 const TODOS = 'todos';
 type VistaTareas = 'kanban' | 'tabla';
 
 export default function TareasTechLeapPage() {
-  const tareas = useTareasTechLeap();
+  const { datos: tareas, cargando: cargandoTareas } = useTareasTechLeapConEstado();
 
   const [vista, setVista] = useState<VistaTareas>('kanban');
 
@@ -232,6 +233,8 @@ export default function TareasTechLeapPage() {
 
   return (
     <TechLeapPagina
+      cargando={cargandoTareas}
+      esqueletoContenido={<EsqueletoKanban columnas={4} />}
       variante="acotada"
       resumen={<TareasSummaryKpis metricas={metricas} />}
       filtros={(

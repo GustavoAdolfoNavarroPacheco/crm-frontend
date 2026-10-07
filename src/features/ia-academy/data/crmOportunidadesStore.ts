@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 import {
   OportunidadCrm,
   ContactoCrm,
@@ -21,24 +21,14 @@ function csvSafe(val: unknown): string {
   return str;
 }
 
-export function useOportunidadesCrm(): OportunidadCrm[] {
-  const [oportunidades, setOportunidades] = useState<OportunidadCrm[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<OportunidadCrm>(COLLECTION_OPORTUNIDADES, setOportunidades, 'createdAt');
-  }, []);
-
-  return oportunidades;
+/** Oportunidades con su estado de carga: `datos` y `cargando` (para el esqueleto mientras llegan). */
+export function useOportunidadesCrm() {
+  return useColeccionFirestore<OportunidadCrm>(COLLECTION_OPORTUNIDADES, 'createdAt');
 }
 
-export function useContactosCrm(): ContactoCrm[] {
-  const [contactos, setContactos] = useState<ContactoCrm[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<ContactoCrm>(COLLECTION_CONTACTOS, setContactos, 'createdAt');
-  }, []);
-
-  return contactos;
+/** Contactos con su estado de carga. */
+export function useContactosCrm() {
+  return useColeccionFirestore<ContactoCrm>(COLLECTION_CONTACTOS, 'createdAt');
 }
 
 export async function crearOportunidad(

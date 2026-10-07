@@ -56,7 +56,7 @@ export function AppSidebar() {
   // se gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
   // ruta de Configuración aquí; para los roles admin, isIaAcademyAdminRoute (más abajo,
   // que también matchea "/ia-academy/usuarios") se revisa primero y gana.
-  // "/fullservice/categorias|comerciales|lineas|metas" se suman con la misma lógica, pero SOLO
+  // "/fullservice/catalogos" (Catálogos y metas) se suma con la misma lógica, pero SOLO
   // para quien NO supervisa (DEV/CEO/Coordinador de Operaciones): para esos roles esas rutas
   // siguen siendo del desplegable "FullService ▾" de "Áreas", sin cambios — ver la nota en
   // fullServiceCatalogoItems.

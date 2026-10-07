@@ -20,6 +20,7 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'config-comerciales': { area: 'FullService', nombre: 'Comerciales' },
   'config-lineas': { area: 'FullService', nombre: 'Líneas' },
   'config-metas': { area: 'FullService', nombre: 'Metas' },
+  'config-catalogos': { area: 'FullService', nombre: 'Catálogos y metas' },
 
   'guia-ia-academy': { area: 'IA Academy', nombre: 'Guía' },
   'dashboard-ia-academy': { area: 'IA Academy', nombre: 'Dashboard' },

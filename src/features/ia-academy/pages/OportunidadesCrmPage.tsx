@@ -28,6 +28,7 @@ import {
   cambiarEtapaOportunidad,
 } from '../data/crmOportunidadesStore';
 import { CrmSummaryKpis } from '../components/crm/CrmSummaryKpis';
+import { EsqueletoKanban, EsqueletoKpis, EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { CrmPipelineKanban } from '../components/crm/CrmPipelineKanban';
 import { CrmOportunidadesTable } from '../components/crm/CrmOportunidadesTable';
 import { CrmContactosTable } from '../components/crm/CrmContactosTable';
@@ -39,8 +40,8 @@ import { StickyToolbar } from '@/components/shared/StickyToolbar';
 type VistaCrm = 'kanban' | 'tabla' | 'contactos';
 
 export default function OportunidadesCrmPage() {
-  const oportunidades = useOportunidadesCrm();
-  const contactos = useContactosCrm();
+  const { datos: oportunidades, cargando: cargandoOportunidades } = useOportunidadesCrm();
+  const { datos: contactos, cargando: cargandoContactos } = useContactosCrm();
 
   const [vista, setVista] = useState<VistaCrm>('kanban');
   const vistaSwitchRef = useRef<HTMLDivElement>(null);
@@ -142,7 +143,7 @@ export default function OportunidadesCrmPage() {
           sola fila, mismo patrón que Oportunidades de Tech Leap. h-full (igual que Empresas):
           las vistas "tabla"/"contactos" usan ExcelTable, que necesita un alto acotado para su
           scroll interno y paginación fija abajo. */}
-      <CrmSummaryKpis metricas={metricas} />
+      {cargandoOportunidades ? <EsqueletoKpis cantidad={4} /> : <CrmSummaryKpis metricas={metricas} />}
 
       {/* Barra de Herramientas */}
       <StickyToolbar>
@@ -150,7 +151,7 @@ export default function OportunidadesCrmPage() {
           {/* Switcher de Vistas */}
           <div
             ref={vistaSwitchRef}
-            className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs"
+            className="relative grid h-10 w-full shrink-0 grid-cols-3 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs sm:w-auto"
           >
             <span
               aria-hidden="true"
@@ -162,42 +163,44 @@ export default function OportunidadesCrmPage() {
               ref={(el) => vistaIndicator.registerItem('kanban', el)}
               onClick={() => setVista('kanban')}
               className={cn(
-                'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
+                'relative z-10 flex h-full items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors sm:px-3',
                 vista === 'kanban' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Kanban className="h-4 w-4" />
-              Pipeline (Kanban)
+              Pipeline
             </button>
             <button
               type="button"
               ref={(el) => vistaIndicator.registerItem('tabla', el)}
               onClick={() => setVista('tabla')}
               className={cn(
-                'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
+                'relative z-10 flex h-full items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors sm:px-3',
                 vista === 'tabla' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <TableIcon className="h-4 w-4" />
-              Lista ({oportunidadesFiltradas.length})
+              Lista
             </button>
             <button
               type="button"
               ref={(el) => vistaIndicator.registerItem('contactos', el)}
               onClick={() => setVista('contactos')}
               className={cn(
-                'relative z-10 flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors',
+                'relative z-10 flex h-full items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors sm:px-3',
                 vista === 'contactos' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Users className="h-4 w-4" />
-              Contactos ({contactos.length})
+              Contactos
             </button>
           </div>
 
           {/* Filtros y Buscador */}
-          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+          {/* En móvil: cuadrícula de 2 columnas (cada botón ocupa su celda). Desde sm: fila alineada a la derecha. */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-center sm:justify-end">
             <FiltrosDesplegable
+              className="w-full justify-center sm:w-auto"
               activos={(busqueda.trim() ? 1 : 0) + (vista !== 'contactos' ? (filtroEtapa !== 'all' ? 1 : 0) + (filtroProbabilidad !== 'all' ? 1 : 0) : 0)}
               onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); setFiltroProbabilidad('all'); }}
             >
@@ -236,7 +239,7 @@ export default function OportunidadesCrmPage() {
               type="button"
               variant="outline"
               onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
-              className="gap-1.5 shadow-xs bg-card"
+              className="w-full gap-1.5 px-2 shadow-xs bg-card sm:w-auto sm:px-4"
             >
               <Download className="h-4 w-4" />
               Exportar CSV
@@ -249,7 +252,7 @@ export default function OportunidadesCrmPage() {
                 setContactoParaEditar(null);
                 setCrearContactoOpen(true);
               }}
-              className="gap-1.5 shadow-xs bg-card"
+              className="w-full gap-1.5 px-2 shadow-xs bg-card sm:w-auto sm:px-4"
             >
               <Users className="h-4 w-4" />
               Nuevo Contacto
@@ -258,7 +261,7 @@ export default function OportunidadesCrmPage() {
             <Button
               type="button"
               onClick={() => setCrearOportunidadOpen(true)}
-              className="gap-1.5 shadow-xs"
+              className="w-full gap-1.5 px-2 shadow-xs sm:w-auto sm:px-4"
             >
               <Plus className="h-4 w-4" />
               Nueva Oportunidad
@@ -268,29 +271,35 @@ export default function OportunidadesCrmPage() {
       </StickyToolbar>
 
       {/* Renderizado de Vistas */}
-      {vista === 'kanban' && (
+      {vista === 'kanban' && (cargandoOportunidades ? (
+        <EsqueletoKanban />
+      ) : (
         <CrmPipelineKanban
           oportunidades={oportunidadesFiltradas}
           onSelectOportunidad={handleSelectOportunidad}
           onCambiarEtapa={handleCambiarEtapaKanban}
         />
-      )}
+      ))}
 
-      {vista === 'tabla' && (
+      {vista === 'tabla' && (cargandoOportunidades ? (
+        <EsqueletoTabla filas={8} columnas={6} />
+      ) : (
         <CrmOportunidadesTable
           oportunidades={oportunidadesFiltradas}
           onSelectOportunidad={handleSelectOportunidad}
           onEliminarOportunidad={handleEliminarOportunidad}
         />
-      )}
+      ))}
 
-      {vista === 'contactos' && (
+      {vista === 'contactos' && (cargandoContactos ? (
+        <EsqueletoTabla filas={8} columnas={4} />
+      ) : (
         <CrmContactosTable
           contactos={contactosFiltrados}
           onEditarContacto={handleEditarContacto}
           onEliminarContacto={handleEliminarContacto}
         />
-      )}
+      ))}
 
       {/* Diálogos Modales */}
       <CrearOportunidadDialog

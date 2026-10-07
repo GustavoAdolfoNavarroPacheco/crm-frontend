@@ -37,7 +37,15 @@ interface UserPermission {
     fotoUrl?: string;
 }
 
+/** Colecciones que el contexto escucha en tiempo real (ver `estaCargada`). */
+export type ColeccionDatos =
+  | 'empresas' | 'clientes' | 'proyectos' | 'facturas' | 'recaudos' | 'metas' | 'categorias' | 'sectores' | 'ciudades'
+  | 'estados' | 'comerciales' | 'lineas' | 'proyecciones_productos' | 'allowed_users';
+
 interface DataContextType {
+  /** `true` cuando la colección ya recibió su primera respuesta (o su error). Antes, la página muestra un esqueleto. */
+  estaCargada: (coleccion: ColeccionDatos) => boolean;
+
   // Empresas
   empresas: Empresa[];
   empresasLoading: boolean;
@@ -148,12 +156,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [productosProyeccion, setProductosProyeccion] = useState<ProductoProyeccion[]>([]);
   const [allowedUsers, setAllowedUsers] = useState<UserPermission[]>([]);
+  const [coleccionesCargadas, setColeccionesCargadas] = useState<Partial<Record<ColeccionDatos, boolean>>>({});
 
   const canModify = canModifyFromAuth;
   const canModifyEmpresas = canModifyEmpresasFromAuth;
 
   useEffect(() => {
     if (!isAuthorized) {
+      setColeccionesCargadas({});
       setEmpresas([]);
       setEmpresasLoading(true);
       setClientes([]);
@@ -176,35 +186,59 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setEmpresasLoading(true);
     setClientesLoading(true);
 
+    // Cada colección marca su primera respuesta (o su error) como cargada: así las páginas muestran un esqueleto
+    // mientras no llega, en vez de un estado vacío que parece "sin datos".
+    const marcarCargada = (coleccion: ColeccionDatos) =>
+      setColeccionesCargadas((prev) => (prev[coleccion] ? prev : { ...prev, [coleccion]: true }));
+    const suscribir = <T extends { id: string }>(coleccion: ColeccionDatos, aplicar: (datos: T[]) => void, orden?: string) =>
+      subscribeToCollection<T>(
+        coleccion,
+        (datos) => {
+          aplicar(datos);
+          marcarCargada(coleccion);
+        },
+        orden,
+        () => marcarCargada(coleccion),
+      );
+
     // Real-time listeners using service
     const unsubEmpresas = subscribeToCollection<Empresa>('empresas', (data) => {
       setEmpresas(data);
       setEmpresasLoading(false);
-    }, 'createdAt');
+      marcarCargada('empresas');
+    }, 'createdAt', () => {
+      setEmpresasLoading(false);
+      marcarCargada('empresas');
+    });
     const unsubClientes = subscribeToCollection<Cliente>('clientes', (data) => {
       setClientes(data);
       setClientesLoading(false);
-    }, 'createdAt');
-    const unsubProyectos = subscribeToCollection<Proyecto>('proyectos', setProyectos, 'createdAt');
-    const unsubFacturas = subscribeToCollection<Factura>('facturas', setFacturas, 'createdAt');
-    const unsubRecaudos = subscribeToCollection<Recaudo>('recaudos', setRecaudos, 'createdAt');
-    const unsubMetas = subscribeToCollection<Meta>('metas', setMetas, 'createdAt');
+      marcarCargada('clientes');
+    }, 'createdAt', () => {
+      setClientesLoading(false);
+      marcarCargada('clientes');
+    });
+    const unsubProyectos = suscribir<Proyecto>('proyectos', setProyectos, 'createdAt');
+    const unsubFacturas = suscribir<Factura>('facturas', setFacturas, 'createdAt');
+    const unsubRecaudos = suscribir<Recaudo>('recaudos', setRecaudos, 'createdAt');
+    const unsubMetas = suscribir<Meta>('metas', setMetas, 'createdAt');
 
-    const unsubCats = subscribeToCollection<Categoria>('categorias', setCategorias);
-    const unsubSectors = subscribeToCollection<Sector>('sectores', setSectores);
-    const unsubCities = subscribeToCollection<Ciudad>('ciudades', setCiudades);
-    const unsubStates = subscribeToCollection<Estado>('estados', setEstados);
-    const unsubComs = subscribeToCollection<Comercial>('comerciales', setComerciales);
-    const unsubLines = subscribeToCollection<Linea>('lineas', setLineas);
-    const unsubProds = subscribeToCollection<ProductoProyeccion>('proyecciones_productos', setProductosProyeccion);
+    const unsubCats = suscribir<Categoria>('categorias', setCategorias);
+    const unsubSectors = suscribir<Sector>('sectores', setSectores);
+    const unsubCities = suscribir<Ciudad>('ciudades', setCiudades);
+    const unsubStates = suscribir<Estado>('estados', setEstados);
+    const unsubComs = suscribir<Comercial>('comerciales', setComerciales);
+    const unsubLines = suscribir<Linea>('lineas', setLineas);
+    const unsubProds = suscribir<ProductoProyeccion>('proyecciones_productos', setProductosProyeccion);
 
     // Solo un Dev puede listar la colección completa (ver firestore.rules); para los
     // demás roles, intentar suscribirse solo produciría un permission-denied inútil.
     let unsubUsers = () => {};
     if (canListUsers) {
-      unsubUsers = subscribeToCollection<UserPermission>("allowed_users", setAllowedUsers);
+      unsubUsers = suscribir<UserPermission>('allowed_users', setAllowedUsers);
     } else {
       setAllowedUsers([]);
+      marcarCargada('allowed_users');
     }
 
     return () => {
@@ -493,6 +527,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider value={{
+      estaCargada: (coleccion) => !!coleccionesCargadas[coleccion],
       empresas, empresasLoading, addEmpresa, updateEmpresa, deleteEmpresa,
       clientes, clientesLoading, addCliente, updateCliente, deleteCliente, getClientesByEmpresa,
       proyectos, addProyecto, updateProyecto, deleteProyecto,

@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import { toast } from '@/lib/toast';
 import { TEXT_LIMITS, CELULAR_MAX_LENGTH, CEDULA_MAX_LENGTH, isValidCelular, isValidCedula } from '@/lib/validation';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { EsqueletoPagina } from '@/components/shared/esqueleto/Esqueletos';
 
 const CLIENTE_GLOBAL_EXCEL_COLUMN_MAP: Record<string, keyof Pick<Cliente, 'nombre' | 'contacto' | 'celular' | 'cargo' | 'correo' | 'rol' | 'observaciones' | 'cedula'>> = {
     'Contacto': 'nombre',
@@ -260,18 +261,11 @@ export default function ClientesGlobalPage() {
     };
 
     if (empresasLoading || clientesLoading) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground font-medium">Cargando clientes...</p>
-                </div>
-            </div>
-        );
+        return <EsqueletoPagina conKpis={false} columnas={6} />;
     }
 
     return (
-        <div className="flex flex-col h-full gap-4 min-w-fit">
+        <div className="flex flex-col h-full gap-4 min-w-fit animate-in fade-in-0 duration-500">
             {/* Toolbar unificada en una sola fila (mismo patrón que Empresas): buscador a la
                 izquierda, acciones a la derecha, todos al mismo alto (h-10, el tamaño por
                 defecto de Input/Button). El título "Clientes" ya no se repite aquí: lo muestra

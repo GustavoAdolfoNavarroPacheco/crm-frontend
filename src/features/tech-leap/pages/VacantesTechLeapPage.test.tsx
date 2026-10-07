@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { vacantes, permisos, auth, datos } = vi.hoisted(() => ({
+const { vacantes, permisos, auth, datos, carga } = vi.hoisted(() => ({
   vacantes: [
     { id: 'v1', titulo: 'Dev React', empresaNombre: 'Acme', modalidadTrabajo: 'Remoto', tipoVinculacion: 'Staffing', responsable: 'ana@x.com', cantidadVacantes: 2, estado: 'Abierta', fechaEsperadaInicio: '', createdAt: '2026-09-01T00:00:00Z' },
     { id: 'v2', titulo: 'Analista QA', empresaNombre: 'Globex', modalidadTrabajo: 'Presencial', tipoVinculacion: 'Talent Pool', responsable: 'ana@x.com', cantidadVacantes: 1, estado: 'Cubierta', fechaEsperadaInicio: '', createdAt: '2026-09-02T00:00:00Z' },
@@ -10,12 +10,19 @@ const { vacantes, permisos, auth, datos } = vi.hoisted(() => ({
   permisos: { vacantes: true, funcion: undefined },
   auth: { currentUser: { email: 'ana@x.com' }, roles: ['tech-leap'] },
   datos: { allowedUsers: [{ id: 'u1', email: 'ana@x.com', nombre: 'Ana', roles: ['tech-leap'] }] },
+  // Mientras `cargando` es true, la página muestra el esqueleto (no el estado vacío).
+  carga: { vacantes: false, postulaciones: false },
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/contexts/DataContext', () => ({ useData: () => datos }));
-vi.mock('../data/vacantesStore', () => ({ useVacantesTechLeap: () => vacantes, eliminarVacanteTechLeap: vi.fn() }));
-vi.mock('../data/postulacionesStore', () => ({ usePostulacionesTechLeap: () => [] }));
+vi.mock('../data/vacantesStore', () => ({
+  useVacantesTechLeapConEstado: () => ({ datos: vacantes, cargando: carga.vacantes }),
+  eliminarVacanteTechLeap: vi.fn(),
+}));
+vi.mock('../data/postulacionesStore', () => ({
+  usePostulacionesTechLeapConEstado: () => ({ datos: [], cargando: carga.postulaciones }),
+}));
 vi.mock('../hooks/usePermisosEscrituraTechLeap', () => ({
   usePermisosEscrituraTechLeap: () => permisos,
   textoSoloLectura: () => 'Solo lectura',
@@ -30,6 +37,15 @@ vi.mock('../components/PostulacionesVacanteDialog', () => ({ PostulacionesVacant
 import VacantesTechLeapPage from './VacantesTechLeapPage';
 
 describe('VacantesTechLeapPage', () => {
+  it('mientras llegan los datos muestra el esqueleto y no el estado vacío', () => {
+    carga.vacantes = true;
+    const { container } = render(<VacantesTechLeapPage />);
+    expect(screen.queryByText('No hay datos disponibles')).toBeNull();
+    expect(screen.queryByText('Dev React')).toBeNull();
+    expect(container.querySelectorAll('.esqueleto').length).toBeGreaterThan(0);
+    carga.vacantes = false;
+  });
+
   it('lista las vacantes de la colección', () => {
     render(<VacantesTechLeapPage />);
     expect(screen.getByText('Dev React')).toBeInTheDocument();

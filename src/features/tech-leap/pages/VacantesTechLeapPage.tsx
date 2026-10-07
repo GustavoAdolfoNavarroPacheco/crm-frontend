@@ -7,8 +7,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
-import { useVacantesTechLeap, eliminarVacanteTechLeap } from '../data/vacantesStore';
-import { usePostulacionesTechLeap } from '../data/postulacionesStore';
+import { useVacantesTechLeapConEstado, eliminarVacanteTechLeap } from '../data/vacantesStore';
+import { usePostulacionesTechLeapConEstado } from '../data/postulacionesStore';
 import { resumirPostulados, type ResumenPostulados } from '../data/postulacionesData';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { VacanteDialog } from '../components/VacanteDialog';
@@ -78,8 +78,8 @@ export default function VacantesTechLeapPage() {
   const permisos = usePermisosEscrituraTechLeap();
   const nombreResponsable = useNombreResponsable();
   const preferencias = usePreferenciasTabla('vacantes', ['duracionEstimada']);
-  const vacantes = useVacantesTechLeap();
-  const postulaciones = usePostulacionesTechLeap();
+  const { datos: vacantes, cargando: cargandoVacantes } = useVacantesTechLeapConEstado();
+  const { datos: postulaciones, cargando: cargandoPostulaciones } = usePostulacionesTechLeapConEstado();
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === (currentUser?.email || '').toLowerCase())?.funcionTechLeap;
@@ -218,6 +218,7 @@ export default function VacantesTechLeapPage() {
 
   return (
     <TechLeapPagina
+      cargando={cargandoVacantes || cargandoPostulaciones}
       resumen={<ResumenVacantes resumen={resumen} />}
       filtros={(
         <FiltrosDesplegableTechLeap activos={(busqueda.trim() ? 1 : 0) + (filtroEstado !== 'all' ? 1 : 0)} onLimpiar={() => { setBusqueda(''); setFiltroEstado('all'); }}>

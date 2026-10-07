@@ -3,19 +3,19 @@
 import { useEffect, useState } from 'react';
 import { subscribeToCollection, updateItem, setItem } from '@/services/firebaseService';
 import { SolicitudContacto, Masterclass, MASTERCLASS_VACIA } from './solicitudesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const SOLICITUDES_COLLECTION = 'ia_academy_solicitudes_contacto';
 const MASTERCLASS_COLLECTION = 'ia_academy_masterclass';
 const MASTERCLASS_DOC_ID = 'config';
 
+/** Igual que `useSolicitudesContacto`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useSolicitudesContactoConEstado() {
+  return useColeccionFirestore<SolicitudContacto>(SOLICITUDES_COLLECTION, 'createdAt');
+}
+
 export function useSolicitudesContacto(): SolicitudContacto[] {
-  const [solicitudes, setSolicitudes] = useState<SolicitudContacto[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<SolicitudContacto>(SOLICITUDES_COLLECTION, setSolicitudes, 'createdAt');
-  }, []);
-
-  return solicitudes;
+  return useSolicitudesContactoConEstado().datos;
 }
 
 export async function aprobarSolicitudContacto(id: string) {

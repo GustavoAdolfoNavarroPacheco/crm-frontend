@@ -23,10 +23,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/fullservice/metricas/proyectos', title: 'Métricas · Proyectos' },
   { path: '/fullservice/metricas/cartera', title: 'Métricas · Facturación' },
   { path: '/fullservice/metricas/comercial', title: 'Métricas · Comercial' },
-  { path: '/fullservice/categorias', title: 'Categorías' },
-  { path: '/fullservice/comerciales', title: 'Comerciales' },
-  { path: '/fullservice/lineas', title: 'Líneas' },
-  { path: '/fullservice/metas', title: 'Metas' },
+  { path: '/fullservice/catalogos', title: 'Catálogos y metas' },
   { path: '/fullservice', title: 'Dashboard' },
 
   { path: '/ia-academy/formaciones', title: 'Formaciones' },

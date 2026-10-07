@@ -1,11 +1,10 @@
 // Store respaldado por Firestore (colección 'ia_academy_sesiones') — mismo patrón que
 // formacionesStore.ts.
-import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
 import { toast } from '@/lib/toast';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { Sesion } from './formacionesData';
 import { toMinutes, parseFechaCortaToISO } from './calendarioData';
 import {
@@ -21,6 +20,7 @@ import {
   SyncEventResult,
 } from './microsoftGraphService';
 import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_sesiones';
 
@@ -75,14 +75,13 @@ async function sincronizarCambiosConOutlook(id: string, updates: Partial<Sesion>
   }
 }
 
+/** Igual que `useSesiones`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useSesionesConEstado() {
+  return useColeccionFirestore<Sesion>(COLLECTION, 'createdAt');
+}
+
 export function useSesiones(): Sesion[] {
-  const [sesiones, setSesiones] = useState<Sesion[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<Sesion>(COLLECTION, setSesiones, 'createdAt');
-  }, []);
-
-  return sesiones;
+  return useSesionesConEstado().datos;
 }
 
 /** Sube un archivo de documento de planeación a Firebase Storage */

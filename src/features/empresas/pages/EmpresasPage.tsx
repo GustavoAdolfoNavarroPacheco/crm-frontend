@@ -53,6 +53,7 @@ const matchEmpresaField = (header: string): EmpresaImportField | undefined => {
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
 import { loadWorldCountries, WorldCountriesApi } from '@/data/worldCountries';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { EsqueletoPagina } from '@/components/shared/esqueleto/Esqueletos';
 
 type PendingImportRow = ImportPreviewRow & { razonSocial: string };
 
@@ -449,18 +450,11 @@ export default function EmpresasPage() {
   };
 
   if (empresasLoading) {
-    return (
-      <div className="flex items-center justify-center h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground font-medium">Cargando empresas...</p>
-        </div>
-      </div>
-    );
+    return <EsqueletoPagina conKpis={false} columnas={6} />;
   }
 
   return (
-    <div className="flex flex-col h-full gap-4 min-w-fit">
+    <div className="flex flex-col h-full gap-4 min-w-fit animate-in fade-in-0 duration-500">
       {/* Toolbar unificada en una sola fila (antes: título+botones en el PageHeader arriba,
           buscador+desplegable en una fila aparte debajo) — buscador/desplegable a la izquierda,
           acciones a la derecha, todos al mismo alto (h-10, el tamaño por defecto de Input/Select/

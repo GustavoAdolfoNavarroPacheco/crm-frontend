@@ -1,14 +1,14 @@
 // Store respaldado por Firestore (colección 'ia_academy_asistencia') — mismo patrón que
 // formacionesStore.ts. Doc ID compuesto `${sesionId}_${estudianteId}` para que marcar
 // asistencia sea un upsert directo (setItem con merge), sin necesidad de buscar primero.
-import { useEffect, useState } from 'react';
 import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { subscribeToCollection, setItem } from '@/services/firebaseService';
+import { setItem } from '@/services/firebaseService';
 import { RegistroAsistencia, MetricasAsistenciaEstudiante, MetricasAsistenciaFormacion } from './asistenciaData';
 import { Estudiante } from './estudiantesData';
 import { normalizeCedula } from './estudiantesStore';
 import { Sesion } from './formacionesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_asistencia';
 
@@ -27,14 +27,13 @@ export async function confirmarAsistenciaPublica(sesionId: string, cedula: strin
   await setItem(COLLECTION, `${sesionId}_${estudianteId}`, { sesionId, estudianteId, presente: true });
 }
 
+/** Igual que `useAsistencia`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useAsistenciaConEstado() {
+  return useColeccionFirestore<RegistroAsistencia>(COLLECTION);
+}
+
 export function useAsistencia(): RegistroAsistencia[] {
-  const [registros, setRegistros] = useState<RegistroAsistencia[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<RegistroAsistencia>(COLLECTION, setRegistros);
-  }, []);
-
-  return registros;
+  return useAsistenciaConEstado().datos;
 }
 
 export async function marcarAsistencia(sesionId: string, estudianteId: string, presente: boolean): Promise<void> {

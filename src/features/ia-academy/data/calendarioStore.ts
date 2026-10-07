@@ -1,19 +1,18 @@
 // Store respaldado por Firestore (colección 'ia_academy_calendario_bloques') — mismo
 // patrón que formacionesStore.ts.
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { BloqueCalendario } from './calendarioData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'ia_academy_calendario_bloques';
 
+/** Igual que `useBloquesCalendario`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useBloquesCalendarioConEstado() {
+  return useColeccionFirestore<BloqueCalendario>(COLLECTION, 'createdAt');
+}
+
 export function useBloquesCalendario(): BloqueCalendario[] {
-  const [bloques, setBloques] = useState<BloqueCalendario[]>([]);
-
-  useEffect(() => {
-    return subscribeToCollection<BloqueCalendario>(COLLECTION, setBloques, 'createdAt');
-  }, []);
-
-  return bloques;
+  return useBloquesCalendarioConEstado().datos;
 }
 
 export async function addBloques(nuevos: Omit<BloqueCalendario, 'id'>[]) {

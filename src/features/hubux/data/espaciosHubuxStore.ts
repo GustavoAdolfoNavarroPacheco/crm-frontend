@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react';
-import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { EspacioHubux } from './espaciosHubuxData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'hubux_espacios';
 
+/** Igual que `useEspaciosHubux`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function useEspaciosHubuxConEstado(enabled = true) {
+  return useColeccionFirestore<EspacioHubux>(COLLECTION, 'createdAt', enabled);
+}
+
 export function useEspaciosHubux(enabled = true): EspacioHubux[] {
-  const [espacios, setEspacios] = useState<EspacioHubux[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<EspacioHubux>(COLLECTION, setEspacios, 'createdAt');
-  }, [enabled]);
-
-  return espacios;
+  return useEspaciosHubuxConEstado(enabled).datos;
 }
 
 export async function crearEspacioHubux(data: Omit<EspacioHubux, 'id' | 'createdAt'>): Promise<string> {

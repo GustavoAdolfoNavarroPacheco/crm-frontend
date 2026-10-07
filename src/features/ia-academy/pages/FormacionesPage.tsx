@@ -6,16 +6,17 @@ import { Button } from '@/components/ui/button';
 import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/FormacionesToolbar';
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable } from '../components/formaciones/FormacionesTable';
-import { useFormaciones } from '../data/formacionesStore';
+import { useFormacionesConEstado } from '../data/formacionesStore';
 import { useTrainerScope, filterFormacionesByScope } from '../data/trainerScope';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { EsqueletoTabla, EsqueletoTarjetas } from '@/components/shared/esqueleto/Esqueletos';
 
 /** 3 × 3: la cuadrícula llena la ventana (ver `needsFixedHeight` en MainLayout) y cada tarjeta se adapta al alto que le toca. */
 const PAGE_SIZE = 9;
 
 export default function FormacionesPage() {
   const navigate = useNavigate();
-  const formaciones = useFormaciones();
+  const { datos: formaciones, cargando } = useFormacionesConEstado();
   const scope = useTrainerScope();
 
   const [vista, setVista] = useState<FormacionesVista>('cards');
@@ -91,7 +92,11 @@ export default function FormacionesPage() {
         />
       </StickyToolbar>
 
-      {vista === 'cards' ? (
+      {cargando ? (vista === 'cards' ? (
+        <EsqueletoTarjetas cantidad={PAGE_SIZE} />
+      ) : (
+        <EsqueletoTabla filas={8} columnas={5} />
+      )) : vista === 'cards' ? (
         <>
           {pageItems.length === 0 ? (
             <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">

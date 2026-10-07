@@ -10,8 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { Candidato } from '../data/candidatosData';
-import { useCandidatosTechLeap, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
-import { usePostulacionesTechLeap } from '../data/postulacionesStore';
+import { useCandidatosTechLeapConEstado, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
+import { usePostulacionesTechLeapConEstado } from '../data/postulacionesStore';
 import { ESTADO_POSTULACION_STYLES, resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
 import { CandidatoDialog } from '../components/CandidatoDialog';
 import { ResumenCandidatos } from '../components/ResumenesTechLeap';
@@ -84,8 +84,8 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 export default function CandidatosTechLeapPage() {
   const permisos = usePermisosEscrituraTechLeap();
   const preferencias = usePreferenciasTabla('candidatos', ['experiencia', 'createdAt']);
-  const candidatos = useCandidatosTechLeap();
-  const postulaciones = usePostulacionesTechLeap();
+  const { datos: candidatos, cargando: cargandoCandidatos } = useCandidatosTechLeapConEstado();
+  const { datos: postulaciones, cargando: cargandoPostulaciones } = usePostulacionesTechLeapConEstado();
   const { currentUser, roles } = useAuth();
   const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
@@ -347,6 +347,7 @@ export default function CandidatosTechLeapPage() {
 
   return (
     <TechLeapPagina
+      cargando={cargandoCandidatos || cargandoPostulaciones}
       resumen={<ResumenCandidatos resumen={resumen} />}
       filtros={(
         <FiltrosDesplegableTechLeap activos={busqueda.trim() ? 1 : 0} onLimpiar={() => setBusqueda('')}>

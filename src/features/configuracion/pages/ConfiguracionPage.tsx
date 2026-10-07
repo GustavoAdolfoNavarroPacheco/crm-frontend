@@ -18,7 +18,7 @@ export default function ConfiguracionPage() {
     sectores, addSector, updateSector, deleteSector,
     ciudades, addCiudad, updateCiudad, deleteCiudad,
     estados, addEstado, updateEstado, deleteEstado,
-    empresas
+    empresas, estaCargada
   } = useData();
   const { canModify, canManageUsers, hasRestrictedView } = useAuth();
   const navigate = useNavigate();
@@ -68,6 +68,7 @@ export default function ConfiguracionPage() {
               onUpdate={updateSector}
               onDelete={deleteSector}
               soloLectura={!canModify}
+              cargando={!estaCargada('sectores') || !estaCargada('empresas')}
             />
           </TabsContent>
 

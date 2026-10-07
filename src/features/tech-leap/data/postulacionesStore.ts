@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { subscribeToCollection, addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
 import { aplicarRequisitos, requisitosPostulacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { crearNotificacion } from '@/services/notificationService';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION_CON_AGENDA } from './postulacionesData';
+import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 /** Fecha y hora de la entrevista o prueba técnica. */
 export interface AgendaPostulacion {
@@ -14,15 +14,13 @@ export interface AgendaPostulacion {
 
 const COLLECTION = 'tech_leap_postulaciones';
 
+/** Igual que `usePostulacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+export function usePostulacionesTechLeapConEstado(enabled = true) {
+  return useColeccionFirestore<Postulacion>(COLLECTION, 'createdAt', enabled);
+}
+
 export function usePostulacionesTechLeap(enabled = true): Postulacion[] {
-  const [postulaciones, setPostulaciones] = useState<Postulacion[]>([]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeToCollection<Postulacion>(COLLECTION, setPostulaciones, 'createdAt');
-  }, [enabled]);
-
-  return postulaciones;
+  return usePostulacionesTechLeapConEstado(enabled).datos;
 }
 
 export async function crearPostulacionTechLeap(

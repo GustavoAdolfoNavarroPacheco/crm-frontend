@@ -27,12 +27,11 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
         onClick={() => setOpen((prev) => !prev)}
         className="flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <img
-          src={tool.logo}
-          alt=""
-          aria-hidden="true"
-          className="h-10 w-10 shrink-0 rounded-lg border border-border/60 object-cover"
-        />
+        {/* Logo ya en el azul de marca y centrado en su PNG (ver public/logos/ia-tools). Se muestra a color, no como máscara, para
+            conservar los tonos internos de cada marca. */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card">
+          <img src={tool.logo} alt="" aria-hidden="true" className="h-10 w-10 object-contain" />
+        </span>
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground">{tool.name}</p>

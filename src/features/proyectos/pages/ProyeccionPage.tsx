@@ -1,5 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
+import { useData } from '@/contexts/DataContext';
 import { ColumnConfig } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,7 +24,6 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProbabilityLegend } from '@/features/proyectos/components/ProbabilityLegend';
-import { PROBABILITIES } from '@/features/proyectos/data/probabilidadesData';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
 import { NuevoProductoProyeccionDialog } from '@/features/proyectos/components/NuevoProductoProyeccionDialog';
@@ -33,42 +34,6 @@ const meses = [
 ];
 
 const availableYears = ['2025', '2026', '2027', '2028', '2029', '2030'];
-
-// Selector de probabilidad, visible dentro del popover de edición de celda (no solo al hacer
-// hover), con los mismos 5 colores que la leyenda para que sea reconocible de inmediato.
-function ProbabilityEditPicker({
-    probabilidad,
-    isFacturado,
-    onChange,
-}: {
-    probabilidad: number | undefined;
-    isFacturado: boolean;
-    onChange: (value: number) => void;
-}) {
-    if (isFacturado) {
-        return <span className="text-[10px] text-primary font-semibold">Facturado (100% automático)</span>;
-    }
-    return (
-        <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-muted-foreground font-medium shrink-0">Probabilidad:</span>
-            <div className="flex items-center gap-1">
-                {PROBABILITIES.map(p => (
-                    <button
-                        key={p.value}
-                        type="button"
-                        title={p.label}
-                        onClick={() => onChange(p.value)}
-                        className={cn(
-                            "w-4 h-4 rounded-full shrink-0 transition-transform hover:scale-110",
-                            p.color,
-                            probabilidad === p.value && "ring-2 ring-offset-1 ring-foreground"
-                        )}
-                    />
-                ))}
-            </div>
-        </div>
-    );
-}
 
 const formatoCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 // En las celdas de mes el valor va sin "$" (la tabla indica "Valores en COP"): ahorra ancho en
@@ -163,6 +128,8 @@ export default function ProyeccionPage() {
         handleExportExcel,
         setHiddenColumns
     } = useProyeccion();
+    const { estaCargada } = useData();
+    const cargando = !estaCargada('proyectos') || !estaCargada('empresas') || !estaCargada('facturas') || !estaCargada('proyecciones_productos');
 
     // Mismo patrón de switch con indicador deslizante que "Tablero/Lista" en Tareas (Tech Leap):
     // un fondo animado que se desliza al ítem activo en vez del estilo estático de ToggleGroup.
@@ -201,15 +168,7 @@ export default function ProyeccionPage() {
                 key: mes,
                 header: mes.substring(0, 3),
                 width: '104px',
-                editable: true,
                 type: 'number' as const,
-                editExtra: (row: ProyeccionRow) => (
-                    <ProbabilityEditPicker
-                        probabilidad={row[mes + '_probabilidad'] as number | undefined}
-                        isFacturado={(row[mes + '_facturado'] as number) > 0}
-                        onChange={(val) => handleProjectCellEdit(row.id as string, `PROB_${mes}`, val)}
-                    />
-                ),
                 render: (value: unknown, row: ProyeccionRow) => (
                     <CeldaMes
                         valor={Number(value) || 0}
@@ -303,15 +262,7 @@ export default function ProyeccionPage() {
                             </div>
                         ),
                         width: '100px',
-                        editable: true,
                         type: 'number' as const,
-                        editExtra: (row: ProductoRow) => (
-                            <ProbabilityEditPicker
-                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
-                                isFacturado={false}
-                                onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
-                            />
-                        ),
                         render: (val: unknown, row: ProductoRow) => (
                             <CeldaMes
                                 valor={Number(val) || 0}
@@ -341,7 +292,6 @@ export default function ProyeccionPage() {
                             </div>
                         ),
                         width: '70px',
-                        editable: true,
                         type: 'number' as const,
                         className: 'bg-primary/5 border-l-2 border-primary/20 text-center tabular-nums'
                     },
@@ -349,7 +299,6 @@ export default function ProyeccionPage() {
                         key: `${mes}_real`,
                         header: `${shortMes} R`,
                         width: '70px',
-                        editable: true,
                         type: 'number' as const,
                         className: 'bg-primary/10 text-primary text-center tabular-nums'
                     },
@@ -368,15 +317,7 @@ export default function ProyeccionPage() {
                             </div>
                         ),
                         width: '110px',
-                        editable: true,
                         type: 'number' as const,
-                        editExtra: (row: ProductoRow) => (
-                            <ProbabilityEditPicker
-                                probabilidad={row[`${mes}_probabilidad`] as number | undefined}
-                                isFacturado={false}
-                                onChange={(val) => handleProductCellEdit(row.id, `${mes}_probabilidad`, val)}
-                            />
-                        ),
                         render: (val: unknown, row: ProductoRow) => (
                             <CeldaMes
                                 valor={Number(val) || 0}
@@ -611,39 +552,45 @@ export default function ProyeccionPage() {
                     </div>
                     <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:inline-flex">
                         <Sparkles className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
-                        Clic en un valor para editarlo · el punto de color cambia la probabilidad
+                        El punto de color cambia la probabilidad
                     </span>
                 </CardHeader>
                 <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
-                    {/* Dos tablas con su propio tipo de fila (proyectos / productos) según la vista. */}
-                    {viewMode === 'project' ? (
-                        <ExcelTable
-                            data={tableData}
-                            columns={columns}
-                            onCellEdit={handleProjectCellEdit}
-                            getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
-                            headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-                            headerInverted
-                            stickyColumnCount={2}
-                            compact={true}
-                            espaciadoCompacto={ESPACIADO_CELDAS}
-                            isSummaryRow={(row) => !!row.isTotal}
-                            boundedHeight
-                        />
+                    {/* Dos tablas con su propio tipo de fila (proyectos / productos) según la vista. Mientras llegan
+                        los datos, un esqueleto de tabla; al llegar, la tabla aparece con fundido. */}
+                    {cargando ? (
+                        <EsqueletoTabla filas={10} columnas={6} />
                     ) : (
-                        <ExcelTable
-                            data={productTableData}
-                            columns={productColumns}
-                            onCellEdit={handleProductCellEdit}
-                            getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
-                            headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-                            headerInverted
-                            stickyColumnCount={2}
-                            compact={true}
-                            espaciadoCompacto={ESPACIADO_CELDAS}
-                            isSummaryRow={(row) => !!row.isTotal}
-                            boundedHeight
-                        />
+                        <div className="h-full animate-in fade-in-0 duration-500">
+                        {viewMode === 'project' ? (
+                            <ExcelTable
+                                data={tableData}
+                                columns={columns}
+                                getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
+                                headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                                headerInverted
+                                stickyColumnCount={2}
+                                compact={true}
+                                espaciadoCompacto={ESPACIADO_CELDAS}
+                                isSummaryRow={(row) => !!row.isTotal}
+                                boundedHeight
+                            />
+                        ) : (
+                            <ExcelTable
+                                data={productTableData}
+                                columns={productColumns}
+                                onCellEdit={handleProductCellEdit}
+                                getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
+                                headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                                headerInverted
+                                stickyColumnCount={2}
+                                compact={true}
+                                espaciadoCompacto={ESPACIADO_CELDAS}
+                                isSummaryRow={(row) => !!row.isTotal}
+                                boundedHeight
+                            />
+                        )}
+                        </div>
                     )}
                 </CardContent>
             </Card>
