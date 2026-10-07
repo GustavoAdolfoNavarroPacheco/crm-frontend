@@ -8,8 +8,8 @@ import type { PreferenciasTablaControl } from '../../hooks/usePreferenciasTabla'
  * encabezado es fijo y las filas pasan por debajo al hacer scroll; el texto es claro (`headerInverted`).
  */
 export const ENCABEZADO_TABLA_TECH_LEAP =
-  'bg-card [background-image:linear-gradient(hsl(var(--primary)/0.85),hsl(var(--primary)/0.85))] text-primary-foreground border-b border-primary/60 '
-  + 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--primary)/0.78),hsl(var(--primary)/0.78))]';
+  'bg-card bg-[linear-gradient(hsl(var(--primary)/0.85),hsl(var(--primary)/0.85))] text-primary-foreground border-b border-primary/60 '
+  + 'hover:bg-card hover:bg-[linear-gradient(hsl(var(--primary)/0.78),hsl(var(--primary)/0.78))]';
 
 /** Relleno de la densidad compacta: más datos por pantalla sin llegar a las filas apretadas por defecto de ExcelTable. */
 const ESPACIADO_COMPACTO = { celda: 'px-3 py-2', encabezado: 'h-11 px-3' };

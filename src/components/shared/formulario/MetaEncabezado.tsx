@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react';
 import { Building2 } from 'lucide-react';
 
-/**
- * Margen de `PestanasDialogo` cuando el encabezado termina en una fila de `MetaEncabezado`. El `DialogHeader`
- * lleva `space-y-0`, que anula el `mt-4` de las pestañas: sin esto la etiqueta de estado queda pegada a la línea.
- */
-export const PESTANAS_BAJO_META = '!mt-4';
-
 interface MetaEncabezadoProps {
   /** Etiqueta de estado (EtiquetaEstado) del registro, si lo tiene. */
   estado?: ReactNode;

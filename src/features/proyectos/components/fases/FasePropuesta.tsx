@@ -286,8 +286,8 @@ function ListaDocumentos({ id, etiqueta, guardados, pendientes, nombreDe, onAgre
           onAgregar(Array.from(e.dataTransfer.files ?? []));
         }}
         className={cn(
-          'group flex w-full items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-          arrastrando ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50 hover:bg-primary/[0.03]',
+          'group flex w-full items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3.5 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+          arrastrando ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50 hover:bg-primary/3',
         )}
       >
         <UploadCloud className={cn('h-5 w-5 shrink-0 transition-colors', arrastrando ? 'text-primary' : 'text-muted-foreground group-hover:text-primary')} aria-hidden="true" />
@@ -329,7 +329,7 @@ function ListaDocumentos({ id, etiqueta, guardados, pendientes, nombreDe, onAgre
             </li>
           ))}
           {pendientes.map((file, indice) => (
-            <li key={`p-${file.name}-${indice}`} className="flex items-center gap-3 rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] px-3 py-2 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+            <li key={`p-${file.name}-${indice}`} className="flex items-center gap-3 rounded-lg border border-dashed border-primary/40 bg-primary/3 px-3 py-2 animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </span>

@@ -1,20 +1,22 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, Download, Plus, Search, SlidersHorizontal, User, Mail, Phone, Building2, GraduationCap } from 'lucide-react';
+import { Award, Download, Plus, User, Mail, Phone, Building2, GraduationCap } from 'lucide-react';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { ColumnConfig } from '@/types';
 import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { useEstudiantes, deleteEstudiante } from '../data/estudiantesStore';
 import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterEstudiantesByScope } from '../data/trainerScope';
 import { CertificatePreviewDialog } from '../components/certificados/CertificatePreviewDialog';
 import { SeleccionarEstudianteCertificadoDialog } from '../components/certificados/SeleccionarEstudianteCertificadoDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
+
+const ESTADOS_FILTRO = ['En formación', 'Inscrito', 'Formado', 'Sin iniciar', 'Retirado'];
+const PLANES_FILTRO = ['Odyssey', 'Booster'];
 
 export default function EstudiantesPage() {
   const navigate = useNavigate();
@@ -74,7 +76,6 @@ export default function EstudiantesPage() {
     setEstadoFilter('all');
     setPlanFilter('all');
     setFormacionFilter('all');
-    toast.info('Filtros reiniciados');
   };
 
   const handleExportCSV = () => {
@@ -147,16 +148,7 @@ export default function EstudiantesPage() {
       header: 'Estado',
       render: (value: Estudiante['estado']) => {
         const style = ESTADO_ESTUDIANTE_STYLES[value] ?? { badge: 'border-border bg-muted text-muted-foreground' };
-        return (
-          <span
-            className={cn(
-              'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-              style.badge,
-            )}
-          >
-            {value}
-          </span>
-        );
+        return <EtiquetaEstado estilo={style.badge}>{value}</EtiquetaEstado>;
       },
     },
     {
@@ -248,65 +240,47 @@ export default function EstudiantesPage() {
           muestra la barra superior (TopNavbar). */}
       <StickyToolbar>
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-1 flex-wrap items-center gap-2 min-w-[260px]">
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar estudiante"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 bg-card"
+          <FiltrosDesplegable
+            activos={(searchTerm.trim() ? 1 : 0) + (estadoFilter !== 'all' ? 1 : 0) + (planFilter !== 'all' ? 1 : 0) + (formacionFilter !== 'all' ? 1 : 0)}
+            onLimpiar={resetFilters}
+          >
+            <CampoFiltro etiqueta="Buscar">
+              <BuscadorFiltro valor={searchTerm} onChange={setSearchTerm} placeholder="Nombre, cédula, correo o empresa…" ancho="completo" />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Estado">
+              <SelectorFiltro
+                valor={estadoFilter}
+                onChange={setEstadoFilter}
+                valorTodos="all"
+                todos="Todos los estados"
+                etiqueta="Filtrar por estado"
+                opciones={ESTADOS_FILTRO.map((e) => ({ value: e, label: e }))}
+                ancho="w-full"
               />
-            </div>
-
-            <Select value={estadoFilter} onValueChange={setEstadoFilter}>
-              <SelectTrigger className="w-[140px] bg-card">
-                <SelectValue placeholder="Estado" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Estado: Todos</SelectItem>
-                <SelectItem value="En formación">En formación</SelectItem>
-                <SelectItem value="Inscrito">Inscrito</SelectItem>
-                <SelectItem value="Formado">Formado</SelectItem>
-                <SelectItem value="Sin iniciar">Sin iniciar</SelectItem>
-                <SelectItem value="Retirado">Retirado</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={planFilter} onValueChange={setPlanFilter}>
-              <SelectTrigger className="w-[140px] bg-card">
-                <SelectValue placeholder="Plan" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Plan: Todos</SelectItem>
-                <SelectItem value="Odyssey">Odyssey</SelectItem>
-                <SelectItem value="Booster">Booster</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={formacionFilter} onValueChange={setFormacionFilter}>
-              <SelectTrigger className="w-[180px] bg-card truncate">
-                <SelectValue placeholder="Formacion" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                <SelectItem value="all">Formación: Todas</SelectItem>
-                {formaciones.map((f) => (
-                  <SelectItem key={f.id} value={f.nombre}>
-                    {f.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <button
-              type="button"
-              onClick={resetFilters}
-              title="Restablecer filtros"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
-          </div>
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Plan">
+              <SelectorFiltro
+                valor={planFilter}
+                onChange={setPlanFilter}
+                valorTodos="all"
+                todos="Todos los planes"
+                etiqueta="Filtrar por plan"
+                opciones={PLANES_FILTRO.map((p) => ({ value: p, label: p }))}
+                ancho="w-full"
+              />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Formación">
+              <SelectorFiltro
+                valor={formacionFilter}
+                onChange={setFormacionFilter}
+                valorTodos="all"
+                todos="Todas las formaciones"
+                etiqueta="Filtrar por formación"
+                opciones={formaciones.map((f) => ({ value: f.nombre, label: f.nombre }))}
+                ancho="w-full"
+              />
+            </CampoFiltro>
+          </FiltrosDesplegable>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button

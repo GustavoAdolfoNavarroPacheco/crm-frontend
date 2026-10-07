@@ -10,6 +10,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { QR_COLORES } from '@/lib/qrColores';
 
 interface EncuestaQrDialogProps {
   open: boolean;
@@ -48,8 +49,7 @@ export function EncuestaQrDialog({
         width: 240,
         margin: 2,
         color: {
-          dark: '#0f172a',
-          light: '#ffffff',
+          ...QR_COLORES,
         },
       },
       (err) => {
@@ -85,7 +85,7 @@ export function EncuestaQrDialog({
         </DialogHeader>
 
         {/* Contenedor del QR con borde institucional */}
-        <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-xs">
           <canvas ref={setCanvasEl} className="rounded-lg shadow-inner block" />
           <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1">
             <Sparkles className="h-3 w-3 text-primary" />

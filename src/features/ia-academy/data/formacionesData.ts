@@ -103,6 +103,22 @@ export const ESTADO_FORMACION_COLOR: Record<EstadoFormacion, string> = {
   Gratuito: 'border-indigo-400/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
 };
 
+/** Versión SUAVE de los colores por estado, para las cápsulas de las tarjetas: fondo y borde casi imperceptibles, texto del
+ * color del estado. Mismo criterio de tonos que ESTADO_FORMACION_COLOR, con menos intensidad. */
+export const ESTADO_FORMACION_SUAVE: Record<EstadoFormacion, string> = {
+  Pendiente: 'border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+  Pagada: 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
+  'Pago Parcial': 'border-sky-500/20 bg-sky-500/5 text-sky-700 dark:text-sky-300',
+  Programada: 'border-violet-500/20 bg-violet-500/5 text-violet-700 dark:text-violet-300',
+  Finalizada: 'border-teal-500/20 bg-teal-500/5 text-teal-700 dark:text-teal-300',
+  Cancelada: 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300',
+  Reprogramada: 'border-orange-500/20 bg-orange-500/5 text-orange-700 dark:text-orange-300',
+  Gratuito: 'border-indigo-500/20 bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
+};
+
+/** Etiqueta neutra de la categoría (Natural / Empresa): sin color de estado. */
+export const TIPO_ORGANIZACION_SUAVE = 'border-border bg-muted/40 text-muted-foreground';
+
 // ---------------------------------------------------------------------------
 // Sesiones: la programación concreta (fecha/hora/lugar/responsable) de una
 // formación. Una formación puede tener varias; sesionesTotales en Formacion es
@@ -137,7 +153,7 @@ export interface Sesion {
   outlookEventId?: string | null;
   /** Enlace a la reunión de Microsoft Teams generado por Microsoft Graph. */
   teamsMeetingUrl?: string | null;
-  /** Indicador de sincronización activa con Outlook. */
+  /** El evento de Outlook está al día con la sesión (false: nunca se sincronizó o la sesión cambió después). */
   outlookSincronizado?: boolean;
   /** Fecha/hora del último sync con Outlook. */
   ultimoSyncOutlook?: string | null;
@@ -150,12 +166,12 @@ export interface OutlookIntegrationState {
   emailConectado?: string | null;
   nombreCuenta?: string | null;
   autoSync: boolean;
-  modoSimulado?: boolean;
   ultimoSync?: string | null;
 }
 
-export const ESTADO_SESION_COLOR: Record<EstadoSesion, string> = {
-  Programada: 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  Realizada: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  Cancelada: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+/** Color de la etiqueta rectangular de estado de una sesión (suave, como las de formación). */
+export const ESTADO_SESION_SUAVE: Record<EstadoSesion, string> = {
+  Programada: 'border-sky-500/20 bg-sky-500/5 text-sky-700 dark:text-sky-300',
+  Realizada: 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
+  Cancelada: 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300',
 };

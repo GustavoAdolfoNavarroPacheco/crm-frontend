@@ -1,11 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { Kanban, Table as TableIcon, Plus, Search } from 'lucide-react';
+import { Kanban, Table as TableIcon, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { TEXT_LIMITS } from '@/lib/validation';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import {
   OportunidadHubux,
@@ -95,7 +93,7 @@ export default function OportunidadesHubuxPage() {
 
       <StickyToolbar>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+          <div ref={vistaSwitchRef} className="relative flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs">
             <span
               aria-hidden="true"
               className="absolute top-1 bottom-1 rounded-md bg-primary transition-[left,width] duration-300 ease-out"
@@ -112,28 +110,27 @@ export default function OportunidadesHubuxPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-            <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
-              <SelectTrigger className="h-9 w-[170px] text-xs bg-card border-border shadow-sm">
-                <SelectValue placeholder="Etapa" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas las etapas</SelectItem>
-                {ETAPAS_OPORTUNIDAD_HUBUX.map((et) => <SelectItem key={et} value={et}>{et}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <FiltrosDesplegable
+              activos={(busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'all' ? 1 : 0)}
+              onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); }}
+            >
+              <CampoFiltro etiqueta="Buscar">
+                <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Cliente o contacto…" ancho="completo" />
+              </CampoFiltro>
+              <CampoFiltro etiqueta="Etapa">
+                <SelectorFiltro
+                  valor={filtroEtapa}
+                  onChange={setFiltroEtapa}
+                  valorTodos="all"
+                  todos="Todas las etapas"
+                  etiqueta="Filtrar por etapa"
+                  opciones={ETAPAS_OPORTUNIDAD_HUBUX.map((et) => ({ value: et, label: et }))}
+                  ancho="w-full"
+                />
+              </CampoFiltro>
+            </FiltrosDesplegable>
 
-            <div className="relative w-full sm:w-[260px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar cliente o contacto..."
-                maxLength={TEXT_LIMITS.busqueda}
-                className="h-9 pl-9 text-xs md:text-xs placeholder:text-xs bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <Button type="button" onClick={() => setCrearOpen(true)} className="h-9 gap-1.5 text-xs shadow-sm">
+            <Button type="button" onClick={() => setCrearOpen(true)} className="h-10 gap-1.5 text-sm shadow-xs">
               <Plus className="h-4 w-4" />
               Nueva Oportunidad
             </Button>

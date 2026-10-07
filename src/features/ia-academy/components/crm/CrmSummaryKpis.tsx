@@ -9,7 +9,7 @@ export function CrmSummaryKpis({ metricas }: CrmSummaryKpisProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       {/* 1. Pipeline Activo */}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-muted-foreground">Pipeline Activo</p>
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -25,7 +25,7 @@ export function CrmSummaryKpis({ metricas }: CrmSummaryKpisProps) {
       </div>
 
       {/* 2. Negocios Ganados */}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-muted-foreground">Oportunidades Ganadas</p>
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -41,7 +41,7 @@ export function CrmSummaryKpis({ metricas }: CrmSummaryKpisProps) {
       </div>
 
       {/* 3. Tasa de Conversión */}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-muted-foreground">Tasa de Conversión</p>
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
@@ -57,7 +57,7 @@ export function CrmSummaryKpis({ metricas }: CrmSummaryKpisProps) {
       </div>
 
       {/* 4. Ticket Promedio */}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-muted-foreground">Ticket Promedio Ganado</p>
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">

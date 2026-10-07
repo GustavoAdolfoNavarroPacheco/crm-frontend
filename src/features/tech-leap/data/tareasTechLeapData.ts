@@ -31,9 +31,9 @@ export const PRIORIDADES_TAREA_TECH_LEAP: PrioridadTareaTechLeap[] = ['Baja', 'M
 export const PRIORIDAD_TAREA_TECH_LEAP_STYLES: Record<PrioridadTareaTechLeap, { badge: string; bar: string }> = {
   Baja: { badge: 'border-slate-400/30 bg-slate-500/[0.07] text-slate-600 dark:text-slate-300', bar: 'bg-slate-300/60' },
   Media: { badge: 'border-sky-400/30 bg-sky-500/[0.07] text-sky-700 dark:text-sky-400', bar: 'bg-sky-300/60' },
-  Alta: { badge: 'border-amber-400/35 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300', bar: 'bg-amber-300/70' },
+  Alta: { badge: 'border-amber-400/35 bg-amber-500/8 text-amber-700 dark:text-amber-300', bar: 'bg-amber-300/70' },
   // Urgente sigue siendo el único rojo del tablero, pero suavizado: se distingue sin gritar.
-  Urgente: { badge: 'border-rose-400/35 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400', bar: 'bg-rose-400/70' },
+  Urgente: { badge: 'border-rose-400/35 bg-rose-500/8 text-rose-700 dark:text-rose-400', bar: 'bg-rose-400/70' },
 };
 
 /** A diferencia de Actividad, una Tarea puede no estar ligada a ninguna entidad ('General') —

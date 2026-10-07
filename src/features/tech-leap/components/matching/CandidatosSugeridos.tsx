@@ -164,7 +164,7 @@ function FilaSugerido({ posicion, item, requisitos, expandida, onAlternar, puede
           onClick={onAlternar}
           aria-expanded={expandida}
           aria-label={`Ver el desglose de ${candidato.nombreCompleto}`}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary" aria-hidden="true">
             {inicialesCandidato(candidato.nombreCompleto)}

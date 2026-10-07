@@ -100,7 +100,7 @@ export function SelectorTercero({ id, empresaId, clienteId, onChange, invalido, 
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[280px] p-0" align="start">
+      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-[280px] p-0" align="start">
         <Command>
           <CommandInput placeholder="Buscar por nombre, NIT o CC…" maxLength={TEXT_LIMITS.busqueda} className="text-sm" />
           <CommandList>

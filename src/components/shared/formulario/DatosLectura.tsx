@@ -30,7 +30,7 @@ export function DatosLectura({ datos, apilado = false, columnas = 1 }: DatosLect
         {datos.map((d) => (
           <div key={d.etiqueta} className={cn('flex min-w-0 flex-col gap-1', d.completo && 'sm:col-span-full')}>
             <dt className="text-xs text-muted-foreground">{d.etiqueta}</dt>
-            <dd className="min-w-0 whitespace-pre-wrap break-words text-sm text-foreground">
+            <dd className="min-w-0 whitespace-pre-wrap wrap-break-word text-sm text-foreground">
               {vacio(d.valor) ? <span className="text-muted-foreground">—</span> : d.valor}
             </dd>
           </div>
@@ -46,7 +46,7 @@ export function DatosLectura({ datos, apilado = false, columnas = 1 }: DatosLect
           className="relative grid grid-cols-1 gap-x-6 gap-y-1 py-3.5 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border/60 first:pt-0 first:before:hidden sm:grid-cols-[11rem_minmax(0,1fr)]"
         >
           <dt className="text-sm text-muted-foreground">{d.etiqueta}</dt>
-          <dd className="min-w-0 whitespace-pre-wrap break-words text-sm text-foreground">
+          <dd className="min-w-0 whitespace-pre-wrap wrap-break-word text-sm text-foreground">
             {vacio(d.valor) ? <span className="text-muted-foreground">—</span> : d.valor}
           </dd>
         </div>

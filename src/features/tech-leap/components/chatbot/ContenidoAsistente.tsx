@@ -32,14 +32,14 @@ export function ContenidoAsistente({ texto }: { texto: string }) {
           case 'titulo':
             return (
               <div key={i} className="mt-1 flex items-center gap-2 first:mt-0">
-                <span aria-hidden="true" className="h-3.5 w-1 rounded-full bg-gradient-to-b from-primary to-primary/30" />
+                <span aria-hidden="true" className="h-3.5 w-1 rounded-full bg-linear-to-b from-primary to-primary/30" />
                 <h4 className="text-sm font-semibold tracking-tight text-foreground">{b.texto}</h4>
               </div>
             );
           case 'vineta':
             return (
               <div key={i} className="flex gap-2.5 pl-1">
-                <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-primary to-primary/40 shadow-sm shadow-primary/30" />
+                <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-linear-to-br from-primary to-primary/40 shadow-xs shadow-primary/30" />
                 <span>{renderEnLinea(b.texto)}</span>
               </div>
             );
@@ -56,7 +56,7 @@ export function ContenidoAsistente({ texto }: { texto: string }) {
                 {b.filas.map((f, k) => (
                   <div key={k} className={cn('grid grid-cols-[minmax(0,9rem)_1fr] items-baseline gap-3 px-3 py-1.5', k > 0 && 'border-t border-border/60')}>
                     <span className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{f.etiqueta}</span>
-                    <span className="min-w-0 break-words text-foreground">{renderEnLinea(f.valor)}</span>
+                    <span className="min-w-0 wrap-break-word text-foreground">{renderEnLinea(f.valor)}</span>
                   </div>
                 ))}
               </div>

@@ -2,7 +2,7 @@ import { Estudiante } from './estudiantesData';
 import { Formacion } from './formacionesData';
 
 export interface CertificateData {
-  id: string; // Ej: CERT-IA-2026-08-E123
+  id: string; // Código de verificación, p. ej. CERT-IA-2026-M202-T101-K7QX-9RTM
   estudianteId: string;
   estudianteNombre: string;
   estudianteDocumento: string;
@@ -21,6 +21,13 @@ export interface CertificateData {
   plantilla: 'oficial' | 'moderna';
 }
 
+/**
+ * Verde institucional del certificado. Es el color IMPRESO en el documento (PDF, vista previa y correo de la sesión): no
+ * debe cambiar con el tema claro/oscuro de la app ni con el azul de marca, por eso no es un token. El PDF lo usa en RGB
+ * (22, 107, 100) porque jsPDF no lee CSS; si se cambia aquí, cambiar también esos números en pdfCertificateGenerator.ts.
+ */
+export const COLOR_CERTIFICADO = '#166b64';
+
 const MESES_ES = [
   'enero',
   'febrero',
@@ -36,13 +43,30 @@ const MESES_ES = [
   'diciembre',
 ];
 
-/** Genera un código único institucional para el certificado */
+/** Alfabeto del sufijo: 32 símbolos sin los que se confunden al leerlos o dictarlos (0/O, 1/I/L). 256 es múltiplo de 32,
+ * así que `byte % 32` reparte los símbolos de forma uniforme (sin sesgo). */
+const ALFABETO_CODIGO = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** Caracteres aleatorios del sufijo: 32^8 ≈ 1,1 × 10^12 combinaciones (40 bits). */
+const LONGITUD_SUFIJO = 8;
+
+/** Sufijo impredecible, tomado del generador criptográfico del navegador (no de Math.random, que es predecible). */
+export function generarSufijoCertificado(): string {
+  const bytes = new Uint8Array(LONGITUD_SUFIJO);
+  crypto.getRandomValues(bytes);
+  const caracteres = Array.from(bytes, (b) => ALFABETO_CODIGO[b % ALFABETO_CODIGO.length]).join('');
+  return `${caracteres.slice(0, 4)}-${caracteres.slice(4)}`;
+}
+
+/**
+ * Genera el código institucional del certificado: `CERT-IA-AAAA-FFFF-EEEE-XXXX-XXXX`. Las partes FFFF y EEEE (fin del id de
+ * la formación y del estudiante) solo ayudan a leerlo; lo que lo hace impredecible es el sufijo aleatorio. Que no se repita
+ * entre estudiantes lo comprueba certificadosStore antes de emitir (verificarCodigosDisponibles).
+ */
 export function generarCodigoCertificado(formacionId: string, estudianteId: string): string {
   const cleanF = (formacionId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || 'IA';
   const cleanE = (estudianteId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() || 'ST';
   const year = new Date().getFullYear();
-  const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `CERT-IA-${year}-${cleanF}-${cleanE}-${randomSuffix}`;
+  return `CERT-IA-${year}-${cleanF}-${cleanE}-${generarSufijoCertificado()}`;
 }
 
 /** Prepara la estructura de datos para renderizar y emitir el certificado */

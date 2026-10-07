@@ -14,13 +14,13 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
   const panelId = `ia-tool-panel-${tool.id}`;
 
   return (
-    <div className="rounded-lg border border-border bg-card shadow-sm overflow-hidden">
+    <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <img
           src={tool.logo}
@@ -56,7 +56,7 @@ export function IaToolListItem({ tool }: IaToolListItemProps) {
           // panel (el padding, ~24px) aunque el panel ya tenga min-h-0. Fijar el mínimo del
           // track en 0 explícitamente evita esa sustitución y sí colapsa a 0 real.
           'grid transition-[grid-template-rows] duration-300 ease-in-out',
-          open ? '[grid-template-rows:minmax(0,1fr)]' : '[grid-template-rows:minmax(0,0fr)]',
+          open ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[minmax(0,0fr)]',
         )}
       >
         <div

@@ -11,22 +11,25 @@ interface CurrencyInputProps extends Omit<React.ComponentProps<"input">, 'onChan
     max?: number;
 }
 
+/** Texto con el que se muestra un monto; el cero se muestra vacío para que aparezca el placeholder. */
+const formatearMonto = (val: number, currency: "COP" | "USD") => {
+    if (val === 0) return "";
+    return new Intl.NumberFormat(currency === "USD" ? "en-US" : "es-CO", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 0,
+    }).format(val);
+};
+
 const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputProps>(
     ({ value, onChange, currency = "COP", max = NUMERIC_LIMITS.montoMaximo, ...props }, ref) => {
-        const formatValue = (val: number) => {
-            if (val === 0) return "";
-            return new Intl.NumberFormat(currency === "USD" ? "en-US" : "es-CO", {
-                style: "currency",
-                currency,
-                maximumFractionDigits: 0,
-            }).format(val);
-        };
+        const formatValue = React.useCallback((val: number) => formatearMonto(val, currency), [currency]);
 
         const [displayValue, setDisplayValue] = React.useState(formatValue(value));
 
         React.useEffect(() => {
             setDisplayValue(formatValue(value));
-        }, [value, currency]);
+        }, [value, formatValue]);
 
         const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
             const rawValue = e.target.value.replace(/[^0-9]/g, "");

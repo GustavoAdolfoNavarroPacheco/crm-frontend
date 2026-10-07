@@ -1,10 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Star,
   Users,
-  Search,
   Info,
   CalendarDays,
   UserRound,
@@ -24,10 +23,13 @@ import {
   RefreshCw,
   Plug,
   QrCode,
-  FlaskConical,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from '@/lib/toast';
-import { Input } from '@/components/ui/input';
+import { useAuth } from '@/contexts/AuthContext';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
+import { BuscadorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -35,9 +37,14 @@ import { useFormaciones } from '../data/formacionesStore';
 import { useSesiones, updateSesion, sincronizarSesionConOutlook } from '../data/sesionesStore';
 import { useEstudiantes } from '../data/estudiantesStore';
 import { useAsistencia } from '../data/asistenciaStore';
+import {
+  esEventoSimulado,
+  teamsUrlReal,
+  MicrosoftAuthExpiredError,
+} from '../data/microsoftGraphService';
 import { useEncuestas } from '../data/encuestasStore';
 import { calcularMetricasSatisfaccion } from '../data/encuestasData';
-import { EstadoSesion, ESTADOS_SESION_LIST } from '../data/formacionesData';
+import { EstadoSesion, ESTADOS_SESION_LIST, ESTADO_SESION_SUAVE, TIPO_ORGANIZACION_SUAVE } from '../data/formacionesData';
 import { TomarAsistenciaDialog } from '../components/formaciones/TomarAsistenciaDialog';
 import { AsistenciaQrDialog } from '../components/formaciones/AsistenciaQrDialog';
 
@@ -50,6 +57,49 @@ function formatDuracion(horaInicio: string, horaFin: string): string {
   const horas = Math.floor(minutos / 60);
   const mins = minutos % 60;
   return `${horas}h ${String(mins).padStart(2, '0')}m`;
+}
+
+// Ventanas bajas (alto ≤ 860 px) en pantallas anchas: el panel lateral pasa a dos columnas y omite los textos de ayuda, para que
+// todo quepa sin desplazarse. Va como variante de CSS (por alto de ventana) y no medida en JS: así cambiar el diseño no cambia
+// la medida y no hay bucles. Las clases se escriben completas para que Tailwind las genere.
+
+const CHIP_PRESENTE = 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300';
+const CHIP_AUSENTE = 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300';
+
+/** Tarjeta del panel lateral: franja de título de 48 px (ícono + texto, y una acción opcional a la derecha) separada del contenido por una línea fina. */
+function TarjetaLateral({
+  icono: Icono,
+  titulo,
+  accion,
+  children,
+}: {
+  icono: LucideIcon;
+  titulo: string;
+  accion?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className={cn('shrink-0 break-inside-avoid rounded-lg border border-border bg-card shadow-xs', 'lg:[@media(max-height:860px)]:mb-3')}>
+      <header className="flex h-12 items-center justify-between gap-2 border-b border-border px-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Icono className="h-4 w-4 text-primary" aria-hidden="true" />
+          {titulo}
+        </h2>
+        {accion}
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+/** Fila «ícono + dato» del resumen de la sesión. */
+function DatoSesion({ icono: Icono, children }: { icono: LucideIcon; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2.5 text-sm text-foreground">
+      <Icono className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0">{children}</span>
+    </div>
+  );
 }
 
 function csvSafe(value: string): string {
@@ -89,6 +139,8 @@ export default function SesionDetallePage() {
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [isDeletingDoc, setIsDeletingDoc] = useState(false);
   const [isSyncingOutlook, setIsSyncingOutlook] = useState(false);
+  const [confirmarSyncOpen, setConfirmarSyncOpen] = useState(false);
+  const { microsoftAccessToken, connectMicrosoftGraph, disconnectMicrosoftGraph } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const todasLasEncuestas = useEncuestas();
@@ -107,14 +159,16 @@ export default function SesionDetallePage() {
     return (
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <p className="text-sm text-muted-foreground">No se encontró la sesión solicitada.</p>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
+          className="bg-card shadow-xs"
           onClick={() => navigate(formacionId ? `/ia-academy/formaciones/${formacionId}` : '/ia-academy/formaciones')}
-          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
           aria-label="Volver"
         >
           <ArrowLeft className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
     );
   }
@@ -190,18 +244,36 @@ export default function SesionDetallePage() {
     }
   };
 
+  const correosDeEstudiantes = estudiantesVinculados.map((e) => e.correo).filter(Boolean);
+  // Los ids/enlaces del antiguo modo de demostración no corresponden a ningún evento real.
+  const eventoReal = Boolean(sesion.outlookEventId) && !esEventoSimulado(sesion.outlookEventId);
+  const teamsUrl = teamsUrlReal(sesion.teamsMeetingUrl);
+
+  /** Con estudiantes de por medio se pide confirmación: la invitación sale a sus correos reales. */
+  const handleSolicitarSync = () => {
+    if (correosDeEstudiantes.length > 0) setConfirmarSyncOpen(true);
+    else void handleSyncManualOutlook();
+  };
+
   const handleSyncManualOutlook = async () => {
     try {
       setIsSyncingOutlook(true);
-      const studentEmails = estudiantesVinculados.map((e) => e.correo).filter(Boolean);
-      await sincronizarSesionConOutlook(sesion, formacion.nombre, studentEmails);
-      toast.success('Sincronización simulada', {
-        description: 'Modo de demostración: no se actualizó ningún evento real en Microsoft 365 ni Teams.',
+      if (!microsoftAccessToken) await connectMicrosoftGraph();
+      await sincronizarSesionConOutlook(sesion, formacion.nombre, correosDeEstudiantes);
+      toast.success(eventoReal ? 'Evento de Outlook actualizado' : 'Sesión agendada en Outlook', {
+        description: sesion.modalidad === 'Presencial' ? undefined : 'La reunión de Teams ya está disponible en la sesión.',
       });
     } catch (err) {
+      const codigo = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (codigo === 'auth/popup-closed-by-user' || codigo === 'auth/cancelled-popup-request') return;
       console.error('Error al sincronizar con Outlook:', err);
-      const message = err instanceof Error ? err.message : 'No se pudo sincronizar.';
-      toast.error('Error al sincronizar con Outlook', { description: message });
+      if (err instanceof MicrosoftAuthExpiredError) {
+        disconnectMicrosoftGraph();
+        toast.error('La conexión con Microsoft expiró', { description: 'Pulsa «Sincronizar» otra vez para reconectar.' });
+      } else {
+        const message = err instanceof Error ? err.message : 'No se pudo sincronizar.';
+        toast.error('Error al sincronizar con Outlook', { description: message });
+      }
     } finally {
       setIsSyncingOutlook(false);
     }
@@ -223,236 +295,183 @@ export default function SesionDetallePage() {
     URL.revokeObjectURL(url);
   };
 
+  const conCalificacion = metricasEncuesta.totalRespuestas > 0;
+  const hayDocumento = Boolean(sesion.documentoPlaneacionUrl || sesion.documentoPlaneacion);
+
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <button
+    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+      <header className="flex shrink-0 flex-wrap items-center gap-3">
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
+          className="bg-card shadow-xs"
           onClick={() => navigate(`/ia-academy/formaciones/${formacion.id}`)}
           aria-label="Volver a la formación"
           title="Volver a la formación"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
         >
           <ArrowLeft className="h-4 w-4" />
-        </button>
-        <h1 className="text-2xl font-bold tracking-tight leading-tight text-foreground">{sesion.nombre}</h1>
-        <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-          <Star
-            className={cn(
-              'h-3 w-3',
-              metricasEncuesta.totalRespuestas > 0 ? 'fill-amber-400 text-amber-400' : '',
-            )}
-          />
-          {metricasEncuesta.totalRespuestas > 0
-            ? `${metricasEncuesta.promedioGeneral.toFixed(1)} (${metricasEncuesta.totalRespuestas})`
-            : 'Sin calificación'}
-        </span>
+        </Button>
+        <h1 className="text-xl font-semibold leading-tight text-foreground">{sesion.nombre}</h1>
+        <EtiquetaEstado estilo={ESTADO_SESION_SUAVE[sesion.estado]}>{sesion.estado}</EtiquetaEstado>
+        <EtiquetaEstado estilo={TIPO_ORGANIZACION_SUAVE} punto={false} className="gap-1">
+          <Star className={cn('h-3 w-3', conCalificacion && 'fill-amber-400 text-amber-400')} aria-hidden="true" />
+          {conCalificacion ? `${metricasEncuesta.promedioGeneral.toFixed(1)} (${metricasEncuesta.totalRespuestas})` : 'Sin calificación'}
+        </EtiquetaEstado>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <Users className="h-4 w-4 text-primary" />
-              Estudiantes Vinculados
-            </p>
-            <span className="inline-flex items-center rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              {total} estudiante{total === 1 ? '' : 's'}
-            </span>
-          </div>
+      <div className={cn('grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px]', 'lg:[@media(max-height:860px)]:grid-cols-[minmax(0,1fr)_640px]')}>
+        {/* Estudiantes: la lista ocupa el alto disponible y es lo único que desplaza su contenido. */}
+        <section className="flex min-h-0 flex-col rounded-lg border border-border bg-card shadow-xs">
+          <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <h2 className="flex items-center gap-2 text-lg font-medium text-foreground">
+              <Users className="h-5 w-5 text-primary" aria-hidden="true" />
+              Estudiantes vinculados
+              <EtiquetaEstado estilo={TIPO_ORGANIZACION_SUAVE} punto={false}>
+                {total} {total === 1 ? 'estudiante' : 'estudiantes'}
+              </EtiquetaEstado>
+            </h2>
+            <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Buscar estudiante" ancho="compacto" />
+          </header>
 
           {estudiantesFiltrados.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="p-4 text-sm text-muted-foreground">
               {total === 0 ? 'No hay estudiantes registrados.' : 'Ningún estudiante coincide con la búsqueda.'}
             </p>
           ) : (
-            <div className="mt-3 flex flex-col gap-1.5">
+            <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
               {estudiantesFiltrados.map((e) => {
                 const registro = asistenciaSesion.find((r) => r.estudianteId === e.id);
                 return (
-                  <div key={e.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+                  <li key={e.id} className="flex shrink-0 items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{e.nombre}</p>
                       <p className="truncate text-xs text-muted-foreground">{e.correo}</p>
                     </div>
-                    {registro && (
-                      <span
-                        className={cn(
-                          'shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                          registro.presente
-                            ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                            : 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-                        )}
-                      >
-                        {registro.presente ? 'Presente' : 'Ausente'}
-                      </span>
-                    )}
-                  </div>
+                    <EtiquetaEstado
+                      className="w-28 shrink-0 justify-center"
+                      estilo={registro ? (registro.presente ? CHIP_PRESENTE : CHIP_AUSENTE) : TIPO_ORGANIZACION_SUAVE}
+                    >
+                      {registro ? (registro.presente ? 'Presente' : 'Ausente') : 'Sin registrar'}
+                    </EtiquetaEstado>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
 
-        <div className="flex flex-col gap-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar estudiante"
-              className="h-9 pl-9 text-xs shadow-sm bg-card border-border"
-            />
-          </div>
+        {/* Panel lateral: en ventanas bajas pasa a dos columnas; como último recurso, esta columna se desplaza. */}
+        <div className={cn('flex min-h-0 flex-col gap-3 lg:overflow-y-auto', 'lg:[@media(max-height:860px)]:block lg:[@media(max-height:860px)]:columns-2 lg:[@media(max-height:860px)]:gap-3')}>
+          <TarjetaLateral icono={Info} titulo="Resumen de la sesión">
+            <div className="flex flex-col gap-2">
+              <DatoSesion icono={CalendarDays}>{sesion.fecha}</DatoSesion>
+              <DatoSesion icono={UserRound}>{sesion.responsable}</DatoSesion>
+              <DatoSesion icono={Clock}>
+                {sesion.horaInicio}–{sesion.horaFin} · {formatDuracion(sesion.horaInicio, sesion.horaFin)}
+              </DatoSesion>
+              <DatoSesion icono={MapPin}>{sesion.ubicacion}</DatoSesion>
+            </div>
 
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <Info className="h-4 w-4 text-primary" />
-              Resumen de la Sesión
-            </p>
-            <div className="mt-2.5 flex flex-col gap-1.5 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-                <span className="text-foreground">{sesion.fecha}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <UserRound className="h-3.5 w-3.5 shrink-0" />
-                <span className="text-foreground">{sesion.responsable}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5 shrink-0" />
-                <span className="text-foreground">{formatDuracion(sesion.horaInicio, sesion.horaFin)}</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span className="text-foreground">{sesion.ubicacion}</span>
-              </div>
-
-              {/* Botón de Teams para sesiones virtuales o con link — el enlace es simulado
-                  (ver microsoftGraphService.ts), así que no navega a ninguna reunión real. */}
-              {sesion.teamsMeetingUrl && (
-                <button
-                  type="button"
-                  title="Enlace simulado — la integración con Microsoft Teams aún no está conectada a una cuenta real."
-                  onClick={() =>
-                    toast.info('Enlace de Teams simulado', {
-                      description: 'Esta integración funciona en modo de demostración: aún no hay una reunión real de Microsoft Teams.',
-                    })
-                  }
-                  className="mt-2 flex items-center justify-center gap-2 rounded-md bg-[#464EB8] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#3b429f] transition-colors"
-                >
+            {/* Reunión real de Microsoft Teams, creada por Microsoft Graph al sincronizar */}
+            {teamsUrl && (
+              <Button asChild className="mt-3 w-full bg-teams text-white hover:bg-teams/90">
+                <a href={teamsUrl} target="_blank" rel="noopener noreferrer">
                   <Video className="h-4 w-4" />
                   Unirse a Microsoft Teams
-                  <FlaskConical className="h-3 w-3 opacity-70" />
-                </button>
-              )}
+                </a>
+              </Button>
+            )}
 
-              {/* Estado de sincronización con Outlook (simulada) */}
-              <div className="mt-2 pt-2 border-t border-border flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <Plug className="h-3.5 w-3.5 text-cyan-500 shrink-0" />
-                  <span className={sesion.outlookSincronizado ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted-foreground'}>
-                    {sesion.outlookSincronizado ? 'Sincronizado con Outlook (simulado)' : 'Sin sincronizar'}
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isSyncingOutlook}
-                  onClick={handleSyncManualOutlook}
-                  className="h-7 text-[11px] gap-1 px-2 text-primary hover:bg-primary/10"
-                >
-                  {isSyncingOutlook ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-                  Sincronizar
-                </Button>
+            {/* Estado de sincronización con Outlook */}
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+              <div className="flex min-w-0 items-center gap-2 text-xs">
+                <Plug className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className={cn('truncate', eventoReal && sesion.outlookSincronizado ? 'font-medium text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground')}>
+                  {!eventoReal ? 'Sin sincronizar' : sesion.outlookSincronizado ? 'Sincronizado con Outlook' : 'Evento desactualizado'}
+                </span>
               </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <ClipboardCheck className="h-4 w-4 text-primary" />
-              Tomar Asistencia
-            </p>
-            <div className="mt-2.5 flex justify-center gap-2">
-              <button
+              <Button
                 type="button"
-                onClick={() => setAsistenciaOpen(true)}
-                aria-label="Tomar asistencia manualmente"
-                title="Tomar asistencia manualmente"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+                variant="outline"
+                size="sm"
+                disabled={isSyncingOutlook}
+                onClick={handleSolicitarSync}
+                className="shrink-0 bg-card shadow-xs hover:border-primary/30 hover:text-primary"
               >
+                {isSyncingOutlook ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                {eventoReal ? 'Actualizar' : 'Sincronizar'}
+              </Button>
+            </div>
+          </TarjetaLateral>
+
+          <TarjetaLateral icono={ClipboardCheck} titulo="Tomar asistencia">
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" onClick={() => setAsistenciaOpen(true)} title="Tomar asistencia manualmente">
                 <ClipboardCheck className="h-4 w-4" />
-              </button>
-              <button
+                Manual
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                className="bg-card shadow-xs hover:border-primary/30 hover:text-primary"
                 onClick={() => setAsistenciaQrOpen(true)}
-                aria-label="Generar código QR de asistencia"
                 title="Generar código QR de asistencia"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-primary bg-card text-primary shadow-sm transition-colors hover:bg-primary/10"
               >
                 <QrCode className="h-4 w-4" />
-              </button>
+                Código QR
+              </Button>
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            <p className={cn('mt-2 text-xs text-muted-foreground', 'lg:[@media(max-height:860px)]:hidden')}>
               Marca manualmente o genera un QR para que los estudiantes confirmen su propia asistencia.
             </p>
-          </div>
+          </TarjetaLateral>
 
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <BarChart3 className="h-4 w-4 text-primary" />
-              Estadísticas
-            </p>
-            <div className="mt-2.5 flex flex-col gap-1 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Total:</span>
-                <span className="font-semibold text-foreground">{total}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Presentes:</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{presentes}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Ausentes:</span>
-                <span className="font-semibold text-rose-600 dark:text-rose-400">{ausentes}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">% Asistencia:</span>
-                <span className="font-semibold text-foreground">{porcentajeAsistencia}%</span>
-              </div>
-            </div>
-            <div className="mt-2.5 flex justify-center">
-              <button
+          <TarjetaLateral
+            icono={BarChart3}
+            titulo="Estadísticas"
+            accion={
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleExportarEstadisticas}
-                aria-label="Exportar estadísticas"
                 title="Exportar estadísticas"
-                className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
+                className="bg-card shadow-xs hover:border-primary/30 hover:text-primary"
               >
                 <Download className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+                Exportar
+              </Button>
+            }
+          >
+            <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border lg:[@media(max-height:860px)]:grid-cols-2">
+              {[
+                { etiqueta: 'Total', valor: String(total), color: 'text-foreground' },
+                { etiqueta: 'Presentes', valor: String(presentes), color: 'text-emerald-700 dark:text-emerald-300' },
+                { etiqueta: 'Ausentes', valor: String(ausentes), color: 'text-rose-700 dark:text-rose-300' },
+                { etiqueta: 'Asistencia', valor: `${porcentajeAsistencia}%`, color: 'text-foreground' },
+              ].map((dato) => (
+                <div key={dato.etiqueta} className="min-w-0 bg-card px-2 py-2.5 text-center">
+                  <dd className={cn('text-base font-semibold tabular-nums', dato.color)}>{dato.valor}</dd>
+                  <dt className="mt-0.5 truncate text-xs text-muted-foreground">{dato.etiqueta}</dt>
+                </div>
+              ))}
+            </dl>
+          </TarjetaLateral>
 
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <FileText className="h-4 w-4 text-primary" />
-              Documento de Planeación
-            </p>
-            <div className="mt-2.5 flex flex-col gap-2.5">
+          <TarjetaLateral icono={FileText} titulo="Documento de planeación">
+            <div className="flex flex-col gap-2">
               {/* Documento existente si existe */}
-              {(sesion.documentoPlaneacionUrl || sesion.documentoPlaneacion) && (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+              {hayDocumento && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 py-1.5 pl-3 pr-1.5">
+                  <div className="flex min-w-0 items-center gap-2 text-sm">
+                    <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     {sesion.documentoPlaneacionUrl ? (
                       <a
                         href={sesion.documentoPlaneacionUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="truncate font-semibold text-primary hover:underline"
+                        className="truncate font-medium text-primary hover:underline"
                         title="Ver documento"
                       >
                         {sesion.documentoPlaneacionNombre || sesion.documentoPlaneacion}
@@ -461,86 +480,83 @@ export default function SesionDetallePage() {
                       <span className="truncate font-medium text-foreground">{sesion.documentoPlaneacion}</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex shrink-0 items-center gap-1">
                     {sesion.documentoPlaneacionUrl && (
-                      <a
-                        href={sesion.documentoPlaneacionUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-                        title="Abrir en nueva pestaña"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                      <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Abrir en nueva pestaña">
+                        <a href={sesion.documentoPlaneacionUrl} target="_blank" rel="noreferrer" aria-label="Abrir en nueva pestaña">
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       disabled={isDeletingDoc}
                       onClick={handleEliminarDocumento}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-50"
+                      className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       title="Eliminar documento"
+                      aria-label="Eliminar documento"
                     >
-                      {isDeletingDoc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                    </button>
+                      {isDeletingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    </Button>
                   </div>
                 </div>
               )}
 
-              {/* Selector de nuevo archivo */}
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isUploadingDoc}
-                  className="h-8 gap-1.5 text-xs shrink-0"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Paperclip className="h-3.5 w-3.5" />
-                  {archivoSeleccionado ? 'Cambiar' : 'Seleccionar'}
-                </Button>
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                  {archivoSeleccionado ? archivoSeleccionado.name : 'Ningún archivo nuevo'}
+              {/* Zona para adjuntar un archivo nuevo: se pulsa o se arrastra el archivo encima. */}
+              <button
+                type="button"
+                disabled={isUploadingDoc}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) setArchivoSeleccionado(file);
+                }}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50',
+                  archivoSeleccionado ? 'border-primary/40 bg-primary/5' : 'border-border bg-muted/20',
+                )}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <input ref={fileInputRef} type="file" className="hidden" onChange={handleSeleccionarArchivo} />
-              </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {archivoSeleccionado ? archivoSeleccionado.name : 'Adjuntar documento'}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {archivoSeleccionado ? 'Pulsa para elegir otro archivo' : 'Clic o arrastra el archivo aquí'}
+                  </span>
+                </span>
+              </button>
+              <input ref={fileInputRef} type="file" className="hidden" onChange={handleSeleccionarArchivo} />
 
               {archivoSeleccionado && (
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={isUploadingDoc}
-                  className="h-8 w-full gap-1.5 text-xs"
-                  onClick={handleSubirDocumento}
-                >
-                  {isUploadingDoc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
-                  Subir a Firebase Storage
+                <Button type="button" disabled={isUploadingDoc} className="w-full" onClick={handleSubirDocumento}>
+                  {isUploadingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+                  Subir documento
                 </Button>
               )}
             </div>
-          </div>
+          </TarjetaLateral>
 
-          <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <Flag className="h-4 w-4 text-primary" />
-              Estado de la Sesión
-            </p>
-            <div className="mt-2.5">
-              <Select value={sesion.estado} onValueChange={(v) => handleCambiarEstado(v as EstadoSesion)}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ESTADOS_SESION_LIST.map((estado) => (
-                    <SelectItem key={estado} value={estado}>
-                      {estado}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <TarjetaLateral icono={Flag} titulo="Estado de la sesión">
+            <Select value={sesion.estado} onValueChange={(v) => handleCambiarEstado(v as EstadoSesion)}>
+              <SelectTrigger className="h-10 bg-card text-sm" aria-label="Estado de la sesión">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ESTADOS_SESION_LIST.map((estado) => (
+                  <SelectItem key={estado} value={estado}>
+                    {estado}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </TarjetaLateral>
         </div>
       </div>
 
@@ -557,6 +573,16 @@ export default function SesionDetallePage() {
         onOpenChange={setAsistenciaQrOpen}
         sesionId={sesion.id}
         sesionNombre={sesion.nombre}
+      />
+
+      <ConfirmDialog
+        open={confirmarSyncOpen}
+        onOpenChange={setConfirmarSyncOpen}
+        title={eventoReal ? 'Actualizar el evento de Outlook' : 'Agendar la sesión en Outlook'}
+        description={`Se ${eventoReal ? 'actualizará' : 'creará'} el evento en tu calendario de Microsoft y se enviará la invitación a ${correosDeEstudiantes.length} ${correosDeEstudiantes.length === 1 ? 'estudiante' : 'estudiantes'} de la formación desde tu cuenta.`}
+        confirmLabel={eventoReal ? 'Actualizar y enviar' : 'Agendar y enviar'}
+        destructive={false}
+        onConfirm={handleSyncManualOutlook}
       />
     </div>
   );

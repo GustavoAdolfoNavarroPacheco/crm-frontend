@@ -5,11 +5,9 @@ import {
   Users,
   Plus,
   Download,
-  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
@@ -152,7 +150,7 @@ export default function OportunidadesCrmPage() {
           {/* Switcher de Vistas */}
           <div
             ref={vistaSwitchRef}
-            className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+            className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs"
           >
             <span
               aria-hidden="true"
@@ -199,53 +197,46 @@ export default function OportunidadesCrmPage() {
 
           {/* Filtros y Buscador */}
           <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-            {vista !== 'contactos' && (
-              <>
-                <Select value={filtroEtapa} onValueChange={setFiltroEtapa}>
-                  <SelectTrigger className="w-[180px] bg-card border-border shadow-sm">
-                    <SelectValue placeholder="Etapa" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas las etapas</SelectItem>
-                    {ETAPAS_OPORTUNIDAD.map((et) => (
-                      <SelectItem key={et} value={et}>
-                        {et}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select value={filtroProbabilidad} onValueChange={setFiltroProbabilidad}>
-                  <SelectTrigger className="w-[170px] bg-card border-border shadow-sm">
-                    <SelectValue placeholder="Probabilidad" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas las prob.</SelectItem>
-                    {PROBABILIDADES_OPORTUNIDAD.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
-
-            <div className="relative min-w-[200px] max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder={vista === 'contactos' ? 'Buscar contacto o empresa...' : 'Buscar oportunidad o empresa...'}
-                className="pl-9 bg-card border-border shadow-sm placeholder:text-muted-foreground focus-visible:ring-primary/20"
-              />
-            </div>
+            <FiltrosDesplegable
+              activos={(busqueda.trim() ? 1 : 0) + (vista !== 'contactos' ? (filtroEtapa !== 'all' ? 1 : 0) + (filtroProbabilidad !== 'all' ? 1 : 0) : 0)}
+              onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); setFiltroProbabilidad('all'); }}
+            >
+              <CampoFiltro etiqueta="Buscar">
+                <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder={vista === 'contactos' ? 'Contacto o empresa…' : 'Oportunidad o empresa…'} ancho="completo" />
+              </CampoFiltro>
+              {vista !== 'contactos' && (
+                <>
+                  <CampoFiltro etiqueta="Etapa">
+                    <SelectorFiltro
+                      valor={filtroEtapa}
+                      onChange={setFiltroEtapa}
+                      valorTodos="all"
+                      todos="Todas las etapas"
+                      etiqueta="Filtrar por etapa"
+                      opciones={ETAPAS_OPORTUNIDAD.map((et) => ({ value: et, label: et }))}
+                      ancho="w-full"
+                    />
+                  </CampoFiltro>
+                  <CampoFiltro etiqueta="Probabilidad">
+                    <SelectorFiltro
+                      valor={filtroProbabilidad}
+                      onChange={setFiltroProbabilidad}
+                      valorTodos="all"
+                      todos="Todas las probabilidades"
+                      etiqueta="Filtrar por probabilidad"
+                      opciones={PROBABILIDADES_OPORTUNIDAD.map((p) => ({ value: p, label: p }))}
+                      ancho="w-full"
+                    />
+                  </CampoFiltro>
+                </>
+              )}
+            </FiltrosDesplegable>
 
             <Button
               type="button"
               variant="outline"
               onClick={() => exportarOportunidadesCSV(oportunidadesFiltradas)}
-              className="gap-1.5 shadow-sm bg-card"
+              className="gap-1.5 shadow-xs bg-card"
             >
               <Download className="h-4 w-4" />
               Exportar CSV
@@ -258,7 +249,7 @@ export default function OportunidadesCrmPage() {
                 setContactoParaEditar(null);
                 setCrearContactoOpen(true);
               }}
-              className="gap-1.5 shadow-sm bg-card"
+              className="gap-1.5 shadow-xs bg-card"
             >
               <Users className="h-4 w-4" />
               Nuevo Contacto
@@ -267,7 +258,7 @@ export default function OportunidadesCrmPage() {
             <Button
               type="button"
               onClick={() => setCrearOportunidadOpen(true)}
-              className="gap-1.5 shadow-sm"
+              className="gap-1.5 shadow-xs"
             >
               <Plus className="h-4 w-4" />
               Nueva Oportunidad

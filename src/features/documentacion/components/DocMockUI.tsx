@@ -20,7 +20,7 @@ interface DocMockUIProps {
 
 export const DocMockUI: React.FC<DocMockUIProps> = ({ type }) => {
   return (
-    <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm transition-all duration-300">
+    <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs transition-all duration-300">
       {/* Barra superior estilo ventana de aplicación / mockup header */}
       <div className="bg-muted/60 border-b border-border/60 px-4 py-2 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">

@@ -13,7 +13,7 @@ function LayoutLegal({ icono, titulo, children }: { icono: ReactNode; titulo: st
       <div className="absolute right-4 top-4"><ThemeToggle /></div>
       <main className="mx-auto max-w-3xl px-5 py-12 md:py-16">
         <div className="mb-8 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm">{icono}</span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">{icono}</span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">CRM Campuslands</p>
             <h1 className="text-2xl font-semibold text-foreground">{titulo}</h1>

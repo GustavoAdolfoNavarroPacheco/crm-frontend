@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, Plus, AlertCircle, Loader2, UserCheck, UserX } from 'lucide-react';
+import { Plus, AlertCircle, Loader2, UserCheck, UserX } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -8,8 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { ColumnConfig } from '@/types';
-import { cn } from '@/lib/utils';
 import {
   ROLES_USUARIO_IA_ACADEMY,
   ESTADOS_USUARIO_IA_ACADEMY,
@@ -21,6 +21,7 @@ import {
 } from '../data/usuariosIaAcademyData';
 import { useUsuariosIaAcademy, addUsuario, updateUsuario, toggleEstadoUsuario, removeUsuario } from '../data/usuariosIaAcademyStore';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -52,18 +53,14 @@ const usuariosColumns: ColumnConfig<UsuarioRow>[] = [
     key: 'rol',
     header: 'Rol',
     render: (value: RolUsuarioIaAcademy) => (
-      <span className={cn('inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold', ROL_USUARIO_COLOR[value])}>
-        {value}
-      </span>
+      <EtiquetaEstado estilo={ROL_USUARIO_COLOR[value]} punto={false}>{value}</EtiquetaEstado>
     ),
   },
   {
     key: 'estado',
     header: 'Estado',
     render: (value: EstadoUsuarioIaAcademy) => (
-      <span className={cn('inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_USUARIO_COLOR[value])}>
-        {value}
-      </span>
+      <EtiquetaEstado estilo={ESTADO_USUARIO_COLOR[value]}>{value}</EtiquetaEstado>
     ),
   },
   {
@@ -196,45 +193,36 @@ export default function UsuariosIaAcademyPage() {
           filtros a la izquierda (blancos, alto por defecto h-10), acción a la derecha. */}
       <StickyToolbar>
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[180px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar..."
-                className="pl-9 bg-card"
+          <FiltrosDesplegable
+            activos={(busqueda.trim() ? 1 : 0) + (estadoFiltro !== 'all' ? 1 : 0) + (rolFiltro !== 'all' ? 1 : 0)}
+            onLimpiar={() => { setBusqueda(''); setEstadoFiltro('all'); setRolFiltro('all'); }}
+          >
+            <CampoFiltro etiqueta="Buscar">
+              <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Nombre o correo…" ancho="completo" />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Estado">
+              <SelectorFiltro
+                valor={estadoFiltro}
+                onChange={setEstadoFiltro}
+                valorTodos="all"
+                todos="Todos los estados"
+                etiqueta="Filtrar por estado"
+                opciones={ESTADOS_USUARIO_IA_ACADEMY.map((e) => ({ value: e, label: e }))}
+                ancho="w-full"
               />
-            </div>
-
-            <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
-              <SelectTrigger className="w-[130px] bg-card">
-                <SelectValue placeholder="Estado" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {ESTADOS_USUARIO_IA_ACADEMY.map((e) => (
-                  <SelectItem key={e} value={e}>
-                    {e}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={rolFiltro} onValueChange={setRolFiltro}>
-              <SelectTrigger className="w-[130px] bg-card">
-                <SelectValue placeholder="Rol" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {ROLES_USUARIO_IA_ACADEMY.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Rol">
+              <SelectorFiltro
+                valor={rolFiltro}
+                onChange={setRolFiltro}
+                valorTodos="all"
+                todos="Todos los roles"
+                etiqueta="Filtrar por rol"
+                opciones={ROLES_USUARIO_IA_ACADEMY.map((r) => ({ value: r, label: r }))}
+                ancho="w-full"
+              />
+            </CampoFiltro>
+          </FiltrosDesplegable>
 
           <Button className="gap-1.5" onClick={openCreate}>
             <Plus className="h-4 w-4" />

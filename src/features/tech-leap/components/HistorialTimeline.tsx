@@ -48,7 +48,7 @@ export function HistorialTimeline({ entidadId, emptyMessage = 'Todavía no hay e
             className="relative pb-5 pl-6 last:pb-0 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none"
             style={{ animationDelay: `${Math.min(indice, 10) * 30}ms` }}
           >
-            <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
+            <span className="absolute left-[-5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
               <p className="text-sm font-medium text-foreground">{evt.accion}</p>
               <time className="text-xs tabular-nums text-muted-foreground" dateTime={evt.createdAt.toISOString()}>

@@ -26,7 +26,7 @@ export function RevenueChartCard({ className }: { className?: string }) {
         contentClassName="flex flex-col"
         onClick={() => setOpen(true)}
       >
-        <div className="flex-1 min-h-[180px]">
+        <div className="flex-1 min-h-[72px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={INGRESOS_DATA} margin={{ top: 4, right: 8, left: -8, bottom: 0 }} barGap={6}>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" />

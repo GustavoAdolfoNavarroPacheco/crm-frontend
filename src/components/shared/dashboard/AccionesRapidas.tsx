@@ -29,7 +29,7 @@ export function AccionesRapidas({ acciones }: { acciones: AccionRapida[] }) {
             // centrado en vertical. En móvil: ícono arriba y título centrado debajo.
             // Al pasar el cursor todo el botón se vuelve azul. El color cambia sin animación a
             // propósito: animar el fondo cruza colores al cambiar de tema claro/oscuro.
-            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-px hover:border-primary hover:bg-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:hover:translate-y-0 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_2rem] sm:items-center sm:gap-3 sm:px-3 sm:py-2"
+            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-px hover:border-primary hover:bg-primary hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:hover:translate-y-0 sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_2rem] sm:items-center sm:gap-3 sm:px-3 sm:py-2"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary-foreground/20 group-hover:text-primary-foreground sm:h-8 sm:w-8">
               <Icon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />

@@ -10,7 +10,8 @@ import { useFormaciones } from '../data/formacionesStore';
 import { useTrainerScope, filterFormacionesByScope } from '../data/trainerScope';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 
-const PAGE_SIZE = 6;
+/** 3 × 3: la cuadrícula llena la ventana (ver `needsFixedHeight` en MainLayout) y cada tarjeta se adapta al alto que le toca. */
+const PAGE_SIZE = 9;
 
 export default function FormacionesPage() {
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ export default function FormacionesPage() {
             <Button
               type="button"
               onClick={() => navigate('/ia-academy/formaciones/nueva')}
-              className="gap-1.5 shadow-sm"
+              className="gap-1.5 shadow-xs"
             >
               <Plus className="h-4 w-4" />
               Nueva Formación
@@ -93,11 +94,11 @@ export default function FormacionesPage() {
       {vista === 'cards' ? (
         <>
           {pageItems.length === 0 ? (
-            <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+            <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
               No se encontraron formaciones con estos filtros.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:grid-rows-[repeat(3,minmax(0,1fr))]">
               {pageItems.map((f) => (
                 <FormacionCard key={f.id} formacion={f} />
               ))}
@@ -112,7 +113,7 @@ export default function FormacionesPage() {
             endIndex={endIndex}
             onPageChange={setPage}
             itemLabel="formaciones"
-            className="rounded-lg border border-border shadow-sm"
+            className="rounded-lg border border-border shadow-xs"
           />
         </>
       ) : (

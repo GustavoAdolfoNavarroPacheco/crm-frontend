@@ -1,0 +1,266 @@
+// Asistente de Tech Leap (functions/techLeapAssistant.js): herramientas de consulta (con la redacción
+// de valores comerciales según la función) y el bucle de conversación con DeepSeek (simulado).
+const { test, describe, beforeEach, afterEach, mock } = require('node:test');
+const assert = require('node:assert/strict');
+const env = require('./_entorno');
+
+const { responderPregunta, ejecutarHerramienta } = env.cargar('techLeapAssistant.js');
+
+const persona = (funcion, extra = {}) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona Prueba', roles: ['tech-leap'], funcion, ...extra });
+const COMERCIAL = persona('Comercial');
+const OPERATIVO = persona('Operativo');
+const FINANCIERA = persona('Financiera');
+const LIDER = persona('Líderes');
+
+const REDACTADO = '••• (sin permiso para ver este valor)';
+const esMonto = (v, digitos) => new RegExp(`^\\$${digitos.replace(/(\d)(?=(\d{3})+$)/g, '$1[.,]?')}$`).test(v);
+
+beforeEach(() => {
+  env.limpiarTodo();
+  mock.method(console, 'log', () => {});
+});
+afterEach(() => mock.restoreAll());
+
+describe('herramientas de consulta', () => {
+  test('una herramienta desconocida devuelve error; no_requiere_datos responde ok', async () => {
+    assert.deepEqual(await ejecutarHerramienta('borrar_todo', {}, LIDER), { error: 'Herramienta desconocida: borrar_todo' });
+    assert.deepEqual(await ejecutarHerramienta('no_requiere_datos', {}, LIDER), { ok: true });
+  });
+
+  test('resumen_general cuenta TODOS los registros, no una muestra', async () => {
+    ['Identificada', 'En gestión', 'Ganada'].forEach((etapa, i) => env.poner('tech_leap_oportunidades', `o${i}`, { etapa, modalidad: 'Staffing' }));
+    env.poner('tech_leap_vacantes', 'va1', { estado: 'Abierta' });
+    env.poner('tech_leap_vacantes', 'va2', { estado: 'Cubierta' });
+    env.poner('tech_leap_candidatos', 'c1', {});
+    env.poner('tech_leap_candidatos', 'c2', {});
+    env.poner('tech_leap_tareas', 't1', { estado: 'Pendiente', fechaVencimiento: '2000-01-01' });
+    env.poner('tech_leap_tareas', 't2', { estado: 'Pendiente', fechaVencimiento: '2999-01-01' });
+    env.poner('tech_leap_tareas', 't3', { estado: 'Completada', fechaVencimiento: '2000-01-01' });
+
+    const r = await ejecutarHerramienta('resumen_general', {}, COMERCIAL);
+
+    assert.equal(r.oportunidades_total, 3);
+    assert.equal(r.oportunidades_activas, 2); // Ganada no es activa
+    assert.deepEqual(r.oportunidades_por_etapa, { Identificada: 1, 'En gestión': 1, Ganada: 1 });
+    assert.equal(r.vacantes_activas, 1);
+    assert.equal(r.candidatos_total, 2);
+    assert.equal(r.tareas_pendientes, 2);
+    assert.equal(r.tareas_vencidas, 1); // la completada no cuenta como vencida
+  });
+
+  test('los valores de oportunidades se redactan para quien no tiene permiso (Admin SDK ignora las reglas)', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada', valorEstimado: 1500000 });
+    const visto = async (p) => (await ejecutarHerramienta('buscar_oportunidades', {}, p)).mostrados[0].valorEstimado;
+    assert.equal(await visto(OPERATIVO), REDACTADO);
+    assert.equal(await visto(FINANCIERA), REDACTADO);
+    assert.equal(await visto(persona(undefined)), REDACTADO);
+    for (const p of [COMERCIAL, LIDER, { ...persona(undefined), roles: ['ceo'] }]) {
+      assert.ok(esMonto(await visto(p), '1500000'), `monto visible para ${p.funcion || p.roles}`);
+    }
+  });
+
+  test('los valores de vinculación: solo Staffing y solo con permiso (Financiera sí, Operativo no)', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', modalidad: 'Staffing', valorAcordado: 8500000, fechaInicioFacturacion: '2026-10-01' });
+    env.poner('tech_leap_vinculaciones', 'v2', { candidatoNombre: 'Luis', empresaNombre: 'Acme', modalidad: 'Aprendiz SENA', valorAcordado: 99 });
+    const fila = async (p, nombre) => (await ejecutarHerramienta('buscar_vinculaciones', {}, p)).mostrados.find((v) => v.candidato === nombre);
+    assert.equal((await fila(OPERATIVO, 'Ana')).valorAcordado, REDACTADO);
+    assert.ok(esMonto((await fila(FINANCIERA, 'Ana')).valorAcordado, '8500000'));
+    assert.equal((await fila(FINANCIERA, 'Luis')).valorAcordado, null);
+    assert.equal((await fila(FINANCIERA, 'Luis')).fechaInicioFacturacion, null);
+  });
+
+  test('las búsquedas ignoran tildes y mayúsculas', async () => {
+    env.poner('empresas', 'e1', { nombre: 'Educación Total', sector: 'Formación' });
+    env.poner('empresas', 'e2', { nombre: 'Banco', sector: 'Finanzas' });
+    const r = await ejecutarHerramienta('buscar_empresas', { texto: 'EDUCACION' }, COMERCIAL);
+    assert.deepEqual(r.mostrados.map((e) => e.nombre), ['Educación Total']);
+    assert.equal((await ejecutarHerramienta('buscar_empresas', { texto: 'formacion' }, COMERCIAL)).total, 1);
+  });
+
+  test('más de 15 resultados: se recorta la muestra pero total y conteos son de TODOS', async () => {
+    for (let i = 0; i < 20; i += 1) env.poner('tech_leap_vacantes', `v${i}`, { titulo: `Dev ${i}`, empresaNombre: 'Acme', estado: i < 12 ? 'Abierta' : 'Cerrada' });
+    const r = await ejecutarHerramienta('buscar_vacantes', {}, COMERCIAL);
+    assert.equal(r.total, 20);
+    assert.equal(r.mostrados.length, 15);
+    assert.equal(r.truncado, true);
+    assert.deepEqual(r.conteos_sobre_todos_los_resultados.por_estado, { Abierta: 12, Cerrada: 8 });
+    assert.match(r.aviso, /NO cuentes las filas mostradas/);
+  });
+
+  test('buscar candidatos por correo incluye sus postulaciones y vinculaciones', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Pérez', documento: '123', email: 'ana@x.co', telefono: '300' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis', documento: '456', email: 'luis@x.co' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista' });
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Vinculado' });
+    const r = await ejecutarHerramienta('buscar_candidatos', { texto: 'ANA@x.co' }, COMERCIAL);
+    assert.equal(r.total, 1);
+    assert.equal(r.mostrados[0].nombre, 'Ana Pérez');
+    assert.deepEqual(r.mostrados[0].postulaciones, [{ vacante: 'Dev', empresa: 'Acme', estado: 'En entrevista' }]);
+    assert.deepEqual(r.mostrados[0].vinculaciones, [{ empresa: 'Acme', vacante: 'Dev', estado: 'Vinculado' }]);
+  });
+
+  test('buscar tareas: filtra por responsable, fecha exacta y «vence hasta», y cuenta las vencidas', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'A', responsable: 'ana@x.co', estado: 'Pendiente', fechaVencimiento: '2000-01-01', prioridad: 'Alta' });
+    env.poner('tech_leap_tareas', 't2', { titulo: 'B', responsable: 'ana@x.co', estado: 'Pendiente', fechaVencimiento: '2999-01-01', prioridad: 'Baja' });
+    env.poner('tech_leap_tareas', 't3', { titulo: 'C', responsable: 'luis@x.co', estado: 'Pendiente', fechaVencimiento: '2000-01-01', prioridad: 'Baja' });
+    const r = await ejecutarHerramienta('buscar_tareas', { responsable: 'ana@x.co' }, COMERCIAL);
+    assert.equal(r.total, 2);
+    assert.equal(r.vencidas_entre_los_resultados, 1);
+    assert.equal((await ejecutarHerramienta('buscar_tareas', { fecha_vencimiento: '2999-01-01' }, COMERCIAL)).total, 1);
+    assert.equal((await ejecutarHerramienta('buscar_tareas', { vence_hasta: '2001-01-01' }, COMERCIAL)).total, 2);
+  });
+
+  test('proponer_accion devuelve la propuesta (sin escribir) o el error de la validación', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    const ok = await ejecutarHerramienta('proponer_accion', { tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }, COMERCIAL);
+    assert.equal(ok.ok, true);
+    assert.equal(ok.accion.estado, 'pendiente');
+    assert.match(ok.instruccion, /No digas que ya se hizo/);
+    assert.equal(env.leer('tech_leap_tareas', 't1').estado, 'Pendiente');
+    const error = await ejecutarHerramienta('proponer_accion', { tipo: 'eliminar_tarea', id: 'no-existe' }, COMERCIAL);
+    assert.match(error.error, /No existe una tarea/);
+  });
+});
+
+describe('responderPregunta (DeepSeek simulado)', () => {
+  let llamadas;
+  let cola;
+  const original = globalThis.fetch;
+
+  /** Respuestas de DeepSeek, en orden. */
+  const dirigir = (...respuestas) => { cola = [...respuestas]; };
+  const texto = (content) => ({ choices: [{ message: { content } }] });
+  const herramienta = (nombre, args, id = `call_${nombre}`) => ({
+    choices: [{ message: { content: null, tool_calls: [{ id, type: 'function', function: { name: nombre, arguments: typeof args === 'string' ? args : JSON.stringify(args) } }] } }],
+  });
+
+  beforeEach(() => {
+    llamadas = [];
+    cola = [];
+    globalThis.fetch = async (url, init) => {
+      llamadas.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+      const siguiente = cola.shift();
+      if (siguiente === undefined) throw new Error('DeepSeek simulado sin más respuestas');
+      if (siguiente.__http) return { ok: false, status: siguiente.__http, text: async () => 'fallo del proveedor', json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => siguiente };
+    };
+  });
+  afterEach(() => { globalThis.fetch = original; });
+
+  const preguntar = (extra = {}) => responderPregunta({ pregunta: '¿cuántas oportunidades hay?', historial: [], permisos: COMERCIAL, apiKey: 'k-123', canal: 'web', ...extra });
+
+  test('el primer turno obliga a usar una herramienta; la respuesta final llega tras ejecutarla', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { etapa: 'Identificada' });
+    dirigir(herramienta('resumen_general', {}), texto('Hay 1 oportunidad.'));
+
+    const r = await preguntar();
+
+    assert.deepEqual(r, { texto: 'Hay 1 oportunidad.', accion: null });
+    assert.equal(llamadas.length, 2);
+    assert.equal(llamadas[0].url, 'https://api.deepseek.com/chat/completions');
+    assert.equal(llamadas[0].headers.Authorization, 'Bearer k-123');
+    assert.equal(llamadas[0].body.tool_choice, 'required');
+    assert.equal(llamadas[1].body.tool_choice, 'auto');
+    const mensajeTool = llamadas[1].body.messages.find((m) => m.role === 'tool');
+    assert.equal(mensajeTool.tool_call_id, 'call_resumen_general');
+    assert.equal(JSON.parse(mensajeTool.content).oportunidades_total, 1);
+  });
+
+  test('el prompt identifica a quien escribe, incluye el historial y adapta el formato a WhatsApp', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('Hola'));
+    await preguntar({
+      canal: 'whatsapp',
+      historial: [{ rol: 'usuario', texto: 'hola' }, { rol: 'asistente', texto: 'Buenas' }],
+    });
+    const mensajes = llamadas[0].body.messages;
+    assert.equal(mensajes[0].role, 'system');
+    assert.match(mensajes[0].content, /Quién te escribe: Persona Prueba \(correo: comercial@campuslands\.test, función en Tech Leap: Comercial\)/);
+    assert.match(mensajes[0].content, /Canal: WhatsApp/);
+    assert.deepEqual(mensajes.slice(1).map((m) => [m.role, m.content]), [['user', 'hola'], ['assistant', 'Buenas'], ['user', '¿cuántas oportunidades hay?']]);
+  });
+
+  test('el canal web no recibe la nota de WhatsApp', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('Hola'));
+    await preguntar({ canal: 'web' });
+    assert.doesNotMatch(llamadas[0].body.messages[0].content, /Canal: WhatsApp/);
+  });
+
+  test('la herramienta proponer_accion devuelve la propuesta, que NO se ejecuta', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    dirigir(
+      herramienta('proponer_accion', { tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }),
+      texto('Voy a marcar la tarea como completada. ¿Confirmas?'),
+    );
+    const r = await preguntar();
+    assert.equal(r.accion.tipo, 'cambiar_estado_tarea');
+    assert.equal(r.accion.estado, 'pendiente');
+    assert.equal(env.leer('tech_leap_tareas', 't1').estado, 'Pendiente');
+  });
+
+  test('si el texto pide «confirmar» pero no hubo propuesta, se exige UNA vez que la registre', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    dirigir(
+      herramienta('buscar_tareas', {}),
+      texto('Marcaré la tarea. ¿Confirmas?'), // sin proponer_accion
+      herramienta('proponer_accion', { tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }),
+      texto('Listo para confirmar.'),
+    );
+    const r = await preguntar();
+    assert.ok(r.accion, 'la propuesta quedó registrada tras el reintento');
+    const reintento = llamadas[2].body;
+    assert.equal(reintento.tool_choice, 'required');
+    assert.match(reintento.messages.at(-1).content, /\[Sistema\] Hablaste de confirmar pero no llamaste proponer_accion/);
+  });
+
+  test('el reintento ocurre una sola vez: si el modelo insiste, se devuelve su texto', async () => {
+    dirigir(
+      herramienta('no_requiere_datos', {}),
+      texto('¿Confirmas?'),
+      texto('¿Confirmas, entonces?'),
+    );
+    const r = await preguntar();
+    assert.equal(r.texto, '¿Confirmas, entonces?');
+    assert.equal(r.accion, null);
+    assert.equal(llamadas.length, 3);
+  });
+
+  test('si el modelo nunca deja de pedir herramientas, se corta a los 6 turnos con un aviso', async () => {
+    dirigir(...Array.from({ length: 10 }, () => herramienta('no_requiere_datos', {})));
+    const r = await preguntar();
+    assert.equal(llamadas.length, 6);
+    assert.match(r.texto, /No pude terminar de resolver tu pregunta/);
+    assert.equal(r.accion, null);
+  });
+
+  test('una herramienta que falla no tumba la conversación: el modelo recibe el error', async () => {
+    const original = env.bd.collection;
+    env.bd.collection = () => { throw new Error('Firestore caído'); };
+    try {
+      dirigir(herramienta('buscar_empresas', {}), texto('No pude consultarlo.'));
+      const r = await preguntar();
+      assert.equal(r.texto, 'No pude consultarlo.');
+    } finally {
+      env.bd.collection = original;
+    }
+    assert.deepEqual(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content), { error: 'Firestore caído' });
+  });
+
+  test('argumentos que no son JSON se tratan como «sin filtros»', async () => {
+    env.poner('empresas', 'e1', { nombre: 'Acme' });
+    dirigir(herramienta('buscar_empresas', '{esto no es json'), texto('Hay una.'));
+    await preguntar();
+    assert.equal(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).total, 1);
+  });
+
+  test('un error HTTP del proveedor se propaga con su código', async () => {
+    dirigir({ __http: 500 });
+    await assert.rejects(preguntar, /DeepSeek respondió 500: fallo del proveedor/);
+  });
+
+  test('una respuesta sin choices es un error; un mensaje vacío da un aviso en vez de texto vacío', async () => {
+    dirigir({ choices: [] });
+    await assert.rejects(preguntar, /Respuesta vacía de DeepSeek/);
+    dirigir(herramienta('no_requiere_datos', {}), texto(''));
+    assert.match((await preguntar()).texto, /No obtuve una respuesta clara/);
+  });
+});

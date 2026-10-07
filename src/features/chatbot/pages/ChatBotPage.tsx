@@ -12,7 +12,7 @@ export default function ChatBotPage() {
     <div className="flex h-[calc(100vh-130px)] md:h-[calc(100vh-100px)] lg:h-full flex-col gap-3">
       <PageHeader icon={MessageSquare} title="ChatBot" />
 
-      <div className="flex flex-1 min-h-0 border border-border bg-card rounded-xl overflow-hidden shadow-sm">
+      <div className="flex flex-1 min-h-0 border border-border bg-card rounded-xl overflow-hidden shadow-xs">
         {/* 1. SIDEBAR: Chat list, search, and configuration */}
         <ChatSidebar chatbot={chatbot} />
 

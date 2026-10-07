@@ -186,7 +186,7 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                           if (seg.agendamiento) onCeldaOcupada(seg.agendamiento);
                         }}
                         className={cn(
-                          'absolute inset-0 flex select-none items-center justify-center overflow-hidden whitespace-normal break-words px-1.5 text-center text-[11px] font-semibold leading-snug transition-colors',
+                          'absolute inset-0 flex select-none items-center justify-center overflow-hidden whitespace-normal wrap-break-word px-1.5 text-center text-[11px] font-semibold leading-snug transition-colors',
                           seg.agendamiento
                             ? cn(estilo!.fill, 'text-foreground')
                             : enArrastre

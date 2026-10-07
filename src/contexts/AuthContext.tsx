@@ -15,12 +15,16 @@ import { toast } from '@/lib/toast';
 import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseError } from "firebase/app";
 import { auth, db } from "../firebase";
-import { RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
+import { establecerTokenGraph } from "@/services/microsoftGraphToken";
+import { AdminsDeArea, SIN_ADMINS_DE_AREA, adminsDeAreaDe, RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
 interface Permissions {
     roles: RoleSlug[];
     isCotizador: boolean;
+    admins: AdminsDeArea;
 }
+
+const SIN_PERMISOS: Permissions = { roles: [], isCotizador: false, admins: SIN_ADMINS_DE_AREA };
 
 interface AuthContextType {
     currentUser: User | null;
@@ -35,6 +39,8 @@ interface AuthContextType {
     /** Solo tiene roles departamentales de solo lectura (Empresas / Métricas Empresas / Usuarios). */
     hasRestrictedView: boolean;
     isCotizador: boolean;
+    /** Marcas guardadas en `allowed_users` que hacen a la persona administradora del «Usuarios» de su área. */
+    admins: AdminsDeArea;
     loading: boolean;
     login: () => Promise<void>;
     loginWithMicrosoft: () => Promise<void>;
@@ -51,6 +57,15 @@ interface AuthContextType {
      * Drive) en vez de forzarlo en el login general, para no pedirle estos permisos a usuarios
      * que nunca usan estas funciones de Tech Leap. */
     connectGoogleWorkspace: () => Promise<string>;
+    /** Token de acceso de Microsoft Graph (calendario de Outlook / reuniones de Teams) — null si
+     * todavía no se conectó, si expiró (~1 hora, sin refresh token) o si se recargó la página. */
+    microsoftAccessToken: string | null;
+    /** Abre el popup de consentimiento de Microsoft pidiendo `Calendars.ReadWrite` además de la
+     * identidad; sirve para la primera conexión y para renovar el token. Se llama de forma
+     * perezosa (al conectar la integración o sincronizar una sesión), no en el login general. */
+    connectMicrosoftGraph: () => Promise<string>;
+    /** Olvida el token de Microsoft de esta pestaña (no revoca el consentimiento en Azure). */
+    disconnectMicrosoftGraph: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -64,14 +79,16 @@ const GOOGLE_WORKSPACE_SCOPES = [
     'https://www.googleapis.com/auth/drive.file',
 ];
 
+// Permisos delegados mínimos: leer el perfil para mostrar la cuenta conectada y crear/editar/borrar
+// eventos del calendario de quien conecta (con su reunión de Teams). No pide acceso a correo,
+// archivos ni a calendarios de otras personas.
+const MICROSOFT_GRAPH_SCOPES = ['User.Read', 'Calendars.ReadWrite'];
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
-    const [permissions, setPermissions] = useState<Permissions>({
-        roles: [],
-        isCotizador: false
-    });
+    const [permissions, setPermissions] = useState<Permissions>(SIN_PERMISOS);
     const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
         { email: string; credential: OAuthCredential } | null
     >(null);
@@ -79,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // de currentUser), así que tras un refresh de página hay que reconectar. Se limpia también
     // al cerrar sesión.
     const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
+    const [microsoftAccessToken, setMicrosoftAccessToken] = useState<string | null>(null);
 
     // Escucha en vivo (onSnapshot, no una lectura única) el documento de permisos del
     // usuario logueado. Antes se leía una sola vez con getDoc() al iniciar sesión: si tu
@@ -99,8 +117,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setCurrentUser(user);
 
             if (!user || !user.email) {
+                // Sin sesión no debe quedar un token de calendario vivo (p. ej. sesión revocada).
+                setMicrosoftAccessToken(null);
+                establecerTokenGraph(null);
                 setIsAuthorized(false);
-                setPermissions({ roles: [], isCotizador: false });
+                setPermissions(SIN_PERMISOS);
                 setLoading(false);
                 return;
             }
@@ -118,18 +139,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                             : normalizeRoles(data.role ? [data.role] : []);
                         setPermissions({
                             roles,
-                            isCotizador: data.isCotizador || false
+                            isCotizador: data.isCotizador || false,
+                            admins: adminsDeAreaDe(data),
                         });
                         setIsAuthorized(true);
                     } else {
-                        setPermissions({ roles: [], isCotizador: false });
+                        setPermissions(SIN_PERMISOS);
                         setIsAuthorized(false);
                     }
                     setLoading(false);
                 },
                 (error) => {
                     console.error("Error escuchando permisos del usuario:", error);
-                    setPermissions({ roles: [], isCotizador: false });
+                    setPermissions(SIN_PERMISOS);
                     setIsAuthorized(false);
                     setLoading(false);
                 }
@@ -213,10 +235,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    // El estado alimenta a los componentes; el módulo a los almacenes de datos (no son React).
+    const guardarTokenMicrosoft = (token: string | null) => {
+        setMicrosoftAccessToken(token);
+        establecerTokenGraph(token);
+    };
+
     const logout = async () => {
         try {
             await signOut(auth);
             setGoogleAccessToken(null);
+            guardarTokenMicrosoft(null);
         } catch (error) {
             console.error("Logout error:", error);
             throw error;
@@ -261,6 +290,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    // Pide (o renueva) el token de Microsoft Graph. Si la cuenta ya tiene Microsoft vinculado,
+    // reautentica sobre esa misma identidad (el token corresponde a la misma persona); si no,
+    // vincula la cuenta de Microsoft para esta función. `login_hint` propone el correo del CRM.
+    const connectMicrosoftGraph = async (): Promise<string> => {
+        if (!currentUser) {
+            throw new Error("No hay una sesión activa.");
+        }
+        const provider = new OAuthProvider('microsoft.com');
+        MICROSOFT_GRAPH_SCOPES.forEach((scope) => provider.addScope(scope));
+        const tenantId = import.meta.env.VITE_MICROSOFT_TENANT_ID;
+        provider.setCustomParameters({
+            prompt: 'select_account',
+            ...(currentUser.email ? { login_hint: currentUser.email } : {}),
+            ...(tenantId ? { tenant: tenantId } : {}),
+        });
+
+        const yaTieneMicrosoftVinculado = currentUser.providerData.some((p) => p.providerId === "microsoft.com");
+        try {
+            const result = yaTieneMicrosoftVinculado
+                ? await reauthenticateWithPopup(currentUser, provider)
+                : await linkWithPopup(currentUser, provider);
+            const credential = OAuthProvider.credentialFromResult(result);
+            if (!credential?.accessToken) {
+                throw new Error("Microsoft no devolvió un token de acceso.");
+            }
+            guardarTokenMicrosoft(credential.accessToken);
+            return credential.accessToken;
+        } catch (error) {
+            if (error && typeof error === "object" && "code" in error && error.code === "auth/credential-already-in-use") {
+                throw new Error("Esa cuenta de Microsoft ya está asociada a otro usuario del CRM. Contacta a soporte para vincularla.");
+            }
+            throw error;
+        }
+    };
+
+    const disconnectMicrosoftGraph = () => guardarTokenMicrosoft(null);
+
     // FullService es un área (como IA Academy), no un rol de acceso total — pero todo lo que
     // consume "canModify" hoy (Proyectos, Facturación, Cartera, Proyección, sus catálogos de
     // Configuración) es precisamente SU propio módulo, así que sigue usando hasFullServiceAccess
@@ -280,13 +346,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             canModifyEmpresas,
             hasRestrictedView: restrictedView,
             isCotizador: permissions.isCotizador,
+            admins: permissions.admins,
             loading,
             login,
             loginWithMicrosoft,
             pendingLinkEmail: pendingMicrosoftLink?.email ?? null,
             logout,
             googleAccessToken,
-            connectGoogleWorkspace
+            connectGoogleWorkspace,
+            microsoftAccessToken,
+            connectMicrosoftGraph,
+            disconnectMicrosoftGraph
         }}>
             {children}
         </AuthContext.Provider>

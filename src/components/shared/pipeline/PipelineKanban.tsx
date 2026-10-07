@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 export function PipelineTablero({ children }: { children: ReactNode }) {
   const boardRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="min-w-0 [contain:inline-size]">
+    <div className="min-w-0 contain-[inline-size]">
       <KanbanTopScrollbar targetRef={boardRef} />
       <div ref={boardRef} className="scrollbar-hide flex items-stretch gap-3 overflow-x-auto pb-4 pt-1">
         {children}
@@ -125,7 +125,7 @@ export function PipelineColumna({
         // Un solo elemento para ambos estados: se animan flex-grow/basis y los límites de ancho,
         // así la columna se estrecha hasta franja (y las vecinas se expanden) en un movimiento
         // continuo. overflow-hidden recorta el contenido mientras tanto.
-        'relative flex flex-col overflow-hidden rounded-lg border shadow-sm',
+        'relative flex flex-col overflow-hidden rounded-lg border shadow-xs',
         'transition-[flex-grow,flex-basis,min-width,max-width,background-color,border-color,opacity,box-shadow] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
         contraida
           ? cn('min-w-14 max-w-14 shrink-0 grow-0 basis-14', estilo.bg, estilo.border)
@@ -148,7 +148,7 @@ export function PipelineColumna({
           <div className="flex items-center justify-between gap-1.5">
             <span className={cn('truncate text-xs font-bold', estilo.text)}>{etapa}</span>
             <div className="flex shrink-0 items-center gap-1">
-              <span className="flex h-5 items-center justify-center rounded-full bg-card px-2 text-xs font-bold shadow-sm">
+              <span className="flex h-5 items-center justify-center rounded-full bg-card px-2 text-xs font-bold shadow-xs">
                 {cantidad}
               </span>
               {contraible && (
@@ -159,7 +159,7 @@ export function PipelineColumna({
                   aria-expanded
                   aria-label={`Contraer la columna ${etapa}`}
                   title={`Contraer ${etapa}`}
-                  className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <FoldHorizontal className="h-3.5 w-3.5" />
                 </button>
@@ -198,13 +198,13 @@ export function PipelineColumna({
             aria-label={`Expandir la columna ${etapa} (${cantidad})`}
             title={`Expandir ${etapa}`}
             className={cn(
-              'group absolute inset-0 flex flex-col items-center gap-3 rounded-lg px-1 py-3 outline-none',
-              'transition-[opacity,background-color] motion-reduce:transition-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              'group absolute inset-0 flex flex-col items-center gap-3 rounded-lg px-1 py-3 outline-hidden',
+              'transition-[opacity,background-color] motion-reduce:transition-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
               contraida ? 'opacity-100 delay-200 duration-300' : 'pointer-events-none opacity-0 duration-100',
             )}
           >
             <UnfoldHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-xs font-bold shadow-sm">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-xs font-bold shadow-xs">
               {cantidad}
             </span>
             <span className={cn('rotate-180 whitespace-nowrap text-xs font-bold [writing-mode:vertical-rl]', estilo.text)}>

@@ -4,7 +4,7 @@ import { useUsuariosIaAcademy } from './usuariosIaAcademyStore';
 import { UsuarioIaAcademy } from './usuariosIaAcademyData';
 import { Formacion, TRAINERS_FORMACION } from './formacionesData';
 import { Estudiante } from './estudiantesData';
-import { hasFullAccess, isIaAcademyUsuariosAdmin, RoleSlug } from '@/lib/permissions';
+import { hasFullAccess, RoleSlug } from '@/lib/permissions';
 
 export interface TrainerScope {
   /** True si el usuario logueado es exclusivamente un Trainer con alcance limitado a sus formaciones */
@@ -24,12 +24,14 @@ export function resolveTrainerScope(
   user: { email?: string | null; displayName?: string | null } | null,
   roles: RoleSlug[],
   usuariosIaAcademy: UsuarioIaAcademy[] = [],
+  /** Marca `adminUsuariosIaAcademy` guardada en `allowed_users` (ver AdminsDeArea). */
+  marcaAdminIaAcademy = false,
 ): TrainerScope {
   const email = user?.email?.toLowerCase().trim() || null;
   const displayName = user?.displayName?.trim() || null;
 
-  // 1. Administradores Globales (DEV, CEO, Coordinador de Operaciones) o Admin de IA Academy por correo
-  if (hasFullAccess(roles) || isIaAcademyUsuariosAdmin(email)) {
+  // 1. Administradores Globales (DEV, CEO, Coordinador de Operaciones) o Admin de IA Academy (marca en allowed_users)
+  if (hasFullAccess(roles) || marcaAdminIaAcademy) {
     return {
       isRestrictedTrainer: false,
       canViewAll: true,
@@ -103,12 +105,12 @@ export function resolveTrainerScope(
  * Hook reactivo para consultar el alcance del trainer actual en cualquier componente
  */
 export function useTrainerScope(): TrainerScope {
-  const { currentUser, roles } = useAuth();
+  const { currentUser, roles, admins } = useAuth();
   const usuariosIaAcademy = useUsuariosIaAcademy();
 
   return useMemo(() => {
-    return resolveTrainerScope(currentUser, roles, usuariosIaAcademy);
-  }, [currentUser, roles, usuariosIaAcademy]);
+    return resolveTrainerScope(currentUser, roles, usuariosIaAcademy, admins.iaAcademy);
+  }, [currentUser, roles, usuariosIaAcademy, admins.iaAcademy]);
 }
 
 /**

@@ -129,7 +129,7 @@ function BotonModo({ manual, onClick, disabled }: { manual: boolean; onClick: ()
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="rounded px-1 text-xs font-medium text-primary outline-none transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      className="rounded px-1 text-xs font-medium text-primary outline-hidden transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
     >
       {manual ? 'Usar duración' : 'Elegir hora de fin'}
     </button>

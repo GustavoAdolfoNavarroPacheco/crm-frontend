@@ -62,7 +62,7 @@ export function PageTransitionLoader() {
       aria-hidden="true"
       className={cn(
         'pointer-events-none absolute inset-0 z-10 flex items-center justify-center',
-        'bg-background/70 backdrop-blur-sm',
+        'bg-background/70 backdrop-blur-xs',
         'transition-opacity duration-200 ease-out motion-reduce:transition-none',
         visible ? 'opacity-100' : 'opacity-0',
       )}

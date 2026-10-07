@@ -67,6 +67,8 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                 setVisitas([nuevaVisita()]);
             }
         }
+        // Una vez por proyecto: sembrar una visita vacía solo al entrar. Depender de `visitas.length` la volvería a
+        // agregar cada vez que la persona borre la última visita.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [proyecto.id]);
 
@@ -117,7 +119,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
     const conContenido = visitas.filter(v => v.ubicacion.trim() || v.medio.trim() || v.descripcion.trim()).length;
 
     return (
-        <section className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+        <section className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
             <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
                 <div className="flex min-w-0 items-start gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
@@ -146,7 +148,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                             style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                         >
                             <div className="flex flex-col items-center" aria-hidden="true">
-                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground shadow-sm ring-4 ring-primary/10">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground shadow-xs ring-4 ring-primary/10">
                                     {index + 1}
                                 </span>
                                 {!ultima && <span className="w-px flex-1 bg-border" />}
@@ -173,7 +175,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                                     )}
                                 </div>
 
-                                <div className="mt-3 grid gap-4 rounded-xl border border-border bg-muted/20 p-4 transition-colors duration-200 focus-within:border-primary/40 focus-within:bg-primary/[0.02] md:grid-cols-2">
+                                <div className="mt-3 grid gap-4 rounded-xl border border-border bg-muted/20 p-4 transition-colors duration-200 focus-within:border-primary/40 focus-within:bg-primary/2 md:grid-cols-2">
                                     <CampoFormulario id={`visita-${visita.id}-fecha`} label="Fecha">
                                         <InputFecha
                                             id={`visita-${visita.id}-fecha`}
@@ -244,7 +246,7 @@ export function FaseTrazabilidad({ proyecto }: FaseTrazabilidadProps) {
                     {conContenido < visitas.length && ` · ${visitas.length - conContenido} sin datos`}
                     {' · '}Los cambios se guardan al pulsar «Guardar trazabilidad»
                 </p>
-                <Button onClick={handleSave} disabled={isSaving} className="h-10 min-w-[180px] gap-2 shadow-sm">
+                <Button onClick={handleSave} disabled={isSaving} className="h-10 min-w-[180px] gap-2 shadow-xs">
                     {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                     Guardar trazabilidad
                 </Button>

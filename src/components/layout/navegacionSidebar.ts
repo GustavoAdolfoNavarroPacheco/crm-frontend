@@ -1,0 +1,180 @@
+// Datos de navegación de la barra lateral: qué ítems existen, a qué ruta llevan y cómo se agrupan por rol/área.
+// El componente (AppSidebar.tsx) decide cuáles mostrar según los permisos de la persona.
+
+import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Layers, UserRound, GitBranch, Target } from 'lucide-react';
+import { RoleSlug } from '@/lib/permissions';
+
+export interface NavItem {
+  key: string;
+  title: string;
+  url: string;
+  icon: LucideIcon;
+}
+
+export const empresasItem: NavItem = { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 };
+export const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clientes', icon: Users };
+
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — mismo
+// criterio que hubuxGuiaItem más abajo.
+const iaAcademyGuiaItem: NavItem = { key: 'guia-ia-academy', title: 'Guía', url: '/ia-academy/guia', icon: BookOpen };
+const iaAcademyDashboardItem: NavItem = { key: 'dashboard-ia-academy', title: 'Dashboard', url: '/ia-academy', icon: LayoutDashboard };
+const iaAcademyFormacionesItem: NavItem = { key: 'formaciones-ia-academy', title: 'Formaciones', url: '/ia-academy/formaciones', icon: GraduationCap };
+const iaAcademyOportunidadesItem: NavItem = { key: 'oportunidades-ia-academy', title: 'Oportunidades', url: '/ia-academy/oportunidades', icon: Handshake };
+const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Herramientas IA', url: '/ia-academy/herramientas-ia', icon: Wrench };
+const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/ia-academy/calendario', icon: CalendarDays };
+const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/ia-academy/estudiantes', icon: Contact };
+const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/ia-academy/solicitudes', icon: MessageCircle };
+export const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/ia-academy/permisos' };
+const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/ia-academy/usuarios', icon: UserCog };
+
+// Tech Leap (Empleabilidad): ya tiene 2 páginas (Dashboard, Oportunidades), así que — igual
+// que FullService e IA Academy — se muestra como desplegable "Tech Leap ▾" dentro de "Áreas"
+// para quien supervisa (DEV/CEO/Coordinador de Operaciones). Esta es la 3ª vez que se duplica
+// este mismo bloque de acordeón (ver el de FullService y el de IA Academy más abajo en el
+// JSX) — con un patrón repetido 3 veces, lo correcto sería extraer un componente
+// `AreaAccordionGroup` compartido; se deja duplicado por ahora para no tocar los dos bloques
+// ya en producción en el mismo cambio que agrega Oportunidades, pero queda marcado como deuda
+// técnica a resolver en un paso aparte, de bajo riesgo.
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — mismo
+// criterio que hubuxGuiaItem más abajo.
+const techLeapGuiaItem: NavItem = { key: 'guia-tech-leap', title: 'Guía', url: '/tech-leap/guia', icon: BookOpen };
+const techLeapDashboardItem: NavItem = { key: 'dashboard-tech-leap', title: 'Dashboard', url: '/tech-leap', icon: LayoutDashboard };
+const techLeapOportunidadesItem: NavItem = { key: 'oportunidades-tech-leap', title: 'Oportunidades', url: '/tech-leap/oportunidades', icon: Handshake };
+const techLeapVacantesItem: NavItem = { key: 'vacantes-tech-leap', title: 'Vacantes', url: '/tech-leap/vacantes', icon: UserSearch };
+const techLeapCandidatosItem: NavItem = { key: 'candidatos-tech-leap', title: 'Candidatos', url: '/tech-leap/candidatos', icon: IdCard };
+const techLeapVinculacionesItem: NavItem = { key: 'vinculaciones-tech-leap', title: 'Vinculaciones', url: '/tech-leap/vinculaciones', icon: UserCheck };
+const techLeapReportesItem: NavItem = { key: 'reportes-tech-leap', title: 'Reportes', url: '/tech-leap/reportes', icon: BarChart3 };
+const techLeapTareasItem: NavItem = { key: 'tareas-tech-leap', title: 'Tareas', url: '/tech-leap/tareas', icon: ListChecks };
+const techLeapChatbotItem: NavItem = { key: 'chatbot-tech-leap', title: 'ChatBot', url: '/tech-leap/chatbot', icon: MessageSquare };
+const techLeapUsuariosItem: NavItem = { key: 'usuarios-tech-leap', title: 'Usuarios', url: '/tech-leap/usuarios', icon: UserCog };
+const techLeapAdminItems: NavItem[] = [techLeapGuiaItem, techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem, techLeapChatbotItem];
+// Set completo para quien SUPERVISA el área (DEV/CEO/Coordinador de Operaciones) — a diferencia
+// de techLeapAdminItems (la propia sección de área del rol 'tech-leap', sin Usuarios: ese
+// apartado está restringido por correo y para el rol se resuelve aparte, dentro de
+// Configuración — ver canSeeUsuariosTechLeap), un supervisor siempre ve Usuarios también, igual
+// que iaAcademyAdminItems incluye iaAcademyUsuariosItem.
+export const techLeapSupervisorItems: NavItem[] = [...techLeapAdminItems, techLeapUsuariosItem];
+
+// Hubux (Comercial · espacios del ecosistema): 4ª duplicación del mismo bloque de acordeón (ver
+// la nota de Tech Leap arriba) — Facturación, Reportes y Dashboard se van agregando a este mismo
+// array en iteraciones siguientes, sin tocar de nuevo la estructura del acordeón.
+// Guía: agregada arriba de Dashboard a propósito, para la ronda de demos a otras áreas — es lo
+// primero que alguien nuevo en Hubux debería leer, no un apartado más a descubrir después.
+const hubuxGuiaItem: NavItem = { key: 'guia-hubux', title: 'Guía', url: '/hubux/guia', icon: BookOpen };
+const hubuxDashboardItem: NavItem = { key: 'dashboard-hubux', title: 'Dashboard', url: '/hubux', icon: LayoutDashboard };
+const hubuxOportunidadesItem: NavItem = { key: 'oportunidades-hubux', title: 'Oportunidades', url: '/hubux/oportunidades', icon: Handshake };
+const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agendamiento', url: '/hubux/agendamiento', icon: CalendarDays };
+// NO tiene relación con la Facturación de FullService (colección Firestore "facturas", bot de
+// backend): esta es propia de Hubux, vista sobre hubux_oportunidades — ver FacturacionHubuxPage.tsx.
+const hubuxFacturacionItem: NavItem = { key: 'facturacion-hubux', title: 'Facturación', url: '/hubux/facturacion', icon: Receipt };
+const hubuxReportesItem: NavItem = { key: 'reportes-hubux', title: 'Reportes', url: '/hubux/reportes', icon: BarChart3 };
+const hubuxAdminItems: NavItem[] = [hubuxGuiaItem, hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem];
+// Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
+// de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
+export const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];
+
+// Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
+// área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
+// que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
+// está incluido: no aplica la restricción por correo que sí aplica a los trainers del rol).
+export const iaAcademyAdminItems = [
+  iaAcademyGuiaItem,
+  iaAcademyDashboardItem,
+  iaAcademyFormacionesItem,
+  iaAcademyCalendarioItem,
+  iaAcademyEstudiantesItem,
+  iaAcademySolicitudesItem,
+  iaAcademyOportunidadesItem,
+  iaAcademyHerramientasItem,
+  iaAcademyPermisosItem,
+  iaAcademyUsuariosItem,
+];
+
+// Ítems exclusivos de cada rol de área, mostrados bajo su propia sección en la barra lateral.
+// FullService no está aquí porque sus ítems dependen de isCotizador (se calculan en el
+// componente, ver fullServiceOwnItems) — solo los roles con un set 100% estático van acá.
+export const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
+  'ia-academy': [
+    iaAcademyGuiaItem,
+    iaAcademyDashboardItem,
+    iaAcademyFormacionesItem,
+    iaAcademyCalendarioItem,
+    iaAcademyEstudiantesItem,
+    iaAcademySolicitudesItem,
+    iaAcademyOportunidadesItem,
+    iaAcademyHerramientasItem,
+  ],
+  'tech-leap': techLeapAdminItems,
+  hubux: hubuxAdminItems,
+};
+
+// Módulos propios del rol FullService (sin Clientes: ahora vive en "Apartados Generales",
+// común a todos los roles). Se agrupan bajo "FullService ▾" dentro de "Áreas" para quienes
+// supervisan (DEV/CEO/Coordinador de Operaciones), o aplanados bajo su propia sección
+// "FullService" para el rol fullservice mismo.
+/** Dashboards cuya ruta es la raíz de su área ("/fullservice", "/tech-leap", "/ia-academy"): su
+ * NavLink lleva `end` para que React Router no los marque como página actual (aria-current) en
+ * las demás rutas del área, que empiezan igual. */
+export const RUTAS_RAIZ_DE_AREA = new Set(['/fullservice', '/tech-leap', '/ia-academy', '/hubux']);
+
+export const fullServiceMainItems: NavItem[] = [
+  { key: 'dashboard-fullservice', title: 'Dashboard', url: '/fullservice', icon: LayoutDashboard },
+  { key: 'proyectos', title: 'Proyectos', url: '/fullservice/proyectos', icon: FolderKanban },
+  { key: 'facturacion', title: 'Facturación', url: '/fullservice/facturacion', icon: Receipt },
+  { key: 'cartera', title: 'Cartera', url: '/fullservice/cartera', icon: Wallet },
+  { key: 'proyeccion', title: 'Proyección', url: '/fullservice/proyeccion', icon: BarChart3 },
+  { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
+];
+
+// Catálogos y metas propios de FullService. Para quien supervisa (DEV/CEO/Coordinador de
+// Operaciones) van al final del desplegable "FullService ▾", sin cambios. Para el propio rol
+// fullservice (su vista, sin supervisión admin) viven dentro de "Configuración ▾" en vez de
+// aplanados en su sección de área — ver filteredConfiguracionItems e isConfiguracionRoute más
+// abajo, y fullServiceOwnItems, que ya NO los incluye.
+export const fullServiceCatalogoItems: NavItem[] = [
+  { key: 'config-categorias', title: 'Categorías', url: '/fullservice/categorias', icon: Layers },
+  { key: 'config-comerciales', title: 'Comerciales', url: '/fullservice/comerciales', icon: UserRound },
+  { key: 'config-lineas', title: 'Líneas', url: '/fullservice/lineas', icon: GitBranch },
+  { key: 'config-metas', title: 'Metas', url: '/fullservice/metas', icon: Target },
+];
+
+const metricasEmpresasItem = { key: 'metricas-empresas', title: 'Empresas', url: '/metricas/empresas' };
+
+// Métrica de Empresas: la única que vive en "Métricas Generales", igual para todos los roles
+// (incluidos DEV/CEO/Coordinador de Operaciones) — el resto de métricas de FullService
+// (Proyectos, Facturación, Comercial) son propias de esa área, no generales.
+export const metricasGeneralesItem: NavItem = { ...metricasEmpresasItem, icon: BarChart3 };
+
+// Métricas exclusivas de FullService (todo menos Empresas). Para DEV/CEO/Coordinador de
+// Operaciones se anidan, aplanadas con prefijo "Métricas ·", dentro del desplegable
+// "FullService ▾" (dentro de "Áreas") — eso NO cambia. Para el propio rol fullservice van en
+// su propio desplegable anidado "Métricas ▾" (ver fullServiceOwnMetricasItems), donde el
+// prefijo sería redundante.
+export const fullServiceMetricasItemsLabeled: NavItem[] = [
+  { key: 'metricas-proyectos', title: 'Métricas · Proyectos', url: '/fullservice/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Métricas · Facturación', url: '/fullservice/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Métricas · Comercial', url: '/fullservice/metricas/comercial', icon: BarChart3 },
+];
+
+export const fullServiceOwnMetricasItems: NavItem[] = [
+  { key: 'metricas-proyectos', title: 'Proyectos', url: '/fullservice/metricas/proyectos', icon: BarChart3 },
+  { key: 'metricas-cartera', title: 'Facturación', url: '/fullservice/metricas/cartera', icon: BarChart3 },
+  { key: 'metricas-comercial', title: 'Comercial', url: '/fullservice/metricas/comercial', icon: BarChart3 },
+];
+
+export const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
+// Rutas de los catálogos de FullService, para reconocerlas como ruta de Configuración cuando
+// corresponda (ver isConfiguracionRoute) sin importar cómo se filtren luego por rol.
+export const FULL_SERVICE_CATALOGO_URLS = fullServiceCatalogoItems.map((i) => i.url);
+
+export const configuracionItems = [
+  { key: 'config-sectores', title: 'Sectores', url: '/configuracion/sectores' },
+  // Categorías/Comerciales/Líneas/Metas: solo se filtran adentro para la vista propia de
+  // fullservice (ver filteredConfiguracionItems) — para DEV/CEO/Coordinador de Operaciones se
+  // excluyen aquí, porque ya están en el desplegable "FullService ▾" y no deben duplicarse.
+  ...fullServiceCatalogoItems,
+  iaAcademyPermisosItem,
+  iaAcademyUsuariosItem,
+  techLeapUsuariosItem,
+  { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
+];

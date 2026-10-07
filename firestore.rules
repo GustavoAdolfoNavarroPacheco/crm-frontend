@@ -6,7 +6,10 @@ rules_version = '2';
 // al SDK de Firestore directamente, esto es lo que decide qué puede leer/escribir.
 //
 // Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
-//   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl? }
+//   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl?,
+//     adminUsuariosIaAcademy?: boolean, adminUsuariosTechLeap?: boolean }
+// (adminUsuarios*: marcan a quien administra el apartado «Usuarios» de su área — solo las escribe
+// quien gestiona usuarios; ninguna regla de autoservicio las deja tocar)
 // (fotoUrl: URL de Storage de la foto de perfil subida desde el apartado "Perfil" —
 // autoservicio, ver esCambioSoloPerfilPropio() más abajo)
 // (multi-rol: un usuario puede tener varios roles a la vez; sus permisos son la
@@ -22,7 +25,7 @@ rules_version = '2';
 //        SUS propios módulos (proyectos, facturas, recaudos, metas y catálogos asociados) —
 //        ver hasFullServiceAccess(). No gestiona allowed_users ni ve otras áreas.
 // - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
-//   'tech-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia')
+//   'tech-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia', 'hubux')
 //     -> pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo lectura),
 //        pero no pueden escribir ninguna de las dos.
 // - Empresas y sus catálogos asociados ('empresas', 'clientes', 'sectores', 'ciudades')
@@ -79,7 +82,7 @@ service cloud.firestore {
         && !hasFullAccess()
         && requesterRoles().hasAny([
           'fullservice-desarrollo', 'ia-academy', 'tech-leap', 'formacion',
-          'area-ti', 'area-cartera', 'area-gerencia'
+          'area-ti', 'area-cartera', 'area-gerencia', 'hubux'
         ]);
     }
 
@@ -105,16 +108,17 @@ service cloud.firestore {
         && !('roles' in request.resource.data && request.resource.data.roles.hasAny(['dev', 'ceo', 'coordinador-operaciones']));
     }
 
-    // Correos de las personas de Tech Leap que pueden asignar la "función dentro del área" a
-    // sus compañeros — espejo exacto de TECH_LEAP_USUARIOS_ADMIN_EMAILS en
-    // frontend/src/lib/permissions.ts. Si esa lista cambia, esto debe cambiar junto.
+    // Marca booleana del documento del solicitante en allowed_users (p. ej. `adminUsuariosTechLeap`). Solo
+    // quien gestiona usuarios puede escribirla (ver las reglas de allowed_users); un documento sin el
+    // campo cuenta como `false`.
+    function requesterFlag(campo) {
+      return requesterDoc().data.get(campo, false) == true;
+    }
+
+    // Personas de Tech Leap que pueden asignar la "función dentro del área" a sus compañeros: las que tienen
+    // la marca `adminUsuariosTechLeap` en su documento de allowed_users (se edita desde Configuración › Usuarios).
     function isTechLeapUsuariosAdmin() {
-      return requesterEmail() in [
-        'karolain.huerfano@campuslands.com',
-        'sara.lozano@campuslands.com',
-        'marcela.parra@campuslands.com',
-        'claudia.murillo@campuslands.com'
-      ];
+      return requesterFlag('adminUsuariosTechLeap');
     }
 
     // Solo permite tocar `funcionTechLeap` y/o `celular` (ningún otro campo) y solo sobre un
@@ -143,7 +147,7 @@ service cloud.firestore {
     // puede crear/editar/borrar a ningún usuario con rol 'ceo' (ni antes ni después del
     // cambio, para que tampoco pueda quitarle o darle ese rol a alguien). Tampoco nadie
     // puede revocarse su propio acceso, ni quitarse su propio rol de gestión de usuarios.
-    // Excepción aparte: los admins de Tech Leap (por correo, no por rol de gestión) pueden
+    // Excepción aparte: los admins de Tech Leap (por marca, no por rol de gestión) pueden
     // actualizar SOLO el campo `funcionTechLeap` de un usuario que ya tenga rol 'tech-leap' —
     // ver apartado exclusivo de Usuarios dentro de Tech Leap (usuarios-tech-leap).
     match /allowed_users/{email} {
@@ -413,21 +417,30 @@ service cloud.firestore {
     }
 
     // Usuarios de IA Academy (ia_academy_usuarios) tiene una regla aparte porque, dentro
-    // del propio rol 'ia-academy', solo sus 3 admins (por correo, no por rol — los
-    // trainers también tienen 'ia-academy') pueden verlo — igual que
-    // isIaAcademyUsuariosAdmin() en frontend/src/lib/permissions.ts.
+    // del propio rol 'ia-academy', solo sus admins (los que tienen la marca
+    // `adminUsuariosIaAcademy` en allowed_users, no todo el rol — los trainers también tienen
+    // 'ia-academy') pueden verlo — igual que `admins.iaAcademy` en frontend/src/lib/permissions.ts.
     function isIaAcademyUsuariosAdmin() {
-      return request.auth != null
-        && requesterEmail() in [
-          'alexandra.villamizar@campuslands.com',
-          'ana.castro@campuslands.com',
-          'maria.gongora@campuslands.com',
-          'gabriela.pedraza@campuslands.com'
-        ];
+      return request.auth != null && requesterFlag('adminUsuariosIaAcademy');
     }
 
     match /ia_academy_usuarios/{docId} {
       allow read, write: if hasFullAccess() || (requesterRoles().hasAny(['ia-academy']) && isIaAcademyUsuariosAdmin());
+    }
+
+    // Validaciones de los formularios públicos (sin login): tipo y tamaño máximo de cada
+    // campo, para que un visitante anónimo no pueda guardar documentos enormes o con campos
+    // que la aplicación no usa.
+    function textoPublico(valor, minimo, maximo) {
+      return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    function textoPublicoOpcional(datos, campo, maximo) {
+      return !(campo in datos) || datos[campo] == null || textoPublico(datos[campo], 0, maximo);
+    }
+
+    function calificacionEnRango(valor, maximo) {
+      return valor is number && valor >= 1 && valor <= maximo;
     }
 
     // La página pública de registro (/registro/:id, sin login — ver
@@ -463,14 +476,33 @@ service cloud.firestore {
     // escribir un documento arbitrario. "list"/"get" y la escritura de otros campos siguen
     // exigiendo hasIaAcademyAccess() (para EncuestasAnalyticsView) vía la regla genérica.
     match /ia_academy_encuestas/{docId} {
-      allow create: if request.resource.data.formacionId is string && request.resource.data.formacionId.size() > 0
-        && request.resource.data.formacionNombre is string && request.resource.data.formacionNombre.size() > 0
-        && request.resource.data.q1SatisfaccionGeneral is number
-        && request.resource.data.q2RelevanciaContenido is number
-        && request.resource.data.q3EnfoquePedagogico is number
-        && request.resource.data.q4AplicabilidadPractica is number
-        && request.resource.data.q5RecomendacionNps is number
-        && request.resource.data.puntuacionPromedio is number;
+      allow create: if request.resource.data.keys().hasOnly([
+          'formacionId', 'formacionNombre', 'sesionId', 'sesionNombre',
+          'estudianteNombre', 'estudianteDocumento', 'estudianteCorreo',
+          'q1SatisfaccionGeneral', 'q2RelevanciaContenido', 'q3EnfoquePedagogico',
+          'q4AplicabilidadPractica', 'q5RecomendacionNps', 'comentarios',
+          'puntuacionPromedio', 'fechaCreacion', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'formacionId', 'formacionNombre', 'q1SatisfaccionGeneral', 'q2RelevanciaContenido',
+          'q3EnfoquePedagogico', 'q4AplicabilidadPractica', 'q5RecomendacionNps',
+          'puntuacionPromedio', 'fechaCreacion', 'createdAt'])
+        && textoPublico(request.resource.data.formacionId, 1, 128)
+        && textoPublico(request.resource.data.formacionNombre, 1, 200)
+        && textoPublicoOpcional(request.resource.data, 'sesionId', 128)
+        && textoPublicoOpcional(request.resource.data, 'sesionNombre', 200)
+        && textoPublicoOpcional(request.resource.data, 'estudianteNombre', 200)
+        && textoPublicoOpcional(request.resource.data, 'estudianteDocumento', 40)
+        && textoPublicoOpcional(request.resource.data, 'estudianteCorreo', 254)
+        && textoPublicoOpcional(request.resource.data, 'comentarios', 2000)
+        && calificacionEnRango(request.resource.data.q1SatisfaccionGeneral, 5)
+        && calificacionEnRango(request.resource.data.q2RelevanciaContenido, 5)
+        && calificacionEnRango(request.resource.data.q3EnfoquePedagogico, 5)
+        && calificacionEnRango(request.resource.data.q4AplicabilidadPractica, 5)
+        && calificacionEnRango(request.resource.data.q5RecomendacionNps, 10)
+        && request.resource.data.puntuacionPromedio is number
+        && request.resource.data.puntuacionPromedio >= 0 && request.resource.data.puntuacionPromedio <= 5
+        && textoPublico(request.resource.data.fechaCreacion, 1, 40)
+        && request.resource.data.createdAt is timestamp;
     }
 
     // Registro público de asistentes (mismo /registro/:id): puede CREAR un estudiante
@@ -481,9 +513,28 @@ service cloud.firestore {
     // regla lo rechaza — es la única protección real contra duplicados para un cliente no
     // autenticado, que no puede consultar la colección primero para comparar.
     match /ia_academy_estudiantes/{cedula} {
-      allow create: if request.resource.data.cedula == cedula
-        && request.resource.data.cedula is string && request.resource.data.cedula.size() > 0
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0;
+      allow create: if request.resource.data.keys().hasOnly([
+          'cedula', 'nombre', 'telefono', 'correo', 'empresa', 'subCompania', 'estado', 'plan',
+          'formacionNombre', 'inscritoDesde', 'fechaFinalizacion', 'formacionesCount', 'createdAt'])
+        && request.resource.data.keys().hasAll([
+          'cedula', 'nombre', 'telefono', 'correo', 'empresa', 'subCompania', 'estado', 'plan',
+          'inscritoDesde', 'formacionesCount', 'createdAt'])
+        && request.resource.data.cedula == cedula
+        && textoPublico(request.resource.data.cedula, 1, 40)
+        && textoPublico(request.resource.data.nombre, 1, 200)
+        && textoPublico(request.resource.data.telefono, 1, 40)
+        && textoPublico(request.resource.data.correo, 1, 254)
+        && textoPublico(request.resource.data.empresa, 1, 200)
+        && textoPublico(request.resource.data.subCompania, 1, 200)
+        && textoPublicoOpcional(request.resource.data, 'formacionNombre', 200)
+        && textoPublico(request.resource.data.inscritoDesde, 1, 20)
+        // Un registro público siempre nace "Inscrito", sin finalizar y con una formación:
+        // nadie externo puede crearse como "Formado" ni con datos de pago.
+        && request.resource.data.estado == 'Inscrito'
+        && request.resource.data.plan in ['Odyssey', 'Booster']
+        && request.resource.data.get('fechaFinalizacion', null) == null
+        && request.resource.data.formacionesCount == 1
+        && request.resource.data.createdAt is timestamp;
     }
 
     // Mismo criterio de "¿este estudiante pertenece a esta formación?" que

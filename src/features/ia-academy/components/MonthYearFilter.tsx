@@ -14,10 +14,12 @@ interface MonthYearFilterProps {
   month: number;
   year: number;
   onChange: (month: number, year: number) => void;
+  /** `tarjeta`: botón grande que ocupa el ancho disponible (Dashboard); `compacta`: botón de barra de herramientas. */
+  variante?: 'compacta' | 'tarjeta';
 }
 
 /** Filtro compacto de mes/año: botón con el período actual que abre un selector de mes por año. */
-export function MonthYearFilter({ month, year, onChange }: MonthYearFilterProps) {
+export function MonthYearFilter({ month, year, onChange, variante = 'compacta' }: MonthYearFilterProps) {
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(year);
 
@@ -32,9 +34,14 @@ export function MonthYearFilter({ month, year, onChange }: MonthYearFilterProps)
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/20 shadow-sm"
+          className={cn(
+            'flex items-center font-semibold text-primary transition-colors hover:bg-primary/10',
+            variante === 'tarjeta'
+              ? 'h-12 min-w-0 flex-1 justify-center gap-2.5 rounded-lg border bg-card px-4 text-base shadow-xs hover:border-primary/30'
+              : 'h-10 shrink-0 gap-1.5 rounded-md border border-border bg-card px-3 text-sm shadow-xs hover:border-primary/20',
+          )}
         >
-          <CalendarDays className="h-4 w-4 shrink-0" />
+          <CalendarDays className={cn('shrink-0', variante === 'tarjeta' ? 'h-5 w-5' : 'h-4 w-4')} />
           {MESES_LARGO[month]} {year}
         </button>
       </PopoverTrigger>

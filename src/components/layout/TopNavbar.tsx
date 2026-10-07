@@ -15,7 +15,7 @@ export function TopNavbar() {
   const sectionTitle = getSectionTitle(pathname);
 
   return (
-    <header className="z-40 w-full shrink-0 border-b border-border/60 bg-card shadow-sm">
+    <header className="z-40 w-full shrink-0 border-b border-border/60 bg-card shadow-xs">
       <div className="w-full px-4 md:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           {/* En móvil no hay hover, así que aquí se abre el sidebar por botón */}
@@ -31,7 +31,7 @@ export function TopNavbar() {
               sidebar que expande sus labels al hover. */}
           <NavLink
             to="/"
-            className="group flex items-center shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex items-center shrink-0 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             title="Campuslands"
             aria-label="Campuslands"
           >

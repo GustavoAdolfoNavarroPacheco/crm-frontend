@@ -237,7 +237,7 @@ export function DetalleOportunidadDialog({
         {tab === 'info' && (
           <div className="flex flex-col gap-4 mt-3 text-xs">
             {/* Contacto Info Card */}
-            <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+            <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
               <p className="font-semibold text-foreground flex items-center gap-1.5 mb-2">
                 <User className="h-3.5 w-3.5 text-primary" />
                 Interlocutor Comercial
@@ -417,7 +417,7 @@ export function DetalleOportunidadDialog({
                 </p>
               ) : (
                 oportunidad.bitacora.map((nota) => (
-                  <div key={nota.id} className="rounded-lg border border-border bg-card p-2.5 shadow-sm text-xs">
+                  <div key={nota.id} className="rounded-lg border border-border bg-card p-2.5 shadow-xs text-xs">
                     <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                       <span className="font-bold text-foreground">{nota.usuario}</span>
                       <span>{new Date(nota.fecha).toLocaleString()}</span>

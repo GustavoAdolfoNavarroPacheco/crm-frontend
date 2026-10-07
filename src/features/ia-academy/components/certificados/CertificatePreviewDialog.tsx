@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Estudiante } from '../../data/estudiantesData';
 import { Formacion } from '../../data/formacionesData';
-import { CertificateData, prepararDatosCertificado } from '../../data/certificadosData';
+import { CertificateData, COLOR_CERTIFICADO, prepararDatosCertificado } from '../../data/certificadosData';
 import { descargarCertificadoPDF } from '../../data/pdfCertificateGenerator';
 import { registrarEmisionCertificado } from '../../data/certificadosStore';
 
@@ -162,19 +162,19 @@ export function CertificatePreviewDialog({
             generado por pdfCertificateGenerator.ts (generarCertificadoPDF). Si cambias el
             texto, el orden o los campos de uno, replica el mismo cambio en el otro: no hay
             una única fuente de verdad, así que pueden desincronizarse silenciosamente. */}
-        <div className="relative mx-auto w-full max-w-[760px] aspect-[1.414/1] rounded-xl border-4 border-slate-800 bg-white p-6 shadow-2xl text-slate-900 flex flex-col justify-between select-none">
+        <div style={{ ['--color-certificado' as string]: COLOR_CERTIFICADO }} className="relative mx-auto w-full max-w-[760px] aspect-[1.414/1] rounded-xl border-4 border-slate-800 bg-white p-6 shadow-2xl text-slate-900 flex flex-col justify-between select-none">
           {/* Borde interior decorativo */}
-          <div className="absolute inset-2 border border-[#166b64] pointer-events-none rounded-sm" />
+          <div className="absolute inset-2 border border-(--color-certificado) pointer-events-none rounded-sm" />
 
           {/* Encabezado */}
           <div className="text-center pt-2">
-            <p className="text-[11px] font-bold tracking-widest text-[#166b64] uppercase">
+            <p className="text-[11px] font-bold tracking-widest text-(--color-certificado) uppercase">
               IA ACADEMY · CAMPUSLANDS
             </p>
             <h3 className="text-base sm:text-lg font-bold tracking-wide text-slate-900 mt-0.5">
               CERTIFICADO DE APROBACIÓN
             </h3>
-            <div className="mx-auto w-16 h-[2px] bg-[#166b64] mt-1" />
+            <div className="mx-auto w-16 h-[2px] bg-(--color-certificado) mt-1" />
           </div>
 
           {/* Cuerpo */}
@@ -189,7 +189,7 @@ export function CertificatePreviewDialog({
             <p className="text-xs text-slate-600 pt-1">
               Cursó y aprobó satisfactoriamente la formación en
             </p>
-            <h4 className="text-base sm:text-xl font-bold text-[#166b64]">
+            <h4 className="text-base sm:text-xl font-bold text-(--color-certificado)">
               {certData.cursoNombre}
             </h4>
             <p className="text-[11px] text-slate-500 max-w-lg mx-auto">

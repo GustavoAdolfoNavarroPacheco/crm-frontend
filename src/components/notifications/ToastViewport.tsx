@@ -47,7 +47,7 @@ export function ToastViewport() {
       role="region"
       aria-label="Avisos"
       className={cn(
-        'pointer-events-none fixed right-4 top-20 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col items-end',
+        'pointer-events-none fixed right-4 top-20 z-100 flex w-[min(380px,calc(100vw-2rem))] flex-col items-end',
         'transition-[right] duration-300 ease-out',
         abierto && 'sm:right-[428px]',
       )}
@@ -56,7 +56,7 @@ export function ToastViewport() {
         <button
           type="button"
           onClick={() => toast.dismiss()}
-          className="pointer-events-auto mb-2 animate-in fade-in-0 slide-in-from-top-1 rounded-full border border-border bg-popover px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground motion-reduce:animate-none"
+          className="pointer-events-auto mb-2 animate-in fade-in-0 slide-in-from-top-1 rounded-full border border-border bg-popover px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground motion-reduce:animate-none"
         >
           Descartar todo
         </button>
@@ -140,14 +140,14 @@ function ToastItem({ data }: { data: ToastData }) {
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
                 <p className="flex items-start gap-1.5 text-[13px] font-semibold leading-snug text-foreground">
-                  <span className="min-w-0 break-words">{titulo}</span>
+                  <span className="min-w-0 wrap-break-word">{titulo}</span>
                   {repeticiones > 1 && (
                     <span key={version} className="mt-px shrink-0 animate-badge-pop rounded-full bg-muted px-1.5 text-xs font-medium leading-4 tabular-nums text-muted-foreground">
                       ×{repeticiones}
                     </span>
                   )}
                 </p>
-                {descripcion && <div className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">{descripcion}</div>}
+                {descripcion && <div className="mt-0.5 wrap-break-word text-xs leading-relaxed text-muted-foreground">{descripcion}</div>}
                 {acciones.length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {acciones.map((accion, i) => (
@@ -159,7 +159,7 @@ function ToastItem({ data }: { data: ToastData }) {
                           if (accion.cierra !== false) toast.dismiss(id);
                         }}
                         className={cn(
-                          'rounded-md px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                          'rounded-md px-2.5 py-1 text-xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                           i === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-foreground hover:bg-muted/70',
                         )}
                       >
@@ -173,7 +173,7 @@ function ToastItem({ data }: { data: ToastData }) {
                 type="button"
                 onClick={() => toast.dismiss(id)}
                 aria-label="Cerrar aviso"
-                className="shrink-0 rounded-md p-1 text-muted-foreground/70 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="shrink-0 rounded-md p-1 text-muted-foreground/70 outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -184,7 +184,7 @@ function ToastItem({ data }: { data: ToastData }) {
                 aria-hidden="true"
                 onAnimationEnd={finDeCuenta}
                 className={cn(
-                  'absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-progress opacity-70 group-focus-within/toast:[animation-play-state:paused] group-hover/toast:[animation-play-state:paused]',
+                  'absolute inset-x-0 bottom-0 h-0.5 origin-left animate-toast-progress opacity-70 group-focus-within/toast:paused group-hover/toast:paused',
                   tipoNotificacion ? 'bg-primary' : estilo.barra,
                 )}
                 style={{ animationDuration: `${duracion}ms` }}

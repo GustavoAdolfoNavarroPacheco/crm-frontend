@@ -30,14 +30,33 @@ jobs:
       - name: Tipos (tsc, modo estricto)
         run: npm run typecheck
 
-      # Errores = 0. Los avisos no bloquean, pero no pueden crecer: baja este número a medida que se resuelvan
-      # (hoy: react-hooks/exhaustive-deps y react-refresh/only-export-components).
+      # Cero errores y cero avisos. Una excepción justificada va en eslint.config.js (con su motivo), no se acumula.
       - name: ESLint
-        run: npx eslint . --max-warnings 22
+        run: npx eslint . --max-warnings 0
 
       - name: Pruebas
         run: npm test
 
+      # Cloud Functions de Tech Leap (chat, WhatsApp, alertas): Firestore en memoria, sin red ni emulador.
+      - name: Instalar dependencias de las Cloud Functions
+        run: npm ci --prefix functions
+
+      - name: Pruebas de las Cloud Functions
+        run: npm run test:functions
+
+      # Las reglas de Firestore se EJECUTAN contra el emulador (necesita Java): quién puede y quién no.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pruebas de firestore.rules (emulador)
+        run: npm run test:reglas
+
       # `npm run build` ya corre `typecheck` y sube el heap de Node (el paquete es grande).
       - name: Compilación de producción
         run: npm run build
+
+      # El acceso de QA por token es solo de desarrollo (se borra al pasar a producción): el build NO debe contenerlo.
+      - name: Sin acceso de QA en el build
+        run: "! grep -rlE 'dev-login|Acceso de QA|Solo desarrollo — temporal' dist/assets"

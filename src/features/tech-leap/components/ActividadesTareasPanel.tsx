@@ -184,7 +184,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
                         <button
                           type="button"
                           onClick={() => setPorEliminar(item.id)}
-                          className="rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,color] hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
+                          className="rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,color] hover:text-destructive focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
                           aria-label={`Eliminar actividad: ${item.canal}`}
                           title="Eliminar"
                         >
@@ -192,7 +192,7 @@ export function ActividadesTareasPanel({ entidadTipo, entidadId, entidadNombre, 
                         </button>
                       </div>
                     </div>
-                    <p className="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">{item.comentario}</p>
+                    <p className="mt-1 whitespace-pre-line wrap-break-word text-sm text-muted-foreground">{item.comentario}</p>
                     <p className="mt-1.5 text-xs text-muted-foreground">Por {nombreDe(item.responsable)}</p>
                   </div>
                 </li>

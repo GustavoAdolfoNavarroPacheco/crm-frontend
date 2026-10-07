@@ -97,8 +97,7 @@ export function NuevoAgendamientoManualHubuxDialog({
     if (horaInicio && !opcionesHoraFin.includes(horaFin)) {
       setHoraFin(opcionesHoraFin[0] || '');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [horaInicio]);
+  }, [horaInicio, horaFin, opcionesHoraFin]);
 
   const handleOportunidadChange = (id: string) => {
     setOportunidadId(id);
@@ -181,7 +180,7 @@ export function NuevoAgendamientoManualHubuxDialog({
               <button
                 type="button"
                 onClick={() => setEspacioIds(todosSeleccionados ? [] : espacios.map((e) => e.id))}
-                className="rounded px-1 text-xs font-medium text-primary outline-none transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded px-1 text-xs font-medium text-primary outline-hidden transition-colors hover:text-primary/80 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {todosSeleccionados ? 'Quitar todos' : 'Seleccionar todos'}
               </button>
@@ -193,7 +192,7 @@ export function NuevoAgendamientoManualHubuxDialog({
             role="group"
             aria-invalid={!!errores.espacios}
             tabIndex={errores.espacios ? -1 : undefined}
-            className="grid grid-cols-1 gap-1.5 rounded-lg outline-none min-[420px]:grid-cols-2"
+            className="grid grid-cols-1 gap-1.5 rounded-lg outline-hidden min-[420px]:grid-cols-2"
           >
             {espacios.map((esp) => {
               const marcado = espacioIds.includes(esp.id);

@@ -79,7 +79,7 @@ export function ProyectoTimeline({ proyecto }: ProyectoTimelineProps) {
                   <div
                     className={cn(
                       "z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300",
-                      status === 'completed' && "bg-primary border-primary text-primary-foreground shadow-sm",
+                      status === 'completed' && "bg-primary border-primary text-primary-foreground shadow-xs",
                       status === 'pending' && "bg-background border-muted-foreground/30 text-muted-foreground"
                     )}
                   >

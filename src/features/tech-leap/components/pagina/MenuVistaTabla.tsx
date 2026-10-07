@@ -26,7 +26,7 @@ export function MenuVistaTabla<T>({ columnas, preferencias }: MenuVistaTablaProp
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" className={`${CONTROL_BARRA} gap-1.5 bg-card shadow-sm`} aria-label="Opciones de vista de la tabla">
+        <Button type="button" variant="outline" className={`${CONTROL_BARRA} gap-1.5 bg-card shadow-xs`} aria-label="Opciones de vista de la tabla">
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           Vista
           {ocultas > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs font-medium text-primary">{ocultas} ocultas</span>}

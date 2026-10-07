@@ -104,7 +104,7 @@ export function CentroNotificaciones() {
 
   const ver = (n: Notificacion) => {
     const ruta = rutaDeNotificacion(n);
-    if (!esLeida(n)) marcarLeida(n.id).catch(() => undefined);
+    if (!esLeida(n)) marcarLeida(n.id).catch((err) => console.warn('No se pudo marcar la notificación como leída:', err));
     if (ruta) {
       centroNotificaciones.cerrar();
       navigate(ruta);
@@ -112,7 +112,7 @@ export function CentroNotificaciones() {
   };
 
   const deshacer = (n: Notificacion) => {
-    marcarLeida(n.id).catch(() => undefined);
+    marcarLeida(n.id).catch((err) => console.warn('No se pudo marcar la notificación como leída:', err));
     deshacerEliminacion(n)
       .then(() => toast.success('Se restauró el registro'))
       .catch(() => toast.error('No se pudo deshacer', { description: 'Inténtalo de nuevo en unos segundos.' }));
@@ -139,7 +139,7 @@ export function CentroNotificaciones() {
         }}
         className={cn(
           'flex flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl',
-          'bottom-3 left-3 right-3 top-[4.5rem] h-auto w-auto sm:left-auto sm:w-[400px] sm:max-w-none',
+          'bottom-3 left-3 right-3 top-18 h-auto w-auto sm:left-auto sm:w-[400px] sm:max-w-none',
           'data-[state=closed]:duration-200 data-[state=open]:duration-300',
         )}
       >
@@ -156,7 +156,7 @@ export function CentroNotificaciones() {
               type="button"
               onClick={() => centroNotificaciones.cerrar()}
               aria-label="Cerrar notificaciones"
-              className="-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+              className="-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-hidden transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-4 w-4" />
             </button>
@@ -182,7 +182,7 @@ export function CentroNotificaciones() {
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                   placeholder="Buscar…"
-                  className="h-9 w-full rounded-lg border border-input bg-card pl-8 pr-3 text-xs outline-none transition-shadow placeholder:text-muted-foreground focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20"
+                  className="h-9 w-full rounded-lg border border-input bg-card pl-8 pr-3 text-xs outline-hidden transition-shadow placeholder:text-muted-foreground focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20"
                 />
               </label>
               {categoriasPresentes.length > 1 && (
@@ -192,7 +192,7 @@ export function CentroNotificaciones() {
                       type="button"
                       aria-label="Filtrar por área"
                       className={cn(
-                        'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                        'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                         categoria === 'todas'
                           ? 'border-input bg-card text-muted-foreground hover:border-primary/30 hover:text-primary'
                           : 'border-primary/30 bg-primary/10 text-primary',
@@ -244,7 +244,7 @@ export function CentroNotificaciones() {
             <>
               {grupos.map((grupo) => (
                 <section key={grupo.clave} aria-label={grupo.etiqueta}>
-                  <h3 className="sticky top-0 z-20 bg-card/95 px-3 pb-1.5 pt-3 text-xs font-medium text-muted-foreground backdrop-blur-sm">
+                  <h3 className="sticky top-0 z-20 bg-card/95 px-3 pb-1.5 pt-3 text-xs font-medium text-muted-foreground backdrop-blur-xs">
                     {capitalizar(grupo.etiqueta)}
                   </h3>
                   <ul className="flex flex-col">
@@ -270,7 +270,7 @@ export function CentroNotificaciones() {
         </div>
 
         {/* Pie: acciones generales con texto, no iconos sueltos */}
-        <footer className="flex items-center justify-between gap-3 border-t border-primary/10 bg-primary/[0.03] px-4 py-2.5">
+        <footer className="flex items-center justify-between gap-3 border-t border-primary/10 bg-primary/3 px-4 py-2.5">
           {segmento === 'actividad' ? (
             <AccionPie icono={Trash2} onClick={limpiarActividad} deshabilitado={actividad.length === 0}>
               Limpiar actividad
@@ -316,7 +316,7 @@ function FilaNotificacion({
   const recien = !leida && Date.now() - n.createdAt.getTime() < VENTANA_RECIEN_MS;
 
   const mensaje = (
-    <span className={cn('block break-words text-[13px] leading-snug', leida ? 'text-muted-foreground' : 'font-medium text-foreground')}>
+    <span className={cn('block wrap-break-word text-[13px] leading-snug', leida ? 'text-muted-foreground' : 'font-medium text-foreground')}>
       {n.mensaje}
     </span>
   );
@@ -324,8 +324,8 @@ function FilaNotificacion({
   return (
     <li
       className={cn(
-        'group/fila relative flex gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-primary/[0.04]',
-        'opacity-0 [animation-fill-mode:forwards] animate-notif-in motion-reduce:animate-none motion-reduce:opacity-100',
+        'group/fila relative flex gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-primary/4',
+        'opacity-0 fill-mode-forwards animate-notif-in motion-reduce:animate-none motion-reduce:opacity-100',
         recien && 'animate-notif-flash',
       )}
       style={{ animationDelay: recien ? undefined : `${Math.min(indice, 8) * 30}ms` }}
@@ -336,7 +336,7 @@ function FilaNotificacion({
           urgente
             ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
             : leida
-              ? 'bg-primary/[0.05] text-primary/50'
+              ? 'bg-primary/5 text-primary/50'
               : 'bg-primary/10 text-primary',
         )}
       >
@@ -349,7 +349,7 @@ function FilaNotificacion({
           <button
             type="button"
             onClick={() => onVer(n)}
-            className="block w-full text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="block w-full text-left outline-hidden after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {mensaje}
           </button>
@@ -372,7 +372,7 @@ function FilaNotificacion({
             type="button"
             disabled={n.deshecho}
             onClick={() => onDeshacer(n)}
-            className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground outline-none transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:bg-primary/5 disabled:text-muted-foreground"
+            className="relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground outline-hidden transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:border-transparent disabled:bg-primary/5 disabled:text-muted-foreground"
           >
             {n.deshecho ? <Check className="h-3 w-3" aria-hidden="true" /> : <Undo2 className="h-3 w-3" aria-hidden="true" />}
             {n.deshecho ? 'Restaurado' : n.accion?.label}
@@ -390,7 +390,7 @@ function FilaNotificacion({
           onClick={() => onAlternarLectura(n)}
           aria-label={leida ? 'Marcar como no leída' : 'Marcar como leída'}
           title={leida ? 'Marcar como no leída' : 'Marcar como leída'}
-          className="absolute inset-0 flex items-center justify-center rounded-md bg-card text-muted-foreground opacity-0 shadow-sm ring-1 ring-primary/20 outline-none transition-[opacity,color] hover:text-primary focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/fila:opacity-100 [@media(hover:none)]:opacity-100"
+          className="absolute inset-0 flex items-center justify-center rounded-md bg-card text-muted-foreground opacity-0 shadow-xs ring-1 ring-primary/20 outline-hidden transition-[opacity,color] hover:text-primary focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/fila:opacity-100 [@media(hover:none)]:opacity-100"
         >
           {leida ? <span className="h-2 w-2 rounded-full border border-current" /> : <Check className="h-3.5 w-3.5" />}
         </button>
@@ -406,21 +406,21 @@ function FilaActividad({ a, indice }: { a: RegistroActividad; indice: number }) 
       ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
       : a.nivel === 'advertencia'
         ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-        : 'bg-primary/[0.06] text-primary/70';
+        : 'bg-primary/6 text-primary/70';
   return (
     <li
-      className="flex gap-3 rounded-xl px-3 py-3 opacity-0 [animation-fill-mode:forwards] animate-notif-in transition-colors hover:bg-primary/[0.04] motion-reduce:animate-none motion-reduce:opacity-100"
+      className="flex gap-3 rounded-xl px-3 py-3 opacity-0 fill-mode-forwards animate-notif-in transition-colors hover:bg-primary/4 motion-reduce:animate-none motion-reduce:opacity-100"
       style={{ animationDelay: `${Math.min(indice, 8) * 30}ms` }}
     >
       <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', tono)}>
         <Icono className="h-4 w-4" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="break-words text-[13px] font-medium leading-snug text-foreground">
+        <p className="wrap-break-word text-[13px] font-medium leading-snug text-foreground">
           {a.titulo}
           {a.repeticiones > 1 && <span className="ml-1.5 text-xs font-normal tabular-nums text-muted-foreground">×{a.repeticiones}</span>}
         </p>
-        {a.descripcion && <div className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">{a.descripcion}</div>}
+        {a.descripcion && <div className="mt-0.5 wrap-break-word text-xs leading-relaxed text-muted-foreground">{a.descripcion}</div>}
         <p className="mt-1 text-xs text-muted-foreground">
           {ETIQUETA_NIVEL[a.nivel]} · {formatRelativeDate(new Date(a.ts))}
         </p>
@@ -440,10 +440,10 @@ function Segmentado({
   const contenedor = useRef<HTMLDivElement>(null);
   const indicador = useHorizontalSlidingIndicator(contenedor, activo);
   return (
-    <div ref={contenedor} role="tablist" className="relative grid grid-cols-3 rounded-xl bg-primary/[0.06] p-1">
+    <div ref={contenedor} role="tablist" className="relative grid grid-cols-3 rounded-xl bg-primary/6 p-1">
       <span
         aria-hidden="true"
-        className="absolute bottom-1 top-1 rounded-lg bg-card shadow-sm ring-1 ring-primary/15 transition-[left,width] duration-300 ease-out"
+        className="absolute bottom-1 top-1 rounded-lg bg-card shadow-xs ring-1 ring-primary/15 transition-[left,width] duration-300 ease-out"
         style={{ left: indicador.style.left, width: indicador.style.width, opacity: indicador.style.opacity }}
       />
       {opciones.map(({ clave, etiqueta, contador }) => {
@@ -457,7 +457,7 @@ function Segmentado({
             ref={(el) => indicador.registerItem(clave, el)}
             onClick={() => onChange(clave)}
             className={cn(
-              'relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+              'relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring',
               sel ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -493,7 +493,7 @@ function AccionPie({
       type="button"
       onClick={onClick}
       disabled={deshabilitado}
-      className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60"
+      className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60"
     >
       <Icono className="h-3.5 w-3.5" aria-hidden="true" />
       {children}
@@ -517,7 +517,7 @@ function Vacio({
       <p className="mt-1 text-sm font-medium text-foreground">{titulo}</p>
       <p className="max-w-[240px] text-xs text-muted-foreground">{detalle}</p>
       {accion && (
-        <button type="button" onClick={accion.onClick} className="mt-1 rounded-lg px-3 py-1.5 text-xs font-medium text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" onClick={accion.onClick} className="mt-1 rounded-lg px-3 py-1.5 text-xs font-medium text-primary outline-hidden transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">
           {accion.etiqueta}
         </button>
       )}

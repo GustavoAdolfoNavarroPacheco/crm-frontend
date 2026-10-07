@@ -10,7 +10,7 @@ import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formu
 import { DatosLectura } from '@/components/shared/formulario/DatosLectura';
 import { DetalleDosColumnas } from '@/components/shared/formulario/DetalleDosColumnas';
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
-import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
+import { MetaEncabezado } from '@/components/shared/formulario/MetaEncabezado';
 import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -316,7 +316,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   // ── «Detalles»: seguimiento y notas a la izquierda; cliente formal y condiciones de facturación en la ficha lateral ──
   const guardado = formDeVinculacion(actual);
   const textoLectura = (texto: string) => (
-    texto.trim() ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{texto}</p> : <p className="text-sm text-muted-foreground">—</p>
+    texto.trim() ? <p className="whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-foreground">{texto}</p> : <p className="text-sm text-muted-foreground">—</p>
   );
 
   const columnaPrincipal = (
@@ -463,7 +463,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       ? (
         <>
           <Button key="cancelar" type="button" variant="ghost" onClick={descartarCambios} disabled={guardando} className="h-10 px-4">Cancelar</Button>
-          <Button key="guardar" type="submit" disabled={guardando || requiereClienteYNoExiste || !permisos.vinculaciones} className="h-10 min-w-[140px] gap-2 px-5 shadow-sm">
+          <Button key="guardar" type="submit" disabled={guardando || requiereClienteYNoExiste || !permisos.vinculaciones} className="h-10 min-w-[140px] gap-2 px-5 shadow-xs">
             {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </Button>
@@ -504,7 +504,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
           <button
             type="button"
             onClick={() => setEliminarOpen(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
             title="Eliminar proceso de vinculación"
             aria-label="Eliminar proceso de vinculación"
           >
@@ -513,7 +513,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         ) : undefined}
         tamano="lg"
         altura="alta"
-        pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones de la vinculación" className={PESTANAS_BAJO_META} />}
+        pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones de la vinculación" />}
         onSubmit={handleSubmit}
         textoEnviar="Guardar cambios"
         acciones={acciones}

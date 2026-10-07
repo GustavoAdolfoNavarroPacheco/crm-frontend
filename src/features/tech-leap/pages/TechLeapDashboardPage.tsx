@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from '@/lib/toast';
 import {
   Handshake, Briefcase, IdCard, ListChecks, UserCheck, ArrowRight, Check, History, AlertTriangle,
   FileClock, CalendarClock, ChevronRight, type LucideIcon,
@@ -116,6 +117,7 @@ export default function TechLeapDashboardPage() {
       await cambiarEstadoTareaTechLeap(id, 'Completada');
     } catch (err) {
       console.error('Error al completar la tarea:', err);
+      toast.error('No se pudo completar la tarea', { description: err instanceof Error ? err.message : 'Error desconocido' });
       setCompletando((prev) => {
         const siguiente = new Set(prev);
         siguiente.delete(id);
@@ -180,12 +182,12 @@ export default function TechLeapDashboardPage() {
                           <button
                             type="button"
                             onClick={() => navigate(item.href)}
-                            className="group flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span
                               className={cn(
                                 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                                item.urgente ? 'bg-destructive/[0.06] text-destructive/70' : 'bg-primary/[0.07] text-primary/80',
+                                item.urgente ? 'bg-destructive/6 text-destructive/70' : 'bg-primary/[0.07] text-primary/80',
                               )}
                             >
                               <Icon className="h-4 w-4" aria-hidden="true" />

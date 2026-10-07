@@ -155,7 +155,7 @@ export default function MetasFullServicePage() {
         )}
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-label={`Metas de ${anio}`}>
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs" aria-label={`Metas de ${anio}`}>
         {/* Encabezado (solo escritorio): cada tipo agrupa Meta · Real · Avance. */}
         <div className="hidden border-b border-border bg-muted/30 px-4 py-2.5 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[8.5rem_1fr_1fr] md:gap-6">
           <span>Mes</span>
@@ -182,7 +182,7 @@ export default function MetasFullServicePage() {
                 key={fila.mes}
                 className={cn(
                   'relative grid grid-cols-1 gap-3 px-4 py-3 transition-colors animate-in fade-in-0 fill-mode-backwards motion-reduce:animate-none md:grid-cols-[8.5rem_1fr_1fr] md:items-center md:gap-6',
-                  actual ? 'bg-primary/[0.04]' : 'hover:bg-muted/30',
+                  actual ? 'bg-primary/4' : 'hover:bg-muted/30',
                 )}
                 style={{ animationDelay: `${indice * 20}ms`, animationDuration: '300ms' }}
               >
@@ -261,7 +261,7 @@ function CeldaMetaValor({
         type="button"
         onClick={onEditar}
         aria-label={`Definir meta de ${etiqueta}`}
-        className="flex h-9 w-fit items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-9 w-fit items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         Definir
@@ -278,7 +278,7 @@ function CeldaMetaValor({
         onClick={onEditar}
         title={`${formatCurrency(celda.meta.valor)} · clic para cambiar`}
         aria-label={`Cambiar meta de ${etiqueta}: ${formatCurrency(celda.meta.valor)}`}
-        className="flex h-9 min-w-0 items-center gap-1.5 rounded-md px-2 -mx-2 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-9 min-w-0 items-center gap-1.5 rounded-md px-2 -mx-2 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="truncate">{fmtCOP(celda.meta.valor)}</span>
         <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/meta:opacity-100" aria-hidden="true" />
@@ -288,7 +288,7 @@ function CeldaMetaValor({
         onClick={onQuitar}
         aria-label={`Quitar meta de ${etiqueta}`}
         title="Quitar meta"
-        className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/meta:opacity-100"
+        className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring group-hover/meta:opacity-100"
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>

@@ -16,39 +16,24 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { getCiudadById } from '@/data/colombiaDivipola';
 import { fechaLegible } from '@/lib/fechaLegible';
 import { DetalleDosColumnas } from '@/components/shared/formulario/DetalleDosColumnas';
-import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
+import { MetaEncabezado } from '@/components/shared/formulario/MetaEncabezado';
 import { InputFecha } from '@/components/shared/formulario/InputFecha';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SoportesCandidatoPanel } from './SoportesCandidatoPanel';
-import {
-  TEXT_LIMITS,
-  EMAIL_MAX_LENGTH,
-  CELULAR_MAX_LENGTH,
-  FILE_SIZE_LIMITS,
-  formatFileSizeMB,
-} from '@/lib/validation';
+import { TEXT_LIMITS, EMAIL_MAX_LENGTH, CELULAR_MAX_LENGTH, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
 import { ETIQUETAS_CANDIDATO, esquemaCandidato } from '../data/validacionFormulariosTechLeap';
 import { useAuth } from '@/contexts/AuthContext';
 import { Candidato } from '../data/candidatosData';
-import {
-  AREAS_TECNICAS, AREA_POR_ID, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, MODALIDADES_DISPONIBLES, MOVILIDADES, MOVILIDAD_POR_ID, TECNOLOGIAS, TECNOLOGIA_POR_ID, nombreExperiencia,
-  type Jornada, type ModalidadDisponible, type MovilidadId,
-} from '../data/matchingCatalogos';
-import { areasDesdeTecnologias, diasDeEspera, inferirAnios, inferirTecnologias } from '../data/matchingCandidatos';
-import {
-  crearCandidatoTechLeap,
-  actualizarCandidatoTechLeap,
-  uploadHojaVidaCandidato,
-  deleteHojaVidaCandidato,
-  normalizeDocumento,
-  useCandidatoTechLeapPorId,
-} from '../data/candidatosStore';
+import { AREA_POR_ID, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, MODALIDADES_DISPONIBLES, MOVILIDADES, MOVILIDAD_POR_ID, TECNOLOGIA_POR_ID, nombreExperiencia, type MovilidadId } from '../data/matchingCatalogos';
+import { diasDeEspera, inferirAnios } from '../data/matchingCandidatos';
+import { crearCandidatoTechLeap, actualizarCandidatoTechLeap, uploadHojaVidaCandidato, deleteHojaVidaCandidato, normalizeDocumento, useCandidatoTechLeapPorId } from '../data/candidatosStore';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { EnviarCorreoDialog } from './EnviarCorreoDialog';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
+import { EMPTY_FORM, FormCandidato, formDeCandidato, OPCIONES_TECNOLOGIA, OPCIONES_AREA, hoyISO, alternarEn } from './candidatoForm';
 
 type PestanaCandidato = 'detalles' | 'soportes' | 'actividades' | 'historial';
 
@@ -59,65 +44,6 @@ interface CandidatoDialogProps {
   candidato?: Candidato | null;
 }
 
-const EMPTY_FORM = {
-  nombreCompleto: '',
-  documento: '',
-  email: '',
-  telefono: '',
-  experiencia: '',
-  habilidadesTecnicas: '',
-  disponibilidad: '',
-  resultadosEvaluacion: '',
-  observaciones: '',
-  // Perfil para el matching con vacantes.
-  areasTecnicas: [] as string[],
-  tecnologias: [] as string[],
-  experienciaAnios: '',
-  modalidadesTrabajo: [] as ModalidadDisponible[],
-  jornadas: [] as Jornada[],
-  movilidad: '' as MovilidadId | '',
-  ciudad: '',
-  fechaIngresoEtapaElectiva: '',
-};
-
-type FormCandidato = typeof EMPTY_FORM;
-
-/** Valores del formulario a partir de lo guardado. Los candidatos anteriores solo tienen texto libre: se proponen las
- * tecnologías, el área y los años que se leen de ese texto para que la persona los confirme al guardar. */
-function formDeCandidato(c: Candidato): FormCandidato {
-  const tecnologiasIniciales = c.tecnologias?.length ? c.tecnologias : inferirTecnologias(`${c.habilidadesTecnicas} ${c.experiencia}`);
-  const aniosIniciales = c.experienciaAnios ?? inferirAnios(c.experiencia);
-  return {
-    nombreCompleto: c.nombreCompleto,
-    documento: c.documento,
-    email: c.email ?? '',
-    telefono: c.telefono ?? '',
-    experiencia: c.experiencia,
-    habilidadesTecnicas: c.habilidadesTecnicas,
-    disponibilidad: c.disponibilidad,
-    resultadosEvaluacion: c.resultadosEvaluacion ?? '',
-    observaciones: c.observaciones ?? '',
-    tecnologias: tecnologiasIniciales,
-    areasTecnicas: c.areasTecnicas?.length ? c.areasTecnicas : areasDesdeTecnologias(tecnologiasIniciales),
-    experienciaAnios: aniosIniciales === undefined ? '' : String(aniosIniciales),
-    modalidadesTrabajo: c.modalidadesTrabajo ?? [],
-    jornadas: c.jornadas ?? [],
-    movilidad: c.movilidad ?? '',
-    ciudad: c.ciudad ?? '',
-    fechaIngresoEtapaElectiva: c.fechaIngresoEtapaElectiva || (c.createdAt ?? '').slice(0, 10),
-  };
-}
-
-const OPCIONES_TECNOLOGIA = TECNOLOGIAS.map((t) => ({ id: t.id, nombre: t.nombre, grupo: t.categoria }));
-const OPCIONES_AREA = AREAS_TECNICAS.map((a) => ({ id: a.id, nombre: a.nombre }));
-
-function hoyISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Alterna un valor dentro de una lista (chips de selección múltiple). */
-const alternarEn = <T,>(lista: T[], valor: T): T[] => (lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor]);
 
 export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDialogProps) {
   const { currentUser } = useAuth();
@@ -385,7 +311,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
                 <button
                   type="button"
                   onClick={() => setEnviarCorreoOpen(true)}
-                  className="flex items-center gap-1 rounded px-1 text-xs font-medium text-primary outline-none transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-center gap-1 rounded px-1 text-xs font-medium text-primary outline-hidden transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   Enviar correo
@@ -776,7 +702,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
         ? (
           <>
             <Button key="cancelar" type="button" variant="ghost" onClick={descartarCambios} disabled={loading} className="h-10 px-4">Cancelar</Button>
-            <Button key="guardar" type="submit" disabled={loading || !permisos.candidatos || !!errores.email || !!errores.telefono} className="h-10 min-w-[140px] gap-2 px-5 shadow-sm">
+            <Button key="guardar" type="submit" disabled={loading || !permisos.candidatos || !!errores.email || !!errores.telefono} className="h-10 min-w-[140px] gap-2 px-5 shadow-xs">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? 'Guardando…' : 'Guardar cambios'}
             </Button>
@@ -812,7 +738,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       descripcion={isEdit ? metaEdicion : 'Agrega una persona al banco de talento para postularla a las vacantes.'}
       tamano={isEdit ? 'lg' : 'md'}
       altura="alta"
-      pestanas={isEdit ? <PestanasDialogo pestanas={pestanasEdicion} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones del candidato" className={PESTANAS_BAJO_META} /> : undefined}
+      pestanas={isEdit ? <PestanasDialogo pestanas={pestanasEdicion} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones del candidato" /> : undefined}
       onSubmit={handleSubmit}
       textoEnviar="Agregar candidato"
       textoEnviando="Agregando…"

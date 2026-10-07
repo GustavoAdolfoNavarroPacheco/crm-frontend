@@ -162,8 +162,8 @@ export default function MetricasComercialPage() {
         periodo={{ valor: periodo, onChange: setPeriodo }}
         resumen={plural(kpis.total, 'empresa')}
         acciones={
-          <Button variant="outline" onClick={handleExportExcel} disabled={filtradas.length === 0} className="h-9 gap-1.5 bg-card px-3 text-xs">
-            <Download className="!size-3.5" />
+          <Button variant="outline" onClick={handleExportExcel} disabled={filtradas.length === 0} className="h-10 gap-2 bg-card px-3 text-sm">
+            <Download className="h-4 w-4" />
             Exportar
           </Button>
         }

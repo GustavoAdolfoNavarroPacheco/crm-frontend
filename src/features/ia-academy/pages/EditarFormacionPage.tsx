@@ -62,7 +62,7 @@ export default function EditarFormacionPage() {
         <button
           type="button"
           onClick={() => navigate('/ia-academy/formaciones')}
-          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
+          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:bg-accent"
           aria-label="Volver a Formaciones"
         >
           <ArrowLeft className="h-4 w-4" />

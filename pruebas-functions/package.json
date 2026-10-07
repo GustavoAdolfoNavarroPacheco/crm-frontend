@@ -1,0 +1,6 @@
+{
+  "name": "pruebas-functions",
+  "private": true,
+  "type": "commonjs",
+  "description": "Pruebas de las Cloud Functions (functions/), que son CommonJS. Se ejecutan con `npm run test:functions` desde crm/frontend."
+}

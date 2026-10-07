@@ -55,7 +55,7 @@ export function ConfirmDialog({
             <span className="truncate">{title}</span>
           </DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground break-words">{description}</p>
+        <p className="text-sm text-muted-foreground wrap-break-word">{description}</p>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={confirming}>
             {cancelLabel}

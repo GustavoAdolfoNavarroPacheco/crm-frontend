@@ -68,7 +68,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
   const reversion = ruta.reversion;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/60 shadow-sm backdrop-blur">
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/60 shadow-xs backdrop-blur-sm">
       {/* ── Desktop / tablet: línea horizontal ─────────────────────────────── */}
       <div className="hidden p-6 md:block lg:p-8">
         <div className="mb-8 flex items-center justify-between gap-4">
@@ -83,7 +83,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
             aria-pressed={reproduciendo}
             className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium"
           >
-            {reproduciendo ? <Pause className="!size-3.5" /> : <Play className="!size-3.5" />}
+            {reproduciendo ? <Pause className="size-3.5!" /> : <Play className="size-3.5!" />}
             {reproduciendo ? 'Pausar recorrido' : 'Reproducir recorrido'}
           </Button>
         </div>
@@ -106,8 +106,8 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                 className="relative h-full overflow-hidden rounded-full transition-[width] duration-700 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]"
                 style={{ width: `${progreso * 100}%` }}
               >
-                <div className={cn('absolute inset-0 bg-gradient-to-r', a.degradado)} />
-                <div className="guia-barrido absolute inset-0 bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+                <div className={cn('absolute inset-0 bg-linear-to-r', a.degradado)} />
+                <div className="guia-barrido absolute inset-0 bg-linear-to-r from-transparent via-white/70 to-transparent" />
               </div>
             </div>
 
@@ -126,7 +126,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                   aria-controls="guia-visor-etapa"
                   tabIndex={esActiva ? 0 : -1}
                   onClick={() => ir(i)}
-                  className="group relative z-10 flex flex-col items-center gap-3 px-1 focus-visible:outline-none"
+                  className="group relative z-10 flex flex-col items-center gap-3 px-1 focus-visible:outline-hidden"
                 >
                   <span className="relative flex h-11 w-11 items-center justify-center">
                     {esActiva && (
@@ -276,7 +276,7 @@ export function GuiaRecorrido({ ruta, onAbrirTablero }: GuiaRecorridoProps) {
                     type="button"
                     aria-expanded={esActiva}
                     onClick={() => ir(i)}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-9 w-full items-center gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="text-xs font-medium tabular-nums text-muted-foreground">{dosDigitos(i + 1)}</span>
                     <span className={cn('text-sm font-semibold transition-colors duration-300', esActiva ? 'text-foreground' : 'text-muted-foreground')}>

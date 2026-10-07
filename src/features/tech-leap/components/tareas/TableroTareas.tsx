@@ -37,8 +37,8 @@ export function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; 
       onClick={onClick}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        'group relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card py-2.5 pl-3.5 pr-2.5 transition-all hover:border-primary/40 hover:shadow-sm',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'group relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card py-2.5 pl-3.5 pr-2.5 transition-all hover:border-primary/40 hover:shadow-xs',
+        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         (isDragging || dragging) && 'opacity-40',
       )}
     >
@@ -170,7 +170,7 @@ export function KanbanColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        'flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-sm transition-colors',
+        'flex min-w-0 flex-col rounded-lg border border-border bg-card/60 shadow-xs transition-colors',
         // Alto mínimo INDEPENDIENTE por columna (--kanban-baseline, medido una vez con todas
         // colapsadas — ver gridRef/baselineHeight más abajo) en vez de depender de que el grid
         // las estire a todas por igual: con `align-items: stretch` (el default), al crecer una
@@ -178,7 +178,7 @@ export function KanbanColumn({
         // "abrirse" aunque seguían colapsadas (bug reportado). Con un `min-height` propio, cada
         // columna llena la página cuando está colapsada, pero solo la que se expande crece más
         // allá de eso — las demás se quedan exactamente en su alto de siempre.
-        'lg:min-h-[var(--kanban-baseline)]',
+        'lg:min-h-(--kanban-baseline)',
         isOver && 'bg-primary/5 ring-2 ring-inset ring-primary/30',
       )}
     >

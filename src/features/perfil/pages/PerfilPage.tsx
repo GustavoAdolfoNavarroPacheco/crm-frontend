@@ -59,11 +59,11 @@ export default function PerfilPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         {/* Banner: degradado sutil en el azul de marca, no el arcoíris decorativo del mockup
             original — consistente con el resto del sistema de diseño (azul de uso exclusivo
             para acentos, nunca saturando fondos). */}
-        <div className="h-20 bg-gradient-to-r from-primary/25 via-primary/10 to-transparent" />
+        <div className="h-20 bg-linear-to-r from-primary/25 via-primary/10 to-transparent" />
 
         <div className="px-4 pb-6 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -87,7 +87,7 @@ export default function PerfilPage() {
                   disabled={subiendoFoto}
                   aria-label="Cambiar foto de perfil"
                   title="Cambiar foto de perfil"
-                  className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
                 >
                   {subiendoFoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                 </button>
@@ -129,7 +129,7 @@ export default function PerfilPage() {
           el 100% del mismo contenedor padre — la mitad relativa de ESE ancho real siempre
           coincide con el 50% pedido, sea cual sea el ancho de pantalla, en vez de un valor fijo
           que en pantallas anchas termina viéndose mucho más angosto que la mitad real. */}
-      <div className="w-1/2 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+      <div className="w-1/2 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
         <p className="mb-1 text-lg font-bold text-foreground">Apariencia</p>
         <p className="mb-4 text-xs text-muted-foreground">Elige cómo se ve el CRM en este dispositivo.</p>
         <ThemeAppearancePicker />

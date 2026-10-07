@@ -24,6 +24,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { subscribeToDoc } from '@/services/firebaseService';
 import { addEstudiante, normalizeCedula } from '../data/estudiantesStore';
+import { causaErrorRegistro, mensajeErrorRegistro } from '../data/registroErrores';
 import { ocuparCupo } from '../data/formacionesStore';
 import type { Formacion } from '../data/formacionesData';
 import { RegistroMasivoPreviewDialog, RegistroPreviewRow } from '../components/estudiantes/RegistroMasivoPreviewDialog';
@@ -196,8 +197,12 @@ export default function RegistroAsistentePage() {
         subCompania: form.subCompania.trim(),
       });
       setRegistered(true);
-    } catch {
-      setErrors({ documento: 'Ya existe un estudiante registrado con este documento, o los datos no son válidos.' });
+    } catch (err) {
+      console.error('Error al registrar al estudiante:', err);
+      const causa = causaErrorRegistro(err);
+      const mensaje = mensajeErrorRegistro(err);
+      // Solo un documento repetido o inválido es un problema del campo «Documento»; lo demás es del envío en general.
+      setErrors(causa === 'duplicado' || causa === 'invalido' ? { documento: mensaje } : { general: mensaje });
     } finally {
       setSubmitting(false);
     }
@@ -294,8 +299,9 @@ export default function RegistroAsistentePage() {
         try {
           await registrarUno(row);
           imported++;
-        } catch {
-          errors.push(`Fila ${row.rowNum}: no se pudo registrar — documento duplicado o datos inválidos (${row.nombre || row.cedula}).`);
+        } catch (err) {
+          console.error(`Error al registrar la fila ${row.rowNum}:`, err);
+          errors.push(`Fila ${row.rowNum}: ${mensajeErrorRegistro(err)} (${row.nombre || row.cedula})`);
         }
       }
 
@@ -340,13 +346,13 @@ export default function RegistroAsistentePage() {
   }
 
   return (
-    <div className="relative min-h-screen w-full bg-gradient-to-br from-surface-accent via-background to-muted px-4 py-12">
+    <div className="relative min-h-screen w-full bg-linear-to-br from-surface-accent via-background to-muted px-4 py-12">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
+        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-xs text-foreground" />
       </div>
 
       <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-2xl items-center justify-center">
-        <Card className="w-full border-border/60 shadow-lg bg-card/95 backdrop-blur-sm">
+        <Card className="w-full border-border/60 shadow-lg bg-card/95 backdrop-blur-xs">
           <CardContent className="p-6 md:p-8">
             {registered ? (
               <div className="flex flex-col items-center gap-3 py-10 text-center">

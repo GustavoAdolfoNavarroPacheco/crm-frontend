@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, ChevronLeft, ChevronRight, Plug, UserCheck } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { TRAINERS_FORMACION } from '../data/formacionesData';
@@ -71,8 +71,7 @@ function useRowHeight(containerRef: RefObject<HTMLDivElement>, headerRef: RefObj
     const observer = new ResizeObserver(recompute);
     observer.observe(container);
     return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowCount]);
+  }, [containerRef, headerRef, rowCount]);
 
   return rowHeight;
 }
@@ -140,6 +139,8 @@ export default function CalendarioPage() {
     const targetMinutes = showNowLine ? nowMinutes : 8 * 60;
     const targetTop = ((targetMinutes - START_HOUR * 60) / 60) * rowHeight;
     container.scrollTop = Math.max(0, targetTop - container.clientHeight / 2);
+    // Solo al entrar o cambiar de semana: `nowMinutes` (avanza cada minuto) y `rowHeight` (cambia al redimensionar)
+    // no deben volver a mover el scroll que la persona ya ajustó.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart, showNowLine]);
 
@@ -276,7 +277,7 @@ export default function CalendarioPage() {
           en una segunda fila aparte. Misma altura h-10 en los 6 controles. */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-1.5 shadow-sm">
+          <div className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-1.5 shadow-xs">
             <button
               type="button"
               onClick={() => setWeekStart((d) => addDays(d, -7))}
@@ -303,31 +304,30 @@ export default function CalendarioPage() {
             onClick={() => setWeekStart(getMondayOfWeek())}
             aria-label="Ir a la semana actual"
             title="Ir a la semana actual"
-            className="h-10 px-3 text-sm font-semibold rounded-lg border border-border bg-card text-foreground shadow-sm hover:bg-accent transition-colors"
+            className="h-10 px-3 text-sm font-semibold rounded-lg border border-border bg-card text-foreground shadow-xs hover:bg-accent transition-colors"
           >
             Hoy
           </button>
 
           {scope.isRestrictedTrainer && scope.trainerName ? (
-            <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm">
+            <div className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300 shadow-xs">
               <UserCheck className="h-4 w-4" />
               <span>Agenda de: {scope.trainerName}</span>
             </div>
           ) : (
-            <Select value={trainerFilter} onValueChange={setTrainerFilter}>
-              <SelectTrigger className="w-[195px] gap-1.5 border-border bg-card shadow-sm">
-                <SelectValue placeholder="Trainer" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos los trainers</SelectItem>
-                {TRAINERS_FORMACION.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-                <SelectItem value="sin-trainer">Sin trainer</SelectItem>
-              </SelectContent>
-            </Select>
+            <FiltrosDesplegable activos={trainerFilter !== 'all' ? 1 : 0} onLimpiar={() => setTrainerFilter('all')}>
+              <CampoFiltro etiqueta="Trainer">
+                <SelectorFiltro
+                  valor={trainerFilter}
+                  onChange={setTrainerFilter}
+                  valorTodos="all"
+                  todos="Todos los trainers"
+                  etiqueta="Filtrar por trainer"
+                  opciones={[...TRAINERS_FORMACION.map((t) => ({ value: t, label: t })), { value: 'sin-trainer', label: 'Sin trainer' }]}
+                  ancho="w-full"
+                />
+              </CampoFiltro>
+            </FiltrosDesplegable>
           )}
         </div>
 
@@ -340,7 +340,7 @@ export default function CalendarioPage() {
             onClick={() => navigate('/ia-academy/calendario/integraciones')}
             title="Integraciones"
             aria-label="Integraciones"
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-accent"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-accent"
           >
             <Plug className="h-4 w-4" />
             Integraciones
@@ -348,7 +348,7 @@ export default function CalendarioPage() {
           <Button
             type="button"
             onClick={() => setDialogOpen(true)}
-            className="gap-1.5 shadow-sm"
+            className="gap-1.5 shadow-xs"
           >
             <CalendarPlus className="h-4 w-4" />
             Nueva Sesión
@@ -372,16 +372,16 @@ export default function CalendarioPage() {
 
       <div
         ref={scrollContainerRef}
-        className="custom-scrollbar min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-sm"
+        className="custom-scrollbar min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card shadow-xs"
       >
         <div className="min-w-[900px]">
-          {/* z-[15] (no z-20): el overlay de atenuación de la barra lateral usa z-20 — con
+          {/* z-15 (no z-20): el overlay de atenuación de la barra lateral usa z-20 — con
               z-20 aquí empataban y, al ir esta fila después en el DOM, ganaba el empate y
               quedaba sin oscurecer al abrir el sidebar. z-15 la deja por debajo del overlay
               pero por encima del contenido con scroll (z-10: línea de "ahora", columna de horas). */}
           {/* Mismo color que la fila de encabezado de las tablas estilo Empresas
               (bg-primary + text-primary-foreground vía ExcelTable headerClassName). */}
-          <div ref={headerRowRef} className="sticky top-0 z-[15] grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-primary">
+          <div ref={headerRowRef} className="sticky top-0 z-15 grid grid-cols-[64px_repeat(6,minmax(0,1fr))] border-b border-border bg-primary">
             <div
               className="sticky left-0 z-10 flex shrink-0 items-center justify-center bg-primary px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground"
               style={{ width: HORA_COL_WIDTH }}
@@ -478,7 +478,7 @@ export default function CalendarioPage() {
                         title={`${b.empresa} · ${b.sesion} · ${b.horaInicio}-${b.horaFin} · ${b.trainer ?? 'Sin trainer'}`}
                         style={{ top, height, left: `${(b.col / b.cols) * 100}%`, width: `${(1 / b.cols) * 100}%` }}
                         className={cn(
-                          'pointer-events-none absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] leading-tight shadow-sm',
+                          'pointer-events-none absolute overflow-hidden rounded-md border px-1.5 py-1 text-left text-[10px] leading-tight shadow-xs',
                           color.block,
                         )}
                       >

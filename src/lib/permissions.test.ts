@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROLES_ACCESO_TOTAL } from '@/features/tech-leap/reglas/permisos';
 import {
   ALL_ROLES,
   FULL_ACCESS_ROLES,
-  IA_ACADEMY_ADMIN_EMAILS,
   RESTRICTED_VIEW_ROLES,
-  TECH_LEAP_USUARIOS_ADMIN_EMAILS,
+  SIN_ADMINS_DE_AREA,
+  adminsDeAreaDe,
   canAccessModule,
   canEditUser,
   canManageUsers,
@@ -13,8 +14,7 @@ import {
   hasFullServiceAccess,
   hasRestrictedView,
   isCoordinadorOperacionesOnly,
-  isIaAcademyUsuariosAdmin,
-  isTechLeapUsuariosAdmin,
+  type AdminsDeArea,
   type ModuleKey,
   type RoleSlug,
 } from './permissions';
@@ -22,6 +22,8 @@ import {
 describe('roles', () => {
   it('solo dev, ceo y coordinador-operaciones tienen acceso total; fullservice es un área, no acceso total', () => {
     expect(FULL_ACCESS_ROLES).toEqual(['dev', 'ceo', 'coordinador-operaciones']);
+    // Una sola fuente: la lista de acceso total de la web es la misma que usan las Cloud Functions.
+    expect(FULL_ACCESS_ROLES).toEqual([...ROLES_ACCESO_TOTAL]);
     for (const r of ALL_ROLES) expect(hasFullAccess([r])).toBe(FULL_ACCESS_ROLES.includes(r));
     expect(hasFullAccess([])).toBe(false);
     expect(hasFullAccess(['fullservice'])).toBe(false);
@@ -63,18 +65,14 @@ describe('roles', () => {
   });
 });
 
-describe('administradores de «Usuarios» por correo', () => {
-  it('compara sin importar mayúsculas ni espacios, y rechaza vacíos', () => {
-    expect(isIaAcademyUsuariosAdmin(`  ${IA_ACADEMY_ADMIN_EMAILS[0].toUpperCase()} `)).toBe(true);
-    expect(isTechLeapUsuariosAdmin(TECH_LEAP_USUARIOS_ADMIN_EMAILS[0])).toBe(true);
-    expect(isIaAcademyUsuariosAdmin('otra@campuslands.com')).toBe(false);
-    expect(isTechLeapUsuariosAdmin(null)).toBe(false);
-    expect(isTechLeapUsuariosAdmin('')).toBe(false);
-  });
-
-  it('ser admin de un área no lo es de la otra', () => {
-    expect(isTechLeapUsuariosAdmin(IA_ACADEMY_ADMIN_EMAILS[0])).toBe(false);
-    expect(isIaAcademyUsuariosAdmin(TECH_LEAP_USUARIOS_ADMIN_EMAILS[0])).toBe(false);
+describe('administradores de «Usuarios» por marca en allowed_users', () => {
+  it('adminsDeAreaDe solo acepta `true` exacto; ausente, null o cualquier otro valor cuenta como no', () => {
+    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true, adminUsuariosTechLeap: true })).toEqual({ iaAcademy: true, techLeap: true });
+    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true })).toEqual({ iaAcademy: true, techLeap: false });
+    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: 'true', adminUsuariosTechLeap: 1 })).toEqual(SIN_ADMINS_DE_AREA);
+    expect(adminsDeAreaDe({})).toEqual(SIN_ADMINS_DE_AREA);
+    expect(adminsDeAreaDe(null)).toEqual(SIN_ADMINS_DE_AREA);
+    expect(adminsDeAreaDe(undefined)).toEqual(SIN_ADMINS_DE_AREA);
   });
 });
 
@@ -83,7 +81,7 @@ describe('canAccessModule', () => {
   beforeEach(() => { vi.stubEnv('DEV', false); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  const acceso = (roles: RoleSlug[], modulo: ModuleKey, email?: string) => canAccessModule(roles, modulo, email);
+  const acceso = (roles: RoleSlug[], modulo: ModuleKey, admins?: AdminsDeArea) => canAccessModule(roles, modulo, admins);
 
   it('sin roles no se accede a nada', () => {
     for (const m of ['empresas', 'clientes', 'proyectos', 'oportunidades-tech-leap', 'config-usuarios'] as ModuleKey[]) {
@@ -111,16 +109,27 @@ describe('canAccessModule', () => {
     expect(acceso(roles, 'config-usuarios')).toBe(false);
   });
 
-  it('«Usuarios» de Tech Leap exige ser admin del área por correo (no basta el rol)', () => {
-    expect(acceso(['tech-leap'], 'usuarios-tech-leap', 'cualquiera@campuslands.com')).toBe(false);
-    expect(acceso(['tech-leap'], 'usuarios-tech-leap', TECH_LEAP_USUARIOS_ADMIN_EMAILS[0])).toBe(true);
-    // El correo de admin sin el rol del área tampoco abre el módulo.
-    expect(acceso(['ia-academy'], 'usuarios-tech-leap', TECH_LEAP_USUARIOS_ADMIN_EMAILS[0])).toBe(false);
+  const marcaTL: AdminsDeArea = { iaAcademy: false, techLeap: true };
+  const marcaIA: AdminsDeArea = { iaAcademy: true, techLeap: false };
+
+  it('«Usuarios» de Tech Leap exige la marca de administrador del área (no basta el rol)', () => {
+    expect(acceso(['tech-leap'], 'usuarios-tech-leap')).toBe(false);
+    expect(acceso(['tech-leap'], 'usuarios-tech-leap', SIN_ADMINS_DE_AREA)).toBe(false);
+    expect(acceso(['tech-leap'], 'usuarios-tech-leap', marcaTL)).toBe(true);
+    // La marca sin el rol del área tampoco abre el módulo.
+    expect(acceso(['ia-academy'], 'usuarios-tech-leap', marcaTL)).toBe(false);
+    expect(acceso(['formacion'], 'usuarios-tech-leap', marcaTL)).toBe(false);
   });
 
-  it('«Usuarios» de IA Academy: igual, por correo', () => {
-    expect(acceso(['ia-academy'], 'usuarios-ia-academy', 'trainer@campuslands.com')).toBe(false);
-    expect(acceso(['ia-academy'], 'usuarios-ia-academy', IA_ACADEMY_ADMIN_EMAILS[0])).toBe(true);
+  it('«Usuarios» de IA Academy: igual, por marca', () => {
+    expect(acceso(['ia-academy'], 'usuarios-ia-academy')).toBe(false);
+    expect(acceso(['ia-academy'], 'usuarios-ia-academy', marcaIA)).toBe(true);
+    expect(acceso(['tech-leap'], 'usuarios-ia-academy', marcaIA)).toBe(false);
+  });
+
+  it('la marca de un área no abre el «Usuarios» de la otra', () => {
+    expect(acceso(['tech-leap', 'ia-academy'], 'usuarios-ia-academy', marcaTL)).toBe(false);
+    expect(acceso(['tech-leap', 'ia-academy'], 'usuarios-tech-leap', marcaIA)).toBe(false);
   });
 
   it('FullService accede a sus módulos pero no a IA Academy ni Tech Leap, aunque sea un área "con acceso total a lo propio"', () => {

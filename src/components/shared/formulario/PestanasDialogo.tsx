@@ -51,7 +51,7 @@ export function PestanasDialogo<T extends string>({ pestanas, activa, onCambiar,
               aria-selected={esActiva}
               onClick={() => onCambiar(p.clave)}
               className={cn(
-                'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40',
+                'relative z-10 flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary/40',
                 esActiva ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >

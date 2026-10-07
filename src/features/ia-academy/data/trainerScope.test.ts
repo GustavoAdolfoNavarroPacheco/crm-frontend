@@ -118,15 +118,24 @@ describe('Trainer Scope & Access Restrictions', () => {
     expect(scopeCeo.canViewAll).toBe(true);
   });
 
-  it('resuelve alcance global para administradores de IA Academy por correo', () => {
+  it('resuelve alcance global para administradores de IA Academy (marca en allowed_users)', () => {
     const scopeAdmin = resolveTrainerScope(
       { email: 'alexandra.villamizar@campuslands.com' },
       ['ia-academy'],
       usuariosIaAcademyMock,
+      true,
     );
     expect(scopeAdmin.isRestrictedTrainer).toBe(false);
     expect(scopeAdmin.canViewAll).toBe(true);
     expect(scopeAdmin.trainerName).toBeNull();
+  });
+
+  it('resuelve alcance global para quien tiene la marca de administrador en allowed_users, aunque no esté en la lista de correos', () => {
+    const conMarca = resolveTrainerScope({ email: 'jorge.cristancho@campuslands.com' }, ['ia-academy'], usuariosIaAcademyMock, true);
+    expect(conMarca.canViewAll).toBe(true);
+    expect(conMarca.isRestrictedTrainer).toBe(false);
+    const sinMarca = resolveTrainerScope({ email: 'jorge.cristancho@campuslands.com' }, ['ia-academy'], usuariosIaAcademyMock, false);
+    expect(sinMarca.isRestrictedTrainer).toBe(true);
   });
 
   it('resuelve alcance restringido cuando el usuario tiene rol Trainer en ia_academy_usuarios', () => {

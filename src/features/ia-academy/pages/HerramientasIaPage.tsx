@@ -58,7 +58,7 @@ export default function HerramientasIaPage() {
       {categoriasConHerramientas.length === 0 ? (
         <>
           <BuscadorHerramienta value={busqueda} onChange={setBusqueda} className="max-w-sm" />
-          <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+          <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
             No se encontraron herramientas con los filtros actuales.
           </div>
         </>

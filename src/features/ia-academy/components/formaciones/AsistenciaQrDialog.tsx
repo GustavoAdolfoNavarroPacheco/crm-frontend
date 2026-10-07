@@ -10,6 +10,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { QR_COLORES } from '@/lib/qrColores';
 
 interface AsistenciaQrDialogProps {
   open: boolean;
@@ -49,8 +50,7 @@ export function AsistenciaQrDialog({
         width: 240,
         margin: 2,
         color: {
-          dark: '#0f172a',
-          light: '#ffffff',
+          ...QR_COLORES,
         },
       },
       (err) => {
@@ -83,7 +83,7 @@ export function AsistenciaQrDialog({
           </div>
         </DialogHeader>
 
-        <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col items-center justify-center my-3 p-4 rounded-xl border border-border bg-card shadow-xs">
           <canvas ref={setCanvasEl} className="rounded-lg shadow-inner block" />
           <p className="text-[11px] text-muted-foreground mt-3">
             Los estudiantes pueden escanear este código con su celular para confirmar asistencia

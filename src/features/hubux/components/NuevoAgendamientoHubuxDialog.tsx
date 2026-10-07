@@ -78,8 +78,7 @@ export function NuevoAgendamientoHubuxDialog({ open, onOpenChange, espacio, fech
       setObservaciones('');
       setSemanas(1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, horaInicio, horaFinInicial]);
+  }, [open, horaInicio, horaFinInicial, opcionesHoraFin]);
 
   // La primera fecha viene de la grilla (libre por construcción); las semanas siguientes se
   // revisan contra lo ya agendado y las que chocan se omiten.

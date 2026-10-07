@@ -65,7 +65,7 @@ export function ColumnasSerie({ items, modo, formatoValor = fmtEntero, referenci
               tabIndex={0}
               role="img"
               aria-label={`${item.etiqueta}: ${formatoValor(item.valor)}${item.detalle ? `, ${item.detalle}` : ''}`}
-              className="group/col relative flex h-full min-w-0 flex-1 flex-col justify-end rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group/col relative flex h-full min-w-0 flex-1 flex-col justify-end rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {/* Tooltip: arriba de la columna, con fondo y texto del tema. */}
               <div

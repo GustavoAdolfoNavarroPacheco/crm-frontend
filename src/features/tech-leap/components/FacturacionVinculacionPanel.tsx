@@ -176,7 +176,7 @@ export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, 
   return (
     <fieldset disabled={soloLectura} className="flex min-w-0 flex-col gap-3 border-0 p-0 text-xs">
       {soloLectura && avisoSoloLectura && <AvisoSoloLectura texto={avisoSoloLectura} />}
-      <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
             {factura.estado}
@@ -232,7 +232,7 @@ export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, 
         </Button>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="font-semibold text-foreground flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5 text-primary" /> Recaudos

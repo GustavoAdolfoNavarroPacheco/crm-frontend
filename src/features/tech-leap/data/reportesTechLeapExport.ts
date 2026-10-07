@@ -1,12 +1,15 @@
 // Exportación a PDF de la pantalla de Reportes Tech Leap (§8.4 de la especificación: "PDF para
 // reportes ejecutivos"). Reutiliza jsPDF + jspdf-autotable, ya presentes en el proyecto para la
 // cotización de Proyectos (ver FaseCotizacion.tsx) — mismo patrón de tablas (fillColor azul de
-// marca, `(doc as any).lastAutoTable.finalY` para encadenar secciones).
+// marca, `finalYTabla(doc)` para encadenar secciones).
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { EtapaOportunidadTechLeap, ETAPAS_OPORTUNIDAD_TECH_LEAP, formatMonedaCop } from './oportunidadesData';
 
 const AZUL_MARCA: [number, number, number] = [30, 58, 138];
+
+/** jspdf-autotable deja la última tabla dibujada en `doc.lastAutoTable`, que los tipos de jsPDF no declaran. */
+const finalYTabla = (doc: jsPDF): number => (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
 interface KpisReporteTechLeap {
   empresasContactadas: number;
@@ -164,8 +167,7 @@ export function exportarReportesTechLeapPDF(params: {
     columnStyles: { 0: { cellWidth: 95 } },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = finalYTabla(doc) + 10;
 
   const pipelineRows = ETAPAS_OPORTUNIDAD_TECH_LEAP.map((etapa) => [
     etapa,
@@ -187,8 +189,7 @@ export function exportarReportesTechLeapPDF(params: {
     styles: bodyStyles(),
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = finalYTabla(doc) + 10;
   if (y > 250) { doc.addPage(); y = 20; }
 
   if (resultadosPorResponsable.length > 0) {
@@ -208,8 +209,7 @@ export function exportarReportesTechLeapPDF(params: {
       styles: bodyStyles(),
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    y = (doc as any).lastAutoTable.finalY + 10;
+    y = finalYTabla(doc) + 10;
     if (y > 250) { doc.addPage(); y = 20; }
   }
 
@@ -231,8 +231,7 @@ export function exportarReportesTechLeapPDF(params: {
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const totalPages = (doc.internal as any).getNumberOfPages();
+  const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
     doc.setFontSize(7.5);

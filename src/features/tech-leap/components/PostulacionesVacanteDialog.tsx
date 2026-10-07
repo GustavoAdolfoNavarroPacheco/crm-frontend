@@ -389,7 +389,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             placeholder="Por qué cambia el estado; queda en el historial."
                             maxLength={TEXT_LIMITS.comentarioCorto}
                             aria-invalid={intentado && nuevoEstado !== p.estado && !motivo.trim()}
-                            className="min-h-[56px] bg-card text-xs aria-[invalid=true]:border-destructive"
+                            className="min-h-[56px] bg-card text-xs aria-invalid:border-destructive"
                           />
                           {intentado && nuevoEstado !== p.estado && !motivo.trim() && (
                             <p role="alert" className="text-xs text-destructive">El motivo es obligatorio para cambiar el estado.</p>
@@ -406,7 +406,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                     )}
 
                     {!editando && p.estado === 'Seleccionado' && (
-                      <div className="ml-[3.5rem] mr-2 pb-2">
+                      <div className="ml-14 mr-2 pb-2">
                         {vinculacionExistente ? (
                           <button
                             type="button"

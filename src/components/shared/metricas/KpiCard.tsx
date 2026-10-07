@@ -150,7 +150,7 @@ function Sparkline({ valores, etiqueta }: { valores: number[]; etiqueta: string 
       {/* Punto final en HTML: dentro del SVG (preserveAspectRatio="none") se deformaría en elipse. */}
       <span
         aria-hidden="true"
-        className="absolute -ml-[3.5px] -mt-[3.5px] h-[7px] w-[7px] rounded-full bg-current ring-2 ring-card animate-in zoom-in-0 fill-mode-both duration-300 [animation-delay:900ms] motion-reduce:animate-none"
+        className="absolute ml-[-3.5px] mt-[-3.5px] h-[7px] w-[7px] rounded-full bg-current ring-2 ring-card animate-in zoom-in-0 fill-mode-both duration-300 [animation-delay:900ms] motion-reduce:animate-none"
         style={{ left: `${ux}%`, top: `${(uy / 32) * 100}%` }}
       />
     </span>

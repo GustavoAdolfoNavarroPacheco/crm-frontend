@@ -179,7 +179,7 @@ export function CrearOportunidadDialog({
           <CampoFormulario id="iaop-directorio" label="Usar un contacto guardado" ayuda="Llena nombre, correo y teléfono por ti; puedes ajustarlos después.">
             <Select onValueChange={handleSeleccionarContactoExistente}>
               <SelectTrigger id="iaop-directorio" className={CONTROL_SELECT}>
-                <span className="!flex min-w-0 items-center gap-2">
+                <span className="flex! min-w-0 items-center gap-2">
                   <UserRoundSearch className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <SelectValue placeholder="Buscar en el directorio de contactos" />
                 </span>

@@ -203,7 +203,7 @@ export default function ChatBotTechLeapPage() {
             disabled={vacio || enviando || borrando}
             aria-label="Eliminar conversación"
             title="Eliminar conversación"
-            className="group/borrar flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-destructive/40 hover:text-destructive hover:shadow-lg hover:shadow-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none"
+            className="group/borrar flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-destructive/40 hover:text-destructive hover:shadow-lg hover:shadow-destructive/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-destructive/40 active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none"
           >
             <Trash2 className="h-4 w-4 transition-transform duration-200 group-hover/borrar:-rotate-12 group-hover/borrar:scale-110 motion-reduce:transition-none" />
             <span className="hidden sm:inline">Eliminar chat</span>
@@ -216,7 +216,7 @@ export default function ChatBotTechLeapPage() {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="h-full overflow-y-auto overscroll-contain px-4 py-5 md:px-6 [background-image:radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] [background-size:18px_18px]"
+          className="h-full overflow-y-auto overscroll-contain px-4 py-5 md:px-6 bg-[radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] bg-size-[18px_18px]"
         >
           <div ref={contenidoRef} className="flex min-h-full flex-col">
           {vacio ? (
@@ -254,7 +254,7 @@ export default function ChatBotTechLeapPage() {
       </div>
 
       {/* Composer flotante */}
-      <div className="shrink-0 border-t border-border bg-card/80 px-4 pb-3 pt-3 backdrop-blur md:px-6">
+      <div className="shrink-0 border-t border-border bg-card/80 px-4 pb-3 pt-3 backdrop-blur-sm md:px-6">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-2 pl-4 shadow-lg shadow-primary/5 transition-all duration-200 focus-within:border-primary/50 focus-within:shadow-xl focus-within:shadow-primary/15 focus-within:ring-4 focus-within:ring-primary/10 motion-reduce:transition-none">
             <textarea
@@ -266,7 +266,7 @@ export default function ChatBotTechLeapPage() {
               placeholder="Pregunta por una empresa, vacante, candidato o tarea…"
               aria-label="Tu pregunta para el asistente"
               disabled={enviando}
-              className="max-h-[140px] min-h-[36px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+              className="max-h-[140px] min-h-[36px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground disabled:opacity-60"
             />
             <button
               type="button"
@@ -275,7 +275,7 @@ export default function ChatBotTechLeapPage() {
               aria-label="Enviar pregunta"
               title="Enviar"
               className={cn(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-md shadow-primary/30 transition-all duration-200 motion-reduce:transition-none',
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/70 text-primary-foreground shadow-md shadow-primary/30 transition-all duration-200 motion-reduce:transition-none',
                 puedeEnviar ? 'hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 active:translate-y-0 active:scale-95' : 'cursor-not-allowed opacity-40 shadow-none',
               )}
             >

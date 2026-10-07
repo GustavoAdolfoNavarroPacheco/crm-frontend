@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { chatbotService } from '@/services/chatbotService';
 import { Chat, ChatMessage } from '@/types';
 import { toast } from '@/lib/toast';
@@ -32,6 +32,10 @@ export function useChatBot() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const wasNearBottomRef = useRef(true);
+  // Siempre el chat seleccionado más reciente. fetchChats lo lee desde aquí en vez de capturarlo en su cierre: así
+  // la función es estable y los intervalos no se reinician cada vez que el sondeo actualiza el chat.
+  const selectedChatRef = useRef<Chat | null>(null);
+  selectedChatRef.current = selectedChat;
 
   // Scroll to bottom helper
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
@@ -46,7 +50,7 @@ export function useChatBot() {
 
 
   // Fetch chats list
-  const fetchChats = async (showLoading = false) => {
+  const fetchChats = useCallback(async (showLoading = false) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setApiStatus('offline');
       if (showLoading) setIsLoadingChats(false);
@@ -59,8 +63,9 @@ export function useChatBot() {
       setApiStatus('online');
       
       // Update selected chat if it exists to keep its state fresh
-      if (selectedChat) {
-        const updatedSelected = data.find(c => c.sessionId === selectedChat.sessionId);
+      const seleccionado = selectedChatRef.current;
+      if (seleccionado) {
+        const updatedSelected = data.find(c => c.sessionId === seleccionado.sessionId);
         if (updatedSelected) {
           setSelectedChat(updatedSelected);
         }
@@ -71,10 +76,10 @@ export function useChatBot() {
     } finally {
       if (showLoading) setIsLoadingChats(false);
     }
-  };
+  }, []);
 
   // Fetch messages for active chat
-  const fetchMessages = async (sessionId: string, showLoading = false) => {
+  const fetchMessages = useCallback(async (sessionId: string, showLoading = false) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       if (showLoading) setIsLoadingMessages(false);
       return;
@@ -89,7 +94,7 @@ export function useChatBot() {
     } finally {
       if (showLoading) setIsLoadingMessages(false);
     }
-  };
+  }, []);
 
   // Test API connection on mount/URL change
   useEffect(() => {
@@ -113,18 +118,19 @@ export function useChatBot() {
   useEffect(() => {
     const handleOnline = () => {
       fetchChats(true);
-      if (selectedChat) {
-        fetchMessages(selectedChat.sessionId, true);
+      const seleccionado = selectedChatRef.current;
+      if (seleccionado) {
+        fetchMessages(seleccionado.sessionId, true);
       }
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [selectedChat?.sessionId, apiUrl]);
+  }, [fetchChats, fetchMessages, apiUrl]);
 
   // Initial load
   useEffect(() => {
     fetchChats(true);
-  }, [apiUrl]);
+  }, [fetchChats, apiUrl]);
 
   // Periodic polling for chats (every 8 seconds)
   useEffect(() => {
@@ -132,21 +138,22 @@ export function useChatBot() {
       fetchChats(false);
     }, 8000);
     return () => clearInterval(chatsInterval);
-  }, [selectedChat, apiUrl]);
+  }, [fetchChats, apiUrl]);
 
   // Periodic polling for messages in active chat (every 4 seconds)
+  const sessionIdActivo = selectedChat?.sessionId;
   useEffect(() => {
-    if (!selectedChat) return;
+    if (!sessionIdActivo) return;
     
     // Initial fetch on select
-    fetchMessages(selectedChat.sessionId, false);
+    fetchMessages(sessionIdActivo, false);
 
     const messagesInterval = setInterval(() => {
-      fetchMessages(selectedChat.sessionId, false);
+      fetchMessages(sessionIdActivo, false);
     }, 4000);
 
     return () => clearInterval(messagesInterval);
-  }, [selectedChat?.sessionId, apiUrl]);
+  }, [sessionIdActivo, fetchMessages, apiUrl]);
 
   // Scroll to bottom when messages load or change if user was near the bottom
   useEffect(() => {

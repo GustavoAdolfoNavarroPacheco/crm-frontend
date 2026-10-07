@@ -62,7 +62,7 @@ export function FilaDetalleMetrica({ icon: Icon, title, resumen, visual, onClick
       onClick={onClick}
       aria-haspopup="dialog"
       className={cn(
-        'group/fila flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-3 text-left outline-none transition-colors',
+        'group/fila flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-3 text-left outline-hidden transition-colors',
         'hover:border-primary/25 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}

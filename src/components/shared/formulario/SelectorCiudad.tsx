@@ -56,7 +56,7 @@ export function SelectorCiudad({ id, valor, onChange, disabled }: SelectorCiudad
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[280px] p-0" align="start">
+      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-[280px] p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput value={busqueda} onValueChange={setBusqueda} placeholder="Escribe el nombre del municipio…" maxLength={TEXT_LIMITS.busqueda} className="text-sm" />
           <CommandList>

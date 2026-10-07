@@ -285,7 +285,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         acciones.push({
           label: n.accion.label,
           onClick: () => {
-            marcarLeida(n.id).catch(() => undefined);
+            marcarLeida(n.id).catch((err) => console.warn('No se pudo marcar la notificación como leída:', err));
             deshacerEliminacion(n)
               .then(() => toast.success('Se restauró el registro'))
               .catch(() => toast.error('No se pudo deshacer', { description: 'Inténtalo de nuevo desde el centro de notificaciones.' }));
@@ -295,7 +295,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         acciones.push({
           label: n.accion?.label || 'Ver',
           onClick: () => {
-            marcarLeida(n.id).catch(() => undefined);
+            marcarLeida(n.id).catch((err) => console.warn('No se pudo marcar la notificación como leída:', err));
             navigate(ruta);
           },
         });

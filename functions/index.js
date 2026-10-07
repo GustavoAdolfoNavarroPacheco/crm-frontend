@@ -11,12 +11,13 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const crypto = require('crypto');
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { responderPregunta } = require('./techLeapAssistant');
 const { ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 
-admin.initializeApp();
-const db = admin.firestore();
+initializeApp();
+const db = getFirestore();
 
 // Fuente única de las reglas de Tech Leap (ver cabecera). No redefinir reglas aquí.
 const { calcularAlertasTechLeap, comoFecha } = require('./reglasTechLeap.generado');
@@ -33,7 +34,7 @@ async function crearNotificacionSiNoExiste(id, data) {
   const ref = db.collection('notificaciones').doc(id);
   const snap = await ref.get();
   if (snap.exists) return;
-  await ref.set({ ...data, leidoPor: [], createdAt: admin.firestore.Timestamp.now() });
+  await ref.set({ ...data, leidoPor: [], createdAt: Timestamp.now() });
 }
 
 exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
@@ -137,7 +138,7 @@ async function obtenerHistorial(sesionId) {
 
 async function guardarMensaje({ sesionId, canal, usuarioEmail, rol, texto, accion }) {
   const ref = await db.collection(CHATBOT_COLLECTION).add({
-    sesionId, canal, usuarioEmail, rol, texto, createdAt: admin.firestore.Timestamp.now(),
+    sesionId, canal, usuarioEmail, rol, texto, createdAt: Timestamp.now(),
     // Solo si el asistente propuso un cambio: la pantalla muestra los botones Confirmar/Cancelar.
     ...(accion ? { accion } : {}),
   });
@@ -301,7 +302,11 @@ exports.techLeapChatbotWebhook = onRequest(
     // configurar nada adicional.
     const firma = req.get('x-hub-signature-256') || '';
     const esperada = `sha256=${crypto.createHmac('sha256', WHATSAPP_APP_SECRET.value()).update(req.rawBody).digest('hex')}`;
-    if (!firma || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) {
+    // `timingSafeEqual` lanza un error si las longitudes difieren: se comparan antes, para que una firma
+    // corta o con basura reciba 401 y no un error 500 del servidor.
+    const firmaBuffer = Buffer.from(firma);
+    const esperadaBuffer = Buffer.from(esperada);
+    if (!firma || firmaBuffer.length !== esperadaBuffer.length || !crypto.timingSafeEqual(firmaBuffer, esperadaBuffer)) {
       logger.warn('Firma de webhook de WhatsApp inválida — mensaje descartado.');
       res.sendStatus(401);
       return;

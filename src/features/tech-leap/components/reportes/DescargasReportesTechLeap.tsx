@@ -32,10 +32,10 @@ export function DescargasReportesTechLeap({ conjuntos, onExportarPDF }: Descarga
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="h-9 gap-1.5 bg-card px-3 text-xs">
-          <Download className="!size-3.5" />
+        <Button variant="outline" className="h-10 gap-2 bg-card px-3 text-sm">
+          <Download className="h-4 w-4" />
           Descargas
-          <ChevronDown className="!size-3.5 opacity-60" />
+          <ChevronDown className="h-4 w-4 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

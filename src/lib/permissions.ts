@@ -57,7 +57,8 @@ export const ALL_ROLES: RoleSlug[] = [
  * áreas y la gestión de usuarios. 'fullservice' NO va aquí — es un área más (como IA
  * Academy), con acceso total a SUS PROPIOS módulos pero no al resto — ver
  * hasFullServiceAccess(). */
-export const FULL_ACCESS_ROLES: RoleSlug[] = ['dev', 'ceo', 'coordinador-operaciones'];
+// Se deriva de la lista única de `reglas/permisos.ts` (la misma que usan las Cloud Functions): no pueden divergir.
+export const FULL_ACCESS_ROLES: RoleSlug[] = [...reglasTL.ROLES_ACCESO_TOTAL];
 
 /** Roles departamentales de solo lectura: Empresas / Clientes / Métricas Empresas / Usuarios (lectura). */
 export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
@@ -74,34 +75,22 @@ export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
 /** Roles que pueden gestionar `allowed_users` (crear/editar/revocar usuarios). */
 export const USER_MANAGER_ROLES: RoleSlug[] = ['dev', 'ceo', 'coordinador-operaciones'];
 
-/** Correos de los admins de IA Academy: además de DEV/CEO/Coordinador de Operaciones, son
- * los únicos que ven y gestionan el apartado "Usuarios" propio del área — los trainers del
- * rol ia-academy (Jorge Cristancho, Juan Florez, Santiago Laguado, Sergio Rojas) no lo ven. */
-export const IA_ACADEMY_ADMIN_EMAILS = [
-  'alexandra.villamizar@campuslands.com',
-  'ana.castro@campuslands.com',
-  'maria.gongora@campuslands.com',
-  'gabriela.pedraza@campuslands.com',
-];
-
-export function isIaAcademyUsuariosAdmin(email?: string | null): boolean {
-  if (!email) return false;
-  return IA_ACADEMY_ADMIN_EMAILS.includes(email.toLowerCase().trim());
+/** Quién administra el apartado "Usuarios" propio de cada área. Es la marca guardada en el documento
+ * `allowed_users/{email}` de la persona (campos `adminUsuariosIaAcademy` / `adminUsuariosTechLeap`), que
+ * edita quien gestiona usuarios desde Configuración › Usuarios. Es lo que las reglas de Firestore leen. */
+export interface AdminsDeArea {
+  iaAcademy: boolean;
+  techLeap: boolean;
 }
 
-/** Correos de las personas de Tech Leap que pueden asignar la "función dentro del área" a sus
- * compañeros — mismo patrón que IA_ACADEMY_ADMIN_EMAILS. El resto de las personas con rol
- * 'tech-leap' no ven este apartado, aunque sí ven (de solo lectura) su propia función asignada. */
-export const TECH_LEAP_USUARIOS_ADMIN_EMAILS = [
-  'karolain.huerfano@campuslands.com',
-  'sara.lozano@campuslands.com',
-  'marcela.parra@campuslands.com',
-  'claudia.murillo@campuslands.com',
-];
+export const SIN_ADMINS_DE_AREA: AdminsDeArea = { iaAcademy: false, techLeap: false };
 
-export function isTechLeapUsuariosAdmin(email?: string | null): boolean {
-  if (!email) return false;
-  return TECH_LEAP_USUARIOS_ADMIN_EMAILS.includes(email.toLowerCase().trim());
+/** Lee las marcas de administración de un documento de `allowed_users` (cualquier valor que no sea `true` cuenta como no). */
+export function adminsDeAreaDe(data: { adminUsuariosIaAcademy?: unknown; adminUsuariosTechLeap?: unknown } | null | undefined): AdminsDeArea {
+  return {
+    iaAcademy: data?.adminUsuariosIaAcademy === true,
+    techLeap: data?.adminUsuariosTechLeap === true,
+  };
 }
 
 /** "Función dentro del área" para quien tiene el rol 'tech-leap' — resuelve la decisión abierta
@@ -115,51 +104,61 @@ export function isTechLeapUsuariosAdmin(email?: string | null): boolean {
 export type { FuncionTechLeap, AreaEscrituraTechLeap } from '@/features/tech-leap/reglas/permisos';
 export { FUNCIONES_TECH_LEAP, FUNCIONES_ESCRITURA_TECH_LEAP } from '@/features/tech-leap/reglas/permisos';
 
-export type ModuleKey =
-  | 'empresas'
-  | 'dashboard-fullservice'
-  | 'proyectos'
-  | 'facturacion'
-  | 'cartera'
-  | 'proyeccion'
-  | 'clientes'
-  | 'chatbot'
-  | 'metricas-proyectos'
-  | 'metricas-empresas'
-  | 'metricas-cartera'
-  | 'metricas-comercial'
-  | 'guia-ia-academy'
-  | 'dashboard-ia-academy'
-  | 'formaciones-ia-academy'
-  | 'calendario-ia-academy'
-  | 'estudiantes-ia-academy'
-  | 'solicitudes-ia-academy'
-  | 'oportunidades-ia-academy'
-  | 'herramientas-ia'
-  | 'config-categorias'
-  | 'config-comerciales'
-  | 'config-lineas'
-  | 'config-metas'
-  | 'config-usuarios'
-  | 'config-permisos'
-  | 'usuarios-ia-academy'
-  | 'config-shell'
-  | 'guia-tech-leap'
-  | 'dashboard-tech-leap'
-  | 'oportunidades-tech-leap'
-  | 'vacantes-tech-leap'
-  | 'candidatos-tech-leap'
-  | 'vinculaciones-tech-leap'
-  | 'reportes-tech-leap'
-  | 'tareas-tech-leap'
-  | 'chatbot-tech-leap'
-  | 'usuarios-tech-leap'
-  | 'guia-hubux'
-  | 'dashboard-hubux'
-  | 'oportunidades-hubux'
-  | 'agendamiento-hubux'
-  | 'facturacion-hubux'
-  | 'reportes-hubux';
+/** Todos los módulos con control de acceso (cada uno es una ruta o una sección de la barra lateral). Es la lista que
+ * recorre `wiki/09-acceso-por-rol.md` (generada y comprobada por `permissions.matriz.test.ts`). */
+export const MODULE_KEYS = [
+  'empresas',
+  'dashboard-fullservice',
+  'proyectos',
+  'facturacion',
+  'cartera',
+  'proyeccion',
+  'clientes',
+  'chatbot',
+  'metricas-proyectos',
+  'metricas-empresas',
+  'metricas-cartera',
+  'metricas-comercial',
+  'guia-ia-academy',
+  'dashboard-ia-academy',
+  'formaciones-ia-academy',
+  'calendario-ia-academy',
+  'estudiantes-ia-academy',
+  'solicitudes-ia-academy',
+  'oportunidades-ia-academy',
+  'herramientas-ia',
+  'config-categorias',
+  'config-comerciales',
+  'config-lineas',
+  'config-metas',
+  'config-usuarios',
+  'config-permisos',
+  'usuarios-ia-academy',
+  'config-shell',
+  'guia-tech-leap',
+  'dashboard-tech-leap',
+  'oportunidades-tech-leap',
+  'vacantes-tech-leap',
+  'candidatos-tech-leap',
+  'vinculaciones-tech-leap',
+  'reportes-tech-leap',
+  'tareas-tech-leap',
+  'chatbot-tech-leap',
+  'usuarios-tech-leap',
+  'guia-hubux',
+  'dashboard-hubux',
+  'oportunidades-hubux',
+  'agendamiento-hubux',
+  'facturacion-hubux',
+  'reportes-hubux',
+] as const;
+
+export type ModuleKey = (typeof MODULE_KEYS)[number];
+
+/** Bloqueo TEMPORAL (ronda de demos): quien tenga alguno de estos roles y NO tenga acceso total ve Empresas y Clientes
+ * detrás de un candado (`ModuloEnDesarrollo`). Es solo visual: el acceso real lo deciden `canAccessModule` y
+ * `firestore.rules`. Quitarlo del todo es vaciar esta lista y dejar de envolver esas rutas en App.tsx. */
+export const ROLES_CON_BLOQUEO_EN_DESARROLLO: RoleSlug[] = ['hubux', 'tech-leap', 'ia-academy'];
 
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
@@ -209,7 +208,7 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
   return roles.some((r) => USER_MANAGER_ROLES.includes(r));
 }
 
-export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: string | null): boolean {
+export function canAccessModule(roles: RoleSlug[], module: ModuleKey, admins: AdminsDeArea = SIN_ADMINS_DE_AREA): boolean {
   // "Cascarón" de /configuracion/:tab: la ruta es una sola para sus pestañas (sectores,
   // ciudades, estados, usuarios — categorías, comerciales, líneas y metas se trasladaron a
   // /fullservice/..., con su propio módulo config-*), y ConfiguracionPage ya
@@ -222,19 +221,19 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, email?: st
   if (module === 'config-shell') {
     return hasFullServiceAccess(roles) || hasRestrictedView(roles);
   }
-  // Usuarios de IA Academy: exclusivo de los admins del área (por correo, no por rol — los
+  // Usuarios de IA Academy: exclusivo de los admins del área (por marca, no por rol — los
   // trainers también tienen el rol ia-academy) más DEV/CEO/Coordinador de Operaciones. Se
   // revisa antes que hasFullAccess porque FullService (también acceso total) NO debe verlo.
   if (module === 'usuarios-ia-academy') {
-    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('ia-academy') && isIaAcademyUsuariosAdmin(email));
+    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('ia-academy') && admins.iaAcademy);
   }
   // Usuarios de Tech Leap: mismo patrón que Usuarios de IA Academy justo arriba — exclusivo de
-  // los admins del área (por correo, no por rol) más DEV/CEO/Coordinador de Operaciones. Aquí es
+  // los admins del área (por marca, no por rol) más DEV/CEO/Coordinador de Operaciones. Aquí es
   // donde se asigna la "función dentro del área" (Comercial/Operativo/Líderes/Administrativa-
   // Jurídica/Financiera) a cada persona con rol 'tech-leap' — ya no se hace desde el Usuarios
   // general de Configuración.
   if (module === 'usuarios-tech-leap') {
-    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('tech-leap') && isTechLeapUsuariosAdmin(email));
+    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('tech-leap') && admins.techLeap);
   }
 
   // En desarrollo local (QA), permitir inspección visual de las 3 páginas Guía

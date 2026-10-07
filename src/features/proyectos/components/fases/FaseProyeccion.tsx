@@ -115,7 +115,7 @@ export function FaseProyeccion({ proyecto }: FaseProyeccionProps) {
                 />
             </KpiGrid>
 
-            <section className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+            <section className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
                 {/* Encabezado: qué es y el año que se está proyectando. */}
                 <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
                     <div className="flex min-w-0 items-start gap-3">
@@ -202,7 +202,7 @@ export function FaseProyeccion({ proyecto }: FaseProyeccionProps) {
                             ? `Último guardado: ${new Date(ultimoGuardado).toLocaleString('es-CO')}`
                             : 'Aún no se ha guardado esta fase'}
                     </p>
-                    <Button onClick={handleSave} className="h-10 min-w-[180px] gap-2 shadow-sm" disabled={isSaving}>
+                    <Button onClick={handleSave} className="h-10 min-w-[180px] gap-2 shadow-xs" disabled={isSaving}>
                         {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                         Guardar proyección
                     </Button>

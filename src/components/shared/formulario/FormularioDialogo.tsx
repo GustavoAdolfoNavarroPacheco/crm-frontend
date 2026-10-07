@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { enfocarCampoInvalido, esEnvioPropio } from './enfocarCampoInvalido';
 
 const ANCHOS = {
   sm: 'max-w-lg',
@@ -76,7 +77,7 @@ export function FormularioDialogo({
   children,
   extra,
 }: FormularioDialogoProps) {
-  const { formRef, handleSubmit } = useEnvioConFoco(onSubmit);
+  const { formRef, cuerpoRef, handleSubmit } = useEnvioConFoco(onSubmit);
   const contenidoRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -104,7 +105,7 @@ export function FormularioDialogo({
             )}
             <div className="min-w-0 flex-1">
               {sobretitulo && <p className="mb-1 text-xs font-medium leading-none text-muted-foreground">{sobretitulo}</p>}
-              <DialogTitle className={cn('leading-tight tracking-tight text-foreground', sobretitulo ? 'line-clamp-2 break-words text-lg font-semibold' : cn('text-base', minimo ? 'font-medium' : 'font-semibold'))} title={sobretitulo ? titulo : undefined}>{titulo}</DialogTitle>
+              <DialogTitle className={cn('leading-tight tracking-tight text-foreground', sobretitulo ? 'line-clamp-2 wrap-break-word text-lg font-semibold' : cn('text-base', minimo ? 'font-medium' : 'font-semibold'))} title={sobretitulo ? titulo : undefined}>{titulo}</DialogTitle>
               {descripcion && <DialogDescription className={cn('leading-snug', minimo ? 'mt-1.5 text-sm' : 'mt-1 text-[13px]')}>{descripcion}</DialogDescription>}
             </div>
             {accionesEncabezado && <div className={cn('flex shrink-0 items-center gap-1', minimo && '-mt-1.5')}>{accionesEncabezado}</div>}
@@ -113,7 +114,7 @@ export function FormularioDialogo({
         </DialogHeader>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div ref={cuerpoRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <div className="flex flex-col">{children}</div>
           </div>
 
@@ -142,17 +143,17 @@ export function FormularioDialogo({
  */
 function useEnvioConFoco(onSubmit: (e: FormEvent) => void) {
   const formRef = useRef<HTMLFormElement>(null);
+  // Cuerpo con scroll propio (solo los diálogos lo asignan): ahí se desplaza el campo inválido.
+  const cuerpoRef = useRef<HTMLDivElement>(null);
   const handleSubmit = (e: FormEvent) => {
+    // Un formulario anidado (diálogo dentro de otro) no debe disparar el envío del padre.
+    if (!esEnvioPropio(e)) return;
     onSubmit(e);
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const invalido = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-        invalido?.focus();
-        invalido?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }),
+      requestAnimationFrame(() => enfocarCampoInvalido(formRef.current, cuerpoRef.current)),
     );
   };
-  return { formRef, handleSubmit };
+  return { formRef, cuerpoRef, handleSubmit };
 }
 
 interface PieFormularioProps {
@@ -193,7 +194,7 @@ function PieFormulario({ className, onCancelar, textoEnviar, textoEnviando, envi
         <Button type="button" variant="ghost" onClick={onCancelar} disabled={enviando} className="h-10 px-4">
           Cancelar
         </Button>
-        <Button type="submit" disabled={enviando || deshabilitado} className="h-10 min-w-[140px] gap-2 px-5 shadow-sm">
+        <Button type="submit" disabled={enviando || deshabilitado} className="h-10 min-w-[140px] gap-2 px-5 shadow-xs">
           {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
           {enviando ? textoEnviando : textoEnviar}
         </Button>
@@ -241,7 +242,7 @@ export function FormularioPagina({
       ref={formRef}
       onSubmit={handleSubmit}
       noValidate
-      className="mx-auto flex w-full max-w-3xl flex-col rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
+      className="mx-auto flex w-full max-w-3xl flex-col rounded-xl border border-border bg-card shadow-xs animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
     >
       <header className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-7 sm:py-5">
         <button
@@ -250,7 +251,7 @@ export function FormularioPagina({
           disabled={enviando}
           aria-label="Volver"
           title="Volver"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -266,7 +267,7 @@ export function FormularioPagina({
       <div className="flex flex-col px-5 py-5 sm:px-7 sm:py-6">{children}</div>
 
       <PieFormulario
-        className="sticky bottom-0 z-10 rounded-b-xl border-t border-border bg-card/95 px-5 py-3.5 backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:px-7"
+        className="sticky bottom-0 z-10 rounded-b-xl border-t border-border bg-card/95 px-5 py-3.5 backdrop-blur-sm supports-backdrop-filter:bg-card/85 sm:px-7"
         onCancelar={onCancelar}
         textoEnviar={textoEnviar}
         textoEnviando={textoEnviando}
@@ -394,7 +395,7 @@ export function SelectorTarjetas<T extends string>({ id, etiqueta, opciones, val
             disabled={disabled}
             onClick={() => onChange(o.valor)}
             className={cn(
-              'flex items-start gap-3 rounded-lg border px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+              'flex items-start gap-3 rounded-lg border px-3.5 py-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
               activa ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40 hover:bg-muted/30',
             )}
           >
@@ -434,7 +435,7 @@ export function ChipOpcion({ activo, onClick, children, disabled }: ChipOpcionPr
       disabled={disabled}
       aria-pressed={activo}
       className={cn(
-        'h-8 rounded-full border px-3 text-xs font-medium tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+        'h-8 rounded-full border px-3 text-xs font-medium tabular-nums outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
         activo ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground',
       )}
     >
@@ -487,8 +488,8 @@ export function SelectorSegmentado<T extends string>({ id, opciones, valor, onCh
               if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
             }}
             className={cn(
-              'min-h-8 min-w-0 rounded-[5px] px-2 py-1 text-[13px] font-medium leading-tight outline-none transition-[background-color,color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-primary/40',
-              activa ? 'bg-card text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+              'min-h-8 min-w-0 rounded-[5px] px-2 py-1 text-[13px] font-medium leading-tight outline-hidden transition-[background-color,color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-primary/40',
+              activa ? 'bg-card text-foreground shadow-xs ring-1 ring-border' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
             )}
           >
             {opcion}

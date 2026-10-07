@@ -224,7 +224,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
             <button
               type="button"
               onClick={quitarArchivo}
-              className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Quitar archivo"
               title="Quitar archivo"
             >
@@ -235,7 +235,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
           <button
             type="button"
             onClick={() => nuevoFileInputRef.current?.click()}
-            className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Adjuntar archivo
@@ -289,7 +289,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                         <button
                           type="button"
                           onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }}
-                          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                           aria-label={`Eliminar documento ${doc.nombre}`}
                           title="Eliminar documento"
                         >
@@ -373,7 +373,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                   <ol className="relative ml-1.5 mt-3 border-l border-border animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
                     {doc.versiones.map((v, i) => (
                       <li key={v.version} className="relative pb-3 pl-5 text-xs last:pb-0">
-                        <span className={cn('absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-card', i === 0 ? 'bg-primary' : 'bg-muted-foreground/40')} aria-hidden="true" />
+                        <span className={cn('absolute left-[-5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-card', i === 0 ? 'bg-primary' : 'bg-muted-foreground/40')} aria-hidden="true" />
                         <a href={v.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">v{v.version} — {v.nombreArchivo}</a>
                         <p className="mt-0.5 text-xs text-muted-foreground">{nombreDe(v.subidoPor)} · {new Date(v.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
                         {v.comentario && <p className="mt-1 italic text-muted-foreground">“{v.comentario}”</p>}

@@ -212,7 +212,7 @@ export function CrearContactoDialog({
         </CampoFormulario>
         <label
           htmlFor="cto-tomador"
-          className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3.5 py-3 transition-colors hover:border-primary/40 hover:bg-muted/30 has-[[data-state=checked]]:border-primary/40 has-[[data-state=checked]]:bg-primary/5"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3.5 py-3 transition-colors hover:border-primary/40 hover:bg-muted/30 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
         >
           <Checkbox
             id="cto-tomador"

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GraduationCap, Download, SlidersHorizontal, Loader2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import {
@@ -11,6 +11,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
+import { CampoFiltro, CONTROL_BARRA } from '@/components/shared/filtros/ControlesFiltro';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { Estudiante } from '../../data/estudiantesData';
@@ -18,7 +20,7 @@ import { Formacion, Sesion } from '../../data/formacionesData';
 import { useAsistencia, calcularMetricasEstudiante } from '../../data/asistenciaStore';
 import { CertificateData, prepararDatosCertificado } from '../../data/certificadosData';
 import { descargarCertificadosLote } from '../../data/pdfCertificateGenerator';
-import { registrarEmisionCertificadosLote } from '../../data/certificadosStore';
+import { registrarEmisionCertificadosLote, verificarCodigosDisponibles } from '../../data/certificadosStore';
 import { cn } from '@/lib/utils';
 
 interface GeneradorCertificadosDialogProps {
@@ -63,6 +65,16 @@ export function GeneradorCertificadosDialog({
   // Estado de descarga
   const [isGenerating, setIsGenerating] = useState(false);
   const [progreso, setProgreso] = useState({ actual: 0, total: 0 });
+
+  // Al abrir el diálogo, la selección parte de lo que indica el interruptor (antes quedaba vacía aunque «solo aprobados» estuviera activo).
+  useEffect(() => {
+    if (!open) return;
+    setSelectedIds(
+      new Set(estudiantesConMetricas.filter((item) => !soloAprobados || item.aprobado).map((item) => item.estudiante.id)),
+    );
+    // Solo al abrir: los cambios posteriores los maneja el propio usuario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Inicializar selección según `soloAprobados`
   const handleToggleSoloAprobados = (checked: boolean) => {
@@ -134,15 +146,19 @@ export function GeneradorCertificadosDialog({
         });
       });
 
-      // 1. Descarga por lote
+      const emisiones = certificados.map((c) => ({ estudianteId: c.estudianteId, certificadoCodigo: c.id }));
+
+      // 1. Comprobar los códigos ANTES de descargar: si alguno ya pertenece a otro estudiante, no se entrega ningún PDF
+      //    que luego no se pueda registrar.
+      await verificarCodigosDisponibles(emisiones);
+
+      // 2. Descarga por lote
       await descargarCertificadosLote(certificados, (actual, total) => {
         setProgreso({ actual, total });
       });
 
-      // 2. Registro masivo en Firestore
-      await registrarEmisionCertificadosLote(
-        certificados.map((c) => ({ estudianteId: c.estudianteId, certificadoCodigo: c.id })),
-      );
+      // 3. Registro masivo en Firestore
+      await registrarEmisionCertificadosLote(emisiones);
 
       toast.success('Certificados generados y descargados', {
         description: `Se procesaron ${certificados.length} certificados oficiales.`,
@@ -157,161 +173,135 @@ export function GeneradorCertificadosDialog({
     }
   };
 
+  const seleccionados = selectedIds.size;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+      <DialogContent ocultarCierre className="max-h-[90vh] max-w-3xl gap-5 overflow-y-auto p-6 [&>*]:min-w-0">
         <DialogHeader>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/5 text-primary">
                 <GraduationCap className="h-5 w-5" />
               </div>
-              <div>
-                <DialogTitle className="text-lg font-bold">Generador Masivo de Certificados</DialogTitle>
-                <DialogDescription className="text-xs">
-                  {formacion.nombre} · {estudiantes.length} estudiantes inscritos
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-semibold">Generador masivo de certificados</DialogTitle>
+                <DialogDescription className="truncate text-sm">
+                  {formacion.nombre} · {estudiantes.length} {estudiantes.length === 1 ? 'estudiante inscrito' : 'estudiantes inscritos'}
                 </DialogDescription>
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setMostrarOpciones(!mostrarOpciones)}
-              className="h-8 gap-1 text-xs"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              {mostrarOpciones ? 'Ocultar Opciones' : 'Parámetros'}
-            </Button>
           </div>
         </DialogHeader>
 
-        {/* Parámetros de emisión */}
-        {mostrarOpciones && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-border bg-muted/30 p-3 text-xs animate-in fade-in">
-            <div className="sm:col-span-2">
-              <Label className="text-[11px] font-semibold">Nombre del Curso en Certificado</Label>
-              <Input
-                value={cursoNombre}
-                onChange={(e) => setCursoNombre(e.target.value)}
-                className="h-7 text-xs mt-1 bg-background"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-semibold">Intensidad Horaria</Label>
-              <Input
-                value={horas}
-                onChange={(e) => setHoras(e.target.value)}
-                className="h-7 text-xs mt-1 bg-background"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-semibold">Ciudad</Label>
-              <Input
-                value={ciudad}
-                onChange={(e) => setCiudad(e.target.value)}
-                className="h-7 text-xs mt-1 bg-background"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-semibold">Firma Director</Label>
-              <Input
-                value={directorNombre}
-                onChange={(e) => setDirectorNombre(e.target.value)}
-                className="h-7 text-xs mt-1 bg-background"
-              />
-            </div>
-            <div>
-              <Label className="text-[11px] font-semibold">Cargo</Label>
-              <Input
-                value={directorCargo}
-                onChange={(e) => setDirectorCargo(e.target.value)}
-                className="h-7 text-xs mt-1 bg-background"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Filtro inteligente de aprobados */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
+        {/* Quién recibe certificado */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-xs">
           <div className="flex items-center gap-3">
-            <Switch
-              id="solo-aprobados"
-              checked={soloAprobados}
-              onCheckedChange={handleToggleSoloAprobados}
-            />
-            <Label htmlFor="solo-aprobados" className="cursor-pointer text-xs font-medium text-foreground">
-              Seleccionar solo estudiantes aprobados (Asistencia ≥ 80%)
+            <Switch id="solo-aprobados" checked={soloAprobados} onCheckedChange={handleToggleSoloAprobados} />
+            <Label htmlFor="solo-aprobados" className="cursor-pointer text-sm font-medium text-foreground">
+              Solo estudiantes aprobados <span className="font-normal text-muted-foreground">(asistencia ≥ 80 %)</span>
             </Label>
           </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              {selectedIds.size} de {estudiantes.length} seleccionados
+          <div className="flex items-center gap-3">
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {seleccionados} de {estudiantes.length} {seleccionados === 1 ? 'seleccionado' : 'seleccionados'}
             </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMostrarOpciones(!mostrarOpciones)}
+              aria-expanded={mostrarOpciones}
+              className="shrink-0 bg-card shadow-xs hover:border-primary/30 hover:text-primary"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              Parámetros
+            </Button>
           </div>
         </div>
 
-        {/* Lista de estudiantes para certificación */}
-        <div className="rounded-lg border border-border bg-card overflow-hidden">
-          <div className="flex items-center justify-between bg-muted/50 px-4 py-2 text-xs font-semibold text-foreground border-b border-border">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={selectedIds.size === estudiantes.length && estudiantes.length > 0}
-                onCheckedChange={(c) => toggleSelectAll(c === true)}
-              />
-              <span>Estudiante</span>
+        {/* Parámetros de emisión */}
+        {mostrarOpciones && (
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/30 p-4 animate-in fade-in sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <CampoFiltro etiqueta="Nombre del curso en el certificado">
+                <Input value={cursoNombre} onChange={(e) => setCursoNombre(e.target.value)} className={cn(CONTROL_BARRA, 'bg-card')} />
+              </CampoFiltro>
             </div>
-            <div className="flex items-center gap-6">
-              <span>Asistencia</span>
-              <span>Estado</span>
+            <CampoFiltro etiqueta="Intensidad horaria">
+              <Input value={horas} onChange={(e) => setHoras(e.target.value)} className={cn(CONTROL_BARRA, 'bg-card')} />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Ciudad">
+              <Input value={ciudad} onChange={(e) => setCiudad(e.target.value)} className={cn(CONTROL_BARRA, 'bg-card')} />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Firma del director">
+              <Input value={directorNombre} onChange={(e) => setDirectorNombre(e.target.value)} className={cn(CONTROL_BARRA, 'bg-card')} />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Cargo">
+              <Input value={directorCargo} onChange={(e) => setDirectorCargo(e.target.value)} className={cn(CONTROL_BARRA, 'bg-card')} />
+            </CampoFiltro>
+          </div>
+        )}
+
+        {/* Lista de estudiantes */}
+        <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+          <div className="flex items-center justify-between gap-4 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <Checkbox
+                checked={seleccionados === estudiantes.length && estudiantes.length > 0}
+                onCheckedChange={(c) => toggleSelectAll(c === true)}
+                aria-label="Seleccionar todos los estudiantes"
+              />
+              Estudiante
+            </label>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="w-[104px]">Asistencia</span>
+              <span className="w-[136px]">Estado</span>
             </div>
           </div>
 
-          <div className="divide-y divide-border max-h-[300px] overflow-y-auto">
+          <div className="max-h-[300px] divide-y divide-border overflow-y-auto overflow-x-hidden">
             {estudiantesConMetricas.length === 0 ? (
-              <p className="p-8 text-center text-xs text-muted-foreground">
-                No hay estudiantes vinculados a esta formación.
-              </p>
+              <p className="p-8 text-center text-sm text-muted-foreground">No hay estudiantes vinculados a esta formación.</p>
             ) : (
               estudiantesConMetricas.map(({ estudiante, metricas, aprobado }) => (
-                <div
-                  key={estudiante.id}
-                  className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 transition-colors"
-                >
-                  <label className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                <div key={estudiante.id} className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/20">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                     <Checkbox
                       checked={selectedIds.has(estudiante.id)}
                       onCheckedChange={(c) => toggleSelectOne(estudiante.id, c === true)}
                     />
                     <div className="min-w-0">
-                      <p className="font-semibold text-xs text-foreground truncate">{estudiante.nombre}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">
+                      <p className="truncate text-sm font-semibold text-foreground">{estudiante.nombre}</p>
+                      <p className="truncate text-xs text-muted-foreground">
                         C.C. {estudiante.cedula || 'N/A'} · {estudiante.correo}
                       </p>
                     </div>
                   </label>
 
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span
-                      className={cn(
-                        'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border',
-                        aprobado
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-                      )}
-                    >
-                      {metricas.porcentaje}% ({metricas.asistencias}/{metricas.totalSesiones})
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="w-[104px]">
+                      <EtiquetaEstado
+                        punto={false}
+                        estilo={
+                          aprobado
+                            ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
+                            : 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300'
+                        }
+                      >
+                        {metricas.porcentaje}% ({metricas.asistencias}/{metricas.totalSesiones})
+                      </EtiquetaEstado>
                     </span>
-
-                    <span
-                      className={cn(
-                        'text-[10px] font-medium',
-                        aprobado ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground',
-                      )}
-                    >
-                      {aprobado ? 'Aprobado' : 'No cumple quórum'}
+                    <span className="w-[136px]">
+                      <EtiquetaEstado
+                        estilo={
+                          aprobado
+                            ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
+                            : 'border-border bg-muted/40 text-muted-foreground'
+                        }
+                      >
+                        {aprobado ? 'Aprobado' : 'No cumple quórum'}
+                      </EtiquetaEstado>
                     </span>
                   </div>
                 </div>
@@ -322,17 +312,17 @@ export function GeneradorCertificadosDialog({
 
         {/* Barra de progreso de generación */}
         {isGenerating && (
-          <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
+          <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
             <div className="flex items-center justify-between text-foreground">
-              <span className="font-semibold flex items-center gap-1.5">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                Generando y descargando certificados...
+              <span className="flex items-center gap-2 font-medium">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                Generando y descargando certificados…
               </span>
-              <span className="font-mono">{progreso.actual} / {progreso.total}</span>
+              <span className="font-mono text-xs">{progreso.actual} / {progreso.total}</span>
             </div>
-            <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="bg-primary h-full rounded-full transition-all duration-200"
+                className="h-full rounded-full bg-primary transition-all duration-200"
                 style={{ width: `${(progreso.actual / Math.max(1, progreso.total)) * 100}%` }}
               />
             </div>
@@ -340,27 +330,20 @@ export function GeneradorCertificadosDialog({
         )}
 
         {/* Acciones del pie */}
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="outline" className="bg-card shadow-xs" onClick={() => onOpenChange(false)} disabled={isGenerating}>
             Cancelar
           </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            disabled={isGenerating || selectedIds.size === 0}
-            onClick={handleGenerarMasivo}
-            className="gap-1.5 text-xs shadow-sm"
-          >
+          <Button type="button" disabled={isGenerating || seleccionados === 0} onClick={handleGenerarMasivo}>
             {isGenerating ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Generando ({progreso.actual}/{progreso.total})...
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Generando ({progreso.actual}/{progreso.total})…
               </>
             ) : (
               <>
-                <Download className="h-3.5 w-3.5" />
-                Generar {selectedIds.size} Certificados (PDF)
+                <Download className="h-4 w-4" />
+                Generar {seleccionados} {seleccionados === 1 ? 'certificado' : 'certificados'} (PDF)
               </>
             )}
           </Button>

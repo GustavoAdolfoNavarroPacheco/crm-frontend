@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { BarChart3, Clock, Filter, Handshake, TrendingUp, UserCheck, UserSearch, Users, Wallet } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
@@ -77,10 +77,10 @@ export default function ReportesTechLeapPage() {
   const { periodo } = filtros;
   const [detalle, setDetalle] = useState<DetalleLateral | null>(null);
 
-  const ciudadLabel = (codigo: string) => {
+  const ciudadLabel = useCallback((codigo: string) => {
     const empresaConEsaCiudad = empresas.find((e) => e.ciudad === codigo);
     return getLocationDisplayName(codigo, empresaConEsaCiudad?.departamento, ciudades, empresaConEsaCiudad?.pais);
-  };
+  }, [empresas, ciudades]);
 
   // Opciones de los desplegables derivadas de TODOS los datos (no de los ya filtrados), para que no
   // cambien mientras la persona ajusta otros filtros.
@@ -105,8 +105,7 @@ export default function ReportesTechLeapPage() {
       empresas: Array.from(empresasMapa, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)),
       estados,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [oportunidades, vacantes, empresas, ciudades, nombreResponsable]);
+  }, [oportunidades, vacantes, empresas, nombreResponsable, ciudadLabel]);
 
   const filtrar = useMemo(
     () => crearFiltroReportes({ oportunidades, vacantes, postulaciones, vinculaciones, candidatos, ciudadPorEmpresa: opciones.ciudadPorEmpresa }, filtros.criterios, FILTRO_TODOS),

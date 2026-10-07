@@ -45,7 +45,7 @@ function BloqueResultado({
     <div
       ref={setNodeRef}
       className={cn(
-        'rounded-xl border bg-card shadow-sm transition-[box-shadow,border-color,background-color] duration-200',
+        'rounded-xl border bg-card shadow-xs transition-[box-shadow,border-color,background-color] duration-200',
         abierto ? estilo.border : 'border-border',
         arrastrando && 'border-dashed',
         isOver && 'ring-2 ring-primary/50',
@@ -57,7 +57,7 @@ function BloqueResultado({
         onClick={onAlternar}
         aria-expanded={abierto}
         aria-controls="panel-resultados-pipeline"
-        className="group flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+        className="group flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left outline-hidden transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', estilo.bg, estilo.text)}>
           <Icono className="h-4 w-4" aria-hidden="true" />
@@ -117,7 +117,7 @@ export function TechLeapPipelineResultados({
       >
         <div className="min-h-0 overflow-hidden">
           {grupoMostrado && estiloMostrado && (
-            <div key={grupoMostrado.etapa} className={cn('overflow-hidden rounded-xl border bg-card shadow-sm', estiloMostrado.border)}>
+            <div key={grupoMostrado.etapa} className={cn('overflow-hidden rounded-xl border bg-card shadow-xs', estiloMostrado.border)}>
               <div className={cn('flex items-center justify-between gap-2 border-b px-4 py-2', estiloMostrado.bg, estiloMostrado.border)}>
                 <h3 className={cn('text-sm font-medium', estiloMostrado.text)}>
                   {grupoMostrado.etapa} · {grupoMostrado.lista.length} {grupoMostrado.lista.length === 1 ? 'oportunidad' : 'oportunidades'}
@@ -126,7 +126,7 @@ export function TechLeapPipelineResultados({
                   type="button"
                   onClick={() => setAbierta(null)}
                   aria-label={`Cerrar el listado de ${grupoMostrado.etapa}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -153,7 +153,7 @@ export function TechLeapPipelineResultados({
                           tabIndex={0}
                           onClick={() => onSelectOportunidad(o)}
                           onKeyDown={(e) => { if (e.key === 'Enter') onSelectOportunidad(o); }}
-                          className="cursor-pointer border-b border-border/70 outline-none transition-colors last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/40"
+                          className="cursor-pointer border-b border-border/70 outline-hidden transition-colors last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/40"
                         >
                           <td className="max-w-[320px] truncate border-r border-border/70 px-4 py-2 text-foreground">{o.nombre}</td>
                           <td className="max-w-[200px] truncate border-r border-border/70 px-3 py-2 text-muted-foreground">{o.empresaNombre}</td>

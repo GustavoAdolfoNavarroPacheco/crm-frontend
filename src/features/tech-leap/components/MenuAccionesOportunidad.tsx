@@ -24,7 +24,7 @@ export function MenuAccionesOportunidad({ oportunidad, puedeEliminar, onCambiarE
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           className={cn(
-            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
+            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring',
             visible ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100',
           )}
         >

@@ -43,7 +43,7 @@ export function SolicitudCard({ solicitud, onAprobar, onRechazar }: SolicitudCar
   };
 
   return (
-    <Card className="flex flex-col p-4 shadow-sm transition-colors hover:border-primary/30">
+    <Card className="flex flex-col p-4 shadow-xs transition-colors hover:border-primary/30">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-bold text-foreground">{solicitud.nombre}</p>
         <span

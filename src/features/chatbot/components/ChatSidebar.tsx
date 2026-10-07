@@ -201,7 +201,7 @@ export function ChatSidebar({ chatbot }: ChatSidebarProps) {
                 }`}
               >
                 {/* Avatar */}
-                <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs uppercase shadow-sm">
+                <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs uppercase shadow-xs">
                   {getInitials(chat.clientName, chat.sessionId.slice(-2))}
                 </div>
 

@@ -72,7 +72,7 @@ export function ZonaArchivo({ id, archivo, onSeleccionar, onQuitar, accept, form
             type="button"
             onClick={abrirSelector}
             disabled={disabled}
-            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground outline-hidden transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             Reemplazar
           </button>
@@ -82,7 +82,7 @@ export function ZonaArchivo({ id, archivo, onSeleccionar, onQuitar, accept, form
             disabled={disabled}
             aria-label={`Quitar ${archivo.nombre}`}
             title="Quitar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -106,7 +106,7 @@ export function ZonaArchivo({ id, archivo, onSeleccionar, onQuitar, accept, form
             if (file) onSeleccionar(file);
           }}
           className={cn(
-            'group flex w-full flex-col items-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+            'group flex w-full flex-col items-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-5 text-center outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
             arrastrando ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/40',
             invalido && 'border-destructive',
           )}

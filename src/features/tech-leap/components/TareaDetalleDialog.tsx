@@ -46,7 +46,7 @@ function Fila({ icon: Icon, label, children, tono }: { icon: LucideIcon; label: 
         />
         {label}
       </dt>
-      <dd className="min-w-0 break-words text-sm text-foreground">{children}</dd>
+      <dd className="min-w-0 wrap-break-word text-sm text-foreground">{children}</dd>
     </div>
   );
 }
@@ -85,7 +85,7 @@ export function TareaDetalleDialog({ open, onOpenChange, tarea, onEditar, onElim
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-6 pb-3.5 pt-4 pr-14 text-left">
           {/* Una sola fila: el título ocupa el ancho disponible y las etiquetas van a su derecha, en el eje de la X. */}
           <div className="flex items-start gap-4">
-            <DialogTitle className="min-w-0 flex-1 break-words text-base font-medium leading-5 text-foreground">{tarea.titulo}</DialogTitle>
+            <DialogTitle className="min-w-0 flex-1 wrap-break-word text-base font-medium leading-5 text-foreground">{tarea.titulo}</DialogTitle>
             <div className="-mt-0.5 flex shrink-0 items-center gap-2">
               <EtiquetaEstado estilo={estiloEstado.badge}>{tarea.estado}</EtiquetaEstado>
               <EtiquetaEstado estilo={estiloPrioridad.badge}>Prioridad {tarea.prioridad.toLowerCase()}</EtiquetaEstado>
@@ -101,7 +101,7 @@ export function TareaDetalleDialog({ open, onOpenChange, tarea, onEditar, onElim
               Descripción
             </h3>
             {tarea.descripcion?.trim() ? (
-              <p className="whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-wrap wrap-break-word rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm leading-relaxed text-foreground">
                 {tarea.descripcion}
               </p>
             ) : (

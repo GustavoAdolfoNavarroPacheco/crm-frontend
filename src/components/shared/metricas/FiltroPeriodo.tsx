@@ -77,13 +77,13 @@ export function FiltroPeriodo({ valor, onChange }: FiltroPeriodoProps) {
         <Button
           variant="outline"
           className={cn(
-            'h-9 max-w-full gap-2 bg-card px-3 text-xs font-medium',
+            'h-10 max-w-full gap-2 bg-card px-3 text-sm font-medium',
             activo && 'border-primary/40 bg-primary/5 text-foreground hover:bg-primary/10',
           )}
         >
-          <CalendarDays className={cn('!size-3.5', activo && 'text-primary')} />
+          <CalendarDays className={cn('h-4 w-4', activo && 'text-primary')} />
           <span className="truncate">{preset?.etiqueta ?? describirRango(valor)}</span>
-          <ChevronDown className="!size-3.5 opacity-60" />
+          <ChevronDown className="h-4 w-4 opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(340px,calc(100vw-2rem))] p-0">
@@ -144,7 +144,7 @@ function OpcionPeriodo({ etiqueta, seleccionada, onClick }: { etiqueta: string; 
       type="button"
       onClick={onClick}
       className={cn(
-        'flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+        'flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring',
         seleccionada ? 'bg-primary/10 font-semibold text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
       )}
     >

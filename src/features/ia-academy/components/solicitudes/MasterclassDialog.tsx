@@ -34,6 +34,7 @@ export function MasterclassDialog({ open, onOpenChange }: MasterclassDialogProps
     setUrl(masterclass.url);
     setTrainer(masterclass.trainer);
     setErrors({});
+    // Foto al ABRIR: si la masterclass cambia en Firestore con el diálogo abierto, no debe borrar lo que se está editando.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 

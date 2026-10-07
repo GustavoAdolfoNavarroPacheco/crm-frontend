@@ -1,8 +1,418 @@
-@import './styles/fonts.css';
+@import './styles/fonts.css' layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import './styles/paleta-v3.css';
+
+@plugin 'tailwindcss-animate';
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 2rem;
+  @media (width >= --theme(--breakpoint-sm)) {
+    max-width: none;
+  }
+  @media (width >= 1400px) {
+    max-width: 1400px;
+  }
+}
+
+@theme {
+  /* Interlineado de Tailwind 3 (valores absolutos). Tailwind 4 usa proporciones sin unidad, que el texto anidado hereda
+     y cambian 1-2 px de alto en las filas, botones y menús que mezclan tamaños de letra. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --font-sans: Poppins, sans-serif;
+  --font-heading: Poppins-Bold, sans-serif;
+  --font-poppins-extrabold: Poppins-ExtraBold, sans-serif;
+  --font-poppins-bold: Poppins-Bold, sans-serif;
+  --font-poppins-semibold: Poppins-SemiBold, sans-serif;
+  --font-poppins-medium: Poppins-Medium, sans-serif;
+  --font-poppins-regular: Poppins-Regular, sans-serif;
+  --font-poppins-light: Poppins-Light, sans-serif;
+
+  --color-dark_surf_1: #111114;
+  --color-dark_surf_2: #18181b;
+  --color-dark_surf_3: #202024;
+
+  --color-black-50: #e6e6e6;
+  --color-black-100: #b0b0b0;
+  --color-black-200: #8a8a8a;
+  --color-black-300: #545454;
+  --color-black-400: #333333;
+  --color-black-500: #000000;
+  --color-black-600: #000000;
+  --color-black-700: #000000;
+  --color-black-800: #000000;
+  --color-black-900: #000000;
+  --color-black: #000000;
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-surface-accent: hsl(var(--surface-accent));
+  --color-teams: hsl(var(--teams));
+  --color-teams-claro: hsl(var(--teams-claro));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-module: hsl(var(--module));
+  --color-module-foreground: hsl(var(--module-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --shadow-elevation: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.35);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+  --animate-notif-in: notif-in 0.25s ease-out;
+  --animate-badge-pop: badge-pop 0.3s ease-out;
+  --animate-toast-in: toast-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-toast-out: toast-out 0.22s ease-in both;
+  --animate-toast-progress: toast-progress linear forwards;
+  --animate-bell-ring: bell-ring 0.9s ease-in-out;
+  --animate-notif-flash: notif-flash 2.4s ease-out forwards;
+  --animate-page-loader-bounce: page-loader-bounce 0.9s ease-in-out infinite;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+  @keyframes notif-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes toast-in {
+    0% {
+      opacity: 0;
+      transform: translateX(32px) scale(0.96);
+    }
+    60% {
+      opacity: 1;
+      transform: translateX(-3px) scale(1.005);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+  }
+  @keyframes toast-out {
+    from {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(36px) scale(0.96);
+    }
+  }
+  @keyframes toast-progress {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes bell-ring {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    15% {
+      transform: rotate(14deg);
+    }
+    30% {
+      transform: rotate(-12deg);
+    }
+    45% {
+      transform: rotate(8deg);
+    }
+    60% {
+      transform: rotate(-6deg);
+    }
+    75% {
+      transform: rotate(3deg);
+    }
+  }
+  @keyframes notif-flash {
+    0% {
+      box-shadow: inset 0 0 0 1.5px hsl(var(--primary) / 0.55);
+      background-color: hsl(var(--primary) / 0.14);
+    }
+    100% {
+      box-shadow: inset 0 0 0 1.5px hsl(var(--primary) / 0);
+      background-color: hsl(var(--primary) / 0.05);
+    }
+  }
+  @keyframes badge-pop {
+    0% {
+      transform: scale(0.6);
+    }
+    60% {
+      transform: scale(1.15);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes page-loader-bounce {
+    0%,
+    100% {
+      transform: translateY(0) scale(0.85);
+      opacity: 0.6;
+    }
+    50% {
+      transform: translateY(-10px) scale(1);
+      opacity: 1;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* Cursor de mano en todo lo interactuable. Tailwind 3 lo ponía a los botones; Tailwind 4 NO (deja `default`), así que
+   al migrar la mayoría de botones perdió la mano. Va en la capa base: cualquier utilidad (`cursor-default`,
+   `cursor-grab`, `cursor-not-allowed`…) sigue ganando. Lo deshabilitado conserva la flecha. Las cajas de texto (incluida
+   la de búsqueda de `cmdk`, que lleva role="combobox") NO están aquí: mantienen el cursor de texto. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='checkbox']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='menuitemcheckbox']:not([aria-disabled='true']),
+  [role='menuitemradio']:not([aria-disabled='true']),
+  [role='link']:not([aria-disabled='true']),
+  summary,
+  a[href],
+  select:not(:disabled),
+  label:has(> input:is([type='checkbox'], [type='radio']):not(:disabled)),
+  input:is([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='image'], [type='color'], [type='range']):not(:disabled),
+  input::-webkit-calendar-picker-indicator,
+  ::file-selector-button {
+    cursor: pointer;
+  }
+
+  /* Elementos de Radix deshabilitados (llevan data-disabled, no el atributo disabled). */
+  [data-disabled],
+  [aria-disabled='true'] {
+    cursor: default;
+  }
+}
+
+@utility custom-scrollbar {
+  /* Scrollbar delgado que usa los tokens de tema (visible pero discreto en
+     ambos modos). Clase referenciada en varias páginas con paneles/tablas
+     de scroll interno. */
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground));
+  }
+}
+
+@utility tech-leap-kanban-scrollbar {
+  /* Scrollbar horizontal prominente para el tablero Kanban de Tech Leap */
+  scrollbar-width: auto;
+  scrollbar-color: #8b8b8b transparent;
+  &::-webkit-scrollbar {
+    height: 14px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: #8b8b8b;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: #707070;
+  }
+}
+
+@utility scrollbar-hide {
+  /* Oculta la scrollbar manteniendo el scroll funcional. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility fondo-textura {
+  position: relative;
+  isolation: isolate;
+  background-image: radial-gradient(
+    ellipse 70% 40% at 50% 0%,
+    hsl(var(--primary) / 0.1),
+    transparent 70%
+  );
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(
+      hsl(var(--primary) / 0.32) 1px,
+      transparent 1.4px
+    );
+    background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 75% 70% at 50% 48%,
+      transparent 22%,
+      #000 92%
+    );
+    mask-image: radial-gradient(
+      ellipse 75% 70% at 50% 48%,
+      transparent 22%,
+      #000 92%
+    );
+  }
+  :root[data-theme='dark'] &::before {
+    background-image: radial-gradient(
+      hsl(var(--primary) / 0.24) 1px,
+      transparent 1.4px
+    );
+  }
+}
+
+/* Sombras de elevación (en la capa de utilidades para imponerse al `shadow-sm` que traen Card y otros componentes). */
+
+@utility sombra-suave {
+  /* Elevación por sombras en vez de bordes. En oscuro se añade un filo de luz arriba, porque una sombra negra casi no se ve
+     sobre un fondo casi negro. */
+  box-shadow:
+    0 1px 2px hsl(var(--sombra) / 0.07),
+    0 4px 10px -2px hsl(var(--sombra) / 0.12);
+  :root[data-theme='dark'] & {
+    box-shadow:
+      0 1px 2px hsl(var(--sombra) / 0.5),
+      0 4px 10px -2px hsl(var(--sombra) / 0.55),
+      inset 0 1px 0 hsl(var(--foreground) / 0.05);
+  }
+}
+
+@utility sombra-elevada {
+  box-shadow:
+    0 1px 2px hsl(var(--sombra) / 0.06),
+    0 6px 14px -6px hsl(var(--sombra) / 0.12),
+    0 20px 38px -18px hsl(var(--sombra) / 0.16);
+  :root[data-theme='dark'] & {
+    box-shadow:
+      0 1px 2px hsl(var(--sombra) / 0.45),
+      0 8px 18px -8px hsl(var(--sombra) / 0.55),
+      0 24px 44px -20px hsl(var(--sombra) / 0.6),
+      inset 0 1px 0 hsl(var(--foreground) / 0.06);
+  }
+}
+
+@utility sombra-hundida {
+  box-shadow: inset 0 1px 3px hsl(var(--sombra) / 0.16);
+  :root[data-theme='dark'] & {
+    box-shadow: inset 0 1px 4px hsl(var(--sombra) / 0.7);
+  }
+}
 
 @layer base {
   :root {
@@ -52,6 +462,44 @@
     --chart-bien: 152 62% 36%;
     --chart-atencion: 38 92% 44%;
     --chart-critico: 350 72% 50%;
+
+    /* Paleta categórica (ocho series distinguibles): gráficas de IA Academy y colores por etapa del Seguimiento
+       comercial. Son los mismos valores que antes estaban escritos como hex en el código (types/etapa.ts,
+       lib/chartColors.ts); iguales en claro y oscuro. */
+    --serie-1: 217 91% 60%;
+    --serie-2: 160 84% 39%;
+    --serie-3: 38 92% 50%;
+    --serie-4: 258 90% 66%;
+    --serie-5: 189 94% 43%;
+    --serie-6: 330 81% 60%;
+    --serie-7: 25 95% 53%;
+    --serie-8: 215 16% 47%;
+
+    /* Etapas del Seguimiento comercial (types/etapa.ts). «Sin contacto» es zinc-400 y no zinc-500: a 10 px el gris más
+       oscuro rendía 3,67:1 sobre fondo oscuro, bajo el mínimo WCAG AA (4,5:1); zinc-400 llega a 6,91:1. */
+    --etapa-sin-contacto: 240 5% 65%;
+    --etapa-conexion: var(--serie-1);
+    --etapa-primer-mensaje: var(--serie-5);
+    --etapa-pitch: var(--serie-4);
+    --etapa-reunion: var(--serie-3);
+    --etapa-cotizado: var(--serie-2);
+    --etapa-desconocida: 215 20% 65%;
+
+    /* Escala azul del stepper de Seguimiento (de «Sin contacto» a «Cotizado»). */
+    --paso-0: 213 27% 84%;
+    --paso-1: 212 96% 78%;
+    --paso-2: 213 94% 68%;
+    --paso-3: 217 91% 60%;
+    --paso-4: 221 83% 53%;
+    --paso-5: 224 76% 48%;
+
+    /* Color de marca de Microsoft Teams (indicador de sesión sincronizada con Teams). Es de un tercero, no del CRM. */
+    --teams: 236 45% 50%;
+    /* Variante clara para texto sobre fondo oscuro (contraste). */
+    --teams-claro: 236 74% 70%;
+
+    /* Color de las sombras (para hsl(var(--sombra) / alfa)): azul grisáceo en claro, negro puro en oscuro. */
+    --sombra: 220 35% 22%;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 20%;
@@ -140,6 +588,7 @@
     --text-main: #fafafa;
     --text-secondary: #a1a1aa;
     --chart-accent: #29abfb;
+    --sombra: 0 0% 0%;
   }
 
   /* Alias por módulo */
@@ -187,7 +636,8 @@
   }
 }
 
-/* Azul celeste SOLO para las 3 etiquetas de grupo del sidebar ("Aportados Generales", "Áreas",
+@layer utilities {
+  /* Azul celeste SOLO para las 3 etiquetas de grupo del sidebar ("Aportados Generales", "Áreas",
  * "Métricas Generales") — pedido explícito y acotado: el resto del texto/íconos del sidebar
  * usa el negro/blanco normal del tema (--sidebar-foreground, arriba, sin tocar). Los íconos de
  * FullService/IA Academy/Tech Leap/Hubux/Configuración también van en azul, pero esos se
@@ -195,20 +645,21 @@
  * ítem está activo, algo que esta regla CSS plana no puede condicionar). Mismo valor en ambos
  * temas (--sidebar-primary ya es igual en claro/oscuro), así que no hace falta un bloque `.dark`
  * aparte. */
-[data-sidebar='group-label'] {
-  color: hsl(var(--sidebar-primary));
-}
+  [data-sidebar='group-label'] {
+    color: hsl(var(--sidebar-primary));
+  }
 
-/* Duración del crossfade "fade-in-out" al cambiar de tema (ThemeToggle / ThemeAppearancePicker,
+  /* Duración del crossfade "fade-in-out" al cambiar de tema (ThemeToggle / ThemeAppearancePicker,
  * ver src/lib/viewTransition.ts) — fuera de cualquier @layer porque los pseudo-elementos de la
  * View Transition API no viven dentro del árbol normal de Tailwind. Sin animation-name propio:
  * el crossfade old→new es el comportamiento POR DEFECTO del navegador para la raíz, que es
  * exactamente "fade-in-out" — solo hace falta fijar la duración (250ms es el default nativo).
  * Los navegadores sin soporte (ver el fallback en withFadeTransition) ignoran esta regla sin
  * ningún efecto. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 400ms;
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 400ms;
+  }
 }
 
 @layer base {
@@ -286,63 +737,6 @@
      o pintaba franjas de tabla fijas que peleaban con el even:bg-muted/50
      de TableRow). Se retiró para que el sistema de tokens sea la única
      fuente de verdad. */
-}
-
-@layer utilities {
-  /* Scrollbar delgado que usa los tokens de tema (visible pero discreto en
-     ambos modos). Clase referenciada en varias páginas con paneles/tablas
-     de scroll interno. */
-  .custom-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--border)) transparent;
-  }
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--border));
-    border-radius: 9999px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground));
-  }
-
-  /* Scrollbar horizontal prominente para el tablero Kanban de Tech Leap */
-  .tech-leap-kanban-scrollbar {
-    scrollbar-width: auto;
-    scrollbar-color: #8b8b8b transparent;
-  }
-  .tech-leap-kanban-scrollbar::-webkit-scrollbar {
-    height: 14px;
-  }
-  .tech-leap-kanban-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-    border-radius: 9999px;
-  }
-  .tech-leap-kanban-scrollbar::-webkit-scrollbar-thumb {
-    background-color: #8b8b8b;
-    border-radius: 9999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  .tech-leap-kanban-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: #707070;
-  }
-
-  /* Oculta la scrollbar manteniendo el scroll funcional. */
-  .scrollbar-hide,
-  .scrollbar-none {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar,
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 @layer base {
@@ -458,35 +852,55 @@
   }
 }
 
-/* Métricas y Reportes (components/shared/metricas): trazo de la sparkline, crecimiento de
+@layer utilities {
+  /* Métricas y Reportes (components/shared/metricas): trazo de la sparkline, crecimiento de
    barras/columnas desde su base. Todos se anulan con prefers-reduced-motion desde cada
    componente (motion-reduce:animate-none). */
-@keyframes metrica-trazo {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes metrica-crecer-x {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes metrica-crecer-y {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
+  @keyframes metrica-trazo {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes metrica-crecer-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes metrica-crecer-y {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
 
-
-/* Animación de scroll (ver hooks/useScrollReveal.ts): lo que está por debajo del pliegue nace
+  /* Animación de scroll (ver hooks/useScrollReveal.ts): lo que está por debajo del pliegue nace
    transparente y desplazado, y sube al entrar en pantalla. Solo con movimiento permitido. */
-@media (prefers-reduced-motion: no-preference) {
-  .sr-ready {
-    transition: opacity 0.65s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition-delay: var(--sr-delay, 0ms);
+  @media (prefers-reduced-motion: no-preference) {
+    .sr-ready {
+      transition:
+        opacity 0.65s cubic-bezier(0.2, 0.8, 0.2, 1),
+        transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+      transition-delay: var(--sr-delay, 0ms);
+    }
+    .sr-hidden {
+      opacity: 0;
+      transform: translateY(26px) scale(0.985);
+    }
+    tr.sr-hidden {
+      transform: translateY(14px);
+    }
   }
-  .sr-hidden {
-    opacity: 0;
-    transform: translateY(26px) scale(0.985);
-  }
-  tr.sr-hidden {
-    transform: translateY(14px);
-  }
+
+  /* ───────── Textura y elevación ─────────
+   Acabados hechos solo con gradientes, sombras y tokens (sin imágenes ni colores fijos), que se adaptan a claro/oscuro.
+   - .fondo-textura: retícula de puntos que se desvanece hacia el centro (el contenido queda limpio) y un halo azul arriba.
+   - .sombra-*: profundidad en lugar de bordes. Los paneles se mantienen lisos; la textura va solo en el fondo. */
 }

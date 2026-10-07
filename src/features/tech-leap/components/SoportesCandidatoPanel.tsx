@@ -85,7 +85,7 @@ export function SoportesCandidatoPanel({ candidato: candidatoInicial }: { candid
                 <a href={x.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-primary hover:underline">{x.nombre}</a>
                 <p className="text-xs text-muted-foreground">{x.tipo} · {nombreDe(x.subidoPor)} · {new Date(x.fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
               </div>
-              <button type="button" onClick={() => setPorEliminar(x.id)} className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Eliminar ${x.nombre}`} title="Eliminar soporte">
+              <button type="button" onClick={() => setPorEliminar(x.id)} className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Eliminar ${x.nombre}`} title="Eliminar soporte">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </li>

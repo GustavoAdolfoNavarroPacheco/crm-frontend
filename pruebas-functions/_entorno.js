@@ -1,0 +1,206 @@
+// Entorno de pruebas de las Cloud Functions de Tech Leap: un Firestore EN MEMORIA y stubs de
+// firebase-admin / firebase-functions, instalados en `require.cache` ANTES de cargar el código de
+// `functions/`. Así se prueban de verdad index.js, techLeapAcciones.js y techLeapAssistant.js
+// (permisos, transacciones, propuestas, webhook) sin emulador, sin red y sin tocar datos reales.
+//
+// Uso: `const { bd, cargar } = require('./_entorno');` y luego `cargar('index.js')`.
+
+const path = require('node:path');
+const Module = require('node:module');
+
+const FUNCIONES = path.resolve(__dirname, '..', 'functions');
+
+/** Registra `exportaciones` como el módulo `especificador`, tal como lo resolvería `functions/`. */
+function instalarStub(especificador, exportaciones) {
+  const archivo = require.resolve(especificador, { paths: [FUNCIONES] });
+  const m = new Module(archivo);
+  m.filename = archivo;
+  m.loaded = true;
+  m.exports = exportaciones;
+  require.cache[archivo] = m;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Firestore en memoria
+// ---------------------------------------------------------------------------------------------
+
+const BORRAR = { __borrar: true };
+
+class Timestamp {
+  constructor(ms) { this.ms = ms; }
+  static now() { return new Timestamp(Date.now()); }
+  static fromDate(d) { return new Timestamp(d.getTime()); }
+  toDate() { return new Date(this.ms); }
+  toMillis() { return this.ms; }
+}
+
+const FieldValue = { delete: () => BORRAR };
+
+/** Copia profunda que conserva Timestamps y el marcador de borrado. */
+function clonar(valor) {
+  if (valor === null || typeof valor !== 'object') return valor;
+  if (valor instanceof Timestamp || valor === BORRAR || valor instanceof Date) return valor;
+  if (Array.isArray(valor)) return valor.map(clonar);
+  return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, clonar(v)]));
+}
+
+/** Aplica un `update()` de Firestore: claves con punto (`accion.estado`) y FieldValue.delete(). */
+function aplicarUpdate(actual, cambios) {
+  const resultado = clonar(actual);
+  for (const [clave, valor] of Object.entries(cambios)) {
+    const partes = clave.split('.');
+    let nodo = resultado;
+    for (let i = 0; i < partes.length - 1; i += 1) {
+      if (typeof nodo[partes[i]] !== 'object' || nodo[partes[i]] === null) nodo[partes[i]] = {};
+      nodo = nodo[partes[i]];
+    }
+    const ultima = partes[partes.length - 1];
+    if (valor === BORRAR) delete nodo[ultima];
+    else nodo[ultima] = clonar(valor);
+  }
+  return resultado;
+}
+
+function crearBd() {
+  /** @type {Map<string, Record<string, unknown>>} clave `coleccion/id` → datos */
+  const docs = new Map();
+  let secuencia = 0;
+  let colaTransacciones = Promise.resolve();
+
+  const refDe = (coleccion, id) => ({
+    id,
+    path: `${coleccion}/${id}`,
+    coleccion,
+    async get() {
+      const datos = docs.get(`${coleccion}/${id}`);
+      return { id, exists: datos !== undefined, data: () => (datos === undefined ? undefined : clonar(datos)), ref: refDe(coleccion, id) };
+    },
+    async set(datos) { docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    async update(cambios) {
+      const actual = docs.get(`${coleccion}/${id}`);
+      if (actual === undefined) throw new Error(`NOT_FOUND: ${coleccion}/${id}`);
+      docs.set(`${coleccion}/${id}`, aplicarUpdate(actual, cambios));
+    },
+    async delete() { docs.delete(`${coleccion}/${id}`); },
+  });
+
+  const valorEn = (datos, campo) => campo.split('.').reduce((n, k) => (n == null ? undefined : n[k]), datos);
+  const cumple = (datos, [campo, op, esperado]) => {
+    const v = valorEn(datos, campo);
+    switch (op) {
+      case '==': return v === esperado;
+      case 'in': return esperado.includes(v);
+      case 'array-contains': return Array.isArray(v) && v.includes(esperado);
+      case 'array-contains-any': return Array.isArray(v) && v.some((x) => esperado.includes(x));
+      default: throw new Error(`Operador no soportado en el Firestore de prueba: ${op}`);
+    }
+  };
+
+  const consulta = (coleccion, filtros) => ({
+    where: (campo, op, valor) => consulta(coleccion, [...filtros, [campo, op, valor]]),
+    async get() {
+      const lista = [...docs.entries()]
+        .filter(([clave]) => clave.startsWith(`${coleccion}/`))
+        .filter(([, datos]) => filtros.every((f) => cumple(datos, f)))
+        .map(([clave, datos]) => {
+          const id = clave.slice(coleccion.length + 1);
+          return { id, exists: true, data: () => clonar(datos), ref: refDe(coleccion, id) };
+        });
+      return { docs: lista, size: lista.length, empty: lista.length === 0 };
+    },
+    count: () => ({ get: async () => ({ data: () => ({ count: [...docs.keys()].filter((k) => k.startsWith(`${coleccion}/`)).length }) }) }),
+  });
+
+  const bd = {
+    collection: (coleccion) => ({
+      ...consulta(coleccion, []),
+      doc: (id) => refDe(coleccion, String(id)),
+      async add(datos) {
+        secuencia += 1;
+        const id = `auto_${secuencia}`;
+        docs.set(`${coleccion}/${id}`, clonar(datos));
+        return refDe(coleccion, id);
+      },
+    }),
+    batch() {
+      const pendientes = [];
+      return { delete: (ref) => pendientes.push(ref), commit: async () => { for (const r of pendientes) await r.delete(); } };
+    },
+    /** Transacción: las escrituras se aplican al terminar `fn`, como en Firestore. Se ejecutan de una en una:
+     * es el resultado práctico del reintento optimista de Firestore (la segunda ve lo que dejó la primera). */
+    runTransaction(fn) {
+      const ejecutar = async () => {
+        const escrituras = [];
+        const tx = {
+          get: (ref) => ref.get(),
+          update: (ref, cambios) => escrituras.push(() => ref.update(cambios)),
+        };
+        const resultado = await fn(tx);
+        for (const aplicar of escrituras) await aplicar();
+        return resultado;
+      };
+      const turno = colaTransacciones.then(ejecutar);
+      colaTransacciones = turno.catch(() => {});
+      return turno;
+    },
+  };
+
+  return {
+    bd,
+    /** Siembra un documento (con id explícito). */
+    poner(coleccion, id, datos) { docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    /** Datos actuales de un documento, o undefined. */
+    leer(coleccion, id) { const d = docs.get(`${coleccion}/${id}`); return d === undefined ? undefined : clonar(d); },
+    /** Todos los documentos de una colección como `{ id, ...datos }`. */
+    todos(coleccion) {
+      return [...docs.entries()].filter(([k]) => k.startsWith(`${coleccion}/`)).map(([k, d]) => ({ id: k.slice(coleccion.length + 1), ...clonar(d) }));
+    },
+    limpiar() { docs.clear(); secuencia = 0; },
+  };
+}
+
+const almacen = crearBd();
+
+// ---------------------------------------------------------------------------------------------
+// Stubs de firebase-admin y firebase-functions
+// ---------------------------------------------------------------------------------------------
+
+/** Archivos de Storage borrados (`{ bucket, ruta }`), para comprobar la limpieza de la hoja de vida. */
+const archivosBorrados = [];
+/** Secretos que verán las funciones (`defineSecret('X').value()`). */
+const secretos = {
+  DEEPSEEK_API_KEY: 'clave-deepseek-de-prueba',
+  WHATSAPP_ACCESS_TOKEN: 'token-whatsapp-de-prueba',
+  WHATSAPP_PHONE_NUMBER_ID: '555000111',
+  WHATSAPP_APP_SECRET: 'secreto-de-la-app',
+  WHATSAPP_VERIFY_TOKEN: 'token-de-verificacion',
+};
+/** Registro de logs (`{ nivel, args }`). */
+const logs = [];
+
+class HttpsError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+instalarStub('firebase-admin/app', { initializeApp: () => ({}) });
+instalarStub('firebase-admin/firestore', { getFirestore: () => almacen.bd, Timestamp, FieldValue });
+instalarStub('firebase-admin/storage', {
+  getStorage: () => ({
+    bucket: (bucket) => ({ file: (ruta) => ({ delete: async () => { archivosBorrados.push({ bucket, ruta }); } }) }),
+  }),
+});
+instalarStub('firebase-functions/v2/scheduler', { onSchedule: (_programa, manejador) => manejador });
+instalarStub('firebase-functions/v2/https', { onCall: (_opciones, manejador) => manejador, onRequest: (_opciones, manejador) => manejador, HttpsError });
+instalarStub('firebase-functions/params', { defineSecret: (nombre) => ({ value: () => secretos[nombre] }) });
+instalarStub('firebase-functions/logger', {
+  info: (...args) => logs.push({ nivel: 'info', args }),
+  warn: (...args) => logs.push({ nivel: 'warn', args }),
+  error: (...args) => logs.push({ nivel: 'error', args }),
+});
+
+/** Carga un módulo de `functions/` con los stubs ya instalados. */
+function cargar(archivo) {
+  return require(path.join(FUNCIONES, archivo));
+}
+
+module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; } };

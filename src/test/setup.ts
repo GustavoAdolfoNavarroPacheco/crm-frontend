@@ -22,5 +22,6 @@ if (typeof window !== "undefined") {
   proto.setPointerCapture ??= () => {};
   proto.releasePointerCapture ??= () => {};
   proto.scrollIntoView ??= () => {};
+  proto.scrollTo ??= () => {};
   window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 }

@@ -96,8 +96,8 @@ interface FilterConfig {
  * (`bg-card`) con el mismo color al mismo porcentaje encima: se ve igual, pero no transparenta.
  * Las clases van escritas completas para que Tailwind las genere. */
 const HOVER_ENCABEZADO_OPACO: Record<string, string> = {
-  'hover:bg-primary/90': 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--primary)/0.9),hsl(var(--primary)/0.9))]',
-  'hover:bg-popover/90': 'hover:bg-card hover:[background-image:linear-gradient(hsl(var(--popover)/0.9),hsl(var(--popover)/0.9))]',
+  'hover:bg-primary/90': 'hover:bg-card hover:bg-[linear-gradient(hsl(var(--primary)/0.9),hsl(var(--primary)/0.9))]',
+  'hover:bg-popover/90': 'hover:bg-card hover:bg-[linear-gradient(hsl(var(--popover)/0.9),hsl(var(--popover)/0.9))]',
 };
 
 function encabezadoOpaco(clases: string): string {
@@ -106,6 +106,53 @@ function encabezadoOpaco(clases: string): string {
     .map((clase) => HOVER_ENCABEZADO_OPACO[clase] ?? clase)
     .join(' ');
 }
+
+// Funciones puras de lectura y formato de celdas: no dependen del estado del componente, por eso viven fuera de él
+// (así su identidad no cambia en cada render y los useMemo que las usan no necesitan listarlas como dependencias).
+const getCellValue = <T,>(row: T, key: string): unknown =>
+  key.split('.').reduce<unknown>((valor, k) => (valor as Record<string, unknown> | null | undefined)?.[k], row);
+
+const formatCellValue = <T,>(value: unknown, column: ColumnConfig<T>): string => {
+  if (value === null || value === undefined) return '';
+  if (column.format) return column.format(value);
+  if (value instanceof Date) return value.toLocaleDateString('es-CO');
+  if (typeof value === 'number') return value.toLocaleString('es-CO');
+  return String(value);
+};
+
+const extractTextFromReactElement = (element: unknown): string => {
+  if (typeof element === 'string') return element;
+  if (typeof element === 'number') return String(element);
+  if (typeof element === 'boolean') return '';
+  if (element === null || element === undefined) return '';
+
+  if (Array.isArray(element)) {
+    return element.map(extractTextFromReactElement).join('');
+  }
+
+  const children = (element as { props?: { children?: unknown } }).props?.children;
+  if (children) {
+    if (Array.isArray(children)) {
+      return children.map(extractTextFromReactElement).join('');
+    }
+    return extractTextFromReactElement(children);
+  }
+
+  if (typeof element === 'object') return '';
+
+  return String(element);
+};
+
+const getDisplayValue = <T,>(row: T, column: ColumnConfig<T>): string => {
+  const rawVal = getCellValue(row, String(column.key));
+
+  if (column.render) {
+    const rendered = column.render(rawVal, row);
+    return extractTextFromReactElement(rendered);
+  }
+
+  return formatCellValue(rawVal, column);
+};
 
 export function ExcelTable<T extends { id: string }>({
   data,
@@ -233,51 +280,6 @@ export function ExcelTable<T extends { id: string }>({
       if (prev.direction === 'desc') return { key: '', direction: null };
       return { key, direction: 'asc' };
     });
-  };
-
-  const getCellValue = (row: T, key: string): unknown =>
-    key.split('.').reduce<unknown>((valor, k) => (valor as Record<string, unknown> | null | undefined)?.[k], row);
-
-  const formatCellValue = (value: unknown, column: ColumnConfig<T>): string => {
-    if (value === null || value === undefined) return '';
-    if (column.format) return column.format(value);
-    if (value instanceof Date) return value.toLocaleDateString('es-CO');
-    if (typeof value === 'number') return value.toLocaleString('es-CO');
-    return String(value);
-  };
-
-  const extractTextFromReactElement = (element: unknown): string => {
-    if (typeof element === 'string') return element;
-    if (typeof element === 'number') return String(element);
-    if (typeof element === 'boolean') return '';
-    if (element === null || element === undefined) return '';
-
-    if (Array.isArray(element)) {
-      return element.map(extractTextFromReactElement).join('');
-    }
-
-    const children = (element as { props?: { children?: unknown } }).props?.children;
-    if (children) {
-      if (Array.isArray(children)) {
-        return children.map(extractTextFromReactElement).join('');
-      }
-      return extractTextFromReactElement(children);
-    }
-
-    if (typeof element === 'object') return '';
-
-    return String(element);
-  };
-
-  const getDisplayValue = (row: T, column: ColumnConfig<T>): string => {
-    const rawVal = getCellValue(row, String(column.key));
-
-    if (column.render) {
-      const rendered = column.render(rawVal, row);
-      return extractTextFromReactElement(rendered);
-    }
-
-    return formatCellValue(rawVal, column);
   };
 
   const columnUniqueValues = useMemo(() => {
@@ -470,7 +472,7 @@ export function ExcelTable<T extends { id: string }>({
               (isSticky || isSummary) && "sticky bg-card",
               // La columna fija necesita fondo opaco (las demás celdas pasan por debajo al desplazar en horizontal),
               // así que no hereda el rayado ni el hover de la fila: se les superpone el mismo velo sobre el opaco.
-              isSticky && !isSummary && "group-even:[background-image:linear-gradient(hsl(var(--muted)/0.3),hsl(var(--muted)/0.3))] group-hover:[background-image:linear-gradient(hsl(var(--module)/0.05),hsl(var(--module)/0.05))]",
+              isSticky && !isSummary && "group-even:bg-[linear-gradient(hsl(var(--muted)/0.3),hsl(var(--muted)/0.3))] group-hover:bg-[linear-gradient(hsl(var(--module)/0.05),hsl(var(--module)/0.05))]",
               isSticky && colIndex === 0 && firstColEdgeClass,
               isSummary && "bottom-0",
               cellShadow,
@@ -641,19 +643,19 @@ export function ExcelTable<T extends { id: string }>({
   // su alto en --table-sticky-top; sin barra fija vale 0). Esquinas superiores redondeadas en
   // la primera/última celda (radio interior = rounded-md del contenedor menos su borde de 1px):
   // el contenedor no puede recortarlas con overflow-hidden porque eso anularía el sticky.
-  const headerStickyTop = boundedHeight ? "top-0" : "top-[var(--table-sticky-top,0px)]";
+  const headerStickyTop = boundedHeight ? "top-0" : "top-(--table-sticky-top,0px)";
   const headerCorners = "first:rounded-tl-[calc(var(--radius)-3px)] last:rounded-tr-[calc(var(--radius)-3px)]";
 
   return (
     <div
       className={cn(
-        "rounded-md border border-border bg-card shadow-sm relative",
+        "rounded-md border border-border bg-card shadow-xs relative",
         boundedHeight ? "flex h-full flex-col overflow-hidden" : "flex flex-col",
       )}
     >
     <div className={boundedHeight ? "flex-1 overflow-auto min-h-0" : undefined}>
       <table className={cn("w-full caption-bottom", compact ? "text-xs" : "text-sm")}>
-        <TableHeader className={cn("sticky z-[5]", headerStickyTop)} style={cornerVars}>
+        <TableHeader className={cn("sticky z-5", headerStickyTop)} style={cornerVars}>
           {/* Sin fondo en thead/tr (ni en hover): Chrome los pinta bajo cada celda con esquinas
               cuadradas, que asomarían detrás de las celdas redondeadas. El fondo va en cada th. */}
           <TableRow className="border-b-0 bg-transparent hover:bg-transparent">
@@ -683,7 +685,7 @@ export function ExcelTable<T extends { id: string }>({
                     index === 0 && firstHeaderCornerClass,
                     isLastHeader && lastHeaderCornerClass,
                     encabezadoOpaco(headerClassName || "bg-popover hover:bg-popover/90 text-popover-foreground"),
-                    isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline outline-1 outline-border/50"
+                    isSticky && "shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] outline-solid outline-1 outline-border/50"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2 group">
@@ -771,7 +773,7 @@ export function ExcelTable<T extends { id: string }>({
           !boundedHeight &&
             "sticky left-[calc(var(--main-content-left,0px)+1px)] w-[min(100%,calc(var(--main-content-width,100%)-2px))]",
           !boundedHeight &&
-            "rounded-bl-[calc(var(--radius)-3px)] [box-shadow:-1px_0_0_0_hsl(var(--border)),calc(-1px_-_var(--main-content-left,0px))_0_0_0_hsl(var(--surface-accent))]",
+            "rounded-bl-[calc(var(--radius)-3px)] [box-shadow:-1px_0_0_0_hsl(var(--border)),calc(-1px-var(--main-content-left,0px))_0_0_0_hsl(var(--surface-accent))]",
         )}
       >
         <PaginationBar

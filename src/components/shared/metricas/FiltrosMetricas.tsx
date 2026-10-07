@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { X } from 'lucide-react';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { FiltroPeriodo } from './FiltroPeriodo';
 import { RANGO_VACIO, type RangoFechas } from './formatos';
@@ -70,60 +67,16 @@ export function FiltrosMetricas({ filtros, seleccionados = [], periodo, busqueda
           {periodo && <FiltroPeriodo valor={periodo.valor} onChange={periodo.onChange} />}
           {inicio}
           {filtros.length > 0 && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="h-9 gap-2 bg-card px-3 text-xs font-medium">
-                  <SlidersHorizontal className="!size-3.5" />
-                  Filtros
-                  {activos.length > 0 && (
-                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">
-                      {activos.length}
-                    </span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-[min(300px,calc(100vw-2rem))] p-3">
-                <div className="flex flex-col gap-3">
-                  {filtros.map((f) => (
-                    <label key={f.id} className="flex flex-col gap-1.5">
-                      <span className="text-xs font-semibold text-foreground">{f.label}</span>
-                      <Select value={f.valor} onValueChange={f.onChange}>
-                        <SelectTrigger className="h-9 text-xs">
-                          <SelectValue placeholder={f.todos} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={FILTRO_TODOS}>{f.todos}</SelectItem>
-                          {f.opciones.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {o.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </label>
-                  ))}
-                  {activos.length > 0 && (
-                    <Button variant="ghost" size="sm" className="h-8 self-end text-xs" onClick={limpiarFiltros}>
-                      Limpiar filtros
-                    </Button>
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
+            <FiltrosDesplegable activos={activos.length} onLimpiar={limpiarFiltros}>
+              {filtros.map((f) => (
+                <CampoFiltro key={f.id} etiqueta={f.label}>
+                  <SelectorFiltro valor={f.valor} onChange={f.onChange} valorTodos={FILTRO_TODOS} todos={f.todos} etiqueta={`Filtrar por ${f.label.toLowerCase()}`} opciones={f.opciones} ancho="w-full" />
+                </CampoFiltro>
+              ))}
+            </FiltrosDesplegable>
           )}
 
-          {busqueda && (
-            <div className="relative w-full min-[480px]:w-[220px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={busqueda.valor}
-                onChange={(e) => busqueda.onChange(e.target.value)}
-                placeholder={busqueda.placeholder}
-                aria-label={busqueda.placeholder}
-                className="h-9 bg-card pl-8 text-xs md:text-xs"
-              />
-            </div>
-          )}
+          {busqueda && <BuscadorFiltro valor={busqueda.valor} onChange={busqueda.onChange} placeholder={busqueda.placeholder} ancho="compacto" />}
 
           {activos.map((f) => (
             <span
@@ -138,7 +91,7 @@ export function FiltrosMetricas({ filtros, seleccionados = [], periodo, busqueda
                 type="button"
                 onClick={() => f.onChange(FILTRO_TODOS)}
                 aria-label={`Quitar filtro ${f.label}`}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -156,7 +109,7 @@ export function FiltrosMetricas({ filtros, seleccionados = [], periodo, busqueda
                 type="button"
                 onClick={s.onQuitar}
                 aria-label={`Quitar selección ${s.label}`}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-hidden transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" />
               </button>

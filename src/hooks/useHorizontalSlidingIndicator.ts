@@ -57,26 +57,30 @@ export function useHorizontalSlidingIndicator(
     return true;
   };
 
+  // Los efectos llaman siempre a la última `measure` (la que ve la clave activa actual) sin volver a suscribirse en cada render.
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+
   useLayoutEffect(() => {
+    const medir = () => measureRef.current();
     let raf: number | null = null;
-    if (!measure()) {
+    if (!medir()) {
       raf = requestAnimationFrame(() => {
-        measure();
+        medir();
       });
     }
-    const timer = setTimeout(measure, 320);
+    const timer = setTimeout(medir, 320);
     return () => {
       if (raf !== null) cancelAnimationFrame(raf);
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey]);
 
   useEffect(() => {
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey]);
+    const medir = () => measureRef.current();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, []);
 
   return { registerItem, style, measure };
 }

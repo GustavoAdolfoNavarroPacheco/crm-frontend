@@ -13,6 +13,8 @@ import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
+import { ROLES_CON_BLOQUEO_EN_DESARROLLO } from "@/lib/permissions";
+import { ErrorBoundary, ErrorBoundaryDeRuta } from "@/components/shared/ErrorBoundary";
 import { PuntosCarga } from "@/components/layout/PageTransitionLoader";
 import { lazyConReintento } from "@/lib/cargaDiferida";
 import { Suspense, useEffect } from "react";
@@ -21,9 +23,8 @@ import { db } from "@/firebase";
 import { disableNetwork, enableNetwork } from "firebase/firestore";
 
 import LoginPage from "@/features/auth/pages/LoginPage";
-// Ruta condicionada a import.meta.env.DEV más abajo (ver DevLoginPage.tsx) — Vite reemplaza
-// ese flag por `false` en `npm run build` y elimina el import() junto con la rama muerta,
-// así que nunca llega a producción.
+// Acceso de QA por token: solo en desarrollo y se borra al pasar a producción (ver DevLoginPage.tsx). Vite reemplaza
+// `import.meta.env.DEV` por `false` en `npm run build` y elimina el import() junto con la rama muerta.
 const DevLoginPage = import.meta.env.DEV ? lazyConReintento(() => import("@/features/auth/pages/DevLoginPage")) : null;
 const EmpresasPage = lazyConReintento(() => import("@/features/empresas/pages/EmpresasPage"));
 const ClientesGlobalPage = lazyConReintento(() => import("@/features/clientes/pages/ClientesGlobalPage"));
@@ -139,6 +140,7 @@ const App = () => {
   }, []);
 
   return (
+    <ErrorBoundary pantallaCompleta>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
       <AuthProvider>
@@ -164,6 +166,7 @@ const App = () => {
                 element={
                   <ProtectedRoute>
                     <MainLayout>
+                      <ErrorBoundaryDeRuta>
                       <Suspense fallback={<div className="flex min-h-[50vh] w-full items-center justify-center"><PuntosCarga /></div>}>
                       <Routes>
                         <Route path="/" element={<DefaultRedirect />} />
@@ -175,9 +178,9 @@ const App = () => {
                             soloParaRoles en ModuloEnDesarrollo). El apartado sigue montado y funcional por
                             debajo para quien SÍ lo ve bloqueado; quitar el bloqueo del todo es dejar de
                             envolver estas rutas con <ModuloEnDesarrollo>. */}
-                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={['hubux', 'tech-leap', 'ia-academy']}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
 
                         {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que
@@ -297,6 +300,7 @@ const App = () => {
                         <Route path="*" element={<NotFound />} />
                       </Routes>
                       </Suspense>
+                      </ErrorBoundaryDeRuta>
                     </MainLayout>
                   </ProtectedRoute>
                 }
@@ -309,6 +313,7 @@ const App = () => {
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
+    </ErrorBoundary>
   );
 };
 

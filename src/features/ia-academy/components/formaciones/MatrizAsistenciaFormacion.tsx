@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Search,
   Download,
   CheckCircle2,
   XCircle,
@@ -12,16 +11,25 @@ import {
   X,
   Minus,
   Sparkles,
+  ListChecks,
 } from 'lucide-react';
 import { toast } from '@/lib/toast';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ExcelTable } from '@/components/shared/ExcelTable';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { ColumnConfig } from '@/types';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { cn } from '@/lib/utils';
 import { Formacion, Sesion } from '../../data/formacionesData';
 import { Estudiante } from '../../data/estudiantesData';
@@ -34,6 +42,7 @@ import {
   calcularMetricasEstudiante,
   generarCSVMatrizAsistencia,
 } from '../../data/asistenciaStore';
+import type { MetricasAsistenciaEstudiante } from '../../data/asistenciaData';
 
 interface MatrizAsistenciaFormacionProps {
   formacion: Formacion;
@@ -42,6 +51,30 @@ interface MatrizAsistenciaFormacionProps {
 }
 
 type FiltroRendimiento = 'todos' | 'alto' | 'regular' | 'critico';
+
+const OPCIONES_RENDIMIENTO: { value: Exclude<FiltroRendimiento, 'todos'>; label: string }[] = [
+  { value: 'alto', label: '80 % o más' },
+  { value: 'regular', label: 'Entre 60 y 79 %' },
+  { value: 'critico', label: 'Menos de 60 %' },
+];
+
+/** Fila de la tabla: un estudiante con sus métricas y, por cada sesión, su estado en texto (`s_<id>`) para ordenar y filtrar. */
+type FilaMatriz = {
+  id: string;
+  estudiante: Estudiante;
+  metricas: MetricasAsistenciaEstudiante;
+  nombre: string;
+  porcentaje: number;
+} & Record<string, unknown>;
+
+const ESTILO_PORCENTAJE = (porcentaje: number) =>
+  porcentaje >= 80
+    ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
+    : porcentaje >= 60
+      ? 'border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-300'
+      : 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300';
+
+const COLOR_BARRA = (porcentaje: number) => (porcentaje >= 80 ? 'bg-emerald-500' : porcentaje >= 60 ? 'bg-amber-500' : 'bg-rose-500');
 
 export function MatrizAsistenciaFormacion({
   formacion,
@@ -175,301 +208,230 @@ export function MatrizAsistenciaFormacion({
     }
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* 1. Tarjetas KPI de Asistencia */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold">Asistencia Promedio</span>
-            <Award className="h-4 w-4 text-primary" />
+  const quorum =
+    metricasGlobales.porcentajePromedio >= 80
+      ? 'Excelente quórum'
+      : metricasGlobales.porcentajePromedio >= 60
+        ? 'Quórum aceptable'
+        : 'Bajo quórum';
+
+  const activos = (busqueda.trim() ? 1 : 0) + (filtroRendimiento !== 'todos' ? 1 : 0);
+  const limpiarFiltros = () => {
+    setBusqueda('');
+    setFiltroRendimiento('todos');
+  };
+
+  // Filas de la tabla: los datos planos permiten ordenar y filtrar por columna; el dibujo de cada celda va en `render`.
+  const filas = useMemo<FilaMatriz[]>(
+    () =>
+      estudiantesFiltrados.map(({ estudiante, metricas }) => {
+        const fila: FilaMatriz = { id: estudiante.id, estudiante, metricas, nombre: estudiante.nombre, porcentaje: metricas.porcentaje };
+        sesionesOrdenadas.forEach((s) => {
+          const estado = mapaAsistencia.get(`${s.id}_${estudiante.id}`);
+          fila[`s_${s.id}`] = estado === true ? 'Presente' : estado === false ? 'Ausente' : 'Sin registrar';
+        });
+        return fila;
+      }),
+    [estudiantesFiltrados, sesionesOrdenadas, mapaAsistencia],
+  );
+
+  const columnas: ColumnConfig<FilaMatriz>[] = [
+      {
+        key: 'nombre',
+        header: `Estudiante (${estudiantesFiltrados.length})`,
+        width: '260px',
+        render: (_v, fila) => (
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-foreground">{fila.estudiante.nombre}</p>
+              <p className="truncate text-xs text-muted-foreground">{fila.estudiante.correo}</p>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  title="Acciones para este estudiante"
+                  aria-label={`Acciones para ${fila.estudiante.nombre}`}
+                  className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="text-xs">
+                <DropdownMenuItem onClick={() => handleMarcarTodosEstudiante(fila.estudiante, true)}>
+                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  Todas las sesiones presente
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleMarcarTodosEstudiante(fila.estudiante, false)}>
+                  <XCircle className="mr-1.5 h-3.5 w-3.5 text-rose-600" />
+                  Todas las sesiones ausente
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-foreground">
-            {metricasGlobales.porcentajePromedio}%
-          </p>
-          <span
+        ),
+      },
+      ...sesionesOrdenadas.map<ColumnConfig<FilaMatriz>>((sesion, idx) => ({
+        key: `s_${sesion.id}`,
+        header: (
+          <span className="flex flex-col items-center leading-tight" title={sesion.nombre}>
+            <span className="text-[10px] uppercase tracking-wider opacity-70">
+              S{idx + 1} · {sesion.fecha.split(' ').slice(0, 2).join(' ')}
+            </span>
+            <span className="max-w-[110px] truncate text-xs">{sesion.nombre}</span>
+          </span>
+        ),
+        width: '130px',
+        className: 'text-center',
+        render: (estado: string, fila) => (
+          <button
+            type="button"
+            onClick={() => handleToggleCelda(sesion.id, fila.estudiante.id)}
+            title={`Clic para alternar asistencia (${estado})`}
             className={cn(
-              'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold mt-1',
-              metricasGlobales.porcentajePromedio >= 80
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : metricasGlobales.porcentajePromedio >= 60
-                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                  : 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+              'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-all active:scale-95',
+              estado === 'Presente'
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                : estado === 'Ausente'
+                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 hover:bg-rose-500/25 dark:text-rose-300'
+                  : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted',
             )}
           >
-            {metricasGlobales.porcentajePromedio >= 80
-              ? 'Excelente Quorum'
-              : metricasGlobales.porcentajePromedio >= 60
-                ? 'Quorum Aceptable'
-                : 'Bajo Quorum'}
-          </span>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold">Estudiantes Inscritos</span>
-            <Users className="h-4 w-4 text-sky-500" />
+            {estado === 'Presente' ? (
+              <Check className="h-4 w-4 stroke-[2.5]" />
+            ) : estado === 'Ausente' ? (
+              <X className="h-4 w-4 stroke-[2.5]" />
+            ) : (
+              <Minus className="h-3.5 w-3.5 opacity-40" />
+            )}
+            <span className="sr-only">{estado}</span>
+          </button>
+        ),
+      })),
+      {
+        key: 'porcentaje',
+        header: 'Cumplimiento',
+        width: '180px',
+        render: (_v, fila) => (
+          <div className="flex min-w-[130px] flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold tabular-nums text-foreground">
+                {fila.metricas.asistencias}/{fila.metricas.totalSesiones}
+              </span>
+              <EtiquetaEstado estilo={ESTILO_PORCENTAJE(fila.metricas.porcentaje)} punto={false}>
+                {fila.metricas.porcentaje}%
+              </EtiquetaEstado>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="presentation">
+              <div className={cn('h-full rounded-full transition-all', COLOR_BARRA(fila.metricas.porcentaje))} style={{ width: `${fila.metricas.porcentaje}%` }} />
+            </div>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-foreground">
-            {metricasGlobales.totalEstudiantes}
-          </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            En la formación
-          </p>
-        </div>
+        ),
+      },
+  ];
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold">Sesiones Programadas</span>
-            <Clock className="h-4 w-4 text-indigo-500" />
-          </div>
-          <p className="mt-1.5 text-2xl font-bold text-foreground">
-            {sesiones.length}
-          </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            {metricasGlobales.totalAsistenciasRegistradas} asistencias totales
-          </p>
-        </div>
+  return (
+    <div className="flex flex-col gap-4">
+      {/* KPIs */}
+      <KpiGrid>
+        <KpiCard
+          indice={0}
+          icon={Award}
+          label="Asistencia promedio"
+          value={metricasGlobales.porcentajePromedio}
+          formato={(v) => `${Math.round(v)} %`}
+          progreso={{ porcentaje: metricasGlobales.porcentajePromedio, etiqueta: quorum }}
+        />
+        <KpiCard
+          indice={1}
+          icon={Users}
+          label="Estudiantes inscritos"
+          value={metricasGlobales.totalEstudiantes}
+          contexto="En la formación"
+        />
+        <KpiCard
+          indice={2}
+          icon={Clock}
+          label="Sesiones programadas"
+          value={sesiones.length}
+          contexto={`${metricasGlobales.totalAsistenciasRegistradas} asistencias registradas`}
+        />
+        <KpiCard
+          indice={3}
+          icon={AlertTriangle}
+          label="Estudiantes en riesgo"
+          value={metricasGlobales.estudiantesEnRiesgo}
+          contexto="Asistencia menor a 60 %"
+        />
+      </KpiGrid>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold">Estudiantes en Riesgo</span>
-            <AlertTriangle className="h-4 w-4 text-rose-500" />
-          </div>
-          <p className="mt-1.5 text-2xl font-bold text-rose-600 dark:text-rose-400">
-            {metricasGlobales.estudiantesEnRiesgo}
-          </p>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            Asistencia &lt; 60%
-          </p>
-        </div>
-      </div>
-
-      {/* 2. Barra de Búsqueda, Filtros y Exportación */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por estudiante o correo..."
-              className="h-8 pl-8 text-xs bg-background"
+      {/* Barra de herramientas: «Filtros» a la izquierda, acciones a la derecha. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FiltrosDesplegable activos={activos} onLimpiar={limpiarFiltros}>
+          <CampoFiltro etiqueta="Buscar">
+            <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Estudiante, correo o cédula…" ancho="completo" />
+          </CampoFiltro>
+          <CampoFiltro etiqueta="Asistencia">
+            <SelectorFiltro
+              valor={filtroRendimiento}
+              onChange={setFiltroRendimiento}
+              valorTodos="todos"
+              todos="Todos los rangos"
+              etiqueta="Filtrar por asistencia"
+              opciones={OPCIONES_RENDIMIENTO}
+              ancho="w-full"
             />
-          </div>
+          </CampoFiltro>
+        </FiltrosDesplegable>
 
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { id: 'todos', label: 'Todos' },
-                { id: 'alto', label: '≥ 80%' },
-                { id: 'regular', label: '60 - 79%' },
-                { id: 'critico', label: '< 60%' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFiltroRendimiento(f.id)}
-                className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                  filtroRendimiento === f.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportarCSV}
-            className="h-8 gap-1.5 text-xs shadow-sm"
-          >
-            <Download className="h-3.5 w-3.5 text-primary" />
-            Exportar Matriz CSV
+        <div className="flex flex-wrap items-center gap-2">
+          {sesionesOrdenadas.length > 0 && estudiantes.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" className="bg-card shadow-xs hover:border-primary/30 hover:text-primary">
+                  <ListChecks className="h-4 w-4" />
+                  Marcar en lote
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="text-sm">
+                {sesionesOrdenadas.map((s, idx) => (
+                  <DropdownMenuSub key={s.id}>
+                    <DropdownMenuSubTrigger>
+                      S{idx + 1} · {s.nombre}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={() => handleMarcarTodosSesion(s, true)}>
+                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                        Todos presentes
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleMarcarTodosSesion(s, false)}>
+                        <XCircle className="mr-1.5 h-3.5 w-3.5 text-rose-600" />
+                        Todos ausentes
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Button type="button" variant="outline" onClick={handleExportarCSV} className="bg-card shadow-xs hover:border-primary/30 hover:text-primary">
+            <Download className="h-4 w-4" />
+            Exportar matriz
           </Button>
         </div>
       </div>
 
-      {/* 3. Tabla Matricial */}
+      {/* Tabla */}
       {sesiones.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
           No hay sesiones programadas en esta formación para registrar asistencia.
         </div>
       ) : estudiantes.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
           No hay estudiantes inscritos en esta formación.
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-          <div className="overflow-x-auto max-h-[600px] scrollbar-thin">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 z-20 bg-muted border-b border-border">
-                <tr>
-                  <th className="sticky left-0 z-30 bg-muted px-4 py-3 font-semibold text-foreground min-w-[220px] max-w-[260px] border-r border-border">
-                    Estudiante ({estudiantesFiltrados.length})
-                  </th>
-                  {sesionesOrdenadas.map((s, idx) => (
-                    <th
-                      key={s.id}
-                      className="px-3 py-2.5 text-center min-w-[110px] max-w-[130px] border-r border-border font-medium"
-                    >
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
-                          S{idx + 1} · {s.fecha.split(' ')[0]} {s.fecha.split(' ')[1]}
-                        </span>
-                        <span className="truncate max-w-[100px] text-[11px] font-semibold text-foreground" title={s.nombre}>
-                          {s.nombre}
-                        </span>
-
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              className="text-[10px] text-primary hover:underline font-medium"
-                            >
-                              Acciones
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="center" className="text-xs">
-                            <DropdownMenuItem onClick={() => handleMarcarTodosSesion(s, true)}>
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 mr-1.5" />
-                              Marcar todos Presentes
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleMarcarTodosSesion(s, false)}>
-                              <XCircle className="h-3.5 w-3.5 text-rose-600 mr-1.5" />
-                              Marcar todos Ausentes
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </th>
-                  ))}
-                  <th className="sticky right-0 z-30 bg-muted px-4 py-3 text-center min-w-[140px] font-semibold text-foreground border-l border-border">
-                    Cumplimiento
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {estudiantesFiltrados.map(({ estudiante, metricas }) => (
-                  <tr
-                    key={estudiante.id}
-                    className="hover:bg-muted/30 transition-colors group"
-                  >
-                    {/* Columna fija de estudiante */}
-                    <td className="sticky left-0 z-10 bg-card group-hover:[background-image:linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] px-4 py-2.5 border-r border-border min-w-[220px]">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">{estudiante.nombre}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">{estudiante.correo}</p>
-                        </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              title="Acciones para este estudiante"
-                              className="opacity-0 group-hover:opacity-100 p-1 text-muted-foreground hover:text-foreground rounded transition-opacity"
-                            >
-                              <Sparkles className="h-3.5 w-3.5" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" className="text-xs">
-                            <DropdownMenuItem onClick={() => handleMarcarTodosEstudiante(estudiante, true)}>
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 mr-1.5" />
-                              Todas las sesiones Presente
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleMarcarTodosEstudiante(estudiante, false)}>
-                              <XCircle className="h-3.5 w-3.5 text-rose-600 mr-1.5" />
-                              Todas las sesiones Ausente
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </td>
-
-                    {/* Celdas interactivas por sesión */}
-                    {sesionesOrdenadas.map((s) => {
-                      const key = `${s.id}_${estudiante.id}`;
-                      const estado = mapaAsistencia.get(key);
-
-                      return (
-                        <td
-                          key={s.id}
-                          className="px-2 py-2 text-center border-r border-border/60"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleToggleCelda(s.id, estudiante.id)}
-                            title={`Clic para alternar asistencia (${estado === true ? 'Presente' : estado === false ? 'Ausente' : 'Sin registrar'})`}
-                            className={cn(
-                              'inline-flex h-7 w-7 items-center justify-center rounded-md border transition-all active:scale-95',
-                              estado === true
-                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                                : estado === false
-                                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
-                                  : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted',
-                            )}
-                          >
-                            {estado === true ? (
-                              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                            ) : estado === false ? (
-                              <X className="h-3.5 w-3.5 stroke-[2.5]" />
-                            ) : (
-                              <Minus className="h-3 w-3 opacity-40" />
-                            )}
-                          </button>
-                        </td>
-                      );
-                    })}
-
-                    {/* Columna de Resumen individual */}
-                    <td className="sticky right-0 z-10 bg-card group-hover:[background-image:linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] px-4 py-2.5 text-center border-l border-border min-w-[140px]">
-                      <div className="flex flex-col items-center gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-foreground">
-                            {metricas.asistencias}/{metricas.totalSesiones}
-                          </span>
-                          <span
-                            className={cn(
-                              'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold',
-                              metricas.porcentaje >= 80
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : metricas.porcentaje >= 60
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-                            )}
-                          >
-                            {metricas.porcentaje}%
-                          </span>
-                        </div>
-                        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={cn(
-                              'h-full rounded-full transition-all',
-                              metricas.porcentaje >= 80
-                                ? 'bg-emerald-500'
-                                : metricas.porcentaje >= 60
-                                  ? 'bg-amber-500'
-                                  : 'bg-rose-500',
-                            )}
-                            style={{ width: `${metricas.porcentaje}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ExcelTable data={filas} columns={columnas} />
       )}
     </div>
   );

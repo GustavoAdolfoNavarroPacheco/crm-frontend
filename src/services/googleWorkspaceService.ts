@@ -1,6 +1,6 @@
 // Llamadas reales (REST, sin SDK) a Google Calendar/Gmail/Drive usando el accessToken que
-// entrega AuthContext.connectGoogleWorkspace() — a diferencia de la integración de Outlook en
-// IA Academy (microsoftGraphService.ts), esta SÍ llama a las APIs reales de Google.
+// entrega AuthContext.connectGoogleWorkspace(). La integración equivalente con Microsoft
+// (Outlook/Teams de IA Academy) está en microsoftGraphService.ts.
 // Ver §7 de la especificación de Tech Leap.
 
 export class GoogleAuthExpiredError extends Error {}

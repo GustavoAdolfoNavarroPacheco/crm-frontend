@@ -126,9 +126,9 @@ export default function EncuestaPublicaPage() {
   // navegador — evita que el mismo enlace se pueda re-enviar varias veces desde el mismo lugar)
   if (submitted || yaEnviadaAntes) {
     return (
-      <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-muted/30 p-4">
+      <div className="relative min-h-screen flex items-center justify-center bg-linear-to-b from-background to-muted/30 p-4">
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-          <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
+          <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-xs text-foreground" />
         </div>
 
         <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-xl space-y-4 animate-in zoom-in-95">
@@ -165,14 +165,14 @@ export default function EncuestaPublicaPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-b from-background via-muted/20 to-background py-8 px-4 sm:px-6">
+    <div className="relative min-h-screen bg-linear-to-b from-background via-muted/20 to-background py-8 px-4 sm:px-6">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-sm text-foreground" />
+        <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-xs text-foreground" />
       </div>
 
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Cabecera Institucional */}
-        <header className="rounded-2xl border border-border bg-card p-6 shadow-sm text-center space-y-2">
+        <header className="rounded-2xl border border-border bg-card p-6 shadow-xs text-center space-y-2">
           <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="mx-auto h-12 w-auto" />
 
           <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
@@ -222,7 +222,7 @@ export default function EncuestaPublicaPage() {
           />
 
           {/* Datos Opcionales del Estudiante */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
+          <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
             <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               Tus Datos (Opcional / Anónimo si lo prefieres)
             </h4>

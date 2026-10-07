@@ -11,7 +11,7 @@
 // misma lógica — un solo lugar donde vive el prompt, las herramientas y la restricción de
 // valores comerciales, para que las dos vías respondan exactamente igual.
 
-const admin = require('firebase-admin');
+const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion } = require('./techLeapAcciones');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
@@ -28,7 +28,7 @@ const puedeVerValoresVinculacion = (roles, funcion) => reglas.puedeVerValoresVin
 // --- Utilidades ---
 
 function db() {
-  return admin.firestore();
+  return getFirestore();
 }
 
 function normalizarTexto(v) {

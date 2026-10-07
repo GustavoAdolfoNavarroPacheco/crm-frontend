@@ -40,15 +40,17 @@ export const SEGUIMIENTO_ETAPAS_ORDER: EtapaSeguimiento[] = [
 ];
 
 export const ETAPA_COLORS: Record<string, string> = {
-  // zinc-400 (no zinc-500): a 10px el gris anterior (#71717a) rendía 3.67:1 de contraste sobre
-  // el fondo oscuro, por debajo del mínimo WCAG AA (4.5:1). zinc-400 llega a 6.91:1.
-  'Sin Contacto': '#a1a1aa',
-  'Conexión': '#3b82f6',
-  '1er Mensaje': '#06b6d4',
-  'Pitch / WhatsApp': '#8b5cf6',
-  'Reunión': '#f59e0b',
-  'Cotizado': '#10b981',
+  // Tokens de index.css (--etapa-*). «Sin contacto» es zinc-400 y no zinc-500 por contraste WCAG AA: ver el comentario del token.
+  'Sin Contacto': 'hsl(var(--etapa-sin-contacto))',
+  'Conexión': 'hsl(var(--etapa-conexion))',
+  '1er Mensaje': 'hsl(var(--etapa-primer-mensaje))',
+  'Pitch / WhatsApp': 'hsl(var(--etapa-pitch))',
+  'Reunión': 'hsl(var(--etapa-reunion))',
+  'Cotizado': 'hsl(var(--etapa-cotizado))',
 };
+
+/** Color de una etapa que no está en la lista (dato inesperado). */
+export const ETAPA_COLOR_DESCONOCIDA = 'hsl(var(--etapa-desconocida))';
 
 interface EtapaFlags {
   conexion?: boolean;

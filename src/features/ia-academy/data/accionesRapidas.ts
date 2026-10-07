@@ -1,6 +1,5 @@
 // Accesos directos del Dashboard de IA Academy ("Acciones Rápidas"). Son navegación, no
-// datos de negocio — el resto de este archivo (horas por trainer, ingresos, estados de
-// estudiantes, etc.) se reemplazó por métricas reales calculadas en dashboardMetrics.ts.
+// datos de negocio: las métricas reales se calculan en dashboardMetrics.ts.
 import { CHART_COLORS } from '@/lib/chartColors';
 
 export interface QuickAction {

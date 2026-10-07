@@ -68,7 +68,7 @@ export function MetricPanel({
               onClick={() => setAmpliado(true)}
               aria-label={`Ampliar ${title}`}
               title="Ampliar"
-              className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-[color,background-color,opacity] hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/panel:opacity-100 [@media(hover:none)]:opacity-100"
+              className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-hidden transition-[color,background-color,opacity] hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/panel:opacity-100 [@media(hover:none)]:opacity-100"
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>

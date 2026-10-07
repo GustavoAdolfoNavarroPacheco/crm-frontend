@@ -22,7 +22,7 @@ interface AgendarReunionDialogProps {
 }
 
 /** Crea un evento REAL en el Google Calendar del usuario logueado (§7 de la especificación) —
- * a diferencia del "Outlook" simulado de IA Academy, esto sí llama a la API real. Requiere
+ * (el equivalente con Outlook/Teams de IA Academy vive en microsoftGraphService.ts). Requiere
  * conectar Google la primera vez (ver useGoogleWorkspaceAction). */
 export function AgendarReunionDialog({ open, onOpenChange, entidadTipo, entidadId, entidadNombre, invitadoSugerido }: AgendarReunionDialogProps) {
   const { currentUser } = useAuth();

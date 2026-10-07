@@ -436,7 +436,7 @@ export function LocationSelector({
           </div>
 
           {paisOpen && !disabled && !paisLoading && (
-            <div className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-none animate-in fade-in-0 zoom-in-95 duration-100">
+            <div className="absolute left-0 right-0 top-full z-100 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-hidden animate-in fade-in-0 zoom-in-95 duration-100">
               {filteredPaises.length === 0 ? (
                 <div className="py-3 px-2 text-center text-xs text-muted-foreground">
                   No se encontraron países para &quot;{paisSearchTerm}&quot;
@@ -555,7 +555,7 @@ export function LocationSelector({
               {isOpen && !disabled && (
                 <div
                   ref={listRef}
-                  className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-none animate-in fade-in-0 zoom-in-95 duration-100"
+                  className="absolute left-0 right-0 top-full z-100 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-hidden animate-in fade-in-0 zoom-in-95 duration-100"
                 >
                   {filteredCiudades.length === 0 ? (
                     <div className="py-3 px-2 text-center text-xs text-muted-foreground">
@@ -662,7 +662,7 @@ export function LocationSelector({
               </div>
 
               {cityOpen && !disabled && filteredCities.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-[100] mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-none animate-in fade-in-0 zoom-in-95 duration-100">
+                <div className="absolute left-0 right-0 top-full z-100 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg outline-hidden animate-in fade-in-0 zoom-in-95 duration-100">
                   <div className="space-y-0.5">
                     {filteredCities.map((city, idx) => (
                       <button

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Plus } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { cn } from '@/lib/utils';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
 import { ESTADOS_SOLICITUD, FORMACIONES_INTERES, HORARIOS_SOLICITUD, EstadoSolicitud } from '../data/solicitudesData';
@@ -62,47 +61,40 @@ export default function SolicitudesPage() {
           aparte, en un PageHeader). */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <div className="relative min-w-[220px] max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre o teléfono"
-            className="pl-9 shadow-sm bg-card border-border"
-          />
-        </div>
-
-        <Select value={formacionFiltro} onValueChange={setFormacionFiltro}>
-          <SelectTrigger className="w-[200px] gap-1.5 border-border bg-card shadow-sm">
-            <SelectValue placeholder="Formaciones" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Formaciones</SelectItem>
-            {FORMACIONES_INTERES.map((f) => (
-              <SelectItem key={f} value={f}>
-                {f}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={horarioFiltro} onValueChange={setHorarioFiltro}>
-          <SelectTrigger className="w-[150px] gap-1.5 border-border bg-card shadow-sm">
-            <SelectValue placeholder="Horario" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Horario</SelectItem>
-            {HORARIOS_SOLICITUD.map((h) => (
-              <SelectItem key={h} value={h}>
-                {h}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FiltrosDesplegable
+          activos={(busqueda.trim() ? 1 : 0) + (formacionFiltro !== 'all' ? 1 : 0) + (horarioFiltro !== 'all' ? 1 : 0)}
+          onLimpiar={() => { setBusqueda(''); setFormacionFiltro('all'); setHorarioFiltro('all'); }}
+        >
+          <CampoFiltro etiqueta="Buscar">
+            <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Nombre o teléfono…" ancho="completo" />
+          </CampoFiltro>
+          <CampoFiltro etiqueta="Formación">
+            <SelectorFiltro
+              valor={formacionFiltro}
+              onChange={setFormacionFiltro}
+              valorTodos="all"
+              todos="Todas las formaciones"
+              etiqueta="Filtrar por formación"
+              opciones={FORMACIONES_INTERES.map((f) => ({ value: f, label: f }))}
+              ancho="w-full"
+            />
+          </CampoFiltro>
+          <CampoFiltro etiqueta="Horario">
+            <SelectorFiltro
+              valor={horarioFiltro}
+              onChange={setHorarioFiltro}
+              valorTodos="all"
+              todos="Todos los horarios"
+              etiqueta="Filtrar por horario"
+              opciones={HORARIOS_SOLICITUD.map((h) => ({ value: h, label: h }))}
+              ancho="w-full"
+            />
+          </CampoFiltro>
+        </FiltrosDesplegable>
 
         <div
           ref={estadoSwitchRef}
-          className="relative flex h-10 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+          className="relative flex h-10 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs"
         >
           <span
             aria-hidden="true"
@@ -137,7 +129,7 @@ export default function SolicitudesPage() {
       </div>
 
       {pageItems.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
           No hay solicitudes que coincidan con los filtros aplicados.
         </div>
       ) : (
@@ -156,7 +148,7 @@ export default function SolicitudesPage() {
         endIndex={endIndex}
         onPageChange={setPage}
         itemLabel="solicitudes"
-        className="rounded-lg border border-border shadow-sm"
+        className="rounded-lg border border-border shadow-xs"
       />
 
       <MasterclassDialog open={masterclassOpen} onOpenChange={setMasterclassOpen} />

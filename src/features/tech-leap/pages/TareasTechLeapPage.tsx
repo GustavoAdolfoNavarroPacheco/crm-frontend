@@ -172,7 +172,10 @@ export default function TareasTechLeapPage() {
     const tarea = tareasOrdenadas.find((t) => t.id === active.id);
     const nuevoEstado = over.id as EstadoTareaTechLeap;
     if (tarea && tarea.estado !== nuevoEstado) {
-      cambiarEstadoTareaTechLeap(tarea.id, nuevoEstado).catch((err) => console.error('Error al mover la tarea:', err));
+      cambiarEstadoTareaTechLeap(tarea.id, nuevoEstado).catch((err) => {
+        console.error('Error al mover la tarea:', err);
+        toast.error('No se pudo mover la tarea', { description: err instanceof Error ? err.message : 'Error desconocido' });
+      });
     }
   };
 
@@ -277,7 +280,7 @@ export default function TareasTechLeapPage() {
       acciones={(
         <>
           {vista === 'tabla' && <MenuVistaTabla columnas={columnasTareasTechLeap()} preferencias={preferencias} />}
-          <Button type="button" className="h-10 gap-1.5 text-sm shadow-sm" onClick={() => setCrearOpen(true)}>
+          <Button type="button" className="h-10 gap-1.5 text-sm shadow-xs" onClick={() => setCrearOpen(true)}>
             <Plus className="h-4 w-4" /> Nueva Tarea
           </Button>
         </>

@@ -1,0 +1,377 @@
+// Funciones expuestas (functions/index.js): alertas programadas, chat web (onCall) y webhook de
+// WhatsApp (onRequest). Los SDK están simulados (ver _entorno.js): se prueban de verdad la
+// autenticación, la autorización, el bloqueo transaccional de las propuestas y la firma del webhook.
+const { test, describe, beforeEach, afterEach, mock } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const env = require('./_entorno');
+
+const fn = env.cargar('index.js');
+
+const CORREO = 'ana@campuslands.test';
+const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undefined, data });
+const hace = (minutos) => Date.now() - minutos * 60_000;
+
+const sembrarUsuario = (email = CORREO, extra = {}) =>
+  env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', ...extra });
+
+/** DeepSeek y WhatsApp simulados: una sola función `fetch` que enruta por URL. */
+function simularRed() {
+  const red = { deepseek: [], whatsapp: [], respuestasIA: [] };
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (String(url).startsWith('https://api.deepseek.com')) {
+      red.deepseek.push(body);
+      const siguiente = red.respuestasIA.shift();
+      if (!siguiente) throw new Error('DeepSeek simulado sin más respuestas');
+      if (siguiente.__http) return { ok: false, status: siguiente.__http, text: async () => 'fallo', json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => siguiente };
+    }
+    if (String(url).startsWith('https://graph.facebook.com')) {
+      red.whatsapp.push({ url: String(url), headers: init.headers, body });
+      return { ok: true, status: 200, text: async () => '' };
+    }
+    throw new Error(`URL inesperada en la prueba: ${url}`);
+  };
+  red.restaurar = () => { globalThis.fetch = original; };
+  return red;
+}
+const texto = (content) => ({ choices: [{ message: { content } }] });
+const herramienta = (nombre, args) => ({
+  choices: [{ message: { content: null, tool_calls: [{ id: `call_${nombre}`, type: 'function', function: { name: nombre, arguments: JSON.stringify(args) } }] } }],
+});
+
+let red;
+beforeEach(() => {
+  env.limpiarTodo();
+  mock.method(console, 'log', () => {});
+  red = simularRed();
+});
+afterEach(() => {
+  red.restaurar();
+  mock.restoreAll();
+});
+
+describe('alertasTechLeap (programada)', () => {
+  test('crea la notificación de una tarea vencida, a nombre del sistema y sin leer', async () => {
+    sembrarUsuario();
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar a Acme', estado: 'Pendiente', fechaVencimiento: '2000-01-01', responsable: 'Ana@Campuslands.test' });
+    await fn.alertasTechLeap();
+    const n = env.leer('notificaciones', 'tl_tarea_vencida_t1');
+    assert.ok(n, 'se creó con el id determinístico');
+    assert.equal(n.creadoPor, 'sistema');
+    assert.deepEqual(n.leidoPor, []);
+    assert.equal(n.visibilidad, 'ana@campuslands.test');
+    assert.match(n.mensaje, /Tarea vencida: Llamar a Acme/);
+  });
+
+  test('es idempotente: una segunda corrida no «resucita» como no leída una alerta ya leída', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', fechaVencimiento: '2000-01-01', responsable: 'ana@campuslands.test' });
+    await fn.alertasTechLeap();
+    const antes = env.leer('notificaciones', 'tl_tarea_vencida_t1');
+    env.poner('notificaciones', 'tl_tarea_vencida_t1', { ...antes, leidoPor: ['ana@campuslands.test'] });
+    await fn.alertasTechLeap();
+    assert.deepEqual(env.leer('notificaciones', 'tl_tarea_vencida_t1').leidoPor, ['ana@campuslands.test']);
+    assert.equal(env.todos('notificaciones').length, 1);
+  });
+
+  test('una tarea completada no genera alerta', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Hecha', estado: 'Completada', fechaVencimiento: '2000-01-01', responsable: 'ana@campuslands.test' });
+    await fn.alertasTechLeap();
+    assert.equal(env.todos('notificaciones').length, 0);
+  });
+});
+
+describe('techLeapChatbotEnviarMensaje (web)', () => {
+  const enviar = (email, pregunta) => fn.techLeapChatbotEnviarMensaje(solicitud(email, { pregunta }));
+  const codigo = async (promesa) => { try { await promesa; } catch (e) { return e.code; } return null; };
+
+  test('exige sesión, mensaje no vacío y no más de 1000 caracteres', async () => {
+    assert.equal(await codigo(enviar(undefined, 'hola')), 'unauthenticated');
+    sembrarUsuario();
+    assert.equal(await codigo(enviar(CORREO, '   ')), 'invalid-argument');
+    assert.equal(await codigo(enviar(CORREO, 'x'.repeat(1001))), 'invalid-argument');
+  });
+
+  test('solo entra quien tiene el rol de Tech Leap o acceso total', async () => {
+    assert.equal(await codigo(enviar('forastero@x.co', 'hola')), 'permission-denied'); // sin documento
+    sembrarUsuario('ia@x.co', { roles: ['ia-academy'] });
+    assert.equal(await codigo(enviar('ia@x.co', 'hola')), 'permission-denied');
+    sembrarUsuario('jefe@x.co', { roles: ['ceo'] });
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefe'));
+    assert.deepEqual(await enviar('jefe@x.co', 'hola'), { respuesta: 'Hola jefe' });
+  });
+
+  test('guarda la pregunta y la respuesta en la conversación de esa persona (sesión = su correo en minúsculas)', async () => {
+    sembrarUsuario();
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola, Ana'));
+    const r = await enviar('ANA@Campuslands.test', 'hola');
+    assert.deepEqual(r, { respuesta: 'Hola, Ana' });
+    const mensajes = env.todos('tech_leap_chatbot_mensajes');
+    assert.deepEqual(mensajes.map((m) => [m.rol, m.texto, m.canal, m.sesionId, m.usuarioEmail]).sort(), [
+      ['asistente', 'Hola, Ana', 'web', CORREO, CORREO],
+      ['usuario', 'hola', 'web', CORREO, CORREO],
+    ]);
+  });
+
+  test('si DeepSeek falla, la persona recibe una disculpa (no un error) y queda registrada', async () => {
+    sembrarUsuario();
+    red.respuestasIA.push({ __http: 500 });
+    const r = await enviar(CORREO, 'hola');
+    assert.match(r.respuesta, /Tuve un problema para consultar la información/);
+    assert.ok(env.logs.some((l) => l.nivel === 'error'));
+  });
+
+  test('un mensaje nuevo cierra («expirada») las propuestas que quedaron sin responder', async () => {
+    sembrarUsuario();
+    env.poner('tech_leap_chatbot_mensajes', 'm1', { sesionId: CORREO, canal: 'web', usuarioEmail: CORREO, rol: 'asistente', texto: 'x', createdAt: env.Timestamp.now(), accion: { estado: 'pendiente', tipo: 'eliminar_tarea' } });
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('ok'));
+    await enviar(CORREO, 'otra cosa');
+    assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'expirada');
+  });
+});
+
+describe('techLeapChatbotBorrarConversacion', () => {
+  test('borra solo la conversación WEB de quien llama (no la de WhatsApp ni la de otra persona)', async () => {
+    sembrarUsuario();
+    const m = (id, email, canal) => env.poner('tech_leap_chatbot_mensajes', id, { usuarioEmail: email, canal, sesionId: email, rol: 'usuario', texto: id });
+    m('web1', CORREO, 'web');
+    m('web2', CORREO, 'web');
+    m('wa1', CORREO, 'whatsapp');
+    m('ajena', 'otra@x.co', 'web');
+    const r = await fn.techLeapChatbotBorrarConversacion(solicitud(CORREO, {}));
+    assert.deepEqual(r, { eliminados: 2 });
+    assert.deepEqual(env.todos('tech_leap_chatbot_mensajes').map((x) => x.id).sort(), ['ajena', 'wa1']);
+  });
+
+  test('borra en lotes cuando hay más de 400 mensajes', async () => {
+    sembrarUsuario();
+    for (let i = 0; i < 450; i += 1) env.poner('tech_leap_chatbot_mensajes', `m${i}`, { usuarioEmail: CORREO, canal: 'web' });
+    const r = await fn.techLeapChatbotBorrarConversacion(solicitud(CORREO, {}));
+    assert.equal(r.eliminados, 450);
+    assert.equal(env.todos('tech_leap_chatbot_mensajes').length, 0);
+  });
+
+  test('exige sesión y acceso al área', async () => {
+    await assert.rejects(() => fn.techLeapChatbotBorrarConversacion(solicitud(undefined, {})), { code: 'unauthenticated' });
+    await assert.rejects(() => fn.techLeapChatbotBorrarConversacion(solicitud('nadie@x.co', {})), { code: 'permission-denied' });
+  });
+});
+
+describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
+  const resolver = (email, mensajeId, decision) => fn.techLeapChatbotResolverAccion(solicitud(email, { mensajeId, decision }));
+  const propuesta = (extra = {}) => ({
+    sesionId: CORREO, canal: 'web', usuarioEmail: CORREO, rol: 'asistente', texto: 'Voy a crear la tarea',
+    accion: { estado: 'pendiente', creadaEn: Date.now(), tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Alta', responsable: CORREO, fecha: '2026-10-12', exito: 'Listo, creé la tarea "Llamar".', ...extra },
+  });
+
+  beforeEach(() => sembrarUsuario());
+
+  test('valida sesión, acceso y decisión', async () => {
+    await assert.rejects(() => resolver(undefined, 'm1', 'confirmar'), { code: 'unauthenticated' });
+    await assert.rejects(() => resolver('nadie@x.co', 'm1', 'confirmar'), { code: 'permission-denied' });
+    await assert.rejects(() => resolver(CORREO, 'm1', 'quizas'), { code: 'invalid-argument' });
+  });
+
+  test('confirmar ejecuta la acción, marca «confirmada» y responde con el texto de éxito', async () => {
+    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta());
+    const r = await resolver(CORREO, 'm1', 'confirmar');
+    assert.deepEqual(r, { estado: 'confirmada', texto: 'Listo, creé la tarea "Llamar".' });
+    assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'confirmada');
+    assert.equal(env.todos('tech_leap_tareas').length, 1);
+    assert.ok(env.todos('tech_leap_chatbot_mensajes').some((m) => m.rol === 'asistente' && m.texto === 'Listo, creé la tarea "Llamar".'));
+  });
+
+  test('cancelar no ejecuta nada', async () => {
+    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta());
+    const r = await resolver(CORREO, 'm1', 'cancelar');
+    assert.deepEqual(r, { estado: 'cancelada', texto: 'Listo, no hice ningún cambio.' });
+    assert.equal(env.todos('tech_leap_tareas').length, 0);
+  });
+
+  test('una propuesta ajena, inexistente o ya resuelta se rechaza', async () => {
+    env.poner('tech_leap_chatbot_mensajes', 'ajena', { ...propuesta(), usuarioEmail: 'otra@x.co' });
+    assert.equal((await resolver(CORREO, 'ajena', 'confirmar')).texto, 'Esa propuesta no es tuya.');
+    assert.equal((await resolver(CORREO, 'no-existe', 'confirmar')).texto, 'No encontré esa propuesta.');
+    env.poner('tech_leap_chatbot_mensajes', 'hecha', propuesta({ estado: 'confirmada' }));
+    assert.equal((await resolver(CORREO, 'hecha', 'confirmar')).texto, 'Esa propuesta ya fue resuelta.');
+    env.poner('tech_leap_chatbot_mensajes', 'vieja', propuesta({ estado: 'expirada' }));
+    assert.match((await resolver(CORREO, 'vieja', 'confirmar')).texto, /ya expiró/);
+    assert.equal(env.todos('tech_leap_tareas').length, 0);
+  });
+
+  test('una propuesta de más de 30 minutos expira y no se ejecuta', async () => {
+    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta({ creadaEn: hace(31) }));
+    const r = await resolver(CORREO, 'm1', 'confirmar');
+    assert.match(r.texto, /ya expiró/);
+    assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'expirada');
+    assert.equal(env.todos('tech_leap_tareas').length, 0);
+  });
+
+  test('un doble clic en «Confirmar» ejecuta la acción UNA sola vez', async () => {
+    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta());
+    const [a, b] = await Promise.all([resolver(CORREO, 'm1', 'confirmar'), resolver(CORREO, 'm1', 'confirmar')]);
+    assert.equal(env.todos('tech_leap_tareas').length, 1);
+    assert.deepEqual([a.estado, b.estado].sort(), ['confirmada', 'rechazada']);
+  });
+
+  test('si la ejecución falla (p. ej. ya sin permiso), queda «error» con el motivo y no se pierde el registro', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
+    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta({ tipo: 'eliminar_candidato', id: 'c1', peligrosa: true }));
+    const r = await resolver(CORREO, 'm1', 'confirmar'); // Comercial no puede eliminar
+    assert.equal(r.estado, 'error');
+    assert.match(r.texto, /No pude completar la acción: .*solo la función Líderes/);
+    assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'error');
+    assert.ok(env.leer('tech_leap_candidatos', 'c1'), 'el candidato sigue ahí');
+  });
+});
+
+describe('techLeapChatbotWebhook (WhatsApp)', () => {
+  const firmar = (raw, secreto = env.secretos.WHATSAPP_APP_SECRET) => `sha256=${crypto.createHmac('sha256', secreto).update(raw).digest('hex')}`;
+
+  /** Ejecuta el webhook y devuelve el código HTTP que respondió (y lo que envió). */
+  async function llamar({ method = 'POST', query = {}, cuerpo, firma = 'auto' }) {
+    const raw = Buffer.from(cuerpo === undefined ? '' : JSON.stringify(cuerpo));
+    const cabeceras = { 'x-hub-signature-256': firma === 'auto' ? firmar(raw) : firma };
+    const resultado = { codigo: null, enviado: null };
+    const req = { method, query, rawBody: raw, body: cuerpo, get: (n) => (firma === null ? undefined : cabeceras[n.toLowerCase()]) };
+    const res = {
+      sendStatus: (c) => { resultado.codigo = c; },
+      status: (c) => ({ send: (x) => { resultado.codigo = c; resultado.enviado = x; } }),
+    };
+    await fn.techLeapChatbotWebhook(req, res);
+    return resultado;
+  }
+
+  const mensajeTexto = (cuerpo, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'text', text: { body: cuerpo } }] } }] }] });
+  const mensajeBoton = (id, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { button_reply: { id } } }] } }] }] });
+  const registrarCelular = (extra = {}) => sembrarUsuario(CORREO, { celular: '+57 300 123 4567', ...extra });
+
+  test('GET: verificación de Meta con el token correcto devuelve el desafío; con otro, 403', async () => {
+    const bueno = await llamar({ method: 'GET', query: { 'hub.mode': 'subscribe', 'hub.verify_token': env.secretos.WHATSAPP_VERIFY_TOKEN, 'hub.challenge': '12345' } });
+    assert.deepEqual([bueno.codigo, bueno.enviado], [200, '12345']);
+    const malo = await llamar({ method: 'GET', query: { 'hub.mode': 'subscribe', 'hub.verify_token': 'otro', 'hub.challenge': '12345' } });
+    assert.equal(malo.codigo, 403);
+  });
+
+  test('otros métodos HTTP: 405', async () => {
+    assert.equal((await llamar({ method: 'PUT', cuerpo: {} })).codigo, 405);
+  });
+
+  test('POST sin firma o con firma falsa: 401 y no se procesa nada', async () => {
+    registrarCelular();
+    const cuerpo = mensajeTexto('hola');
+    assert.equal((await llamar({ cuerpo, firma: null })).codigo, 401);
+    assert.equal((await llamar({ cuerpo, firma: firmar(Buffer.from(JSON.stringify(cuerpo)), 'secreto-equivocado') })).codigo, 401);
+    assert.equal(red.deepseek.length + red.whatsapp.length, 0);
+  });
+
+  test('una firma de longitud distinta se rechaza con 401 (no revienta con un error del servidor)', async () => {
+    const r = await llamar({ cuerpo: mensajeTexto('hola'), firma: 'sha256=corta' });
+    assert.equal(r.codigo, 401);
+  });
+
+  test('un número no registrado recibe el aviso de que no está autorizado', async () => {
+    const r = await llamar({ cuerpo: mensajeTexto('hola') });
+    assert.equal(r.codigo, 200);
+    assert.equal(red.deepseek.length, 0);
+    assert.equal(red.whatsapp.length, 1);
+    assert.match(red.whatsapp[0].body.text.body, /no está autorizado para consultar al asistente/);
+    assert.equal(red.whatsapp[0].body.to, '573001234567');
+    assert.equal(red.whatsapp[0].headers.Authorization, `Bearer ${env.secretos.WHATSAPP_ACCESS_TOKEN}`);
+    assert.match(red.whatsapp[0].url, /\/555000111\/messages$/);
+  });
+
+  test('un número registrado (aunque el formato del celular difiera) recibe la respuesta del asistente', async () => {
+    registrarCelular();
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola Ana'));
+    const r = await llamar({ cuerpo: mensajeTexto('hola') });
+    assert.equal(r.codigo, 200);
+    assert.equal(red.whatsapp.length, 1);
+    assert.equal(red.whatsapp[0].body.type, 'text');
+    assert.equal(red.whatsapp[0].body.text.body, 'Hola Ana');
+    const mensajes = env.todos('tech_leap_chatbot_mensajes');
+    assert.ok(mensajes.every((m) => m.canal === 'whatsapp' && m.sesionId === 'wa_573001234567'));
+  });
+
+  test('también escribe al bot el acceso total (dev/ceo/coordinador) con su celular registrado', async () => {
+    sembrarUsuario(CORREO, { roles: ['ceo'], celular: '3001234567' });
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefa'));
+    // El celular guardado no trae código de país: no coincide con 57300…, así que NO se autoriza por parecido.
+    await llamar({ cuerpo: mensajeTexto('hola') });
+    assert.match(red.whatsapp[0].body.text.body, /no está autorizado/);
+    env.limpiarTodo();
+    sembrarUsuario(CORREO, { roles: ['ceo'], celular: '57 300 123 4567' });
+    red.whatsapp.length = 0;
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefa'));
+    await llamar({ cuerpo: mensajeTexto('hola') });
+    assert.equal(red.whatsapp[0].body.text.body, 'Hola jefa');
+  });
+
+  test('si el asistente propone una acción, se envían botones; en eliminaciones el botón dice «Sí, eliminar»', async () => {
+    registrarCelular({ funcionTechLeap: 'Líderes' });
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', responsable: CORREO });
+    red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tarea', id: 't1' }), texto('Voy a eliminar la tarea. ¿Confirmas?'));
+    await llamar({ cuerpo: mensajeTexto('elimina la tarea Llamar') });
+    const envio = red.whatsapp[0].body;
+    assert.equal(envio.type, 'interactive');
+    const [ok, no] = envio.interactive.action.buttons.map((b) => b.reply);
+    assert.match(ok.id, /^acc_ok_/);
+    assert.match(no.id, /^acc_no_/);
+    assert.equal(ok.title, 'Sí, eliminar');
+    assert.equal(no.title, 'Cancelar');
+    assert.ok(ok.title.length <= 20);
+  });
+
+  test('el botón Confirmar ejecuta la acción de ESA conversación de WhatsApp', async () => {
+    registrarCelular();
+    env.poner('tech_leap_chatbot_mensajes', 'm1', {
+      sesionId: 'wa_573001234567', canal: 'whatsapp', usuarioEmail: CORREO, rol: 'asistente', texto: 'x',
+      accion: { estado: 'pendiente', creadaEn: Date.now(), tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Media', responsable: CORREO, fecha: '2026-10-12', exito: 'Listo, creé la tarea.' },
+    });
+    const r = await llamar({ cuerpo: mensajeBoton('acc_ok_m1') });
+    assert.equal(r.codigo, 200);
+    assert.equal(env.todos('tech_leap_tareas').length, 1);
+    assert.equal(red.whatsapp[0].body.text.body, 'Listo, creé la tarea.');
+  });
+
+  test('un botón de OTRA conversación (otro número) no ejecuta la propuesta', async () => {
+    registrarCelular();
+    env.poner('tech_leap_chatbot_mensajes', 'm1', {
+      sesionId: 'wa_573009999999', canal: 'whatsapp', usuarioEmail: CORREO, rol: 'asistente', texto: 'x',
+      accion: { estado: 'pendiente', creadaEn: Date.now(), tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Media', responsable: CORREO, fecha: '2026-10-12', exito: 'x' },
+    });
+    await llamar({ cuerpo: mensajeBoton('acc_ok_m1') });
+    assert.equal(env.todos('tech_leap_tareas').length, 0);
+    assert.equal(red.whatsapp[0].body.text.body, 'Esa propuesta no es tuya.');
+  });
+
+  test('ignora estados, tipos no soportados, botones sin formato y números desconocidos en botones', async () => {
+    registrarCelular();
+    assert.equal((await llamar({ cuerpo: { entry: [{ changes: [{ value: { statuses: [{ status: 'read' }] } }] }] } })).codigo, 200);
+    assert.equal((await llamar({ cuerpo: { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'image' }] } }] }] } })).codigo, 200);
+    assert.equal((await llamar({ cuerpo: mensajeBoton('otra_cosa') })).codigo, 200);
+    assert.equal((await llamar({ cuerpo: mensajeBoton('acc_ok_m1', '573000000000') })).codigo, 200);
+    assert.equal((await llamar({ cuerpo: mensajeTexto('   ') })).codigo, 200);
+    assert.equal(red.deepseek.length + red.whatsapp.length, 0);
+  });
+
+  test('un texto largo se recorta a 1000 caracteres antes de llegar al asistente', async () => {
+    registrarCelular();
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('ok'));
+    await llamar({ cuerpo: mensajeTexto('x'.repeat(1500)) });
+    const pregunta = red.deepseek[0].messages.at(-1).content;
+    assert.equal(pregunta.length, 1000);
+  });
+
+  test('un fallo interno se registra y no devuelve error a Meta (ya respondió 200)', async () => {
+    registrarCelular();
+    const original = env.bd.collection;
+    env.bd.collection = () => { throw new Error('Firestore caído'); };
+    let r;
+    try { r = await llamar({ cuerpo: mensajeTexto('hola') }); } finally { env.bd.collection = original; }
+    assert.equal(r.codigo, 200);
+    assert.ok(env.logs.some((l) => l.nivel === 'error' && /Error procesando mensaje de WhatsApp/.test(String(l.args[0]))));
+  });
+});

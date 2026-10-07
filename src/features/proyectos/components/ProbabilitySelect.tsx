@@ -4,7 +4,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/components/ui/select";
-import { PROBABILITIES } from './ProbabilityLegend';
+import { PROBABILITIES } from '../data/probabilidadesData';
 import { cn } from '@/lib/utils';
 
 interface ProbabilitySelectProps {
@@ -18,7 +18,7 @@ export function ProbabilitySelect({ value, onChange, disabled, isFacturado }: Pr
     if (isFacturado) {
         return (
             <div className="flex items-center justify-center w-full h-full pointer-events-none" title="Facturado automáticamente al 100%">
-                 <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-sm" />
+                 <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-xs" />
             </div>
         );
     }

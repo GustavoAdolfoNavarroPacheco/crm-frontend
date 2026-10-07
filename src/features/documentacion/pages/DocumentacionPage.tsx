@@ -69,7 +69,7 @@ export const DocumentacionPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header Banner Principal estilo Hero */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-r from-card via-card/90 to-background p-6 md:p-8 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-linear-to-r from-card via-card/90 to-background p-6 md:p-8 shadow-xs">
         <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
@@ -108,7 +108,7 @@ export const DocumentacionPage: React.FC = () => {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por módulo, término clave (ej: facturación, bot, cartera, nit)..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-border/80 bg-background text-xs md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-border/80 bg-background text-xs md:text-sm placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
             {searchTerm && (
               <button

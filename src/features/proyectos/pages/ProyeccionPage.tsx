@@ -21,7 +21,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ProbabilityLegend, PROBABILITIES } from '@/features/proyectos/components/ProbabilityLegend';
+import { ProbabilityLegend } from '@/features/proyectos/components/ProbabilityLegend';
+import { PROBABILITIES } from '@/features/proyectos/data/probabilidadesData';
 import { ProbabilitySelect } from '@/features/proyectos/components/ProbabilitySelect';
 import { useProyeccion, ProyeccionRow, ProductoRow } from '@/features/proyectos/hooks/useProyeccion';
 import { NuevoProductoProyeccionDialog } from '@/features/proyectos/components/NuevoProductoProyeccionDialog';
@@ -181,7 +182,7 @@ export default function ProyeccionPage() {
                     row.isTotal ? (
                         <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total general</span>
                     ) : (
-                        <span className="line-clamp-2 block min-w-[170px] break-words text-[13px] font-medium leading-snug text-foreground" title={String(value)}>
+                        <span className="line-clamp-2 block min-w-[170px] wrap-break-word text-[13px] font-medium leading-snug text-foreground" title={String(value)}>
                             {value == null ? '' : String(value)}
                         </span>
                     )
@@ -193,7 +194,7 @@ export default function ProyeccionPage() {
                 width: '180px',
                 sticky: true,
                 render: (value: unknown) => (
-                    <span className="line-clamp-2 block min-w-[140px] break-words text-[13px] leading-snug text-muted-foreground" title={String(value ?? '')}>{String(value ?? "")}</span>
+                    <span className="line-clamp-2 block min-w-[140px] wrap-break-word text-[13px] leading-snug text-muted-foreground" title={String(value ?? '')}>{String(value ?? "")}</span>
                 )
             },
             ...meses.map((mes): ColumnConfig<ProyeccionRow> => ({
@@ -245,7 +246,7 @@ export default function ProyeccionPage() {
             }
         ];
         return all.filter(c => !hiddenColumns.includes(String(c.key)));
-    }, [selectedYear, hiddenColumns, handleProjectCellEdit]);
+    }, [hiddenColumns, handleProjectCellEdit]);
 
     const productColumns: ColumnConfig<ProductoRow>[] = useMemo(() => {
         const base = [
@@ -258,7 +259,7 @@ export default function ProyeccionPage() {
                     row.isTotal ? (
                         <span className="text-xs font-semibold uppercase tracking-wide text-primary">Total general</span>
                     ) : (
-                        <span className="line-clamp-2 block min-w-[130px] cursor-text break-words text-[13px] font-medium leading-snug text-foreground" title={String(value)}>{String(value ?? "")}</span>
+                        <span className="line-clamp-2 block min-w-[130px] cursor-text wrap-break-word text-[13px] font-medium leading-snug text-foreground" title={String(value)}>{String(value ?? "")}</span>
                     )
                 ),
             },
@@ -416,7 +417,7 @@ export default function ProyeccionPage() {
         ];
         
         return final.filter(c => !hiddenColumns.includes(String(c.key)));
-    }, [selectedYear, expandedMonth, hiddenColumns, handleProductCellEdit, toggleMonth]);
+    }, [expandedMonth, hiddenColumns, handleProductCellEdit, toggleMonth]);
 
     const activeItemCount = (viewMode === 'project' ? tableData : productTableData).filter(r => !r.isTotal).length;
 
@@ -593,7 +594,7 @@ export default function ProyeccionPage() {
             </div>
 
             {/* 3. Contenedor de la Tabla Principal */}
-            <Card className="flex-1 min-h-0 border border-border/70 shadow-sm bg-card overflow-hidden flex flex-col rounded-xl">
+            <Card className="flex-1 min-h-0 border border-border/70 shadow-xs bg-card overflow-hidden flex flex-col rounded-xl">
                 <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-4 space-y-0 border-b border-border/60 px-5 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -614,21 +615,36 @@ export default function ProyeccionPage() {
                     </span>
                 </CardHeader>
                 <CardContent className="flex-1 min-h-0 p-0 overflow-hidden">
-                    {/* `any` deliberado: una sola tabla alterna entre dos tipos de fila (proyectos / productos) según la vista. */}
-                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                    <ExcelTable<any>
-                        data={viewMode === 'project' ? tableData : productTableData}
-                        columns={viewMode === 'project' ? columns : productColumns}
-                        onCellEdit={viewMode === 'project' ? handleProjectCellEdit : handleProductCellEdit}
-                        getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
-                        headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
-                        headerInverted
-                        stickyColumnCount={2}
-                        compact={true}
-                        espaciadoCompacto={ESPACIADO_CELDAS}
-                        isSummaryRow={(row) => !!row.isTotal}
-                        boundedHeight
-                    />
+                    {/* Dos tablas con su propio tipo de fila (proyectos / productos) según la vista. */}
+                    {viewMode === 'project' ? (
+                        <ExcelTable
+                            data={tableData}
+                            columns={columns}
+                            onCellEdit={handleProjectCellEdit}
+                            getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
+                            headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                            headerInverted
+                            stickyColumnCount={2}
+                            compact={true}
+                            espaciadoCompacto={ESPACIADO_CELDAS}
+                            isSummaryRow={(row) => !!row.isTotal}
+                            boundedHeight
+                        />
+                    ) : (
+                        <ExcelTable
+                            data={productTableData}
+                            columns={productColumns}
+                            onCellEdit={handleProductCellEdit}
+                            getRowIndicatorColor={(row) => row.isTotal ? 'bg-primary' : 'bg-transparent'}
+                            headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
+                            headerInverted
+                            stickyColumnCount={2}
+                            compact={true}
+                            espaciadoCompacto={ESPACIADO_CELDAS}
+                            isSummaryRow={(row) => !!row.isTotal}
+                            boundedHeight
+                        />
+                    )}
                 </CardContent>
             </Card>
 

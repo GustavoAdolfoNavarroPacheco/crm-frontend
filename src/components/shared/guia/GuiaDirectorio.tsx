@@ -82,13 +82,13 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
         aria-orientation="vertical"
         aria-label="Apartados del área"
         onKeyDown={onKeyDown}
-        className="relative flex flex-col gap-1 rounded-2xl border border-border/70 bg-card/60 p-2 backdrop-blur"
+        className="relative flex flex-col gap-1 rounded-2xl border border-border/70 bg-card/60 p-2 backdrop-blur-sm"
       >
         {indicador && (
           <span
             aria-hidden="true"
             className={cn(
-              'absolute inset-x-2 top-0 rounded-xl border border-primary/25 bg-primary/[0.07] shadow-sm',
+              'absolute inset-x-2 top-0 rounded-xl border border-primary/25 bg-primary/[0.07] shadow-xs',
               animarIndicador && 'transition-[transform,height] duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]',
             )}
             style={{ transform: `translateY(${indicador.top}px)`, height: indicador.height }}
@@ -113,7 +113,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
               onClick={() => onSeleccionar(i)}
               className={cn(
                 'group relative z-10 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left',
-                'transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'transition-colors duration-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                 !esActivo && 'hover:bg-muted/50',
               )}
             >
@@ -161,7 +161,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
         id="guia-visor-apartado"
         role="tabpanel"
         aria-labelledby={`guia-tab-${apartado.codigo}`}
-        className="relative isolate flex min-h-[500px] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card p-8 shadow-sm xl:p-10"
+        className="relative isolate flex min-h-[500px] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card p-8 shadow-xs xl:p-10"
       >
         {/* Ícono gigante de fondo que flota, y halo del acento. */}
         <div aria-hidden="true" className="pointer-events-none absolute -z-10 -bottom-12 -right-10">
@@ -173,7 +173,7 @@ function DirectorioEscritorio({ apartados, activo, onSeleccionar, onAbrir }: Gui
 
         <div key={apartado.codigo} className="flex flex-1 flex-col">
           <div className="guia-entrada flex items-center gap-4">
-            <span className={cn('flex h-14 w-14 items-center justify-center rounded-2xl border shadow-sm', a.suave, a.borde, a.texto)}>
+            <span className={cn('flex h-14 w-14 items-center justify-center rounded-2xl border shadow-xs', a.suave, a.borde, a.texto)}>
               <Icono className="h-6 w-6" />
             </span>
             {apartado.etiqueta && (
@@ -247,7 +247,7 @@ function DirectorioMovil({ apartados, activo, onSeleccionar, onAbrir }: GuiaDire
             key={item.codigo}
             className={cn(
               'overflow-hidden rounded-2xl border bg-card transition-[border-color,box-shadow] duration-300',
-              abierto ? cn(a.borde, 'shadow-md') : 'border-border/70 shadow-xs',
+              abierto ? cn(a.borde, 'shadow-md') : 'border-border/70 shadow-2xs',
             )}
           >
             <button
@@ -261,7 +261,7 @@ function DirectorioMovil({ apartados, activo, onSeleccionar, onAbrir }: GuiaDire
                   onSeleccionar(i);
                 }
               }}
-              className="flex w-full items-center gap-3 p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex w-full items-center gap-3 p-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span
                 className={cn(

@@ -141,9 +141,9 @@ export function GuiaOrbita({ apartados, activo, icono: Icono, onSeleccionar }: G
                   aria-label={`Ver ${apartado.titulo}`}
                   aria-pressed={esActivo}
                   className={cn(
-                    'group/orbita relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-card shadow-sm',
+                    'group/orbita relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-card shadow-xs',
                     'transition-[transform,box-shadow,border-color,color] duration-300 ease-out',
-                    'hover:scale-[1.15] hover:shadow-lg focus-visible:scale-[1.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'hover:scale-[1.15] hover:shadow-lg focus-visible:scale-[1.15] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                     esActivo
                       ? cn(a.borde, a.texto, 'shadow-md ring-4', a.anillo)
                       : 'border-border text-muted-foreground hover:text-foreground',

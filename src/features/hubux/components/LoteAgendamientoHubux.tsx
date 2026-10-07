@@ -124,7 +124,7 @@ export function ResumenLoteHubux({ libres, ocupados, espacios }: ResumenLoteHubu
             type="button"
             onClick={() => setVerOcupados((v) => !v)}
             aria-expanded={verOcupados}
-            className="flex items-center gap-2 rounded text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2 rounded text-left text-xs text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
             <span>

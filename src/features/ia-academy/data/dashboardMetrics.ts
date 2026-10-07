@@ -1,4 +1,4 @@
-// Métricas reales del Dashboard de IA Academy — reemplaza mockData.ts: todo se calcula en
+// Métricas reales del Dashboard de IA Academy — reemplaza al antiguo mockData.ts: todo se calcula en
 // vivo a partir de Formaciones, Sesiones y Estudiantes (Firestore), no de valores fijos.
 //
 // Dos adaptaciones honestas frente al mock anterior (documentadas para no sorprender):
@@ -13,7 +13,7 @@ import { useFormaciones } from './formacionesStore';
 import { useSesiones } from './sesionesStore';
 import { useEstudiantes } from './estudiantesStore';
 import { Estudiante } from './estudiantesData';
-import { useDashboardPeriod } from './dashboardPeriod';
+import { useDashboardPeriod } from './dashboardPeriodContext';
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 

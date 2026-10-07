@@ -37,7 +37,7 @@ export function PestanasMetrica<K extends string>({ pestanas, activa, onChange, 
         >
           <span
             aria-hidden="true"
-            className="absolute bottom-1 top-1 rounded-md bg-card shadow-sm ring-1 ring-border transition-[left,width] duration-300 ease-out"
+            className="absolute bottom-1 top-1 rounded-md bg-card shadow-xs ring-1 ring-border transition-[left,width] duration-300 ease-out"
             style={{ left: indicador.style.left, width: indicador.style.width, opacity: indicador.style.opacity }}
           />
           {pestanas.map(({ clave, etiqueta, icon: Icon, contador }) => {
@@ -51,7 +51,7 @@ export function PestanasMetrica<K extends string>({ pestanas, activa, onChange, 
                 ref={(el) => indicador.registerItem(clave, el)}
                 onClick={() => onChange(clave)}
                 className={cn(
-                  'relative z-10 flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  'relative z-10 flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                   seleccionada ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >

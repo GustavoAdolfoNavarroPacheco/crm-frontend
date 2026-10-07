@@ -166,7 +166,7 @@ export default function OportunidadesTechLeapPage() {
         <>
           {vista === 'tabla' && <MenuVistaTabla columnas={columnasOportunidadesTechLeap(puedeVerValores, nombreResponsable)} preferencias={preferencias} />}
           <BotonIconoTechLeap icono={Download} etiqueta="Exportar CSV" onClick={() => exportarOportunidadesTechLeapCSV(oportunidadesFiltradas, puedeVerValores)} />
-          <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-10 gap-1.5 text-sm shadow-sm">
+          <Button type="button" onClick={() => setCrearOpen(true)} disabled={!permisos.oportunidades} title={permisos.oportunidades ? undefined : textoSoloLectura('oportunidades', permisos.funcion)} className="h-10 gap-1.5 text-sm shadow-xs">
             <Plus className="h-4 w-4" />
             Nueva Oportunidad
           </Button>

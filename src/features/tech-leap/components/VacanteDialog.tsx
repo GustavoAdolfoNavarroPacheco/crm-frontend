@@ -9,33 +9,22 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { CampoFormulario, FilaFormulario, FormularioDialogo, SeccionFormulario, SelectorSegmentado } from '@/components/shared/formulario/FormularioDialogo';
 import { CONTROL, CONTROL_AREA, CONTROL_SELECT } from '@/components/shared/formulario/estilos';
-import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
+import { PestanasDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { DatosLectura, EtiquetasLectura } from '@/components/shared/formulario/DatosLectura';
 import { DetalleDosColumnas } from '@/components/shared/formulario/DetalleDosColumnas';
-import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
+import { MetaEncabezado } from '@/components/shared/formulario/MetaEncabezado';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { TEXT_LIMITS, NUMERIC_LIMITS, FECHA_TEXTO_MAX_LENGTH, clampNumber } from '@/lib/validation';
 import { erroresVisibles, resumenProblemas, validarFormulario } from '@/lib/validarFormulario';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import {
-  Vacante,
-  EstadoVacante,
-  ModalidadTrabajo,
-  ESTADOS_VACANTE,
-  ESTADO_VACANTE_STYLES,
-  MODALIDADES_TRABAJO,
-} from '../data/vacantesData';
+import { Vacante, EstadoVacante, ESTADOS_VACANTE, ESTADO_VACANTE_STYLES, MODALIDADES_TRABAJO } from '../data/vacantesData';
 import { crearVacanteTechLeap, actualizarVacanteTechLeap, useVacantesTechLeap } from '../data/vacantesStore';
 import { OportunidadTechLeap, ModalidadVinculacion, MODALIDADES_VINCULACION, formatMonedaCop } from '../data/oportunidadesData';
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { ETIQUETAS_VACANTE, esquemaVacante } from '../data/validacionFormulariosTechLeap';
 import { SelectorMultipleCatalogo } from '@/components/shared/formulario/SelectorMultipleCatalogo';
-import {
-  AREAS_TECNICAS, AREA_POR_ID, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, TECNOLOGIAS, TECNOLOGIA_POR_ID, nombreExperiencia,
-  type Jornada,
-} from '../data/matchingCatalogos';
-import { inferirAnios, inferirTecnologias } from '../data/matchingCandidatos';
+import { AREA_POR_ID, EXPERIENCIA_NIVELES, JORNADAS, JORNADA_DESCRIPCION, TECNOLOGIA_POR_ID, nombreExperiencia, type Jornada } from '../data/matchingCatalogos';
 import { HistorialTimeline } from './HistorialTimeline';
 import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
@@ -43,6 +32,7 @@ import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
 import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
+import { EMPTY_FORM, FormVacante, PestanaVacante, PESTANAS, VALIDACION_EDICION, OPCIONES_TECNOLOGIA, OPCIONES_AREA, formDeVacante, parcheVacante } from './vacanteForm';
 
 interface VacanteDialogProps {
   open: boolean;
@@ -55,86 +45,6 @@ interface VacanteDialogProps {
   oportunidadFija?: OportunidadTechLeap;
 }
 
-const EMPTY_FORM = {
-  titulo: '',
-  perfilRequerido: '',
-  modalidadTrabajo: 'Presencial' as ModalidadTrabajo,
-  tipoVinculacion: 'Staffing' as ModalidadVinculacion,
-  salarioPresupuesto: 0,
-  fechaEsperadaInicio: '',
-  duracionEstimada: '',
-  cantidadVacantes: 1,
-  estado: 'Abierta' as EstadoVacante,
-  responsable: '',
-  observaciones: '',
-  // Requisitos del perfil para el matching con candidatos.
-  areasRequeridas: [] as string[],
-  tecnologiasRequeridas: [] as string[],
-  tecnologiasDeseables: [] as string[],
-  experienciaMinimaAnios: '',
-  jornada: '' as Jornada | '',
-};
-type FormVacante = typeof EMPTY_FORM;
-
-/** Pestañas del modo edición. «Detalles» se lee y se edita completa con «Editar» / «Guardar». */
-type PestanaVacante = 'detalles' | 'actividades' | 'historial';
-
-const PESTANAS: PestanaDialogo<PestanaVacante>[] = [
-  { clave: 'detalles', etiqueta: 'Detalles' },
-  { clave: 'actividades', etiqueta: 'Actividades' },
-  { clave: 'historial', etiqueta: 'Historial' },
-];
-
-/** Reglas de validación (esquemaVacante) que aplican al editar. «oportunidad» no: en edición viene fija. */
-const VALIDACION_EDICION = ['titulo', 'responsable', 'motivo', 'fecha'];
-
-const OPCIONES_TECNOLOGIA = TECNOLOGIAS.map((t) => ({ id: t.id, nombre: t.nombre, grupo: t.categoria }));
-const OPCIONES_AREA = AREAS_TECNICAS.map((a) => ({ id: a.id, nombre: a.nombre }));
-
-function formDeVacante(v: Vacante): FormVacante {
-  return {
-    titulo: v.titulo,
-    perfilRequerido: v.perfilRequerido,
-    modalidadTrabajo: v.modalidadTrabajo,
-    tipoVinculacion: v.tipoVinculacion,
-    salarioPresupuesto: v.salarioPresupuesto ?? 0,
-    fechaEsperadaInicio: v.fechaEsperadaInicio,
-    duracionEstimada: v.duracionEstimada ?? '',
-    cantidadVacantes: v.cantidadVacantes,
-    estado: v.estado,
-    responsable: v.responsable,
-    observaciones: v.observaciones ?? '',
-    areasRequeridas: v.areasRequeridas ?? [],
-    // Las vacantes anteriores solo traen el perfil en texto: se proponen las tecnologías y los años que se
-    // leen de ahí para que la persona los confirme (se guardan al pulsar «Guardar» en Requisitos).
-    tecnologiasRequeridas: v.tecnologiasRequeridas?.length ? v.tecnologiasRequeridas : inferirTecnologias(`${v.titulo} ${v.perfilRequerido}`),
-    tecnologiasDeseables: v.tecnologiasDeseables ?? [],
-    experienciaMinimaAnios: String(v.experienciaMinimaAnios ?? inferirAnios(v.perfilRequerido) ?? ''),
-    jornada: v.jornada ?? '',
-  };
-}
-
-/** Lo que se escribe en Firestore al guardar. `null` (no `undefined`) borra un dato ya guardado. */
-function parcheVacante(form: FormVacante): Partial<Vacante> {
-  return {
-    titulo: form.titulo.trim(),
-    estado: form.estado,
-    responsable: form.responsable,
-    cantidadVacantes: Number(form.cantidadVacantes) || 1,
-    observaciones: form.observaciones.trim() || null,
-    modalidadTrabajo: form.modalidadTrabajo,
-    tipoVinculacion: form.tipoVinculacion,
-    salarioPresupuesto: form.salarioPresupuesto || null,
-    fechaEsperadaInicio: form.fechaEsperadaInicio.trim(),
-    duracionEstimada: form.duracionEstimada.trim() || null,
-    perfilRequerido: form.perfilRequerido.trim(),
-    areasRequeridas: form.areasRequeridas,
-    tecnologiasRequeridas: form.tecnologiasRequeridas,
-    tecnologiasDeseables: form.tecnologiasDeseables,
-    experienciaMinimaAnios: form.experienciaMinimaAnios === '' ? null : Number(form.experienciaMinimaAnios),
-    jornada: form.jornada || null,
-  };
-}
 
 export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: VacanteDialogProps) {
   // Lista completa (no solo "Ganada") para poder resolver el nombre de la Oportunidad de origen
@@ -329,7 +239,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       {oportunidadFija || isEdit ? (
         <div id="vac-oportunidad" className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground">
           <Building2 className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 wrap-break-word">
             {oportunidadSeleccionada ? (
               <>
                 <span className="text-foreground">{oportunidadSeleccionada.nombre}</span> · {oportunidadSeleccionada.empresaNombre}
@@ -614,7 +524,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const nombresTecnologias = (ids: string[]) => ids.map((id) => TECNOLOGIA_POR_ID.get(id)?.nombre ?? id);
   const chips = (items: string[]) => (items.length > 0 ? <EtiquetasLectura items={items} /> : null);
   const textoLectura = (texto?: string | null) => (
-    texto?.trim() ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{texto}</p> : <p className="text-sm text-muted-foreground">—</p>
+    texto?.trim() ? <p className="whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-foreground">{texto}</p> : <p className="text-sm text-muted-foreground">—</p>
   );
 
   const columnaPrincipal = (
@@ -739,7 +649,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
         ? (
           <>
             <Button key="cancelar" type="button" variant="ghost" onClick={descartarCambios} disabled={loading} className="h-10 px-4">Cancelar</Button>
-            <Button key="guardar" type="submit" disabled={loading || soloLectura || !!errores.fecha} className="h-10 min-w-[140px] gap-2 px-5 shadow-sm">
+            <Button key="guardar" type="submit" disabled={loading || soloLectura || !!errores.fecha} className="h-10 min-w-[140px] gap-2 px-5 shadow-xs">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {loading ? 'Guardando…' : 'Guardar cambios'}
             </Button>
@@ -775,7 +685,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       descripcion={isEdit ? metaEdicion : 'Define el cargo que la empresa necesita cubrir y sus condiciones.'}
       tamano={isEdit ? 'lg' : 'md'}
       altura="alta"
-      pestanas={isEdit ? <PestanasDialogo pestanas={PESTANAS} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones de la vacante" className={PESTANAS_BAJO_META} /> : undefined}
+      pestanas={isEdit ? <PestanasDialogo pestanas={PESTANAS} activa={tab} onCambiar={cambiarPestana} etiqueta="Secciones de la vacante" /> : undefined}
       onSubmit={handleSubmit}
       textoEnviar="Crear vacante"
       textoEnviando="Creando…"

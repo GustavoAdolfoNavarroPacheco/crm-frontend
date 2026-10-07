@@ -54,7 +54,7 @@ export function EncuestaFormFields({
   return (
     <>
       {preguntasEstrellas.map(({ pregunta, value, onChange, iconClassName }) => (
-        <div key={pregunta.key} className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
+        <div key={pregunta.key} className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
               <Sparkles className={cn('h-4 w-4', iconClassName)} />
@@ -89,7 +89,7 @@ export function EncuestaFormFields({
       ))}
 
       {/* Pregunta 5: Recomendación NPS (1 a 10) */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
         <div>
           <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
             <HeartHandshake className="h-4 w-4 text-emerald-600" />
@@ -107,7 +107,7 @@ export function EncuestaFormFields({
               className={cn(
                 'h-10 rounded-lg text-xs font-bold transition-all border',
                 q5 === val
-                  ? 'bg-primary text-primary-foreground border-primary shadow-sm scale-105'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-xs scale-105'
                   : 'bg-muted/40 border-border text-foreground hover:bg-accent',
               )}
             >
@@ -122,7 +122,7 @@ export function EncuestaFormFields({
       </div>
 
       {/* Comentarios abiertos */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-2">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-2">
         <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
           <MessageSquare className="h-3.5 w-3.5 text-primary" />
           Comentarios y sugerencias (Opcional)

@@ -39,7 +39,7 @@ export default function EditarEstudiantePage() {
         <button
           type="button"
           onClick={handleCancel}
-          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-accent"
+          className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground shadow-xs transition-colors hover:bg-accent"
           aria-label="Volver a Estudiantes"
         >
           <ArrowLeft className="h-4 w-4" />

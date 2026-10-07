@@ -68,9 +68,9 @@ export function PanelDashboard({ titulo, accion, total, expandido, onToggleExpan
   return (
     <section
       style={esEscritorio && alturaBase !== null ? { minHeight: alturaBase } : undefined}
-      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
     >
-      <header ref={refEncabezado} className={cn('flex shrink-0 items-center justify-between gap-2 border-b border-border', sereno ? 'min-h-[3.75rem] px-5 py-3' : 'min-h-[3.25rem] px-4 py-2.5')}>
+      <header ref={refEncabezado} className={cn('flex shrink-0 items-center justify-between gap-2 border-b border-border', sereno ? 'min-h-15 px-5 py-3' : 'min-h-13 px-4 py-2.5')}>
         <h2 className={cn('truncate text-base text-foreground', sereno ? 'font-medium' : 'font-semibold')}>{titulo}</h2>
         {accion}
       </header>

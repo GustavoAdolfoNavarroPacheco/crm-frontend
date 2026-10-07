@@ -96,12 +96,18 @@ export default function InfoEmpresaPage() {
   const [deleteDocTarget, setDeleteDocTarget] = useState<DocumentoAdjunto | null>(null);
   const docsInputRef = useRef<HTMLInputElement>(null);
 
+  // Las observaciones se cargan solo al abrir OTRA empresa (no en cada actualización en vivo, que pisaría lo que se
+  // está escribiendo): por eso el efecto depende del id y lee la empresa desde un ref.
+  const empresaActualRef = useRef(empresa);
+  empresaActualRef.current = empresa;
+  const idEmpresaActual = empresa?.id;
   useEffect(() => {
-    if (empresa) {
-      setObservaciones(empresa.observaciones || '');
+    const actual = empresaActualRef.current;
+    if (actual) {
+      setObservaciones(actual.observaciones || '');
       setObservacionesUnlocked(false);
     }
-  }, [empresa?.id]);
+  }, [idEmpresaActual]);
 
   useEffect(() => {
     if (empresa && !empresa.avanceGuardado) {
@@ -501,7 +507,7 @@ export default function InfoEmpresaPage() {
       </Card>
 
       {/* Fila inferior: Contactos, Clientes, Documentos, Observaciones — cada tarjeta con su propio scroll interno */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 flex-1 min-h-[22rem] xl:min-h-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 flex-1 min-h-88 xl:min-h-0">
         <Card className="h-full flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
           <CardHeader className="shrink-0 flex flex-row items-start justify-between space-y-0 gap-2 pb-3">
             <div>
@@ -665,7 +671,7 @@ export default function InfoEmpresaPage() {
               placeholder="Observaciones adicionales"
               maxLength={TEXT_LIMITS.comentarioLargo}
               disabled={!observacionesUnlocked}
-              className="flex-1 min-h-[6rem] resize-none transition-shadow focus-visible:shadow-md"
+              className="flex-1 min-h-24 resize-none transition-shadow focus-visible:shadow-md"
             />
             {!observacionesUnlocked && (
               <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2 shrink-0">

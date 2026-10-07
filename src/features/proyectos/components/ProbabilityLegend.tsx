@@ -1,14 +1,7 @@
 import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useHorizontalSlidingIndicator } from '@/hooks/useHorizontalSlidingIndicator';
-
-export const PROBABILITIES = [
-    { value: 100, label: '100% - Seguro', color: 'bg-green-500', textColor: 'text-green-950 dark:text-green-50', border: 'border-green-500' },
-    { value: 80, label: '80% - Muy probable', color: 'bg-lime-500', textColor: 'text-lime-950 dark:text-lime-50', border: 'border-lime-500' },
-    { value: 50, label: '50% - Media probabilidad', color: 'bg-yellow-500', textColor: 'text-yellow-950 dark:text-yellow-50', border: 'border-yellow-500' },
-    { value: 20, label: '20% - Baja probabilidad', color: 'bg-orange-500', textColor: 'text-orange-950 dark:text-orange-50', border: 'border-orange-500' },
-    { value: 0, label: '0% - Sin probabilidad', color: 'bg-red-500', textColor: 'text-red-950 dark:text-red-50', border: 'border-red-500' },
-];
+import { PROBABILITIES } from '../data/probabilidadesData';
 
 interface ProbabilityLegendProps {
     className?: string;
@@ -68,7 +61,7 @@ export function ProbabilityLegend({ className, selectedValue, onSelect }: Probab
                         aria-checked={activo}
                         title={o.titulo}
                         onClick={() => onSelect?.(o.valor)}
-                        className={cn(clases, 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                        className={cn(clases, 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring')}
                     >
                         {contenido}
                     </button>
@@ -78,10 +71,4 @@ export function ProbabilityLegend({ className, selectedValue, onSelect }: Probab
             })}
         </div>
     );
-}
-
-export function getProbabilityStyle(value: number | undefined, isFacturado: boolean = false) {
-    if (isFacturado) return PROBABILITIES.find(p => p.value === 100);
-    if (value === undefined) return null;
-    return PROBABILITIES.find(p => p.value === value) || null;
 }

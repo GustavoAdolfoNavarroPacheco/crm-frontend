@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { PestanasDialogo, type PestanaDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { FormularioDialogo } from '@/components/shared/formulario/FormularioDialogo';
-import { MetaEncabezado, PESTANAS_BAJO_META } from '@/components/shared/formulario/MetaEncabezado';
+import { MetaEncabezado } from '@/components/shared/formulario/MetaEncabezado';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -192,7 +192,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
     ? (
       <>
         {botonCerrar}
-        <Button key="guardar" type="submit" disabled={guardarDeshabilitado} className="h-10 min-w-[150px] gap-2 px-5 shadow-sm">
+        <Button key="guardar" type="submit" disabled={guardarDeshabilitado} className="h-10 min-w-[150px] gap-2 px-5 shadow-xs">
           {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
           {isSaving ? 'Guardando…' : 'Guardar cambios'}
         </Button>
@@ -221,7 +221,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
       }
       tamano="lg"
       altura="alta"
-      pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={setTab} etiqueta="Secciones de la oportunidad" className={PESTANAS_BAJO_META} />}
+      pestanas={<PestanasDialogo pestanas={pestanas} activa={tab} onCambiar={setTab} etiqueta="Secciones de la oportunidad" />}
       onSubmit={handleSubmit}
       textoEnviar="Guardar cambios"
       acciones={acciones}

@@ -36,14 +36,14 @@ export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, sa
         esUsuario ? 'flex-row-reverse self-end' : 'self-start',
         // Salida al vaciar el chat: se desliza hacia su propio lado, se encoge y se desenfoca.
         saliendo && (esUsuario ? 'translate-x-16' : '-translate-x-16'),
-        saliendo && 'scale-90 opacity-0 blur-sm',
+        saliendo && 'scale-90 opacity-0 blur-xs',
       )}
       style={saliendo
         ? { transitionDuration: `${DURACION_SALIDA_MS}ms`, transitionDelay: `${retrasoSalida}ms` }
         : { animationDelay: `${Math.min(indice, 6) * 30}ms` }}
     >
       {esUsuario ? (
-        <span className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/20 to-primary/5 text-primary shadow-md shadow-primary/15 ring-2 ring-card">
+        <span className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-primary/20 to-primary/5 text-primary shadow-md shadow-primary/15 ring-2 ring-card">
           <User className="h-4 w-4" />
         </span>
       ) : (
@@ -52,13 +52,13 @@ export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, sa
       <div className={cn('flex max-w-[min(640px,84%)] flex-col gap-1.5', esUsuario ? 'items-end' : 'items-start')}>
         <div
           className={cn(
-            'relative overflow-hidden break-words text-sm leading-relaxed transition-all duration-300',
+            'relative overflow-hidden wrap-break-word text-sm leading-relaxed transition-all duration-300',
             esUsuario
               // Degradado con brillo superior y borde interior claro: efecto "cristal" sobre el azul.
-              ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-primary via-primary to-primary/75 px-4 py-2.5 text-primary-foreground shadow-[0_10px_28px_-8px_hsl(var(--primary)/0.55)] ring-1 ring-inset ring-white/25 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1/2 before:bg-gradient-to-b before:from-white/20 before:to-transparent'
+              ? 'whitespace-pre-wrap rounded-2xl rounded-br-md bg-linear-to-br from-primary via-primary to-primary/75 px-4 py-2.5 text-primary-foreground shadow-[0_10px_28px_-8px_hsl(var(--primary)/0.55)] ring-1 ring-inset ring-white/25 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1/2 before:bg-linear-to-b before:from-white/20 before:to-transparent'
               // Tarjeta con acento lateral, tinte azul en la esquina y sombra en dos capas.
               : cn(
-                'rounded-2xl rounded-bl-md border bg-gradient-to-br from-card via-card to-primary/[0.07] py-3 pl-5 pr-4 text-foreground',
+                'rounded-2xl rounded-bl-md border bg-linear-to-br from-card via-card to-primary/[0.07] py-3 pl-5 pr-4 text-foreground',
                 'shadow-[0_1px_2px_hsl(var(--foreground)/0.05),0_12px_28px_-12px_hsl(var(--primary)/0.30)] group-hover/msg:shadow-[0_1px_2px_hsl(var(--foreground)/0.06),0_16px_34px_-12px_hsl(var(--primary)/0.42)]',
                 accion?.peligrosa && accion.estado === 'pendiente' ? 'border-destructive/40' : 'border-border/70',
               ),
@@ -68,7 +68,7 @@ export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, sa
             <span
               aria-hidden="true"
               className={cn(
-                'absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b',
+                'absolute inset-y-0 left-0 w-1.5 bg-linear-to-b',
                 accion?.peligrosa && accion.estado === 'pendiente' ? 'from-destructive to-destructive/30' : 'from-primary to-primary/25',
               )}
             />
@@ -94,7 +94,7 @@ export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, sa
               type="button"
               onClick={copiar}
               aria-label="Copiar respuesta"
-              className="flex items-center gap-1 rounded-md px-1 py-0.5 opacity-0 transition-opacity duration-150 hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/msg:opacity-100"
+              className="flex items-center gap-1 rounded-md px-1 py-0.5 opacity-0 transition-opacity duration-150 hover:text-primary focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 group-hover/msg:opacity-100"
             >
               {copiado ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copiado ? 'Copiado' : 'Copiar'}
@@ -114,7 +114,7 @@ export function BurbujaEscribiendo() {
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-br from-primary to-primary/50 motion-reduce:animate-none"
+            className="h-2 w-2 animate-bounce rounded-full bg-linear-to-br from-primary to-primary/50 motion-reduce:animate-none"
             style={{ animationDelay: `${i * 140}ms`, animationDuration: '1s' }}
           />
         ))}

@@ -284,7 +284,7 @@ export function GestorCatalogo({
         )}
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-label={textos.plural}>
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs" aria-label={textos.plural}>
         {/* Fila de creación: se despliega sobre la lista. */}
         {!soloLectura && (
           <div
@@ -292,7 +292,7 @@ export function GestorCatalogo({
             style={{ gridTemplateRows: creando ? '1fr' : '0fr' }}
           >
             <div className="overflow-hidden">
-              <div className="flex flex-col gap-1.5 border-b border-border bg-primary/[0.03] px-4 py-3">
+              <div className="flex flex-col gap-1.5 border-b border-border bg-primary/3 px-4 py-3">
                 <div className="flex items-center gap-2">
                   <Input
                     ref={nuevoRef}
@@ -304,7 +304,7 @@ export function GestorCatalogo({
                     aria-invalid={!!repetidoNuevo}
                     tabIndex={creando ? 0 : -1}
                     maxLength={80}
-                    className="h-10 flex-1 bg-card focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive"
+                    className="h-10 flex-1 bg-card focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-invalid:border-destructive"
                   />
                   <Button
                     type="button"
@@ -385,7 +385,7 @@ export function GestorCatalogo({
                           autoFocus
                           maxLength={80}
                           disabled={guardandoEdicion}
-                          className="h-9 flex-1 bg-card focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive"
+                          className="h-9 flex-1 bg-card focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-invalid:border-destructive"
                         />
                         <Button
                           type="button"
@@ -537,7 +537,7 @@ function FiltroUso({ valor, onChange, conteos }: { valor: Filtro; onChange: (f: 
           aria-checked={valor === o.valor}
           onClick={() => onChange(o.valor)}
           className={cn(
-            'relative z-10 flex items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'relative z-10 flex items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             valor === o.valor ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >

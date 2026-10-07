@@ -29,14 +29,14 @@ export function GuiaHero({ config, apartadoActivo, onSeleccionarApartado, onIrAS
   return (
     <section
       aria-labelledby="guia-titular"
-      className="relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card/70 shadow-sm"
+      className="relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card/70 shadow-xs"
     >
       {/* Atmósfera: halos del acento que derivan lentamente + retícula de puntos desvanecida. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
         <div className={cn('guia-deriva-a absolute -left-24 -top-32 h-96 w-96 rounded-full blur-3xl', a.halo)} />
-        <div className={cn('guia-deriva-b absolute -bottom-40 right-0 h-[28rem] w-[28rem] rounded-full blur-3xl', a.haloAlt)} />
+        <div className={cn('guia-deriva-b absolute -bottom-40 right-0 h-112 w-md rounded-full blur-3xl', a.haloAlt)} />
         <div
-          className="absolute inset-0 text-foreground opacity-[0.07] [mask-image:radial-gradient(ellipse_at_70%_50%,black_10%,transparent_70%)]"
+          className="absolute inset-0 text-foreground opacity-[0.07] mask-[radial-gradient(ellipse_at_70%_50%,black_10%,transparent_70%)]"
           style={{ backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)', backgroundSize: '22px 22px' }}
         />
       </div>
@@ -45,7 +45,7 @@ export function GuiaHero({ config, apartadoActivo, onSeleccionarApartado, onIrAS
         <div className="max-w-2xl">
           <p
             className={cn(
-              'guia-entrada inline-flex items-center gap-2 rounded-full border bg-background/60 py-1 pl-1 pr-3 text-xs font-medium text-muted-foreground backdrop-blur',
+              'guia-entrada inline-flex items-center gap-2 rounded-full border bg-background/60 py-1 pl-1 pr-3 text-xs font-medium text-muted-foreground backdrop-blur-sm',
               a.borde,
             )}
           >
@@ -59,7 +59,7 @@ export function GuiaHero({ config, apartadoActivo, onSeleccionarApartado, onIrAS
 
           <h1
             id="guia-titular"
-            className="mt-5 text-[2rem] font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.5rem]"
+            className="mt-5 text-[2rem] font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl sm:leading-none xl:text-[3.5rem]"
           >
             <span className="sr-only">{`${inicio} ${resaltado}`}</span>
             <span aria-hidden="true">

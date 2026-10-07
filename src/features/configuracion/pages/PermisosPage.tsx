@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronDown, ClipboardList, Clock, UserRound, Check, X, Loader2 } from 'lucide-react';
+import { CalendarDays, ClipboardList, Clock, UserRound, Check, X, Loader2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { cn } from '@/lib/utils';
@@ -50,7 +49,7 @@ function PermisoCard({
   procesando: boolean;
 }) {
   return (
-    <Card className="flex flex-col p-4 shadow-sm transition-colors hover:border-primary/30">
+    <Card className="flex flex-col p-4 shadow-xs transition-colors hover:border-primary/30">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
@@ -153,7 +152,6 @@ export default function PermisosPage() {
     });
   }, [solicitudes, trainer, estado, fechaDesde, fechaHasta]);
 
-  const filtrosActivos = trainer !== 'all' || estado !== 'all' || !!fechaDesde || !!fechaHasta;
   const handleLimpiarFiltros = () => {
     setTrainer('all');
     setEstado('all');
@@ -204,111 +202,69 @@ export default function PermisosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* El título "Revisión de permisos" ya no se repite aquí: lo muestra la barra superior
-          (TopNavbar); tampoco hace falta un subtítulo "Solicitudes" aparte. Filtros y
-          estadísticas comparten una sola fila nivelada (antes filtros y estadísticas iban en
-          filas separadas). Mismo botón "Fecha" (Popover) que /tech-leap/reportes y
-          /hubux/reportes — un solo control en vez de dos inputs sueltos, con el punto azul de
-          "filtro activo" y el mismo arreglo de ícono
-          (::-webkit-calendar-picker-indicator no siempre queda pegado al borde derecho: se hace
-          invisible y del tamaño completo del input, y se dibuja un ícono propio con
-          position:absolute — ver .date-input-icon-right en index.css). Trainer/Estado conservan
-          su placeholder autoexplicativo ("Todos los trainers"/"Todos los estados"), igual que en
-          esas otras páginas — ya no hacía falta el label "TRAINER"/"ESTADO" aparte. */}
+      {/* El título "Revisión de permisos" ya no se repite aquí: lo muestra la barra superior (TopNavbar). Los filtros
+          (trainer, estado y rango de fechas) van en el botón «Filtros» estándar (components/shared/filtros), el mismo del
+          resto de apartados, y comparten fila con las estadísticas. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="outline" className="gap-2 bg-card">
-                <CalendarDays className="h-4 w-4" />
-                Fecha
-                {(fechaDesde || fechaHasta) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-auto p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className="relative shrink-0">
-                  <Input
-                    id="permisos-fecha-desde"
-                    type="date"
-                    max={fechaHasta || undefined}
-                    value={fechaDesde}
-                    onChange={(e) => {
-                      setFechaDesde(e.target.value);
-                      setPage(1);
-                    }}
-                    className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
-                  />
-                  <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
-                <span className="shrink-0">—</span>
-                <div className="relative shrink-0">
-                  <Input
-                    id="permisos-fecha-hasta"
-                    type="date"
-                    min={fechaDesde || undefined}
-                    value={fechaHasta}
-                    onChange={(e) => {
-                      setFechaHasta(e.target.value);
-                      setPage(1);
-                    }}
-                    className="date-input-icon-right w-[150px] px-2.5 pr-7 text-xs md:text-xs bg-card"
-                  />
-                  <CalendarDays className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+          <FiltrosDesplegable
+            activos={(trainer !== 'all' ? 1 : 0) + (estado !== 'all' ? 1 : 0) + (fechaDesde || fechaHasta ? 1 : 0)}
+            onLimpiar={handleLimpiarFiltros}
+          >
+            <CampoFiltro etiqueta="Trainer">
+              <SelectorFiltro
+                valor={trainer}
+                onChange={(v) => { setTrainer(v); setPage(1); }}
+                valorTodos="all"
+                todos="Todos los trainers"
+                etiqueta="Filtrar por trainer"
+                opciones={TRAINERS_FORMACION.map((t) => ({ value: t, label: t }))}
+                ancho="w-full"
+              />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Estado">
+              <SelectorFiltro
+                valor={estado}
+                onChange={(v) => { setEstado(v); setPage(1); }}
+                valorTodos="all"
+                todos="Todos los estados"
+                etiqueta="Filtrar por estado"
+                opciones={ESTADOS_PERMISO.map((e) => ({ value: e, label: e }))}
+                ancho="w-full"
+              />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Desde">
+              <div className="relative">
+                <Input
+                  id="permisos-fecha-desde"
+                  type="date"
+                  aria-label="Fecha desde"
+                  max={fechaHasta || undefined}
+                  value={fechaDesde}
+                  onChange={(e) => { setFechaDesde(e.target.value); setPage(1); }}
+                  className="date-input-icon-right h-10 bg-card pr-9 text-sm"
+                />
+                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               </div>
-            </PopoverContent>
-          </Popover>
-
-          <Select
-            value={trainer}
-            onValueChange={(v) => {
-              setTrainer(v);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-[170px] bg-card">
-              <SelectValue placeholder="Todos los trainers" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los trainers</SelectItem>
-              {TRAINERS_FORMACION.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={estado}
-            onValueChange={(v) => {
-              setEstado(v);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-[170px] bg-card">
-              <SelectValue placeholder="Todos los estados" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los estados</SelectItem>
-              {ESTADOS_PERMISO.map((e) => (
-                <SelectItem key={e} value={e}>
-                  {e}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {filtrosActivos && (
-            <Button type="button" variant="ghost" size="sm" className="text-xs" onClick={handleLimpiarFiltros}>
-              Limpiar filtros
-            </Button>
-          )}
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Hasta">
+              <div className="relative">
+                <Input
+                  id="permisos-fecha-hasta"
+                  type="date"
+                  aria-label="Fecha hasta"
+                  min={fechaDesde || undefined}
+                  value={fechaHasta}
+                  onChange={(e) => { setFechaHasta(e.target.value); setPage(1); }}
+                  className="date-input-icon-right h-10 bg-card pr-9 text-sm"
+                />
+                <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </CampoFiltro>
+          </FiltrosDesplegable>
         </div>
 
-        <div className="flex shrink-0 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="flex shrink-0 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card shadow-xs">
           <StatPill label="Total" value={stats.total} colorClass="text-foreground" />
           <StatPill label="Pendientes" value={stats.pendientes} colorClass="text-amber-600 dark:text-amber-400" />
           <StatPill label="Aprobadas" value={stats.aprobadas} colorClass="text-emerald-600 dark:text-emerald-400" />
@@ -317,7 +273,7 @@ export default function PermisosPage() {
       </div>
 
       {pageItems.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-sm">
+        <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-xs">
           No se encontraron solicitudes con estos filtros.
         </div>
       ) : (
@@ -342,7 +298,7 @@ export default function PermisosPage() {
         endIndex={endIndex}
         onPageChange={setPage}
         itemLabel="solicitudes"
-        className="rounded-lg border border-border shadow-sm"
+        className="rounded-lg border border-border shadow-xs"
       />
 
       <Dialog open={!!rechazoTarget} onOpenChange={(open) => !open && !rechazando && handleCloseRechazoDialog()}>

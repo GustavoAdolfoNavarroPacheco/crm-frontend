@@ -113,7 +113,7 @@ export function DetalleAgendamientoHubuxDialog({ open, onOpenChange, agendamient
           onClick={() => setConfirmarEliminar(true)}
           aria-label="Eliminar agendamiento"
           title="Eliminar agendamiento"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Trash2 className="h-4 w-4" />
         </button>

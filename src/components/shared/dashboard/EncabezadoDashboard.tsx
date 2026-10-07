@@ -22,7 +22,7 @@ function RelojHoy() {
   return (
     <time
       dateTime={ahora.toISOString()}
-      className="flex items-center gap-3 rounded-xl border border-border bg-card py-2 pl-2 pr-4 shadow-sm"
+      className="flex items-center gap-3 rounded-xl border border-border bg-card py-2 pl-2 pr-4 shadow-xs"
     >
       <span className="flex w-11 shrink-0 flex-col overflow-hidden rounded-lg border border-border text-center" aria-hidden="true">
         <span className="bg-primary py-0.5 text-xs font-semibold uppercase tracking-wide text-primary-foreground">{mes}</span>
@@ -69,10 +69,10 @@ export function EncabezadoDashboard({ area, extra }: EncabezadoDashboardProps) {
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="flex min-w-0 items-center gap-4">
         {miUsuario?.fotoUrl ? (
-          <img src={miUsuario.fotoUrl} alt="" className="h-14 w-14 shrink-0 rounded-full border-4 border-card object-cover shadow-sm" />
+          <img src={miUsuario.fotoUrl} alt="" className="h-14 w-14 shrink-0 rounded-full border-4 border-card object-cover shadow-xs" />
         ) : (
           <span
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 border-4 border-card text-lg font-semibold text-primary shadow-sm"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 border-4 border-card text-lg font-semibold text-primary shadow-xs"
             aria-hidden="true"
           >
             {iniciales}

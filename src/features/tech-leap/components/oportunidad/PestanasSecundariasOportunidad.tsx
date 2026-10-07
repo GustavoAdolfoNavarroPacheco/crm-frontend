@@ -56,7 +56,7 @@ export function ChecklistOportunidad({ oportunidad, onAlternar }: { oportunidad:
                       onClick={() => onAlternar(item.id)}
                       aria-pressed={item.completada}
                       className={cn(
-                        'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                        'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                         item.completada ? 'bg-muted/20' : 'hover:bg-muted/30',
                       )}
                     >
@@ -126,7 +126,7 @@ export function BitacoraOportunidad({
             .sort((x, y) => new Date(y.fecha).getTime() - new Date(x.fecha).getTime())
             .map((nota, indice) => (
               <li key={nota.id} className="relative pb-4 pl-6 last:pb-0 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards" style={{ animationDelay: `${Math.min(indice, 8) * 30}ms` }}>
-                <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
+                <span className="absolute left-[-5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" aria-hidden="true" />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                   <span className="text-sm font-medium text-foreground">{nombreUsuario(nota.usuario)}</span>
                   <time className="text-xs tabular-nums text-muted-foreground" dateTime={nota.fecha}>

@@ -71,16 +71,24 @@ export function MainLayout({ children }: MainLayoutProps) {
   // las tarjetas visibles por columna a las que caben en la página (botón "Mostrar todo" para
   // el resto, ver TareasTechLeapPage) — sin `lg:h-full` las columnas no tendrían contra qué
   // "llenar" y el corte de tarjetas visibles perdería sentido.
+  const esDetalleSesion = /^\/ia-academy\/formaciones\/[^/]+\/sesiones\/[^/]+$/.test(pathname);
   const needsBoundedHeight =
     isMetricas ||
     pathname.startsWith('/fullservice/proyeccion') ||
     pathname === '/ia-academy' ||
+    pathname === '/ia-academy/formaciones' ||
+    esDetalleSesion ||
     pathname.startsWith('/ia-academy/calendario') ||
     pathname === '/ia-academy/estudiantes/nuevo' ||
     /^\/ia-academy\/estudiantes\/[^/]+\/editar$/.test(pathname) ||
     pathname.startsWith('/fullservice/chatbot') ||
     pathname === '/tech-leap/tareas' ||
     pathname === '/tech-leap/chatbot';
+
+  // Páginas que ocupan EXACTAMENTE la ventana, sin scroll de página (sus tarjetas se adaptan al alto que les toca). `min-h-full`
+  // por sí solo deja que el contenido empuje el alto; `lg:h-full` lo fija. Si el contenido no cabe ni en su alto mínimo, el
+  // contenedor de scroll sigue permitiendo desplazarse.
+  const needsFixedHeight = pathname === '/ia-academy' || pathname === '/ia-academy/formaciones' || esDetalleSesion;
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';
@@ -120,7 +128,7 @@ export function MainLayout({ children }: MainLayoutProps) {
                 encima del z-10 de PageTransitionLoader y asomar sobre el blur de la transición.
                 `isolation: isolate` contiene TODO ese desorden de z-index como una sola unidad,
                 sin tener que perseguir cada valor nuevo que aparezca en cada página. */}
-            <div ref={wrapperRef} data-main-scroll className="flex-1 overflow-y-auto [scrollbar-gutter:stable] isolate">
+            <div ref={wrapperRef} data-main-scroll className="flex-1 overflow-y-auto scrollbar-gutter-stable isolate">
               {/* needsBoundedHeight usa min-h-full (ya en la clase base, para todos los
                   tamaños) en vez de un h-full fijo aquí: un alto fijo nunca crece más allá de
                   su valor aunque un hijo lo necesite (ver Tareas/Kanban, que sí puede
@@ -131,7 +139,7 @@ export function MainLayout({ children }: MainLayoutProps) {
                   resultado que h-full para Métricas/Proyección/Calendario/Chatbot, que nunca
                   exceden ese alto), pero además permite crecer y dispara el ResizeObserver
                   correctamente cuando sí excede. */}
-              <div ref={contentRef} className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:flex lg:flex-col')}>
+              <div ref={contentRef} className={cn('w-full p-2 md:p-4 min-h-full', needsBoundedHeight && 'lg:flex lg:flex-col', needsFixedHeight && 'lg:h-full')}>
                 {children}
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
@@ -8,6 +8,8 @@ interface DashboardCardProps {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  /** Ref al contenedor del contenido: sirve para medir el alto disponible (ver `useAltoElemento`). */
+  contenidoRef?: Ref<HTMLDivElement>;
   /** Cuando se pasa, la tarjeta completa se vuelve clickeable (teclado incluido) — p. ej. para abrir un detalle. */
   onClick?: () => void;
 }
@@ -17,12 +19,13 @@ interface DashboardCardProps {
  * borde, hover y jerarquía tipográfica de título (15px/700) que el resto de la
  * app, para que este dashboard se sienta parte del mismo Design System.
  */
-export function DashboardCard({ label, title, children, className, contentClassName, onClick }: DashboardCardProps) {
+export function DashboardCard({ label, title, children, className, contentClassName, contenidoRef, onClick }: DashboardCardProps) {
   return (
     <Card
       className={cn(
-        'flex flex-col shadow-sm transition-colors hover:border-primary/30 p-4 md:p-5',
-        onClick && 'cursor-pointer hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        // min-h-0 + overflow-hidden: en el Dashboard la celda del grid fija el alto y la tarjeta se adapta a él (sin empujar la página).
+        'flex min-h-0 flex-col overflow-hidden shadow-xs transition-colors hover:border-primary/30 p-4 md:p-5',
+        onClick && 'cursor-pointer hover:bg-primary/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
       {...(onClick && {
@@ -44,7 +47,7 @@ export function DashboardCard({ label, title, children, className, contentClassN
         </h2>
       </div>
 
-      <div className={cn('flex-1 min-h-0 mt-3', contentClassName)}>{children}</div>
+      <div ref={contenidoRef} className={cn('flex-1 min-h-0 mt-3', contentClassName)}>{children}</div>
     </Card>
   );
 }

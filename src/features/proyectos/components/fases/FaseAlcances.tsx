@@ -270,7 +270,7 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
                       key={alcance.id}
                       className={cn(
                         'group grid grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-center gap-3 px-4 py-3 transition-colors duration-500 animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none sm:grid-cols-[2rem_minmax(0,1fr)_8rem_9rem_2.5rem]',
-                        recienAgregado === alcance.id ? 'bg-primary/[0.06]' : 'hover:bg-muted/30',
+                        recienAgregado === alcance.id ? 'bg-primary/6' : 'hover:bg-muted/30',
                       )}
                       style={{ animationDelay: `${Math.min(indice, 10) * 30}ms`, animationDuration: '300ms' }}
                     >
@@ -321,7 +321,7 @@ export function FaseAlcances({ proyecto }: FaseAlcancesProps) {
                   );
                 })}
               </ul>
-              <div className="flex items-center justify-between gap-3 border-t border-border bg-primary/[0.04] px-4 py-3">
+              <div className="flex items-center justify-between gap-3 border-t border-border bg-primary/4 px-4 py-3">
                 <span className="text-sm text-muted-foreground">
                   Total · {alcances.length === 1 ? '1 alcance' : `${alcances.length} alcances`}
                 </span>

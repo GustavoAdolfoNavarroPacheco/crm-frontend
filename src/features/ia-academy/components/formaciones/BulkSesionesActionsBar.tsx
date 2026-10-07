@@ -146,7 +146,7 @@ export function BulkSesionesActionsBar({
           {/* Dropdown Cambiar Estado */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm" disabled={isUpdating} className="h-8 gap-1.5 text-xs shadow-sm">
+              <Button type="button" variant="outline" size="sm" disabled={isUpdating} className="h-8 gap-1.5 text-xs shadow-xs">
                 <Check className="h-3.5 w-3.5 text-primary" />
                 Cambiar estado
               </Button>
@@ -163,7 +163,7 @@ export function BulkSesionesActionsBar({
           {/* Dropdown Asignar Trainer */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm" disabled={isUpdating} className="h-8 gap-1.5 text-xs shadow-sm">
+              <Button type="button" variant="outline" size="sm" disabled={isUpdating} className="h-8 gap-1.5 text-xs shadow-xs">
                 <UserCheck className="h-3.5 w-3.5 text-primary" />
                 Asignar trainer
               </Button>
@@ -187,7 +187,7 @@ export function BulkSesionesActionsBar({
             size="sm"
             disabled={isUpdating}
             onClick={() => setConfirmDeleteOpen(true)}
-            className="h-8 gap-1.5 text-xs shadow-sm"
+            className="h-8 gap-1.5 text-xs shadow-xs"
           >
             {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
             Eliminar

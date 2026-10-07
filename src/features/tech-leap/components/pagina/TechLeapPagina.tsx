@@ -41,7 +41,7 @@ export function TechLeapPagina({ resumen, filtros, acciones, variante = 'lista',
       {/* Con una tabla más ancha que la vista la página se desplaza en horizontal; las cifras se quedan
           fijas y del ancho visible (variables que publica MainLayout) en vez de cortarse. */}
       {resumen && (
-        <div className="sticky left-[var(--main-content-left,0px)] w-[min(100%,var(--main-content-width,100%))]">{resumen}</div>
+        <div className="sticky left-(--main-content-left,0px) w-[min(100%,var(--main-content-width,100%))]">{resumen}</div>
       )}
       {hayBarra && (
         <StickyToolbar>

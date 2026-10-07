@@ -25,7 +25,7 @@ export function TarjetaFase({ icon: Icon, titulo, descripcion, acciones, pie, cl
   return (
     <section
       className={cn(
-        'w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none',
+        'w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none',
         className,
       )}
     >
@@ -97,7 +97,7 @@ export function PieFase({
             : 'Aún no se ha guardado esta fase'}
         </p>
       </div>
-      <Button onClick={onGuardar} disabled={guardando || deshabilitado} className="h-10 min-w-[160px] gap-2 shadow-sm">
+      <Button onClick={onGuardar} disabled={guardando || deshabilitado} className="h-10 min-w-[160px] gap-2 shadow-xs">
         {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         {textoGuardar}
       </Button>

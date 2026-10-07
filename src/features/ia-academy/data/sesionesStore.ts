@@ -1,9 +1,10 @@
 // Store respaldado por Firestore (colección 'ia_academy_sesiones') — mismo patrón que
 // formacionesStore.ts.
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
+import { toast } from '@/lib/toast';
 import { subscribeToCollection, addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { Sesion } from './formacionesData';
 import { toMinutes, parseFechaCortaToISO } from './calendarioData';
@@ -11,11 +12,68 @@ import {
   crearEventoOutlook,
   actualizarEventoOutlook,
   eliminarEventoOutlook,
+  outlookListoParaAutoSync,
+  esEventoSimulado,
+  teamsUrlReal,
+  EventoOutlookNoEncontradoError,
+  MicrosoftAuthExpiredError,
+  MicrosoftNoConectadoError,
   SyncEventResult,
 } from './microsoftGraphService';
 import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
 
 const COLLECTION = 'ia_academy_sesiones';
+
+/** Campos de la sesión que viajan al evento de Outlook: si cambia alguno, el evento queda desactualizado. */
+const CAMPOS_DEL_EVENTO: (keyof Sesion)[] = [
+  'nombre', 'descripcion', 'fecha', 'horaInicio', 'horaFin', 'modalidad', 'ubicacion', 'responsable',
+];
+
+/** La sesión ya está guardada: un fallo de Outlook no la revierte, pero la persona debe enterarse. */
+function avisarFalloOutlook(err: unknown, accion: string) {
+  console.warn(`Error de Outlook al ${accion}:`, err);
+  if (err instanceof MicrosoftAuthExpiredError || err instanceof MicrosoftNoConectadoError) {
+    toast.warning('La conexión con Microsoft expiró', {
+      description: 'Reconéctala en Integraciones y sincroniza la sesión de nuevo.',
+    });
+    return;
+  }
+  toast.warning(`No se pudo ${accion} en Outlook`, {
+    description: err instanceof Error ? err.message : 'Inténtalo de nuevo desde el detalle de la sesión.',
+  });
+}
+
+async function nombreDeFormacion(formacionId?: string): Promise<string | undefined> {
+  if (!formacionId) return undefined;
+  try {
+    const snap = await getDoc(doc(db, 'ia_academy_formaciones', formacionId));
+    return snap.exists() ? (snap.data().nombre as string | undefined) : undefined;
+  } catch (err) {
+    console.warn('No se pudo leer el nombre de la formación para el evento de Outlook:', err);
+    return undefined;
+  }
+}
+
+/** Refleja en Outlook los cambios de una sesión que ya tiene evento. Devuelve los campos de
+ * sincronización a guardar junto con la sesión (no escribe nada por su cuenta). */
+async function sincronizarCambiosConOutlook(id: string, updates: Partial<Sesion>): Promise<Partial<Sesion>> {
+  if (!CAMPOS_DEL_EVENTO.some((campo) => campo in updates)) return {};
+  const snap = await getDoc(doc(db, COLLECTION, id));
+  if (!snap.exists()) return {};
+  const actual = snap.data() as Sesion;
+  if (!actual.outlookEventId || esEventoSimulado(actual.outlookEventId)) return {};
+
+  try {
+    // Sin conexión viva o sin sincronización automática: el evento queda desactualizado y se avisa en la sesión.
+    if (!(await outlookListoParaAutoSync())) return { outlookSincronizado: false };
+    // Graph recibe asunto, fechas y cuerpo completos: se mezcla lo guardado con lo que cambia.
+    await actualizarEventoOutlook(actual.outlookEventId, { ...actual, ...updates }, await nombreDeFormacion(actual.formacionId));
+    return { outlookSincronizado: true, ultimoSyncOutlook: new Date().toISOString() };
+  } catch (err) {
+    avisarFalloOutlook(err, 'actualizar el evento');
+    return { outlookSincronizado: false };
+  }
+}
 
 export function useSesiones(): Sesion[] {
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
@@ -105,20 +163,25 @@ export async function addSesion(
     docNombre = res.nombre;
   }
 
-  // Sincronizar con Outlook y Teams si la sesión no tiene evento aún
-  let outlookEventId = sesion.outlookEventId ?? null;
-  let teamsMeetingUrl = sesion.teamsMeetingUrl ?? null;
-  let outlookSincronizado = sesion.outlookSincronizado ?? false;
+  // Outlook y Teams: solo se crea el evento si la integración está conectada, con sincronización
+  // automática activa y un token vivo en esta pestaña; si no, la sesión queda «sin sincronizar»
+  // (se puede sincronizar a mano desde su detalle). Los ids/enlaces del antiguo modo de
+  // demostración se descartan.
+  let outlookEventId = esEventoSimulado(sesion.outlookEventId) ? null : (sesion.outlookEventId ?? null);
+  let teamsMeetingUrl = teamsUrlReal(sesion.teamsMeetingUrl);
+  let outlookSincronizado = Boolean(outlookEventId) && (sesion.outlookSincronizado ?? false);
+  let ultimoSyncOutlook: string | null = outlookEventId ? (sesion.ultimoSyncOutlook ?? null) : null;
 
   try {
-    const outlookRes = await crearEventoOutlook(sesion);
-    if (outlookRes?.outlookEventId) {
+    if (!outlookEventId && (await outlookListoParaAutoSync())) {
+      const outlookRes = await crearEventoOutlook(sesion, await nombreDeFormacion(sesion.formacionId));
       outlookEventId = outlookRes.outlookEventId;
       teamsMeetingUrl = outlookRes.teamsMeetingUrl;
       outlookSincronizado = true;
+      ultimoSyncOutlook = new Date().toISOString();
     }
   } catch (err) {
-    console.warn('Error al sincronizar sesión con Outlook en creación:', err);
+    avisarFalloOutlook(err, 'crear el evento');
   }
 
   const refDoc = await addItem(COLLECTION, {
@@ -129,7 +192,7 @@ export async function addSesion(
     outlookEventId,
     teamsMeetingUrl,
     outlookSincronizado,
-    ultimoSyncOutlook: new Date().toISOString(),
+    ultimoSyncOutlook,
   });
 
   if (sesion.formacionId) {
@@ -168,13 +231,8 @@ export async function updateSesion(
     finalUpdates.documentoPlaneacionNombre = res.nombre;
   }
 
-  // Sincronizar actualización de evento en Outlook si existe
-  if (finalUpdates.outlookEventId) {
-    actualizarEventoOutlook(finalUpdates.outlookEventId, finalUpdates).catch((err) =>
-      console.warn('Error sincronizando evento de Outlook al actualizar sesión:', err),
-    );
-    finalUpdates.ultimoSyncOutlook = new Date().toISOString();
-  }
+  // Si la sesión ya tiene evento en Outlook y cambió algo que viaja en él, se actualiza el evento.
+  Object.assign(finalUpdates, await sincronizarCambiosConOutlook(id, finalUpdates));
 
   await updateItem(COLLECTION, id, finalUpdates);
 
@@ -184,11 +242,19 @@ export async function updateSesion(
 }
 
 export async function deleteSesion(id: string, formacionId?: string, outlookEventId?: string | null) {
-  // 1. Eliminar evento de Outlook
-  if (outlookEventId) {
-    eliminarEventoOutlook(outlookEventId).catch((err) =>
-      console.warn('Error eliminando evento de Outlook al borrar sesión:', err),
-    );
+  // 1. Eliminar evento de Outlook (los ids del antiguo modo de demostración no existen en Outlook)
+  if (outlookEventId && !esEventoSimulado(outlookEventId)) {
+    try {
+      await eliminarEventoOutlook(outlookEventId);
+    } catch (err) {
+      if (err instanceof MicrosoftNoConectadoError) {
+        toast.warning('La sesión se eliminó, pero su evento sigue en Outlook', {
+          description: 'Conecta tu cuenta de Microsoft en Integraciones o bórralo a mano en tu calendario.',
+        });
+      } else {
+        avisarFalloOutlook(err, 'eliminar el evento');
+      }
+    }
   }
 
   // 2. Eliminar bloque de calendario asociado
@@ -223,10 +289,24 @@ export async function sincronizarSesionConOutlook(
   formacionNombre?: string,
   studentEmails: string[] = [],
 ): Promise<SyncEventResult> {
-  const res = await crearEventoOutlook(sesion, formacionNombre, studentEmails);
+  // Si la sesión ya tiene un evento real se actualiza; si no existe (o es del antiguo modo de
+  // demostración, o se borró del calendario) se crea uno nuevo. Los estudiantes reciben la
+  // invitación desde la cuenta de Microsoft conectada.
+  const eventoActual = esEventoSimulado(sesion.outlookEventId) ? null : (sesion.outlookEventId ?? null);
+  let res: SyncEventResult;
+  if (eventoActual) {
+    try {
+      res = await actualizarEventoOutlook(eventoActual, sesion, formacionNombre, studentEmails);
+    } catch (err) {
+      if (!(err instanceof EventoOutlookNoEncontradoError)) throw err;
+      res = await crearEventoOutlook(sesion, formacionNombre, studentEmails);
+    }
+  } else {
+    res = await crearEventoOutlook(sesion, formacionNombre, studentEmails);
+  }
   await updateItem(COLLECTION, sesion.id, {
     outlookEventId: res.outlookEventId,
-    teamsMeetingUrl: res.teamsMeetingUrl,
+    teamsMeetingUrl: res.teamsMeetingUrl ?? teamsUrlReal(sesion.teamsMeetingUrl),
     outlookSincronizado: true,
     ultimoSyncOutlook: new Date().toISOString(),
   });
@@ -241,8 +321,11 @@ export async function bulkUpdateSesiones(
 ): Promise<void> {
   if (sesionIds.length === 0) return;
 
-  // Actualizar documentos en Firestore
-  await Promise.all(sesionIds.map((id) => updateItem(COLLECTION, id, updates)));
+  // Actualizar documentos en Firestore. Los cambios en lote no se envían a Outlook: si tocan
+  // algo que viaja en el evento, las sesiones quedan «sin sincronizar» hasta sincronizarlas a mano.
+  const cambiaElEvento = CAMPOS_DEL_EVENTO.some((campo) => campo in updates);
+  const cambios = cambiaElEvento ? { ...updates, outlookSincronizado: false } : updates;
+  await Promise.all(sesionIds.map((id) => updateItem(COLLECTION, id, cambios)));
 
   // Sincronizar bloques de calendario si se cambió el responsable/trainer
   if (updates.responsable !== undefined) {

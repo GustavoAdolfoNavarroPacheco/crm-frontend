@@ -85,7 +85,7 @@ export default function TechLeapUsuariosPage() {
         />
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-popover/80">

@@ -99,6 +99,8 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
     } else if (!fechaManual) {
       setFechaManual(toISO(new Date()));
     }
+    // Foto al ABRIR: precarga con los bloques seleccionados en ese momento. Depender de `rangosSeleccionados` o de
+    // `fechaManual` pisaría lo que la persona ya escribió cada vez que cambie la selección o tipee una fecha.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -299,7 +301,7 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start">
+                  <PopoverContent className="w-(--radix-popover-trigger-width) min-w-[260px] p-0" align="start">
                     <Command>
                       <CommandInput placeholder="Buscar formación…" className="text-sm" />
                       <CommandList>
@@ -412,7 +414,7 @@ export function CrearSesionDialog({ open, onOpenChange, rangosSeleccionados, onC
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-1.5" align="start">
+                <PopoverContent className="w-(--radix-popover-trigger-width) p-1.5" align="start">
                   <div className="flex flex-col">
                     {TRAINERS_FORMACION.map((t) => (
                       <label key={t} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors hover:bg-accent">

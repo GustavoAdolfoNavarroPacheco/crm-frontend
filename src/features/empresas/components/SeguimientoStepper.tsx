@@ -10,7 +10,8 @@ interface SeguimientoStepperProps {
   highlightIndex?: number;
 }
 
-const NODE_COLORS = ['#cbd5e1', '#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8'];
+// Escala azul del stepper: tokens --paso-0…5 de index.css.
+const NODE_COLORS = [0, 1, 2, 3, 4, 5].map((n) => `hsl(var(--paso-${n}))`);
 
 const NODES = [
   { idx: -1, label: 'Sin Contacto' },
@@ -39,7 +40,7 @@ export function SeguimientoStepper({ currentIndex, onSelect, highlightIndex }: S
             <button
               type="button"
               onClick={() => onSelect(node.idx)}
-              className="flex flex-col items-center gap-1.5 shrink-0 min-w-0 px-0.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group"
+              className="flex flex-col items-center gap-1.5 shrink-0 min-w-0 px-0.5 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group"
               title={node.idx < currentIndex ? `Ver / volver a "${node.label}"` : isFrontier ? `Etapa actual: ${node.label}` : `Avanzar a "${node.label}"`}
               aria-current={isFrontier ? 'step' : undefined}
               aria-label={
@@ -74,7 +75,7 @@ export function SeguimientoStepper({ currentIndex, onSelect, highlightIndex }: S
                 ) : (
                   <span
                     className="text-[11px] font-bold relative"
-                    style={{ color: isFilled ? '#fff' : color }}
+                    style={{ color: isFilled ? 'hsl(var(--primary-foreground))' : color }}
                   >
                     {i}
                   </span>
@@ -82,7 +83,7 @@ export function SeguimientoStepper({ currentIndex, onSelect, highlightIndex }: S
               </span>
               <span
                 className={cn(
-                  'text-[10px] font-semibold text-center leading-tight break-words max-w-[70px] transition-all duration-300',
+                  'text-[10px] font-semibold text-center leading-tight wrap-break-word max-w-[70px] transition-all duration-300',
                   isPassedNotViewing && 'line-through opacity-50 text-muted-foreground',
                   isUpcoming && 'opacity-50 text-muted-foreground'
                 )}

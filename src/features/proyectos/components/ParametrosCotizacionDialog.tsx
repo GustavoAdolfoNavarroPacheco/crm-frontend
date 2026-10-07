@@ -137,7 +137,7 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
             <RotateCcw className="h-4 w-4" aria-hidden="true" /> Valores por defecto
           </Button>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={guardando} className="h-10 px-4">Cancelar</Button>
-          <Button type="submit" disabled={guardando} className="h-10 min-w-[150px] px-5 shadow-sm">{guardando ? 'Guardando…' : 'Guardar parámetros'}</Button>
+          <Button type="submit" disabled={guardando} className="h-10 min-w-[150px] px-5 shadow-xs">{guardando ? 'Guardando…' : 'Guardar parámetros'}</Button>
         </>
       }
     >

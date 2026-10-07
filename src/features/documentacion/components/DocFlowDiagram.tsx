@@ -75,7 +75,7 @@ export const DocFlowDiagram: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Diagrama 1: Sincronización Backend */}
-      <div className="rounded-xl border border-border/80 bg-card p-4 md:p-6 shadow-sm">
+      <div className="rounded-xl border border-border/80 bg-card p-4 md:p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-border/50">
           <div>
             <h4 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -104,7 +104,7 @@ export const DocFlowDiagram: React.FC = () => {
                   className={cn(
                     'w-full text-left p-3.5 rounded-lg border transition-all duration-200 flex flex-col justify-between h-full group hover:shadow-md',
                     isSelected
-                      ? 'border-primary bg-primary/5 ring-2 ring-primary/20 shadow-sm'
+                      ? 'border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs'
                       : 'border-border/70 bg-background/50 hover:bg-card hover:border-border'
                   )}
                 >
@@ -153,7 +153,7 @@ export const DocFlowDiagram: React.FC = () => {
       </div>
 
       {/* Diagrama 2: Ciclo de Vida del Negocio */}
-      <div className="rounded-xl border border-border/80 bg-card p-4 md:p-6 shadow-sm">
+      <div className="rounded-xl border border-border/80 bg-card p-4 md:p-6 shadow-xs">
         <h4 className="text-base font-bold text-foreground flex items-center gap-2 mb-1">
           <FolderKanban className="h-5 w-5 text-primary" />
           <span>Ciclo de Vida Integrado del Proceso Operativo</span>

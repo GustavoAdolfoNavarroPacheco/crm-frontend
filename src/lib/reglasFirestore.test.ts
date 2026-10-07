@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { FULL_ACCESS_ROLES, RESTRICTED_VIEW_ROLES, TECH_LEAP_USUARIOS_ADMIN_EMAILS } from './permissions';
+import { FULL_ACCESS_ROLES, RESTRICTED_VIEW_ROLES } from './permissions';
 
 /**
  * Pruebas ESTÁTICAS de `firestore.rules`: leen el archivo como texto y fijan invariantes de seguridad y de coherencia
@@ -51,6 +51,62 @@ describe('firestore.rules — seguridad', () => {
   });
 });
 
+describe('firestore.rules — formularios públicos (sin login)', () => {
+  /** Bloque `match /<coleccion>/{...} { ... }` completo. */
+  const bloque = (coleccion: string) => {
+    const m = reglas.match(new RegExp(`match /${coleccion}/\\{[^}]+\\} \\{([\\s\\S]*?)\\n {4}\\}`));
+    if (!m) throw new Error(`No se encontró match /${coleccion}/ en firestore.rules`);
+    return m[1];
+  };
+  const clavesDe = (fragmento: string, metodo: 'hasOnly' | 'hasAll') => {
+    const m = fragmento.match(new RegExp(`keys\\(\\)\\.${metodo}\\(\\[([\\s\\S]*?)\\]\\)`));
+    if (!m) throw new Error(`Falta keys().${metodo}([...])`);
+    return textosEntreComillas(m[1]).sort();
+  };
+
+  it('la encuesta pública solo acepta los campos que la página envía, con calificaciones en rango', () => {
+    const b = bloque('ia_academy_encuestas');
+    expect(clavesDe(b, 'hasOnly')).toEqual(
+      [
+        'formacionId', 'formacionNombre', 'sesionId', 'sesionNombre', 'estudianteNombre', 'estudianteDocumento',
+        'estudianteCorreo', 'q1SatisfaccionGeneral', 'q2RelevanciaContenido', 'q3EnfoquePedagogico',
+        'q4AplicabilidadPractica', 'q5RecomendacionNps', 'comentarios', 'puntuacionPromedio', 'fechaCreacion', 'createdAt',
+      ].sort(),
+    );
+    expect(b).toMatch(/calificacionEnRango\(request\.resource\.data\.q5RecomendacionNps, 10\)/);
+    for (const q of ['q1SatisfaccionGeneral', 'q2RelevanciaContenido', 'q3EnfoquePedagogico', 'q4AplicabilidadPractica']) {
+      expect(b).toContain(`calificacionEnRango(request.resource.data.${q}, 5)`);
+    }
+    expect(b).toMatch(/textoPublicoOpcional\(request\.resource\.data, 'comentarios', 2000\)/);
+  });
+
+  it('el registro público de estudiantes solo crea inscritos nuevos, sin campos extra ni pagos', () => {
+    const b = bloque('ia_academy_estudiantes');
+    const permitidos = clavesDe(b, 'hasOnly');
+    expect(permitidos).toEqual(
+      [
+        'cedula', 'nombre', 'telefono', 'correo', 'empresa', 'subCompania', 'estado', 'plan', 'formacionNombre',
+        'inscritoDesde', 'fechaFinalizacion', 'formacionesCount', 'createdAt',
+      ].sort(),
+    );
+    expect(permitidos).not.toContain('valorPago');
+    expect(permitidos).not.toContain('estadoPago');
+    expect(b).toContain("request.resource.data.estado == 'Inscrito'");
+    expect(b).toContain("request.resource.data.plan in ['Odyssey', 'Booster']");
+    expect(b).toContain('request.resource.data.cedula == cedula');
+    // Solo se abre «create»: nunca update/delete para un visitante anónimo.
+    expect(b.split('\n').filter((l) => /allow\s/.test(l)).every((l) => /allow create:/.test(l))).toBe(true);
+  });
+
+  it('los campos obligatorios están dentro de los permitidos', () => {
+    for (const c of ['ia_academy_encuestas', 'ia_academy_estudiantes']) {
+      const b = bloque(c);
+      const permitidos = new Set(clavesDe(b, 'hasOnly'));
+      for (const k of clavesDe(b, 'hasAll')) expect(permitidos.has(k)).toBe(true);
+    }
+  });
+});
+
 describe('firestore.rules — cobertura de colecciones', () => {
   it('toda colección que el código usa está cubierta por una regla explícita o por las listas genéricas', () => {
     const usadas = new Set<string>();
@@ -70,19 +126,40 @@ describe('firestore.rules — coherencia con src/lib/permissions.ts', () => {
     expect(textosEntreComillas(cuerpoDeFuncion('hasFullAccess')).sort()).toEqual([...FULL_ACCESS_ROLES].sort());
   });
 
-  it('los administradores de Tech Leap (por correo) son los mismos', () => {
-    expect(textosEntreComillas(cuerpoDeFuncion('isTechLeapUsuariosAdmin')).sort()).toEqual([...TECH_LEAP_USUARIOS_ADMIN_EMAILS].sort());
+  it('los roles de solo-vista de las reglas son exactamente los del frontend (incluido hubux)', () => {
+    expect(textosEntreComillas(cuerpoDeFuncion('hasRestrictedView')).sort()).toEqual([...RESTRICTED_VIEW_ROLES].sort());
+  });
+});
+
+describe('firestore.rules — marcas de administración del «Usuarios» de cada área', () => {
+  it('no queda ningún correo escrito en las reglas: los administradores salen solo de las marcas', () => {
+    expect(reglas).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/);
   });
 
-  it('los roles de solo-vista de las reglas coinciden con los del frontend, salvo la divergencia conocida', () => {
-    // DIVERGENCIA CONOCIDA (auditoría 2026-10-05): el frontend trata a `hubux` como rol de solo-vista (ve «Usuarios» y
-    // DataContext lista `allowed_users`), pero `hasRestrictedView()` de las reglas no lo incluye, así que a un usuario
-    // solo-hubux le deniegan esa lectura. Cuando se decida corregirlo (agregar 'hubux' a la regla, desplegarla), vaciar
-    // esta lista: la prueba fallará si la divergencia cambia sin que se actualice aquí.
-    const divergenciaConocida = ['hubux'];
-    const enReglas = textosEntreComillas(cuerpoDeFuncion('hasRestrictedView')).sort();
-    const esperado = RESTRICTED_VIEW_ROLES.filter((r) => !divergenciaConocida.includes(r)).sort();
-    expect(enReglas).toEqual(esperado);
-    expect(RESTRICTED_VIEW_ROLES).toEqual(expect.arrayContaining(divergenciaConocida));
+  it('cada función de administrador lee su marca de allowed_users', () => {
+    expect(cuerpoDeFuncion('isTechLeapUsuariosAdmin')).toContain("requesterFlag('adminUsuariosTechLeap')");
+    expect(cuerpoDeFuncion('isIaAcademyUsuariosAdmin')).toContain("requesterFlag('adminUsuariosIaAcademy')");
+  });
+
+  it("una marca ausente o que no sea exactamente `true` no cuenta (`.get(campo, false) == true`)", () => {
+    expect(cuerpoDeFuncion('requesterFlag')).toMatch(/requesterDoc\(\)\.data\.get\(campo, false\) == true/);
+  });
+
+  it('ninguna vía de autoservicio puede escribir las marcas: solo se tocan campos de una lista cerrada', () => {
+    // Un administrador de Tech Leap solo puede cambiar `funcionTechLeap`/`celular`; el autoservicio, `nombre`/`fotoUrl`.
+    // Si alguien agregara una marca a estas listas, un administrador podría nombrar a otros (o a sí mismo).
+    for (const funcion of ['esCambioSoloFuncionTechLeap', 'esCambioSoloPerfilPropio']) {
+      expect(cuerpoDeFuncion(funcion)).not.toMatch(/adminUsuarios/);
+    }
+    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).toMatch(/hasOnly\(\['funcionTechLeap', 'celular'\]\)/);
+    expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).toMatch(/hasOnly\(\['nombre', 'fotoUrl'\]\)/);
+  });
+
+  it('las marcas se escriben solo con las reglas de gestión de usuarios (create/update de canManageUsers)', () => {
+    const bloque = reglas.match(/match \/allowed_users\/\{email\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
+    const escrituras = bloque.split('\n').filter((l) => /allow (create|update|write)/.test(l));
+    // create (gestión) + update (gestión) + update (función Tech Leap, campos cerrados) + update (perfil propio, campos cerrados)
+    expect(escrituras).toHaveLength(4);
+    expect(escrituras.filter((l) => l.includes('canManageUsers()'))).toHaveLength(2);
   });
 });

@@ -111,10 +111,13 @@ export default function SeguimientoPage() {
     : fasesStartDefault;
 
   // Determine active phases for DEVELOP stage
+  const fasesOrdenProyecto = proyecto?.fasesOrden;
+  const facturasProyecto = proyecto?.facturas;
+  const hayProyecto = !!proyecto;
   const fasesDevelop = useMemo(() => {
-    if (!proyecto) return [];
+    if (!hayProyecto) return [];
     let maxPhaseWithData = 0;
-    (proyecto.facturas || []).forEach(f => {
+    (facturasProyecto || []).forEach(f => {
       // Identificar si la factura pertenece a la fase 1 (f1), fase 2 (f2), etc.
       if (f && f.id) {
         const match = f.id.match(/^(?:f|factura)(\d+)/);
@@ -141,13 +144,13 @@ export default function SeguimientoPage() {
     }
 
     // Preservar fases especiales que el usuario haya añadido manualmente (no estándar)
-    if (Array.isArray(proyecto.fasesOrden) && proyecto.fasesOrden.length > 0) {
-      const specialFases = proyecto.fasesOrden.filter(fo => !fo.id.startsWith('factura') && !fo.id.startsWith('entrega') && fo.id !== 'recaudos' && fo.id !== 'kickoff' && fo.id !== 'proyeccion');
+    if (Array.isArray(fasesOrdenProyecto) && fasesOrdenProyecto.length > 0) {
+      const specialFases = fasesOrdenProyecto.filter(fo => !fo.id.startsWith('factura') && !fo.id.startsWith('entrega') && fo.id !== 'recaudos' && fo.id !== 'kickoff' && fo.id !== 'proyeccion');
       return [...dynamicFases, ...specialFases] as typeof fasesDevelopDefault;
     }
 
     return dynamicFases;
-  }, [proyecto?.fasesOrden, proyecto?.facturas]);
+  }, [hayProyecto, fasesOrdenProyecto, facturasProyecto]);
 
   // If no project, return not found view
   if (!proyecto) {
@@ -242,6 +245,7 @@ export default function SeguimientoPage() {
       });
     } catch (error) {
       console.error('Error adding fase:', error);
+      toast.error('Error', { description: 'No se pudo agregar la fase.' });
     }
   };
 
@@ -343,14 +347,14 @@ export default function SeguimientoPage() {
       <div className="shrink-0 space-y-3">
         {/* Encabezado del seguimiento: volver + ruta + nombre del proyecto y su empresa a la
             izquierda; Línea del Tiempo y la etapa (START / DEVELOP) a la derecha. */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 shadow-sm animate-in fade-in-0 slide-in-from-top-1 duration-300 motion-reduce:animate-none sm:px-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 shadow-xs animate-in fade-in-0 slide-in-from-top-1 duration-300 motion-reduce:animate-none sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => navigate('/fullservice/proyectos')}
               title="Volver a proyectos"
               aria-label="Volver a proyectos"
-              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-none transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-hidden transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5 motion-reduce:transition-none" />
             </button>
@@ -392,7 +396,7 @@ export default function SeguimientoPage() {
               <div role="radiogroup" aria-label="Etapa del proyecto" className="relative grid h-10 w-[232px] grid-cols-2 rounded-lg border border-border bg-muted/40 p-1">
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary shadow-sm transition-transform duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-primary shadow-xs transition-transform duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                   style={{ transform: activeEtapa === 'DEVELOP' ? 'translateX(100%)' : 'none' }}
                 />
                 {([
@@ -406,7 +410,7 @@ export default function SeguimientoPage() {
                     aria-checked={activeEtapa === etapa}
                     title={detalle}
                     onClick={() => handleEtapaChange(etapa)}
-                    className={`relative z-10 rounded-md text-xs font-bold tracking-wide transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeEtapa === etapa ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                    className={`relative z-10 rounded-md text-xs font-bold tracking-wide transition-colors duration-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${activeEtapa === etapa ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                   >
                     {etapa}
                   </button>
@@ -425,14 +429,14 @@ export default function SeguimientoPage() {
             ella (sin números: saturaban la barra). El fondo azul claro con su línea inferior se desliza a la fase activa. Clic
             derecho sobre una fase de DEVELOP para eliminarla, igual que antes. */}
         <Tabs value={activeFase} onValueChange={handleFaseChange} className="w-full">
-          <div className="overflow-x-auto scrollbar-hide rounded-xl border border-border bg-card shadow-sm">
+          <div className="overflow-x-auto scrollbar-hide rounded-xl border border-border bg-card shadow-xs">
             <TabsList
               ref={pestanasRef}
               className="relative h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-1.5"
             >
               <span
                 aria-hidden="true"
-                className="absolute bottom-1.5 top-1.5 overflow-hidden rounded-lg bg-primary/[0.08] transition-[left,width,opacity] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+                className="absolute bottom-1.5 top-1.5 overflow-hidden rounded-lg bg-primary/8 transition-[left,width,opacity] duration-300 [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
                 style={{ left: indicadorFase.style.left, width: indicadorFase.style.width, opacity: indicadorFase.style.opacity }}
               >
                 <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" />

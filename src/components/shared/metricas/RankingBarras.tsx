@@ -133,7 +133,7 @@ export function RankingBarras({
                   <span className={cn('font-medium', fila.otros ? 'text-muted-foreground' : 'text-foreground')}>
                     <CifraAnimada valor={fila.valor} formato={formatoValor} />
                   </span>
-                  <span className="ml-2 inline-block min-w-[2.75rem] text-right text-muted-foreground/80">
+                  <span className="ml-2 inline-block min-w-11 text-right text-muted-foreground/80">
                     <CifraAnimada valor={porcentaje} formato={formatoPct} />
                   </span>
                 </span>
@@ -171,7 +171,7 @@ export function RankingBarras({
                   aria-pressed={elegida}
                   onClick={() => onSeleccionar(fila as RankingItem)}
                   className={cn(
-                    '-mx-2 flex w-[calc(100%+1rem)] cursor-pointer flex-col gap-1.5 rounded-md px-2 py-1.5 text-left outline-none transition-colors',
+                    '-mx-2 flex w-[calc(100%+1rem)] cursor-pointer flex-col gap-1.5 rounded-md px-2 py-1.5 text-left outline-hidden transition-colors',
                     'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring',
                     elegida && 'bg-primary/5 ring-1 ring-primary/25 hover:bg-primary/10',
                   )}

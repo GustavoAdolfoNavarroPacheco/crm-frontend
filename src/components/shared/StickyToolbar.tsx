@@ -49,7 +49,7 @@ export function StickyToolbar({ children, className }: StickyToolbarProps) {
       ref={ref}
       className={cn(
         'sticky top-0 z-20 -mt-2 -mb-3 shrink-0 bg-surface-accent pb-3 pt-2',
-        'left-[var(--main-content-left,0px)] w-[var(--main-content-width,auto)]',
+        'left-(--main-content-left,0px) w-(--main-content-width,auto)',
         '[box-shadow:0_0_0_100vmax_hsl(var(--surface-accent))] [clip-path:inset(0_-100vmax)]',
         className,
       )}

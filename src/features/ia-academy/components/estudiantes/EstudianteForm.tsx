@@ -271,7 +271,7 @@ export function EstudianteForm({
         <CampoFormulario id="formacion" label="Formación que tomará" ayuda="Al elegirla se precarga su valor en el pago.">
           <Select value={formacionId} onValueChange={handleFormacionChange}>
             <SelectTrigger id="formacion" className={CONTROL_SELECT}>
-              <span className="!flex min-w-0 items-center gap-2">
+              <span className="flex! min-w-0 items-center gap-2">
                 <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <SelectValue placeholder="Selecciona una formación" />
               </span>
@@ -383,7 +383,7 @@ export function EstudianteForm({
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start">
+              <PopoverContent className="w-(--radix-popover-trigger-width) min-w-[260px] p-0" align="start">
                 <Command>
                   <CommandInput placeholder="Buscar empresa…" className="text-sm" />
                   <CommandList>

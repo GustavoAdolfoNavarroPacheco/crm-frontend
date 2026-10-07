@@ -29,7 +29,7 @@ export function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
         onClick={() => onAccion?.('confirmar')}
         disabled={resolviendo}
         className={cn(
-          'inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-br px-4 text-sm font-medium text-primary-foreground shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none',
+          'inline-flex h-9 items-center gap-1.5 rounded-xl bg-linear-to-br px-4 text-sm font-medium text-primary-foreground shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none',
           accion.peligrosa
             ? 'from-destructive to-destructive/80 text-destructive-foreground shadow-destructive/30 hover:shadow-destructive/40'
             : 'from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/40',
@@ -42,7 +42,7 @@ export function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
         type="button"
         onClick={() => onAccion?.('cancelar')}
         disabled={resolviendo}
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-medium text-muted-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:text-foreground hover:shadow-md active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none"
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-medium text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:text-foreground hover:shadow-md active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none"
       >
         Cancelar
       </button>

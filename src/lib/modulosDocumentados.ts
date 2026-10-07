@@ -1,0 +1,55 @@
+import type { ModuleKey } from './permissions';
+
+/** Nombre legible y área de cada módulo, para el documento `wiki/09-acceso-por-rol.md`. Al ser un `Record<ModuleKey, …>`,
+ * agregar un módulo a `MODULE_KEYS` sin documentarlo aquí es un error de tipos. */
+export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: string }> = {
+  empresas: { area: 'General', nombre: 'Empresas' },
+  clientes: { area: 'General', nombre: 'Clientes' },
+  'metricas-empresas': { area: 'General', nombre: 'Métricas · Empresas' },
+
+  'dashboard-fullservice': { area: 'FullService', nombre: 'Dashboard' },
+  proyectos: { area: 'FullService', nombre: 'Proyectos' },
+  facturacion: { area: 'FullService', nombre: 'Facturación' },
+  cartera: { area: 'FullService', nombre: 'Cartera' },
+  proyeccion: { area: 'FullService', nombre: 'Proyección' },
+  chatbot: { area: 'FullService', nombre: 'ChatBot' },
+  'metricas-proyectos': { area: 'FullService', nombre: 'Métricas · Proyectos' },
+  'metricas-cartera': { area: 'FullService', nombre: 'Métricas · Cartera' },
+  'metricas-comercial': { area: 'FullService', nombre: 'Métricas · Comercial' },
+  'config-categorias': { area: 'FullService', nombre: 'Categorías' },
+  'config-comerciales': { area: 'FullService', nombre: 'Comerciales' },
+  'config-lineas': { area: 'FullService', nombre: 'Líneas' },
+  'config-metas': { area: 'FullService', nombre: 'Metas' },
+
+  'guia-ia-academy': { area: 'IA Academy', nombre: 'Guía' },
+  'dashboard-ia-academy': { area: 'IA Academy', nombre: 'Dashboard' },
+  'formaciones-ia-academy': { area: 'IA Academy', nombre: 'Formaciones' },
+  'calendario-ia-academy': { area: 'IA Academy', nombre: 'Calendario e Integraciones' },
+  'estudiantes-ia-academy': { area: 'IA Academy', nombre: 'Estudiantes' },
+  'solicitudes-ia-academy': { area: 'IA Academy', nombre: 'Solicitudes' },
+  'oportunidades-ia-academy': { area: 'IA Academy', nombre: 'Oportunidades' },
+  'herramientas-ia': { area: 'IA Academy', nombre: 'Herramientas IA' },
+  'config-permisos': { area: 'IA Academy', nombre: 'Permisos' },
+  'usuarios-ia-academy': { area: 'IA Academy', nombre: 'Usuarios del área' },
+
+  'guia-tech-leap': { area: 'Tech Leap', nombre: 'Guía' },
+  'dashboard-tech-leap': { area: 'Tech Leap', nombre: 'Dashboard' },
+  'oportunidades-tech-leap': { area: 'Tech Leap', nombre: 'Oportunidades' },
+  'vacantes-tech-leap': { area: 'Tech Leap', nombre: 'Vacantes' },
+  'candidatos-tech-leap': { area: 'Tech Leap', nombre: 'Candidatos' },
+  'vinculaciones-tech-leap': { area: 'Tech Leap', nombre: 'Vinculaciones' },
+  'reportes-tech-leap': { area: 'Tech Leap', nombre: 'Reportes' },
+  'tareas-tech-leap': { area: 'Tech Leap', nombre: 'Tareas' },
+  'chatbot-tech-leap': { area: 'Tech Leap', nombre: 'ChatBot' },
+  'usuarios-tech-leap': { area: 'Tech Leap', nombre: 'Usuarios del área' },
+
+  'guia-hubux': { area: 'Hubux', nombre: 'Guía' },
+  'dashboard-hubux': { area: 'Hubux', nombre: 'Dashboard' },
+  'oportunidades-hubux': { area: 'Hubux', nombre: 'Oportunidades' },
+  'agendamiento-hubux': { area: 'Hubux', nombre: 'Agendamiento' },
+  'facturacion-hubux': { area: 'Hubux', nombre: 'Facturación' },
+  'reportes-hubux': { area: 'Hubux', nombre: 'Reportes' },
+
+  'config-shell': { area: 'Configuración', nombre: 'Configuración (entrada)' },
+  'config-usuarios': { area: 'Configuración', nombre: 'Usuarios (general)' },
+};

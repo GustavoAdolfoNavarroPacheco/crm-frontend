@@ -13,7 +13,8 @@
 // frontend (features/tech-leap/data/*Store.ts) — mismos campos, mismo historial, mismas tareas
 // automáticas y mismas notificaciones. Si cambia alguno de esos stores, cambia aquí también.
 
-const admin = require('firebase-admin');
+const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
+const { getStorage } = require('firebase-admin/storage');
 
 const MINUTOS_VIGENCIA_PROPUESTA = 30;
 const DIAS_PLAZO_TAREA_AUTOMATICA = 2;
@@ -54,8 +55,8 @@ const TAREAS_POR_ETAPA = {
   Ganada: ['Registrar la(s) vacante(s) formales', 'Iniciar el proceso de formalización'],
 };
 
-const db = () => admin.firestore();
-const ahoraTs = () => admin.firestore.Timestamp.now();
+const db = () => getFirestore();
+const ahoraTs = () => Timestamp.now();
 const ahoraIso = () => new Date().toISOString();
 
 // Permisos y requisitos: FUENTE ÚNICA compartida con la web (src/features/tech-leap/reglas,
@@ -298,7 +299,7 @@ async function borrarHojaDeVida(url) {
   try {
     const m = String(url).match(/\/b\/([^/]+)\/o\/([^?]+)/);
     if (!m) return;
-    await admin.storage().bucket(m[1]).file(decodeURIComponent(m[2])).delete();
+    await getStorage().bucket(m[1]).file(decodeURIComponent(m[2])).delete();
   } catch (err) {
     console.warn('No se pudo eliminar la hoja de vida de Storage:', err && err.message);
   }
@@ -441,7 +442,7 @@ async function ejecutarAccion(accion, permisos, actor) {
     exigirSinCambios(r.data.estado, accion.anterior, 'La tarea');
     await r.snap.ref.update({
       estado: accion.nuevo,
-      fechaCompletada: accion.nuevo === 'Completada' ? ahoraIso() : admin.firestore.FieldValue.delete(),
+      fechaCompletada: accion.nuevo === 'Completada' ? ahoraIso() : FieldValue.delete(),
       updatedAt: ahoraIso(),
     });
     return;

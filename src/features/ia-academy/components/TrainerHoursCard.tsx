@@ -17,7 +17,7 @@ export function TrainerHoursCard({ className }: { className?: string }) {
         contentClassName="flex flex-col items-center"
         onClick={() => setOpen(true)}
       >
-        <div className="w-full flex-1 min-h-[130px]">
+        <div className="w-full flex-1 min-h-[64px]">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie

@@ -75,8 +75,8 @@ function OportunidadCard({
         }
       }}
       className={cn(
-        'group cursor-pointer rounded-lg border border-border bg-card p-3 shadow-sm transition-all hover:border-primary/50 hover:shadow-md',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'group cursor-pointer rounded-lg border border-border bg-card p-3 shadow-xs transition-all hover:border-primary/50 hover:shadow-md',
+        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         (isDragging || dragging) && 'opacity-40',
       )}
     >

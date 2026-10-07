@@ -78,7 +78,7 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
             maxLength={TEXT_LIMITS.comentarioCorto}
             aria-invalid={intentado && faltaMotivo}
             autoFocus
-            className="min-h-[88px] text-sm aria-[invalid=true]:border-destructive"
+            className="min-h-[88px] text-sm aria-invalid:border-destructive"
           />
           {intentado && faltaMotivo && (
             <p role="alert" className="text-xs text-destructive">Escribe el motivo para poder hacer el cambio.</p>

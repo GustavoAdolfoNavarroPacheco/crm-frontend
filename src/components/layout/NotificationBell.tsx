@@ -35,7 +35,7 @@ export function NotificationBell() {
         abierto && 'bg-primary/10',
       )}
     >
-      <Bell key={agitar} className={cn('!h-6 !w-6 origin-top', agitar > 0 && 'animate-bell-ring motion-reduce:animate-none')} />
+      <Bell key={agitar} className={cn('h-6! w-6! origin-top', agitar > 0 && 'animate-bell-ring motion-reduce:animate-none')} />
       {noLeidasCount > 0 && (
         <span
           key={noLeidasCount}

@@ -1,0 +1,350 @@
+// Acciones del asistente de Tech Leap (functions/techLeapAcciones.js): fase 1 (proponer, no escribe)
+// y fase 2 (ejecutar tras confirmar, volviendo a comprobar permisos y estado).
+const { test, describe, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const env = require('./_entorno');
+
+const { prepararAccion, ejecutarAccion } = env.cargar('techLeapAcciones.js');
+
+const persona = (funcion, roles = ['tech-leap']) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona', roles, funcion });
+const LIDER = persona('Líderes');
+const COMERCIAL = persona('Comercial');
+const OPERATIVO = persona('Operativo');
+const SIN_FUNCION = persona(undefined);
+const CEO = { email: 'ceo@campuslands.test', nombre: 'CEO', roles: ['ceo'], funcion: undefined };
+
+beforeEach(() => env.limpiarTodo());
+
+describe('prepararAccion — eliminar', () => {
+  test('solo Líderes o acceso total pueden proponer una eliminación', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana', documento: '123' });
+    for (const p of [COMERCIAL, OPERATIVO, SIN_FUNCION]) {
+      const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
+      assert.match(r.error, /solo la función Líderes/);
+    }
+    for (const p of [LIDER, CEO]) {
+      const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
+      assert.equal(r.ok, true);
+    }
+  });
+
+  test('la propuesta es peligrosa, cuenta lo que se borra y avisa de lo que NO se borra', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Pérez', documento: '123' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
+    env.poner('tech_leap_postulaciones', 'p2', { candidatoId: 'c1' });
+    env.poner('tech_leap_postulaciones', 'p3', { candidatoId: 'otro' });
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1' });
+    const { accion } = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
+    assert.equal(accion.peligrosa, true);
+    assert.equal(accion.estado, 'pendiente');
+    assert.match(accion.resumen, /Ana Pérez \(doc\. 123\) y sus 2 postulación/);
+    assert.match(accion.resumen, /1 vinculación\(es\) que NO se borran/);
+  });
+
+  test('no escribe nada al proponer', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana', documento: '1' });
+    await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
+    assert.ok(env.leer('tech_leap_candidatos', 'c1'));
+    assert.equal(env.todos('tech_leap_historial').length, 0);
+  });
+
+  test('un id inexistente devuelve un error claro', async () => {
+    const r = await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'no-existe' }, LIDER);
+    assert.equal(r.error, 'No existe una oportunidad con ese id.');
+  });
+
+  test('oportunidad, vacante y vinculación proponen su eliminación con el aviso de lo que queda', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme' });
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', empresaNombre: 'Acme', oportunidadId: 'o1' });
+    env.poner('tech_leap_postulaciones', 'p1', { vacanteId: 'va1' });
+    env.poner('tech_leap_vinculaciones', 'vi1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', vacanteTitulo: 'Dev' });
+    assert.match((await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'o1' }, LIDER)).accion.resumen, /1 vacante\(s\) asociada\(s\) que NO se borran/);
+    assert.match((await prepararAccion({ tipo: 'eliminar_vacante', id: 'va1' }, LIDER)).accion.resumen, /1 postulación\(es\) que NO se borran/);
+    assert.match((await prepararAccion({ tipo: 'eliminar_vinculacion', id: 'vi1' }, LIDER)).accion.resumen, /Sus facturas no se borran/);
+  });
+});
+
+describe('prepararAccion — cambios de etapa y estado', () => {
+  test('cambiar etapa: exige permiso de escritura en oportunidades', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada' });
+    const base = { tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'En gestión', motivo: 'Avanzó' };
+    assert.match((await prepararAccion(base, OPERATIVO)).error, /La función Operativo no puede modificar las oportunidades \(solo Comercial, Líderes\)/);
+    assert.match((await prepararAccion(base, SIN_FUNCION)).error, /no tiene una función asignada/);
+    assert.equal((await prepararAccion(base, COMERCIAL)).ok, true);
+  });
+
+  test('valida etapa, motivo y que realmente cambie', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada' });
+    assert.match((await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Inventada', motivo: 'x y z' }, COMERCIAL)).error, /Etapa inválida/);
+    assert.match((await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'En gestión', motivo: ' a ' }, COMERCIAL)).error, /Falta el motivo/);
+    assert.match((await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Identificada', motivo: 'igual' }, COMERCIAL)).error, /ya está en "Identificada"/);
+  });
+
+  test('pasar a Ganada sin requisitos: un Comercial recibe error; un Líder, una propuesta «con excepción»', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación' });
+    const p = { tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Ganada', motivo: 'Cerrada con el cliente' };
+    const comercial = await prepararAccion(p, COMERCIAL);
+    assert.match(comercial.error, /No se puede avanzar: falta definir la modalidad/);
+    assert.match(comercial.error, /Solo un Líder puede avanzar como excepción/);
+    const lider = await prepararAccion(p, LIDER);
+    assert.equal(lider.ok, true);
+    assert.equal(lider.accion.omitir, true);
+    assert.match(lider.accion.resumen, /avanzará como excepción de Líderes/);
+  });
+
+  test('pasar a Ganada con todos los requisitos no necesita excepción', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', {
+      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', valorEstimado: 5000, contactoNombre: 'Luis', contactoEmail: 'l@acme.co',
+    });
+    const r = await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Ganada', motivo: 'Cerrada con el cliente' }, COMERCIAL);
+    assert.equal(r.ok, true);
+    assert.equal(r.accion.omitir, undefined);
+  });
+
+  test('vacante: «Cubierta» exige un candidato seleccionado o vinculado', async () => {
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', empresaNombre: 'Acme', estado: 'Abierta' });
+    const p = { tipo: 'cambiar_estado_vacante', id: 'va1', estado_nuevo: 'Cubierta', motivo: 'Ya se cubrió' };
+    assert.match((await prepararAccion(p, COMERCIAL)).error, /al menos un candidato seleccionado o vinculado/);
+    env.poner('tech_leap_postulaciones', 'p1', { vacanteId: 'va1', estado: 'Seleccionado' });
+    assert.equal((await prepararAccion(p, COMERCIAL)).ok, true);
+  });
+
+  test('postulación: entrevista o prueba exigen fecha YYYY-MM-DD y hora HH:mm válidas', async () => {
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoNombre: 'Ana', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Validado' });
+    const base = { tipo: 'cambiar_estado_postulacion', id: 'p1', estado_nuevo: 'En entrevista', motivo: 'Agendada' };
+    assert.match((await prepararAccion(base, OPERATIVO)).error, /falta la fecha/);
+    assert.match((await prepararAccion({ ...base, fecha: '12/10/2026' }, OPERATIVO)).error, /falta la fecha/);
+    assert.match((await prepararAccion({ ...base, fecha: '2026-10-12', hora: '25:00' }, OPERATIVO)).error, /formato HH:mm/);
+    const ok = await prepararAccion({ ...base, fecha: '2026-10-12', hora: '09:30' }, OPERATIVO);
+    assert.equal(ok.ok, true);
+    assert.equal(ok.accion.fecha, '2026-10-12');
+    assert.equal(ok.accion.hora, '09:30');
+    assert.match(ok.accion.resumen, /para el 2026-10-12 a las 09:30/);
+  });
+
+  test('postulación: «Seleccionado» exige haber pasado por entrevista o prueba', async () => {
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoNombre: 'Ana', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Presentado a empresa' });
+    const p = { tipo: 'cambiar_estado_postulacion', id: 'p1', estado_nuevo: 'Seleccionado', motivo: 'Eligieron' };
+    assert.match((await prepararAccion(p, OPERATIVO)).error, /pasado por entrevista/);
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoNombre: 'Ana', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Presentado a empresa', historialEstados: [{ estado: 'En entrevista' }] });
+    assert.equal((await prepararAccion(p, OPERATIVO)).ok, true);
+  });
+
+  test('vinculación: desde el chat no se puede pasar a «Vinculado» ni a «Listo para vinculación»', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', estado: 'En validación' });
+    for (const estado of ['Vinculado', 'Listo para vinculación']) {
+      const r = await prepararAccion({ tipo: 'cambiar_estado_vinculacion', id: 'v1', estado_nuevo: estado, motivo: 'listo ya' }, COMERCIAL);
+      assert.match(r.error, /requieren crear el cliente y validar la facturación desde el CRM/);
+    }
+    const ok = await prepararAccion({ tipo: 'cambiar_estado_vinculacion', id: 'v1', estado_nuevo: 'En seguimiento', motivo: 'Todo en orden' }, COMERCIAL);
+    assert.equal(ok.ok, true);
+  });
+
+  test('vinculación: Operativo no puede (solo Comercial, Líderes y Jurídica)', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', estado: 'En validación' });
+    const r = await prepararAccion({ tipo: 'cambiar_estado_vinculacion', id: 'v1', estado_nuevo: 'En seguimiento', motivo: 'ok ok' }, OPERATIVO);
+    assert.match(r.error, /no puede modificar las vinculaciones/);
+  });
+});
+
+describe('prepararAccion — tareas', () => {
+  test('crear tarea: valida título, fecha, prioridad y que el responsable exista', async () => {
+    env.poner('allowed_users', 'ana@campuslands.test', { email: 'ana@campuslands.test' });
+    assert.match((await prepararAccion({ tipo: 'crear_tarea', titulo: 'a', fecha_vencimiento: '2026-10-12' }, COMERCIAL)).error, /Falta el título/);
+    assert.match((await prepararAccion({ tipo: 'crear_tarea', titulo: 'Llamar', fecha_vencimiento: 'mañana' }, COMERCIAL)).error, /fecha de vencimiento/);
+    assert.match((await prepararAccion({ tipo: 'crear_tarea', titulo: 'Llamar', fecha_vencimiento: '2026-10-12', prioridad: 'Máxima' }, COMERCIAL)).error, /Prioridad inválida/);
+    assert.match((await prepararAccion({ tipo: 'crear_tarea', titulo: 'Llamar', fecha_vencimiento: '2026-10-12', responsable: 'nadie@x.co' }, COMERCIAL)).error, /No existe un usuario con el correo nadie@x\.co/);
+  });
+
+  test('crear tarea: responsable en minúsculas, prioridad Media por defecto y descripción opcional', async () => {
+    env.poner('allowed_users', 'ana@campuslands.test', { email: 'ana@campuslands.test' });
+    const { accion } = await prepararAccion({ tipo: 'crear_tarea', titulo: ' Llamar a Acme ', fecha_vencimiento: '2026-10-12', responsable: 'ANA@Campuslands.test' }, COMERCIAL);
+    assert.equal(accion.titulo, 'Llamar a Acme');
+    assert.equal(accion.responsable, 'ana@campuslands.test');
+    assert.equal(accion.prioridad, 'Media');
+    assert.equal('descripcion' in accion, false); // Firestore rechaza `undefined`: la clave se omite
+  });
+
+  test('cambiar o eliminar una tarea: no exige función de escritura y valida el estado', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', responsable: 'ana@campuslands.test' });
+    assert.match((await prepararAccion({ tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Hecha' }, SIN_FUNCION)).error, /Estado inválido/);
+    assert.match((await prepararAccion({ tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Pendiente' }, SIN_FUNCION)).error, /ya está en "Pendiente"/);
+    assert.equal((await prepararAccion({ tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }, SIN_FUNCION)).ok, true);
+    assert.equal((await prepararAccion({ tipo: 'eliminar_tarea', id: 't1' }, SIN_FUNCION)).accion.peligrosa, true);
+  });
+
+  test('un tipo desconocido se rechaza', async () => {
+    assert.equal((await prepararAccion({ tipo: 'formatear_todo' }, LIDER)).error, 'Acción no soportada: formatear_todo');
+  });
+});
+
+describe('ejecutarAccion — eliminar', () => {
+  test('eliminar candidato: borra sus postulaciones y su hoja de vida de Storage, pero NO sus vinculaciones', async () => {
+    env.poner('tech_leap_candidatos', 'c1', {
+      nombreCompleto: 'Ana',
+      hojaVidaUrl: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/cv%2Fana.pdf?alt=media',
+      soportes: [{ url: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/soportes%2Fprueba.pdf?alt=media' }],
+    });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
+    env.poner('tech_leap_postulaciones', 'p2', { candidatoId: 'otro' });
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1' });
+
+    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+
+    assert.equal(env.leer('tech_leap_candidatos', 'c1'), undefined);
+    assert.equal(env.leer('tech_leap_postulaciones', 'p1'), undefined);
+    assert.ok(env.leer('tech_leap_postulaciones', 'p2'), 'las postulaciones de otro candidato no se tocan');
+    assert.ok(env.leer('tech_leap_vinculaciones', 'v1'), 'las vinculaciones no se borran');
+    assert.deepEqual(env.archivosBorrados, [
+      { bucket: 'mi-bucket', ruta: 'cv/ana.pdf' },
+      { bucket: 'mi-bucket', ruta: 'soportes/prueba.pdf' },
+    ]);
+  });
+
+  test('los permisos se vuelven a comprobar al ejecutar: si ya no es Líder, no borra', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op' });
+    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_oportunidad', id: 'o1' }, COMERCIAL, COMERCIAL.email), /solo la función Líderes/);
+    assert.ok(env.leer('tech_leap_oportunidades', 'o1'));
+  });
+
+  test('si el registro ya no existe, falla con un mensaje claro', async () => {
+    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_vacante', id: 'x' }, LIDER, LIDER.email), /El registro ya no existe/);
+    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'x' }, LIDER, LIDER.email), /El candidato ya no existe/);
+  });
+
+  test('oportunidad, vacante y vinculación se borran', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', {});
+    env.poner('tech_leap_vacantes', 'va1', {});
+    env.poner('tech_leap_vinculaciones', 'vi1', {});
+    for (const [tipo, col, id] of [['eliminar_oportunidad', 'tech_leap_oportunidades', 'o1'], ['eliminar_vacante', 'tech_leap_vacantes', 'va1'], ['eliminar_vinculacion', 'tech_leap_vinculaciones', 'vi1']]) {
+      await ejecutarAccion({ tipo, id }, LIDER, LIDER.email);
+      assert.equal(env.leer(col, id), undefined);
+    }
+  });
+});
+
+describe('ejecutarAccion — oportunidad', () => {
+  const accion = (extra) => ({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', anterior: 'Identificada', nuevo: 'En gestión', motivo: 'Avanzó', ...extra });
+
+  test('cambia la etapa, deja historial y crea las tareas automáticas de la nueva etapa', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada', responsable: 'resp@campuslands.test' });
+    await ejecutarAccion(accion(), COMERCIAL, COMERCIAL.email);
+
+    assert.equal(env.leer('tech_leap_oportunidades', 'o1').etapa, 'En gestión');
+    const [h] = env.todos('tech_leap_historial');
+    assert.deepEqual({ a: h.accion, ant: h.valorAnterior, nue: h.valorNuevo, resp: h.responsable, motivo: h.motivo }, { a: 'Cambio de etapa', ant: 'Identificada', nue: 'En gestión', resp: COMERCIAL.email, motivo: 'Avanzó' });
+    const tareas = env.todos('tech_leap_tareas');
+    assert.equal(tareas.length, 2);
+    assert.ok(tareas.every((t) => t.estado === 'Pendiente' && t.responsable === 'resp@campuslands.test' && t.entidadId === 'o1'));
+    assert.match(tareas[0].fechaVencimiento, /^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  test('Ganada y Perdida guardan la fecha de cierre; Perdida guarda el motivo; y notifican', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', {
+      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', valorEstimado: 10, contactoNombre: 'L', contactoEmail: 'l@a.co',
+    });
+    await ejecutarAccion(accion({ anterior: 'En negociación', nuevo: 'Ganada' }), COMERCIAL, COMERCIAL.email);
+    let op = env.leer('tech_leap_oportunidades', 'o1');
+    assert.ok(op.fechaCierreReal);
+    assert.equal(env.todos('notificaciones').length, 1);
+    assert.match(env.todos('notificaciones')[0].mensaje, /pasó a "Ganada"/);
+
+    env.limpiarTodo();
+    env.poner('tech_leap_oportunidades', 'o2', { nombre: 'Op2', empresaNombre: 'Acme', etapa: 'En gestión' });
+    await ejecutarAccion(accion({ id: 'o2', anterior: 'En gestión', nuevo: 'Perdida', motivo: 'Eligieron a otro proveedor' }), COMERCIAL, COMERCIAL.email);
+    op = env.leer('tech_leap_oportunidades', 'o2');
+    assert.equal(op.motivoPerdida, 'Eligieron a otro proveedor');
+    assert.ok(op.fechaCierreReal);
+  });
+
+  test('reactivar una oportunidad pausada notifica que se reactivó', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Pausada' });
+    await ejecutarAccion(accion({ anterior: 'Pausada', nuevo: 'En gestión' }), COMERCIAL, COMERCIAL.email);
+    assert.match(env.todos('notificaciones')[0].mensaje, /se reactivó/);
+  });
+
+  test('si la etapa cambió desde que se propuso, no ejecuta', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', etapa: 'Perfiles enviados' });
+    await assert.rejects(() => ejecutarAccion(accion(), COMERCIAL, COMERCIAL.email), /cambió a "Perfiles enviados" desde que se propuso/);
+    assert.equal(env.leer('tech_leap_oportunidades', 'o1').etapa, 'Perfiles enviados');
+    assert.equal(env.todos('tech_leap_historial').length, 0);
+  });
+
+  test('sin permiso de escritura al confirmar, falla; y sin requisitos solo avanza una excepción de Líderes', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación' });
+    const ganada = accion({ anterior: 'En negociación', nuevo: 'Ganada' });
+    await assert.rejects(() => ejecutarAccion(ganada, OPERATIVO, OPERATIVO.email), /no puede modificar las oportunidades/);
+    // Comercial confirma una propuesta que NO era excepción y a la oportunidad le faltan requisitos.
+    await assert.rejects(() => ejecutarAccion(ganada, COMERCIAL, COMERCIAL.email), /Faltan requisitos para avanzar/);
+    // La propuesta era excepción y quien confirma es Líder: avanza y deja la excepción en el historial.
+    await ejecutarAccion({ ...ganada, omitir: true }, LIDER, LIDER.email);
+    assert.equal(env.leer('tech_leap_oportunidades', 'o1').etapa, 'Ganada');
+    assert.match(env.todos('tech_leap_historial')[0].motivo, /^Excepción a requisitos \(/);
+  });
+});
+
+describe('ejecutarAccion — vacante, postulación, vinculación y tarea', () => {
+  test('vacante: cambia el estado y registra el historial', async () => {
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', estado: 'Abierta' });
+    await ejecutarAccion({ tipo: 'cambiar_estado_vacante', id: 'va1', anterior: 'Abierta', nuevo: 'Pausada', motivo: 'Cliente congeló' }, COMERCIAL, COMERCIAL.email);
+    assert.equal(env.leer('tech_leap_vacantes', 'va1').estado, 'Pausada');
+    assert.equal(env.todos('tech_leap_historial')[0].entidadTipo, 'Vacante');
+  });
+
+  test('vacante «Cubierta» sin candidato seleccionado no se ejecuta', async () => {
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', estado: 'Abierta' });
+    await assert.rejects(
+      () => ejecutarAccion({ tipo: 'cambiar_estado_vacante', id: 'va1', anterior: 'Abierta', nuevo: 'Cubierta', motivo: 'Listo' }, COMERCIAL, COMERCIAL.email),
+      /Faltan requisitos para avanzar/,
+    );
+  });
+
+  test('postulación: antepone el evento al historial, guarda la entrevista y notifica la selección', async () => {
+    env.poner('tech_leap_postulaciones', 'p1', {
+      candidatoNombre: 'Ana', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista', historialEstados: [{ id: 'evt_0', estado: 'En entrevista' }],
+    });
+    await ejecutarAccion({ tipo: 'cambiar_estado_postulacion', id: 'p1', anterior: 'En entrevista', nuevo: 'Seleccionado', motivo: 'Gran entrevista' }, OPERATIVO, OPERATIVO.email);
+    const p = env.leer('tech_leap_postulaciones', 'p1');
+    assert.equal(p.estado, 'Seleccionado');
+    assert.equal(p.historialEstados.length, 2);
+    assert.equal(p.historialEstados[0].estado, 'Seleccionado');
+    assert.equal(p.historialEstados[0].responsable, OPERATIVO.email);
+    assert.match(env.todos('notificaciones')[0].mensaje, /Ana fue seleccionado para "Dev" \(Acme\)/);
+
+    env.poner('tech_leap_postulaciones', 'p2', { candidatoNombre: 'Luis', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Validado' });
+    await ejecutarAccion({ tipo: 'cambiar_estado_postulacion', id: 'p2', anterior: 'Validado', nuevo: 'En entrevista', motivo: 'Agendada', fecha: '2026-10-12', hora: '09:30' }, OPERATIVO, OPERATIVO.email);
+    const p2 = env.leer('tech_leap_postulaciones', 'p2');
+    assert.equal(p2.fechaEntrevista, '2026-10-12');
+    assert.equal(p2.horaEntrevista, '09:30');
+  });
+
+  test('vinculación: Finalizado notifica; otros estados no', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', estado: 'En seguimiento' });
+    await ejecutarAccion({ tipo: 'cambiar_estado_vinculacion', id: 'v1', anterior: 'En seguimiento', nuevo: 'En validación', motivo: 'Revisión' }, COMERCIAL, COMERCIAL.email);
+    assert.equal(env.todos('notificaciones').length, 0);
+    await ejecutarAccion({ tipo: 'cambiar_estado_vinculacion', id: 'v1', anterior: 'En validación', nuevo: 'Finalizado', motivo: 'Terminó el contrato' }, COMERCIAL, COMERCIAL.email);
+    assert.equal(env.leer('tech_leap_vinculaciones', 'v1').estado, 'Finalizado');
+    assert.match(env.todos('notificaciones')[0].mensaje, /Se finalizó la vinculación de Ana con Acme/);
+  });
+
+  test('tarea: Completada fija la fecha; volver a abrirla la borra', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    await ejecutarAccion({ tipo: 'cambiar_estado_tarea', id: 't1', anterior: 'Pendiente', nuevo: 'Completada' }, SIN_FUNCION, SIN_FUNCION.email);
+    assert.ok(env.leer('tech_leap_tareas', 't1').fechaCompletada);
+    await ejecutarAccion({ tipo: 'cambiar_estado_tarea', id: 't1', anterior: 'Completada', nuevo: 'En progreso' }, SIN_FUNCION, SIN_FUNCION.email);
+    assert.equal('fechaCompletada' in env.leer('tech_leap_tareas', 't1'), false);
+  });
+
+  test('tarea: crear y eliminar', async () => {
+    await ejecutarAccion({ tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Alta', responsable: 'ana@campuslands.test', fecha: '2026-10-12' }, SIN_FUNCION, 'quien@pide.co');
+    const [t] = env.todos('tech_leap_tareas');
+    assert.deepEqual({ titulo: t.titulo, prioridad: t.prioridad, estado: t.estado, creadoPor: t.creadoPor, fechaVencimiento: t.fechaVencimiento }, { titulo: 'Llamar', prioridad: 'Alta', estado: 'Pendiente', creadoPor: 'quien@pide.co', fechaVencimiento: '2026-10-12' });
+    assert.equal('descripcion' in t, false);
+    await ejecutarAccion({ tipo: 'eliminar_tarea', id: t.id }, SIN_FUNCION, SIN_FUNCION.email);
+    assert.equal(env.todos('tech_leap_tareas').length, 0);
+  });
+
+  test('un tipo desconocido falla al ejecutar', async () => {
+    await assert.rejects(() => ejecutarAccion({ tipo: 'formatear_todo', id: 'x' }, LIDER, LIDER.email), /Acción no soportada: formatear_todo/);
+  });
+});
