@@ -29,7 +29,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Académico',
     resumen: 'Catálogo integral de formaciones: planes (Booster/Odyssey), sesiones, modalidad y avance.',
     puntos: [
-      { icon: ListChecks, texto: 'Estados reales: Pendiente, Pagada, Pago Parcial, Programada, Finalizada o Gratuito.' },
+      { icon: ListChecks, texto: 'Estados: Pendiente, Pagada, Pago Parcial, Programada, Finalizada, Cancelada, Reprogramada o Gratuito.' },
       { icon: GraduationCap, texto: 'Control de sesiones y horas impartidas frente a lo contratado en tiempo real.' },
     ],
   },
@@ -65,7 +65,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Inbound',
     resumen: 'Recepción y filtrado de personas u organizaciones interesadas en programas de IA.',
     puntos: [
-      { icon: ListChecks, texto: 'Flujo ágil de 3 estados: Pendiente, Aprobada o Rechazada.' },
+      { icon: ListChecks, texto: 'Flujo de 3 estados: Pendiente, Aprobado o Rechazado.' },
       { icon: MousePointerClick, texto: 'Puerta de entrada natural hacia el tablero de Oportunidades.' },
     ],
   },
@@ -77,7 +77,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Comercial',
     resumen: 'Pipeline comercial estructurado desde la prospección hasta el cierre de la formación.',
     puntos: [
-      { icon: MousePointerClick, texto: 'Tablero Kanban por etapas con checklist recomendado por fase.' },
+      { icon: MousePointerClick, texto: 'Tablero Kanban por etapas con checklist recomendado por fase, además de vistas en lista y de contactos.' },
       { icon: GraduationCap, texto: 'Al pasar a Ganada, dispara la creación asistida de la formación.' },
     ],
   },
@@ -152,10 +152,10 @@ const CONFIG: GuiaAreaConfig = {
   alcance: {
     titulo: 'Empresas y Clientes',
     puntos: [
-      'Consolidan información comercial, de facturación y cartera transversal de todo el ecosistema.',
-      'Durante esta ronda de demostraciones, su acceso queda restringido para mantener el foco en la operativa propia de IA Academy.',
+      'Empresas es el directorio común del ecosistema: cada empresa con su sector y ciudad, y sus clientes (las personas de contacto de cada una).',
+      'Las formaciones de IA Academy se vinculan a su empresa en este directorio, así la información comercial queda en un solo lugar.',
     ],
-    ctaLabel: 'Verificar política de acceso',
+    ctaLabel: 'Ir a Empresas',
     url: '/empresas',
   },
   pie: 'Guía interactiva · IA Academy',

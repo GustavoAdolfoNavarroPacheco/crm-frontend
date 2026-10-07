@@ -12,8 +12,6 @@ import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
-import { ModuloEnDesarrollo } from "@/components/shared/ModuloEnDesarrollo";
-import { ROLES_CON_BLOQUEO_EN_DESARROLLO } from "@/lib/permissions";
 import { ErrorBoundary, ErrorBoundaryDeRuta } from "@/components/shared/ErrorBoundary";
 import { EsqueletoPagina } from "@/components/shared/esqueleto/Esqueletos";
 import { lazyConReintento } from "@/lib/cargaDiferida";
@@ -168,16 +166,9 @@ const App = () => {
                       <Routes>
                         <Route path="/" element={<DefaultRedirect />} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
-                        {/* Empresas y Clientes: bloqueados temporalmente con un candado visual, SOLO para
-                            quien tiene un rol de área en la ronda de demos (Hubux, Tech Leap, IA Academy) —
-                            cualquier cuenta de desarrollo/QA con acceso total (DEV/CEO/Coordinador de
-                            Operaciones) los sigue viendo normales, los necesita para probar y verificar (ver
-                            soloParaRoles en ModuloEnDesarrollo). El apartado sigue montado y funcional por
-                            debajo para quien SÍ lo ve bloqueado; quitar el bloqueo del todo es dejar de
-                            envolver estas rutas con <ModuloEnDesarrollo>. */}
-                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><EmpresasPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><InfoEmpresaPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
-                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ModuloEnDesarrollo soloParaRoles={ROLES_CON_BLOQUEO_EN_DESARROLLO}><ClientesGlobalPage /></ModuloEnDesarrollo></RequireModuleAccess>} />
+                        <Route path="/empresas" element={<RequireModuleAccess module="empresas"><EmpresasPage /></RequireModuleAccess>} />
+                        <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><InfoEmpresaPage /></RequireModuleAccess>} />
+                        <Route path="/clientes" element={<RequireModuleAccess module="clientes"><ClientesGlobalPage /></RequireModuleAccess>} />
                         <Route path="/metricas/empresas" element={<RequireModuleAccess module="metricas-empresas"><MetricasEmpresasPage /></RequireModuleAccess>} />
 
                         {/* FullService: todas sus rutas propias van bajo /fullservice/..., mismo patrón que

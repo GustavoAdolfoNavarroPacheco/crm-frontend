@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import {
   ALL_ROLES,
   MODULE_KEYS,
-  ROLES_CON_BLOQUEO_EN_DESARROLLO,
   ROLE_LABELS,
   canAccessModule,
-  hasFullAccess,
   type ModuleKey,
   type RoleSlug,
 } from './permissions';
@@ -43,12 +41,7 @@ function generarMatriz(): string {
     }
     filas.push(`| ${nombre} (\`${modulo}\`) | ${ALL_ROLES.map((r) => celda(r, modulo)).join(' | ')} |`);
   }
-  const bloqueo = ROLES_CON_BLOQUEO_EN_DESARROLLO.map((r) => `**${ROLE_LABELS[r]}**`).join(', ');
-  return [
-    ...filas,
-    '',
-    `Bloqueo temporal («Módulo en desarrollo», candado visual): Empresas y Clientes para ${bloqueo} cuando NO tienen además un rol de acceso total.`,
-  ].join('\n');
+  return filas.join('\n');
 }
 
 describe('acceso por rol (L7)', () => {
@@ -58,13 +51,6 @@ describe('acceso por rol (L7)', () => {
   it('cada módulo de MODULE_KEYS está documentado (y no sobra ninguno)', () => {
     expect(Object.keys(MODULOS_DOCUMENTADOS).sort()).toEqual([...MODULE_KEYS].sort());
     expect(new Set(MODULE_KEYS).size).toBe(MODULE_KEYS.length);
-  });
-
-  it('el bloqueo temporal solo aplica a roles de área válidos, nunca a acceso total', () => {
-    for (const rol of ROLES_CON_BLOQUEO_EN_DESARROLLO) {
-      expect(ALL_ROLES).toContain(rol);
-      expect(hasFullAccess([rol])).toBe(false);
-    }
   });
 
   it('quien no tiene ningún rol no accede a ningún módulo', () => {

@@ -156,11 +156,6 @@ export const MODULE_KEYS = [
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
-/** Bloqueo TEMPORAL (ronda de demos): quien tenga alguno de estos roles y NO tenga acceso total ve Empresas y Clientes
- * detrás de un candado (`ModuloEnDesarrollo`). Es solo visual: el acceso real lo deciden `canAccessModule` y
- * `firestore.rules`. Quitarlo del todo es vaciar esta lista y dejar de envolver esas rutas en App.tsx. */
-export const ROLES_CON_BLOQUEO_EN_DESARROLLO: RoleSlug[] = ['hubux', 'tech-leap', 'ia-academy'];
-
 /** Módulos generales, disponibles para cualquier rol válido (incluido FullService, que ya
  * no es "acceso total" pero sigue viendo Empresas/Clientes/Métricas Empresas igual que
  * cualquier otra área) — ver "Apartados Generales" / "Métricas Generales" en la barra

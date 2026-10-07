@@ -138,10 +138,10 @@ const CONFIG: GuiaAreaConfig = {
   alcance: {
     titulo: 'Empresas y Clientes',
     puntos: [
-      'Contienen registros globales de cartera corporativa ajenos a la reserva directa de espacios de Hubux.',
-      'Permanecen bloqueados durante esta sesión de demostración para enfocar la evaluación en la suite propia de Hubux.',
+      'Empresas es el directorio común del ecosistema: cada empresa con su sector y ciudad, y sus clientes (las personas de contacto de cada una).',
+      'Desde Hubux puedes consultarlos y editarlos como cualquier otra área: no hay restricciones de acceso para tu equipo.',
     ],
-    ctaLabel: 'Verificar política de acceso',
+    ctaLabel: 'Ir a Empresas',
     url: '/empresas',
   },
   pie: 'Hubux · Infraestructura física y eventos · Campuslands',

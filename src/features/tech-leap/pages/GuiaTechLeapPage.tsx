@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Handshake, UserSearch, IdCard, UserCheck, BarChart3, ListChecks,
   MousePointerClick, Users, FileCheck2, Download,
-  Rocket,
+  Rocket, MessageSquare,
 } from 'lucide-react';
 import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
 import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
@@ -43,7 +43,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Reclutamiento',
     resumen: 'Detalle operativo de cada rol técnico solicitado, nacido de una oportunidad comercial ganada.',
     puntos: [
-      { icon: ListChecks, texto: 'Flujo: Abierta → Búsqueda → Perfiles presentados → Evaluación → Cubierta.' },
+      { icon: ListChecks, texto: 'Estados: Abierta → En búsqueda de perfiles → Perfiles presentados → En evaluación por la empresa → Cubierta; también Pausada y Cerrada.' },
       { icon: Handshake, texto: 'Especificación de seniority, stack requerido, modalidad y rango salarial.' },
     ],
   },
@@ -79,7 +79,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Operativa',
     resumen: 'Checklist y gestión de actividades del equipo en tablero Kanban o vista de lista.',
     puntos: [
-      { icon: ListChecks, texto: 'Tres estados claros: Pendiente, En Progreso y Completada.' },
+      { icon: ListChecks, texto: 'Tres estados: Pendiente, En progreso y Completada.' },
       { icon: MousePointerClick, texto: 'Se vinculan a una vacante u oportunidad para trazabilidad total.' },
     ],
   },
@@ -94,6 +94,18 @@ const APARTADOS_GUIA: GuiaApartado[] = [
       { icon: ListChecks, texto: 'Filtros dinámicos por rango de fechas, modalidad, responsable y ciudad.' },
       { icon: BarChart3, texto: 'Gráficas de pipeline, tasa de conversión y tiempos promedio de respuesta.' },
       { icon: Download, texto: 'Descarga de reportes ejecutivos listos para presentar a gerencia.' },
+    ],
+  },
+  {
+    codigo: 'TL·08',
+    titulo: 'ChatBot',
+    url: '/tech-leap/chatbot',
+    icon: MessageSquare,
+    etiqueta: 'Asistente',
+    resumen: 'Asistente del área disponible en la web y por WhatsApp para consultar y pedir cambios.',
+    puntos: [
+      { icon: MousePointerClick, texto: 'Propone cambios en el área y solo los ejecuta cuando tú los confirmas.' },
+      { icon: Users, texto: 'Por WhatsApp responde a quien tenga su celular registrado en Usuarios de Tech Leap.' },
     ],
   },
 ];
@@ -161,10 +173,10 @@ const CONFIG: GuiaAreaConfig = {
   alcance: {
     titulo: 'Empresas y Clientes',
     puntos: [
-      'Contienen información corporativa general compartida por otras divisiones del grupo.',
-      'Están aislados durante las sesiones de demostración para proteger la confidencialidad de clientes externos.',
+      'Empresas es el directorio común del ecosistema: cada empresa con su sector y ciudad, y sus clientes (las personas de contacto de cada una).',
+      'Las vacantes y oportunidades de Tech Leap se vinculan a su empresa en este directorio, así cada solicitud queda ligada a su cliente.',
     ],
-    ctaLabel: 'Verificar política de acceso',
+    ctaLabel: 'Ir a Empresas',
     url: '/empresas',
   },
   pie: 'Plataforma de talento Tech Leap',
