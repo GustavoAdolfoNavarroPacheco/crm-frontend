@@ -112,7 +112,7 @@ export default function SolicitudesPage() {
               onClick={() => setEstadoFiltro(estado)}
               aria-pressed={estadoFiltro === estado}
               className={cn(
-                'relative z-10 flex h-full items-center rounded-md border border-transparent px-3 text-sm font-semibold transition-colors',
+                'relative z-10 flex h-full items-center rounded-md border border-transparent px-3 text-sm font-medium transition-colors',
                 estadoFiltro === estado ? ESTADO_TAB_TEXT_CLASS[estado] : 'text-muted-foreground hover:text-foreground',
               )}
             >

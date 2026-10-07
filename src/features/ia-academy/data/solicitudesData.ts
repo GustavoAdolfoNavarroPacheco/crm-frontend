@@ -31,9 +31,9 @@ export const HORARIOS_SOLICITUD: HorarioSolicitud[] = ['Mañana', 'Tarde'];
 export const ESTADOS_SOLICITUD: EstadoSolicitud[] = ['Pendiente', 'Aprobado', 'Rechazado'];
 
 export const ESTADO_SOLICITUD_COLOR: Record<EstadoSolicitud, string> = {
-  Pendiente: 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  Aprobado: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  Rechazado: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  Pendiente: 'border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+  Aprobado: 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
+  Rechazado: 'border-rose-500/20 bg-rose-500/5 text-rose-700 dark:text-rose-300',
 };
 
 const MES_ABREV = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
