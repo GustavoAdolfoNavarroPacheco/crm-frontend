@@ -13,9 +13,12 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion } = require('./techLeapAcciones');
+const { aFormatoWhatsApp } = require('./whatsappFormato');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
+// Tope de llamadas a DeepSeek por pregunta. Una consulta normal usa 2 (herramienta y respuesta); el tope solo corta bucles.
+// Bajarlo a 4 hizo que cadenas de búsquedas más largas terminaran sin respuesta, así que se mantiene el valor original.
 const MAX_TURNOS_HERRAMIENTAS = 6;
 const MAX_RESULTADOS_POR_HERRAMIENTA = 15;
 const MAX_MENSAJES_HISTORIAL = 20;
@@ -349,6 +352,28 @@ async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable 
   return limitar(lista, { por_estado: (v) => v.estado, por_tipo_vinculacion: (v) => v.tipoVinculacion, por_responsable: (v) => v.responsable });
 }
 
+/** Ficha de un candidato con sus postulaciones y vinculaciones. La usan la búsqueda y la ficha de WhatsApp. */
+function fichaDeCandidato(c, postulaciones, vinculaciones) {
+  return {
+    id: c.id,
+    nombre: c.nombreCompleto,
+    documento: c.documento,
+    correo: c.email || null,
+    telefono: c.telefono || null,
+    experiencia: c.experiencia,
+    habilidadesTecnicas: c.habilidadesTecnicas,
+    disponibilidad: c.disponibilidad,
+    observaciones: c.observaciones || null,
+    registradoEl: c.createdAt ? comoFechaISO(c.createdAt) : null,
+    postulaciones: postulaciones
+      .filter((p) => p.candidatoId === c.id)
+      .map((p) => ({ vacante: p.vacanteTitulo, empresa: p.empresaNombre, estado: p.estado })),
+    vinculaciones: vinculaciones
+      .filter((v) => v.candidatoId === c.id)
+      .map((v) => ({ empresa: v.empresaNombre, vacante: v.vacanteTitulo, estado: v.estado })),
+  };
+}
+
 async function herramientaBuscarCandidatos({ texto, nombre }) {
   const buscado = texto || nombre;
   const [snap, postSnap, vincSnap] = await Promise.all([
@@ -361,25 +386,19 @@ async function herramientaBuscarCandidatos({ texto, nombre }) {
   const lista = conId(snap)
     .filter((c) => !buscado || [c.nombreCompleto, c.documento, c.email, c.telefono, c.habilidadesTecnicas, c.experiencia, c.disponibilidad]
       .some((campo) => contiene(campo, buscado)))
-    .map((c) => ({
-      id: c.id,
-      nombre: c.nombreCompleto,
-      documento: c.documento,
-      correo: c.email || null,
-      telefono: c.telefono || null,
-      experiencia: c.experiencia,
-      habilidadesTecnicas: c.habilidadesTecnicas,
-      disponibilidad: c.disponibilidad,
-      observaciones: c.observaciones || null,
-      registradoEl: c.createdAt ? comoFechaISO(c.createdAt) : null,
-      postulaciones: postulaciones
-        .filter((p) => p.candidatoId === c.id)
-        .map((p) => ({ vacante: p.vacanteTitulo, empresa: p.empresaNombre, estado: p.estado })),
-      vinculaciones: vinculaciones
-        .filter((v) => v.candidatoId === c.id)
-        .map((v) => ({ empresa: v.empresaNombre, vacante: v.vacanteTitulo, estado: v.estado })),
-    }));
+    .map((c) => fichaDeCandidato(c, postulaciones, vinculaciones));
   return limitar(lista, { por_disponibilidad: (c) => c.disponibilidad });
+}
+
+/** Ficha completa de un candidato por su id. Se pide al elegir una fila de la lista de WhatsApp, sin pasar por el modelo. */
+async function obtenerFichaCandidato(id) {
+  const doc = await db().collection('tech_leap_candidatos').doc(id).get();
+  if (!doc.exists) return null;
+  const [postSnap, vincSnap] = await Promise.all([
+    db().collection('tech_leap_postulaciones').get(),
+    db().collection('tech_leap_vinculaciones').get(),
+  ]);
+  return fichaDeCandidato({ id: doc.id, ...doc.data() }, conId(postSnap), conId(vincSnap));
 }
 
 async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
@@ -498,6 +517,8 @@ async function llamarDeepSeek(mensajes, apiKey, toolChoice, herramientas) {
   const respuesta = await fetch(DEEPSEEK_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    // Sin límite, una llamada colgada dejaría la consulta sin respuesta y sin aviso: si pasa, la persona recibe la disculpa.
+    signal: AbortSignal.timeout(90_000),
     body: JSON.stringify({
       model: DEEPSEEK_MODEL,
       messages: mensajes,
@@ -514,12 +535,29 @@ async function llamarDeepSeek(mensajes, apiKey, toolChoice, herramientas) {
   return respuesta.json();
 }
 
+// Saludos sueltos ("hola", "buenas tardes"…): se contestan sin llamar a DeepSeek. Antes cada saludo pasaba por dos
+// llamadas al modelo (la primera obligada a usar una herramienta), y por WhatsApp tardaba minutos.
+const SALUDO = /^\s*(hola|holi|buen(as|os)(\s+(d[ií]as|tardes|noches))?|hey|hi|hello|saludos)\s*[!¡?¿.,]*\s*$/i;
+
+/** true si el mensaje es solo un saludo, sin una pregunta detrás. */
+function esSaludo(texto) {
+  return SALUDO.test(String(texto || ''));
+}
+
+function respuestaSaludo(permisos) {
+  const primerNombre = permisos && permisos.nombre ? ` ${String(permisos.nombre).split(' ')[0]}` : '';
+  return `Hola${primerNombre}, soy el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
+}
+
 /**
  * Orquesta la conversación: arma el prompt con el historial reciente, deja que DeepSeek pida
  * herramientas (hasta MAX_TURNOS_HERRAMIENTAS veces) y devuelve el texto final de la respuesta.
  * @param {{pregunta: string, historial: Array<{rol: string, texto: string}>, permisos: {roles: string[], funcion?: string}, apiKey: string}} params
  */
 async function responderPregunta({ pregunta, historial, permisos, apiKey, canal }) {
+  // Solo en WhatsApp: en la web el saludo sigue pasando por el modelo, como antes.
+  if (canal === 'whatsapp' && esSaludo(pregunta)) return { texto: respuestaSaludo(permisos), accion: null, lista: null };
+
   // Las acciones se confirman con un botón: en la web (Confirmar/Cancelar bajo el mensaje) y en
   // WhatsApp (botones de respuesta rápida). Ambos canales usan la misma propuesta y la misma
   // función de confirmación.
@@ -527,8 +565,21 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   let accion = null;
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
+  // Última búsqueda de candidatos del turno: si devolvió varios, en WhatsApp la respuesta se envía como lista para elegir.
+  let busquedaCandidatos = null;
+  // Cierra la respuesta. En WhatsApp le da el formato propio y, si hubo varios candidatos, adjunta la lista.
+  const cerrar = (texto, accionFinal) => {
+    if (canal !== 'whatsapp') return { texto, accion: accionFinal, lista: null };
+    const lista = !accionFinal && busquedaCandidatos && busquedaCandidatos.mostrados.length >= 2
+      ? { candidatos: busquedaCandidatos.mostrados, total: busquedaCandidatos.total }
+      : null;
+    // Si el formato deja la respuesta vacía, Meta la rechazaría: se usa un aviso en su lugar.
+    const formateado = aFormatoWhatsApp(texto) || 'No obtuve una respuesta clara. Intenta reformular la pregunta.';
+    return { texto: formateado, accion: accionFinal, lista };
+  };
+  const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? '\n\nCanal: WhatsApp — respuestas cortas, sin tablas ni formato markdown (WhatsApp no lo interpreta).' : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? instruccionWhatsApp : '') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
@@ -540,7 +591,9 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     // En el primer turno el modelo está OBLIGADO a llamar una herramienta (de búsqueda, o
     // `no_requiere_datos` para saludos): con 'auto' a veces contestaba "no existe" sin haber
     // consultado nada, inventando el resultado. Desde el segundo turno ya decide libremente.
+    const inicioLlamada = Date.now();
     const respuesta = await llamarDeepSeek(mensajes, apiKey, forzarPropuesta ? 'required' : turno === 0 ? 'required' : 'auto', herramientas);
+    console.log(`[asistente-techleap] deepseek turno=${turno} ms=${Date.now() - inicioLlamada}`);
     forzarPropuesta = false;
     const mensaje = respuesta.choices && respuesta.choices[0] && respuesta.choices[0].message;
     if (!mensaje) throw new Error('Respuesta vacía de DeepSeek.');
@@ -556,7 +609,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
         forzarPropuesta = true;
         continue;
       }
-      return { texto: mensaje.content || 'No obtuve una respuesta clara — intenta reformular la pregunta.', accion };
+      return cerrar(mensaje.content || 'No obtuve una respuesta clara — intenta reformular la pregunta.', accion);
     }
 
     mensajes.push({ role: 'assistant', content: mensaje.content || null, tool_calls: mensaje.tool_calls });
@@ -573,15 +626,21 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
       }
       // Rastro para diagnosticar respuestas raras del asistente (qué pidió y cuántos datos recibió).
-      console.log('[asistente-techleap] herramienta', llamada.function.name, JSON.stringify(args),
+      // Sin los argumentos: son texto de búsqueda de la persona (nombres, cédulas) y no deben acabar en los logs.
+      console.log('[asistente-techleap] herramienta', llamada.function.name,
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
       if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
+      if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) busquedaCandidatos = resultado;
       return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
     }));
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
 
-  return { texto: 'No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', accion: null };
+  // Si se llegó al límite después de registrar una propuesta, se conserva: sin ella no aparecen los botones de confirmar.
+  // En WhatsApp, si se llegó al límite después de registrar una propuesta, se conserva: sin ella no hay botones de confirmar.
+  // La web conserva su comportamiento anterior.
+  if (accion && canal === 'whatsapp') return cerrar('Te propongo esta acción; confírmala con los botones.', accion);
+  return cerrar('No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', null);
 }
 
-module.exports = { responderPregunta, ejecutarHerramienta, puedeVerValoresComerciales, puedeVerValoresVinculacion };
+module.exports = { responderPregunta, ejecutarHerramienta, obtenerFichaCandidato, puedeVerValoresComerciales, puedeVerValoresVinculacion, esSaludo };

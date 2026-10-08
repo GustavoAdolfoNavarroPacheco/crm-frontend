@@ -4,7 +4,7 @@ const { test, describe, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const env = require('./_entorno');
 
-const { responderPregunta, ejecutarHerramienta } = env.cargar('techLeapAssistant.js');
+const { responderPregunta, ejecutarHerramienta, esSaludo, obtenerFichaCandidato } = env.cargar('techLeapAssistant.js');
 
 const persona = (funcion, extra = {}) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona Prueba', roles: ['tech-leap'], funcion, ...extra });
 const COMERCIAL = persona('Comercial');
@@ -155,7 +155,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
 
     const r = await preguntar();
 
-    assert.deepEqual(r, { texto: 'Hay 1 oportunidad.', accion: null });
+    assert.deepEqual(r, { texto: 'Hay 1 oportunidad.', accion: null, lista: null });
     assert.equal(llamadas.length, 2);
     assert.equal(llamadas[0].url, 'https://api.deepseek.com/chat/completions');
     assert.equal(llamadas[0].headers.Authorization, 'Bearer k-123');
@@ -232,6 +232,62 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.accion, null);
   });
 
+  test('en WhatsApp, si la propuesta se registra y se agotan los turnos, la propuesta se conserva (sin ella no hay botones)', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    dirigir(
+      herramienta('buscar_tareas', {}),
+      texto('Marcaré la tarea. ¿Confirmas?'),
+      herramienta('proponer_accion', { tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }),
+      herramienta('no_requiere_datos', {}),
+      herramienta('no_requiere_datos', {}),
+      herramienta('no_requiere_datos', {}),
+    );
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(llamadas.length, 6);
+    assert.ok(r.accion, 'la propuesta debe conservarse en WhatsApp');
+    assert.equal(r.accion.tipo, 'cambiar_estado_tarea');
+  });
+
+  test('en la web, al agotar los turnos el resultado no cambia: sin botones y con el aviso de siempre', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
+    dirigir(
+      herramienta('buscar_tareas', {}),
+      texto('Marcaré la tarea. ¿Confirmas?'),
+      herramienta('proponer_accion', { tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Completada' }),
+      herramienta('no_requiere_datos', {}),
+      herramienta('no_requiere_datos', {}),
+      herramienta('no_requiere_datos', {}),
+    );
+    const r = await preguntar({ canal: 'web' });
+    assert.equal(r.accion, null);
+    assert.match(r.texto, /No pude terminar de resolver tu pregunta/);
+  });
+
+  test('en WhatsApp, si el modelo responde algo que el formato deja vacío, se envía un aviso y no un texto vacío', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('---'));
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(r.texto, 'No obtuve una respuesta clara. Intenta reformular la pregunta.');
+  });
+
+  test('esSaludo reconoce solo saludos sueltos, no saludos con una pregunta detrás', () => {
+    for (const s of ['hola', 'Hola ?', 'buenas tardes!', ' Buenos días ', 'hey', 'buenas']) assert.equal(esSaludo(s), true, s);
+    for (const s of ['hola, cuántos candidatos hay', 'hola ¿me ayudas con una vacante?', 'Informame de la lista', '', undefined]) assert.equal(esSaludo(s), false, String(s));
+  });
+
+  test('en WhatsApp, un saludo suelto se contesta sin llamar a DeepSeek, con el primer nombre de quien escribe', async () => {
+    const r = await preguntar({ pregunta: 'hola ?', canal: 'whatsapp', permisos: { ...COMERCIAL, nombre: 'Ana Pérez' } });
+    assert.equal(llamadas.length, 0);
+    assert.match(r.texto, /^Hola Ana, soy el asistente de Tech Leap\./);
+    assert.equal(r.accion, null);
+  });
+
+  test('en la web, un saludo sigue pasando por el modelo: el canal web no cambia', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('¡Hola! ¿En qué te ayudo?'));
+    const r = await preguntar({ pregunta: 'hola ?', canal: 'web' });
+    assert.equal(llamadas.length, 2);
+    assert.equal(r.texto, '¡Hola! ¿En qué te ayudo?');
+  });
+
   test('una herramienta que falla no tumba la conversación: el modelo recibe el error', async () => {
     const original = env.bd.collection;
     env.bd.collection = () => { throw new Error('Firestore caído'); };
@@ -262,5 +318,52 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     await assert.rejects(preguntar, /Respuesta vacía de DeepSeek/);
     dirigir(herramienta('no_requiere_datos', {}), texto(''));
     assert.match((await preguntar()).texto, /No obtuve una respuesta clara/);
+  });
+
+  test('en WhatsApp la respuesta sale con formato de WhatsApp; en la web el texto no cambia', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('**Resumen**\n- Uno\n- Dos'));
+    assert.equal((await preguntar({ canal: 'whatsapp' })).texto, '*Resumen*\n• Uno\n• Dos');
+    dirigir(herramienta('no_requiere_datos', {}), texto('**Resumen**\n- Uno'));
+    assert.equal((await preguntar({ canal: 'web' })).texto, '**Resumen**\n- Uno');
+  });
+
+  test('en WhatsApp el prompt pide el formato de WhatsApp y prohíbe el Markdown', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'whatsapp' });
+    const sistema = llamadas[0].body.messages[0].content;
+    assert.match(sistema, /NO con Markdown/);
+    assert.match(sistema, /negrita con UN solo asterisco/);
+  });
+
+  test('en WhatsApp, si la búsqueda de candidatos trae varios, la respuesta viene con la lista para elegir', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes son los candidatos?' });
+    assert.equal(r.accion, null);
+    assert.equal(r.texto, 'Encontré 2 candidatos.');
+    assert.equal(r.lista.total, 2);
+    assert.deepEqual(r.lista.candidatos.map((c) => c.id), ['c1', 'c2']);
+  });
+
+  test('con un solo candidato, o en la web, no hay lista', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Ana' }), texto('Ana Ruiz.'));
+    assert.equal((await preguntar({ canal: 'whatsapp' })).lista, null);
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('Hay 2.'));
+    assert.equal((await preguntar({ canal: 'web' })).lista, null);
+  });
+
+  test('obtenerFichaCandidato arma la ficha con sus postulaciones y vinculaciones; un id que no existe da null', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Soporte TI', empresaNombre: 'Acme', estado: 'Entrevista' });
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1', empresaNombre: 'Acme', vacanteTitulo: 'Soporte TI', estado: 'Vinculado' });
+    const ficha = await obtenerFichaCandidato('c1');
+    assert.equal(ficha.nombre, 'Ana Ruiz');
+    assert.equal(ficha.correo, 'ana@x.co');
+    assert.deepEqual(ficha.postulaciones, [{ vacante: 'Soporte TI', empresa: 'Acme', estado: 'Entrevista' }]);
+    assert.deepEqual(ficha.vinculaciones, [{ empresa: 'Acme', vacante: 'Soporte TI', estado: 'Vinculado' }]);
+    assert.equal(await obtenerFichaCandidato('no-existe'), null);
   });
 });

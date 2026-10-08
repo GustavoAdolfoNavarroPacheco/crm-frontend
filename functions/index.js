@@ -13,7 +13,8 @@ const logger = require('firebase-functions/logger');
 const crypto = require('crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
-const { responderPregunta } = require('./techLeapAssistant');
+const { responderPregunta, esSaludo, obtenerFichaCandidato } = require('./techLeapAssistant');
+const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosWhatsApp } = require('./whatsappFormato');
 const { ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 
 initializeApp();
@@ -76,6 +77,8 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
 const CHATBOT_COLLECTION = 'tech_leap_chatbot_mensajes';
 const CHATBOT_MAX_HISTORIAL = 20;
 const CHATBOT_MAX_PREGUNTA = 1000;
+// Lo que recibe un celular que no está registrado, sin importar si escribe texto o toca un botón o una lista.
+const MENSAJE_NO_AUTORIZADO = 'Este número no está autorizado para consultar al asistente de Tech Leap. Pide que te registren el celular en Usuarios > Tech Leap.';
 
 // Secretos (Secret Manager de Firebase — nunca van en .env ni en firebase.json, ver
 // `firebase functions:secrets:set` en el README del apartado). Se declaran una sola vez y se
@@ -152,8 +155,9 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
   await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'usuario', texto: pregunta });
   let respuesta;
   let accion = null;
+  let lista = null;
   try {
-    ({ texto: respuesta, accion } = await responderPregunta({
+    ({ texto: respuesta, accion, lista } = await responderPregunta({
       pregunta,
       canal,
       historial,
@@ -165,7 +169,7 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
     respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
   }
   const mensajeId = await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
-  return { respuesta, accion, mensajeId };
+  return { respuesta, accion, lista, mensajeId };
 }
 
 // --- Widget web (features/tech-leap/pages/ChatBotTechLeapPage.tsx) ---
@@ -254,9 +258,13 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
       estadoFinal = 'error';
       texto = `No pude completar la acción: ${err instanceof Error ? err.message : 'error desconocido'}`;
     }
-    await ref.update({ 'accion.estado': estadoFinal });
+    // Si la acción ya se ejecutó, un fallo al registrar su estado no debe mostrarse como error: la persona reintentaría
+    // y se duplicaría. Un reintento responde «ya fue resuelta» porque el estado queda en «ejecutando».
+    await ref.update({ 'accion.estado': estadoFinal })
+      .catch((err) => logger.error('No se pudo registrar el estado de la acción (la acción sí se ejecutó)', err));
   }
-  await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto });
+  await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto })
+    .catch((err) => logger.error('No se pudo guardar en la conversación el resultado de la acción', err));
   return { estado: estadoFinal, texto, nuevoMensaje: true };
 }
 
@@ -277,7 +285,8 @@ exports.techLeapChatbotResolverAccion = onCall({ cors: true }, async (request) =
 // POST: mensajes entrantes reales. Ver README del apartado (entregas o functions/) para la guía
 // completa de creación de la App de Meta y estos 4 secretos.
 exports.techLeapChatbotWebhook = onRequest(
-  { secrets: [DEEPSEEK_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN] },
+  // Hasta 6 llamadas a DeepSeek de hasta 90 s cada una: 60 s (el valor por defecto) no alcanzan en el peor caso.
+  { secrets: [DEEPSEEK_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN], timeoutSeconds: 600 },
   async (req, res) => {
     if (req.method === 'GET') {
       const modo = req.query['hub.mode'];
@@ -312,54 +321,131 @@ exports.techLeapChatbotWebhook = onRequest(
       return;
     }
 
-    res.sendStatus(200); // Responder rápido — Meta reintenta si no recibe 200 en pocos segundos.
-
-    try {
-      const entrada = req.body.entry && req.body.entry[0];
-      const cambio = entrada && entrada.changes && entrada.changes[0];
-      const mensaje = cambio && cambio.value && cambio.value.messages && cambio.value.messages[0];
-      if (!mensaje || (mensaje.type !== 'text' && mensaje.type !== 'interactive')) return; // Estados, imágenes, etc. — se ignoran.
-
-      const desde = mensaje.from; // wa_id: dígitos con código de país, sin "+".
-      const token = WHATSAPP_ACCESS_TOKEN.value();
-      const phoneId = WHATSAPP_PHONE_NUMBER_ID.value();
-
-      // Toque de un botón Confirmar/Cancelar de una propuesta del asistente.
-      if (mensaje.type === 'interactive') {
-        const boton = mensaje.interactive && mensaje.interactive.button_reply;
-        const partes = boton && String(boton.id || '').match(/^acc_(ok|no)_(.+)$/);
-        if (!partes) return;
-        const permisosBoton = await resolverPermisosPorCelular(desde);
-        if (!permisosBoton) return;
-        const r = await resolverAccionChat({
-          mensajeId: partes[2], decision: partes[1] === 'ok' ? 'confirmar' : 'cancelar',
-          permisos: permisosBoton, sesionEsperada: `wa_${soloDigitos(desde)}`,
-        });
-        await enviarWhatsApp(desde, r.texto, token, phoneId);
-        return;
-      }
-      const texto = (mensaje.text && mensaje.text.body || '').trim().slice(0, CHATBOT_MAX_PREGUNTA);
-      if (!texto) return;
-
-      const permisos = await resolverPermisosPorCelular(desde);
-      if (!permisos) {
-        await enviarWhatsApp(desde, 'Este número no está autorizado para consultar al asistente de Tech Leap. Pide que te registren el celular en Usuarios > Tech Leap.', WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value());
-        return;
-      }
-
-      const { respuesta, accion, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
-      if (accion) {
-        await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId);
-      } else {
-        await enviarWhatsApp(desde, respuesta, token, phoneId);
-      }
-    } catch (err) {
-      logger.error('Error procesando mensaje de WhatsApp de Tech Leap', err);
+    // Meta reintenta el mensaje si no recibe 200 a tiempo, y Firestore, Meta y DeepSeek pueden tardar más que eso: el 200
+    // sale en cuanto la firma es válida, antes de cualquier otra consulta o envío.
+    res.sendStatus(200);
+    const inicio = Date.now();
+    // Un mismo envío de Meta puede traer varios mensajes: cada uno se procesa por separado, en orden.
+    for (const mensaje of mensajesDelEnvio(req.body)) {
+      await procesarMensaje(mensaje, inicio);
     }
   },
 );
 
+/** Mensajes de un envío de Meta (entry → changes → value.messages). Un envío sin mensajes, como los de estado, da una lista vacía. */
+function mensajesDelEnvio(cuerpo) {
+  const mensajes = [];
+  for (const entrada of (cuerpo && cuerpo.entry) || []) {
+    for (const cambio of (entrada && entrada.changes) || []) {
+      mensajes.push(...((cambio && cambio.value && cambio.value.messages) || []));
+    }
+  }
+  return mensajes;
+}
+
+/** Procesa un mensaje de WhatsApp. No lanza: un error se registra y, si es posible, se avisa a quien escribió. */
+async function procesarMensaje(mensaje, inicio) {
+  // Si algo falla a mitad del proceso, a quien escribió se le avisa en vez de dejarle solo el acuse.
+  let pendiente = null;
+
+  try {
+    if (!mensaje || (mensaje.type !== 'text' && mensaje.type !== 'interactive')) return; // Estados, imágenes, etc. — se ignoran.
+
+    const desde = mensaje.from; // wa_id: dígitos con código de país, sin "+".
+    const token = WHATSAPP_ACCESS_TOKEN.value();
+    const phoneId = WHATSAPP_PHONE_NUMBER_ID.value();
+    pendiente = { desde, token, phoneId };
+
+    // Elegir un candidato de la lista: se responde con su ficha, armada aquí y sin pasar por el modelo.
+    if (mensaje.type === 'interactive' && mensaje.interactive && mensaje.interactive.list_reply) {
+      const fila = String(mensaje.interactive.list_reply.id || '').match(/^cand:(.+)$/);
+      if (!fila) return;
+      const permisosLista = await resolverPermisosPorCelular(desde);
+      if (!permisosLista) {
+        await enviarWhatsApp(desde, MENSAJE_NO_AUTORIZADO, token, phoneId);
+        return;
+      }
+      const sesionId = `wa_${soloDigitos(desde)}`;
+      // Igual que al escribir otro mensaje, las propuestas sin responder vencen al elegir una ficha.
+      await obtenerHistorial(sesionId);
+      const ficha = await obtenerFichaCandidato(fila[1]);
+      if (ficha) {
+        // Solo el nombre queda en la conversación: la ficha tiene datos personales y no vuelve al modelo.
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'usuario', texto: `Ver la ficha de ${ficha.nombre || 'un candidato'}` });
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'asistente', texto: `Mostré la ficha de ${ficha.nombre || 'el candidato'}.` });
+      }
+      const textoFicha = ficha ? fichaCandidatoWhatsApp(ficha) : 'No encontré ese candidato. Puede que ya no esté registrado.';
+      await enviarWhatsApp(desde, textoFicha, token, phoneId);
+      pendiente = null;
+      return;
+    }
+
+    // Toque de un botón Confirmar/Cancelar de una propuesta del asistente.
+    if (mensaje.type === 'interactive') {
+      const boton = mensaje.interactive && mensaje.interactive.button_reply;
+      const partes = boton && String(boton.id || '').match(/^acc_(ok|no)_(.+)$/);
+      if (!partes) return;
+      const permisosBoton = await resolverPermisosPorCelular(desde);
+      if (!permisosBoton) {
+        await enviarWhatsApp(desde, MENSAJE_NO_AUTORIZADO, token, phoneId);
+        return;
+      }
+      const r = await resolverAccionChat({
+        mensajeId: partes[2], decision: partes[1] === 'ok' ? 'confirmar' : 'cancelar',
+        permisos: permisosBoton, sesionEsperada: `wa_${soloDigitos(desde)}`,
+      });
+      await enviarWhatsApp(desde, r.texto, token, phoneId);
+      pendiente = null;
+      return;
+    }
+
+    const texto = (mensaje.text && mensaje.text.body || '').trim();
+    if (!texto) return;
+    // Como en la web, un mensaje demasiado largo se rechaza con un aviso: nunca se recorta en silencio.
+    if (texto.length > CHATBOT_MAX_PREGUNTA) {
+      await enviarWhatsApp(desde, `Tu mensaje tiene más de ${CHATBOT_MAX_PREGUNTA} caracteres. Acórtalo e inténtalo de nuevo.`, token, phoneId);
+      pendiente = null;
+      return;
+    }
+
+    const permisos = await resolverPermisosPorCelular(desde);
+    if (!permisos) {
+      await enviarWhatsApp(desde, MENSAJE_NO_AUTORIZADO, token, phoneId);
+      pendiente = null;
+      return;
+    }
+
+    // Acuse inmediato: la consulta puede tardar y, sin él, la persona no sabe si el mensaje llegó. Los saludos se
+    // contestan al instante, así que no llevan acuse. Si el acuse falla, la consulta sigue igual.
+    if (!esSaludo(texto)) {
+      await enviarWhatsApp(desde, 'Consultando la información, un momento…', token, phoneId)
+        .catch((err) => logger.warn('No se pudo enviar el acuse de WhatsApp de Tech Leap', err));
+    }
+
+    const inicioAsistente = Date.now();
+    const { respuesta, accion, lista, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
+    if (accion) {
+      await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId);
+    } else if (lista) {
+      // Si Meta rechaza la lista, el texto de respaldo trae los mismos candidatos: nunca se queda solo el «encontré N».
+      await enviarWhatsAppInteractivo(desde, listaCandidatosWhatsApp({ cuerpo: respuesta, candidatos: lista.candidatos, total: lista.total }), textoRespaldoLista({ respuesta, candidatos: lista.candidatos, total: lista.total }), token, phoneId);
+    } else {
+      await enviarWhatsApp(desde, respuesta, token, phoneId);
+    }
+    pendiente = null;
+    logger.info(`WhatsApp de Tech Leap respondido en ${Date.now() - inicio} ms (asistente ${Date.now() - inicioAsistente} ms)`);
+  } catch (err) {
+    logger.error('Error procesando mensaje de WhatsApp de Tech Leap', err);
+    if (pendiente) {
+      await enviarWhatsApp(pendiente.desde, 'Tuve un problema para procesar tu mensaje. Intenta de nuevo en un momento.', pendiente.token, pendiente.phoneId)
+        .catch((errAviso) => logger.error('No se pudo avisar del error a quien escribió por WhatsApp', errAviso));
+    }
+  }
+}
+
 async function enviarWhatsApp(paraNumero, texto, accessToken, phoneNumberId) {
+  // Meta rechaza un texto vacío y no admite más de 4096 caracteres: si no queda contenido se avisa en su lugar.
+  const cuerpo = recortar(String(texto ?? '').trim() || 'No obtuve una respuesta clara. Intenta reformular la pregunta.', LIMITES.TEXTO);
   const respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
@@ -367,40 +453,78 @@ async function enviarWhatsApp(paraNumero, texto, accessToken, phoneNumberId) {
       messaging_product: 'whatsapp',
       to: paraNumero,
       type: 'text',
-      text: { body: texto.slice(0, 4096) }, // Límite de WhatsApp por mensaje.
+      text: { body: cuerpo },
     }),
   });
   if (!respuesta.ok) {
-    const cuerpo = await respuesta.text().catch(() => '');
-    logger.error(`Error enviando WhatsApp: ${respuesta.status} ${cuerpo.slice(0, 300)}`);
+    const detalle = await respuesta.text().catch(() => '');
+    logger.error(`Error enviando WhatsApp: ${respuesta.status} ${detalle.slice(0, 300)}`);
+    // Se lanza para que quien llame sepa que la persona no recibió la respuesta (el webhook le avisa del error).
+    throw new Error(`Meta rechazó el mensaje de texto (${respuesta.status})`);
   }
 }
 
-/** Mensaje con dos botones de respuesta rápida (Confirmar / Cancelar) — WhatsApp permite hasta 3
- * botones, título de máx. 20 caracteres y cuerpo de máx. 1024. El id lleva el mensaje de la
- * propuesta; al tocarlo, Meta lo devuelve como `button_reply` (ver el webhook). */
-async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, accessToken, phoneNumberId) {
-  const respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: paraNumero,
-      type: 'interactive',
-      interactive: {
-        type: 'button',
-        body: { text: texto.slice(0, 1024) },
-        action: {
-          buttons: [
-            { type: 'reply', reply: { id: `acc_ok_${mensajeId}`, title: peligrosa ? 'Sí, eliminar' : 'Confirmar' } },
-            { type: 'reply', reply: { id: `acc_no_${mensajeId}`, title: 'Cancelar' } },
-          ],
-        },
-      },
-    }),
-  });
-  if (!respuesta.ok) {
-    const cuerpo = await respuesta.text().catch(() => '');
-    logger.error(`Error enviando botones de WhatsApp: ${respuesta.status} ${cuerpo.slice(0, 300)}`);
+/**
+ * Envía un mensaje interactivo (p. ej. una lista). Si Meta lo rechaza o la red falla, manda el texto de respaldo: la
+ * persona nunca se queda sin respuesta.
+ */
+async function enviarWhatsAppInteractivo(paraNumero, interactivo, textoRespaldo, accessToken, phoneNumberId) {
+  let respuesta = null;
+  try {
+    respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: paraNumero, type: 'interactive', interactive: interactivo }),
+    });
+  } catch (err) {
+    logger.error('Error de red enviando mensaje interactivo de WhatsApp (se envía en texto)', err);
   }
+  if (respuesta && respuesta.ok) return;
+  if (respuesta) {
+    const cuerpo = await respuesta.text().catch(() => '');
+    logger.error(`Error enviando mensaje interactivo de WhatsApp (se envía en texto): ${respuesta.status} ${cuerpo.slice(0, 300)}`);
+  }
+  await enviarWhatsApp(paraNumero, textoRespaldo, accessToken, phoneNumberId);
+}
+
+/**
+ * Mensaje con dos botones de respuesta rápida (Confirmar / Cancelar): WhatsApp permite hasta 3 botones, de hasta 20
+ * caracteres cada uno, y un cuerpo de 1024. El id lleva el mensaje de la propuesta; al tocarlo, Meta lo devuelve como
+ * `button_reply` (ver el webhook). Si los botones no se pueden enviar, la propuesta se avisa en texto para que la persona
+ * no espere una confirmación que no va a llegar.
+ */
+async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, accessToken, phoneNumberId) {
+  const cuerpo = recortar(texto, LIMITES.CUERPO_INTERACTIVO);
+  let respuesta = null;
+  try {
+    respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: paraNumero,
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: cuerpo },
+          action: {
+            buttons: [
+              { type: 'reply', reply: { id: `acc_ok_${mensajeId}`, title: peligrosa ? 'Sí, eliminar' : 'Confirmar' } },
+              { type: 'reply', reply: { id: `acc_no_${mensajeId}`, title: 'Cancelar' } },
+            ],
+          },
+        },
+      }),
+    });
+  } catch (err) {
+    logger.error('Error de red enviando botones de WhatsApp', err);
+  }
+  if (respuesta && respuesta.ok) return;
+  if (respuesta) {
+    const detalle = await respuesta.text().catch(() => '');
+    logger.error(`Error enviando botones de WhatsApp: ${respuesta.status} ${detalle.slice(0, 300)}`);
+  }
+  // El respaldo lleva la propuesta completa (hasta el límite del texto), no la versión recortada para el botón.
+  const aviso = '\n\nNo pude mostrar los botones para confirmar. Vuelve a pedir la acción para intentarlo de nuevo.';
+  await enviarWhatsApp(paraNumero, `${recortar(texto, LIMITES.TEXTO - aviso.length)}${aviso}`, accessToken, phoneNumberId);
 }
