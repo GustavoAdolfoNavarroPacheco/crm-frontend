@@ -281,10 +281,23 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.accion, null);
   });
 
-  test('el prompt incluye la regla de continuidad: no volver a buscar por nombre a un candidato ya identificado', async () => {
+  test('en WhatsApp el prompt incluye la regla de continuidad: no volver a buscar por nombre a un candidato ya identificado', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
-    await preguntar();
+    await preguntar({ canal: 'whatsapp' });
     assert.match(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
+  });
+
+  test('el prompt de la web no cambia: no lleva la regla de continuidad', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'web' });
+    assert.doesNotMatch(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
+  });
+
+  test('en la web, argumentos de buscar_candidatos que no son JSON siguen como antes: se buscan sin filtro', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    dirigir(herramienta('buscar_candidatos', '{"texto": "Node'), texto('Hay 1.'));
+    await preguntar({ canal: 'web' });
+    assert.equal(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).total, 1);
   });
 
   test('en la web, un saludo sigue pasando por el modelo: el canal web no cambia', async () => {

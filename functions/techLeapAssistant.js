@@ -510,7 +510,11 @@ REGLAS ESTRICTAS:
 8. NUNCA muestres ids internos (cadenas como VLaBt…), rutas ni nombres de herramientas al usuario: son datos técnicos. Habla de las cosas por su nombre.
 9. Formato: respuestas escaneables. Para varios datos de una misma cosa usa líneas "Etiqueta: valor" (una por línea); para listas usa viñetas; para agrupar usa un título corto en negrita (**Título**). Nombres de personas, empresas, oportunidades o tareas entre comillas dobles.
 10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
-11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.
+11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.`;
+
+/** Regla 12, solo para WhatsApp: la continuidad nace de elegir un candidato de la lista, que existe solo en ese canal.
+ * La web no la recibe, para que su prompt no cambie. */
+const REGLA_CONTINUIDAD_WHATSAPP = `
 12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
@@ -608,7 +612,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? instruccionWhatsApp : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
@@ -648,11 +652,12 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     const resultados = await Promise.all(mensaje.tool_calls.map(async (llamada) => {
       let args = {};
       let argsValidos = true;
-      // Con argumentos rotos, las demás herramientas se ejecutan sin filtros; buscar_candidatos no, porque devolvería toda la base.
+      // Con argumentos rotos, las demás herramientas se ejecutan sin filtros. En WhatsApp buscar_candidatos no, porque la lista
+      // devolvería toda la base; la web conserva su comportamiento anterior.
       try { args = JSON.parse(llamada.function.arguments || '{}'); } catch { argsValidos = false; }
       let resultado;
       try {
-        resultado = !argsValidos && llamada.function.name === 'buscar_candidatos'
+        resultado = canal === 'whatsapp' && !argsValidos && llamada.function.name === 'buscar_candidatos'
           ? { error: 'Falta el criterio de búsqueda: indica el nombre, documento, correo, teléfono o habilidad de la persona.' }
           : await ejecutarHerramienta(llamada.function.name, args, permisos);
       } catch (err) {
