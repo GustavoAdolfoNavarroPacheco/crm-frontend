@@ -13,7 +13,7 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion } = require('./techLeapAcciones');
-const { aFormatoWhatsApp, textoSinListado } = require('./whatsappFormato');
+const { aFormatoWhatsApp, cuerpoListaCandidatos } = require('./whatsappFormato');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -601,12 +601,11 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
       nombre: c.nombre,
       postulaciones: (c.postulaciones || []).slice(0, 1),
     }));
-    // El cuerpo se guarda en la colección de listas: no debe repetir el dato buscado (un teléfono, un correo o una cédula).
-    const datoBuscado = busquedaCandidatos.args.texto || busquedaCandidatos.args.nombre;
+    // El cuerpo no nombra a nadie: los candidatos van en la lista, y el texto del modelo puede enumerarlos a medias.
     return {
       texto: formateado,
       accion: null,
-      lista: { candidatos, total: todos.length, cuerpo: textoSinListado(formateado, todos, datoBuscado) },
+      lista: { candidatos, total: todos.length, cuerpo: cuerpoListaCandidatos(todos.length) },
     };
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';

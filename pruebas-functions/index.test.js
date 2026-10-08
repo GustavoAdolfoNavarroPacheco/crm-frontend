@@ -348,7 +348,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     const envio = red.whatsapp.at(-1).body;
     assert.equal(envio.type, 'interactive');
     assert.equal(envio.interactive.type, 'list');
-    assert.equal(envio.interactive.body.text, 'Encontré 2 candidatos. Elige uno:');
+    assert.equal(envio.interactive.body.text, 'Encontré 2 candidatos. Elige uno para ver su ficha.');
     assert.deepEqual(envio.interactive.action.sections[0].rows.map((f) => f.id), ['cand:c1', 'cand:c2']);
   });
 

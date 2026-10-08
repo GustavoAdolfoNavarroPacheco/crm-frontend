@@ -361,9 +361,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes tienen Node?' });
     assert.equal(r.lista.total, 20);
     assert.equal(r.lista.candidatos.length, 20);
-    assert.match(r.lista.cuerpo, /Encontré 20 candidatos\./);
-    assert.match(r.lista.cuerpo, /¿Quieres filtrar\?/);
-    assert.doesNotMatch(r.lista.cuerpo, /Candidato Prueba/);
+    assert.equal(r.lista.cuerpo, 'Encontré 20 candidatos. Elige uno para ver su ficha.');
   });
 
   test('si los argumentos de buscar_candidatos no son JSON, no se busca sin filtro: nunca sale una lista con toda la base', async () => {
@@ -433,12 +431,11 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '51234567', email: 'luis@x.co', telefono: '3109876543' });
     dirigir(
       herramienta('buscar_candidatos', {}),
-      texto('📌 Encontré 2 candidatos.\n• Ana Ruiz — ana@x.co — 3001234567\n• CC 51234567 — Luis Paz\n• Luis Paz (luis@x.co, 3109876543)\n¿Quieres filtrar?'),
+      texto('📌 Encontré 2 candidatos.\n• Ana Ruiz — ana@x.co — 3001234567\n• CC 51234567 — Luis Paz\n• Luis Paz (luis@x.co, 3109876543)\n• Luis — Express\n¿Quieres filtrar?'),
     );
     const r = await preguntar({ canal: 'whatsapp' });
     assert.equal(r.lista.total, 2);
-    assert.match(r.lista.cuerpo, /Encontré 2 candidatos\./);
-    assert.match(r.lista.cuerpo, /¿Quieres filtrar\?/);
+    assert.equal(r.lista.cuerpo, 'Encontré 2 candidatos. Elige uno para ver su ficha.');
     assert.doesNotMatch(r.lista.cuerpo, /ana@x\.co|luis@x\.co|3001234567|3109876543|1020304050|51234567|Ana Ruiz|Luis Paz/);
   });
 

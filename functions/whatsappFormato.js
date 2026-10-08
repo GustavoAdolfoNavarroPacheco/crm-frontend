@@ -179,58 +179,13 @@ function textoRespaldoLista({ respuesta, candidatos, total }) {
   return parte ? `${parte}\n\n${lista}` : lista;
 }
 
-/** Minúsculas, sin tildes y con espacios simples: así un nombre se reconoce aunque el modelo lo escriba de otra forma. */
-function claveComparacion(valor) {
-  return String(valor ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-}
-
-/** Solo dígitos, sin separadores ni código de país: «+57 300 123 4567» y «3001234567» dan la misma clave. */
-function digitosClave(valor) {
-  const digitos = String(valor ?? '').replace(/\D/g, '');
-  return digitos.length > 10 ? digitos.slice(-10) : digitos;
-}
-
-/** Palabras que no sirven para reconocer a alguien por su nombre («de», «la», «con»…). */
-const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'da', 'do', 'das', 'dos', 'y', 'un', 'una', 'con', 'en']);
-
-/** Palabras del nombre de un candidato, sin tildes y en minúsculas. */
-function palabrasDeNombre(nombre) {
-  return claveComparacion(limpiarTexto(nombre)).split(/[^a-z0-9]+/).filter((p) => p.length >= 2 && !PARTICULAS.has(p));
-}
-
 /**
- * Quita del texto del asistente los candidatos que ya muestra la lista: la lista interactiva ya los muestra, y repetirlos
- * encima confunde. Un candidato se reconoce por dos de sus palabras (en cualquier orden, sin tildes ni mayúsculas: «PEREZ
- * GOMEZ, JOSE» es José Pérez Gómez), por su documento, su correo, su teléfono o el dato que se buscó. Las líneas que hablan
- * de «mostrados» también se quitan, y lo demás (resúmenes, cifras, preguntas) se conserva. El texto se guarda en la colección
- * de listas, así que tampoco debe llevar correo, teléfono ni cédula.
- * @param {string} buscado lo que escribió la persona para buscar: un nombre, un documento, un correo o un teléfono.
+ * Cuerpo de la lista de candidatos. No nombra a nadie: los candidatos van en las filas. El texto del asistente no se usa
+ * aquí, porque puede enumerarlos a medias («Luis — Express») y esos nombres quedarían fuera de la lista.
+ * @param {number} total candidatos que coinciden en total, no solo los de la página.
  */
-function textoSinListado(texto, candidatos, buscado = '') {
-  const nombres = candidatos.map((c) => palabrasDeNombre(c.nombre)).filter((p) => p.join('').length >= 6);
-  const documentos = candidatos.map((c) => String(c.documento || '').replace(/\D/g, '')).filter((d) => d.length >= 4);
-  const correos = candidatos.map((c) => claveComparacion(c.correo)).filter((e) => e.length >= 5);
-  const telefonos = candidatos.map((c) => digitosClave(c.telefono)).filter((t) => t.length >= 7);
-  const datoBuscadoTexto = claveComparacion(buscado);
-  const datoBuscadoDigitos = digitosClave(buscado);
-  return String(texto ?? '')
-    .split('\n')
-    .filter((linea) => !/mostrad|muestro|mostré|más resultados|hay más/i.test(linea))
-    .filter((linea) => {
-      const norma = claveComparacion(linea);
-      const palabras = new Set(norma.split(/[^a-z0-9]+/));
-      const digitos = linea.replace(/\D/g, '');
-      const nombraACandidato = nombres.some((p) => p.filter((w) => palabras.has(w)).length >= Math.min(2, p.length));
-      return !nombraACandidato
-        && !documentos.some((d) => digitos.includes(d))
-        && !correos.some((e) => norma.includes(e))
-        && !telefonos.some((t) => digitos.includes(t))
-        && !(datoBuscadoTexto.length >= 4 && norma.includes(datoBuscadoTexto))
-        && !(datoBuscadoDigitos.length >= 4 && digitos.includes(datoBuscadoDigitos));
-    })
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function cuerpoListaCandidatos(total) {
+  return `Encontré ${total} candidatos. Elige uno para ver su ficha.`;
 }
 
 /** Candidatos por página. Con las dos filas de navegación se llega a 10, el máximo de una lista de WhatsApp. */
@@ -273,6 +228,6 @@ module.exports = {
   filasListaCandidatos,
   candidatosComoTexto,
   textoRespaldoLista,
-  textoSinListado,
+  cuerpoListaCandidatos,
   listaCandidatosPaginada,
 };

@@ -2,7 +2,7 @@
 // la lista de candidatos, con los límites de la WhatsApp Cloud API.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, textoSinListado, listaCandidatosPaginada } = require('../functions/whatsappFormato');
+const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, cuerpoListaCandidatos, listaCandidatosPaginada } = require('../functions/whatsappFormato');
 
 const candidato = (n, extra = {}) => ({
   id: `c${n}`,
@@ -198,44 +198,8 @@ describe('filasListaCandidatos y listaCandidatosWhatsApp', () => {
     assert.equal(fuera.footer.text, 'Página 1 de 1 · 2 candidatos');
   });
 
-  test('el texto del asistente se limpia del listado de candidatos: el resumen y las cifras se conservan', () => {
-    const candidatos = [candidato(1), { ...candidato(2), documento: '9000222' }];
-    const texto = [
-      '📌 Encontré 2 candidatos con Node.',
-      '',
-      'Disponibilidad',
-      '• Inmediata: 1',
-      '',
-      'Algunos de los mostrados:',
-      `• "${candidato(1).nombre}" — Node.js`,
-      '• Doc 9000222 — Express',
-      '',
-      '¿Quieres filtrar?',
-    ].join('\n');
-    const limpio = textoSinListado(texto, candidatos);
-    assert.match(limpio, /Encontré 2 candidatos con Node\./);
-    assert.match(limpio, /Inmediata: 1/);
-    assert.match(limpio, /¿Quieres filtrar\?/);
-    assert.doesNotMatch(limpio, /Candidato con un nombre/);
-    assert.doesNotMatch(limpio, /9000222/);
-    assert.doesNotMatch(limpio, /mostrados/);
-  });
-
-  test('el texto no nombra a ningún candidato aunque cambie el formato: mayúsculas, tildes, apellido primero o documento con puntos', () => {
-    const candidatos = [
-      { id: 'c1', nombre: 'José Pérez Gómez', documento: '1020304050' },
-      { id: 'c2', nombre: 'Ana Ruiz', documento: '51234567' },
-    ];
-    const texto = [
-      '📌 Encontré 2 candidatos con Node.',
-      '• PEREZ GOMEZ, JOSE — Node.js',
-      '• Ruiz Ana — Express',
-      '• CC 1.020.304.050 — Soporte',
-      '• Documento 51.234.567',
-      '• Inmediata: 1',
-      '¿Quieres filtrar?',
-    ].join('\n');
-    assert.equal(textoSinListado(texto, candidatos), '📌 Encontré 2 candidatos con Node.\n• Inmediata: 1\n¿Quieres filtrar?');
+  test('el cuerpo de la lista no nombra a ningún candidato: dice cuántos hay y a dónde mirar', () => {
+    assert.equal(cuerpoListaCandidatos(14), 'Encontré 14 candidatos. Elige uno para ver su ficha.');
   });
 
   test('el texto de respaldo con muchos candidatos cabe en su presupuesto y dice cuántos quedaron fuera', () => {
