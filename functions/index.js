@@ -394,6 +394,11 @@ function mensajesDelEnvio(cuerpo) {
 
 /** Colección de las listas de candidatos enviadas por WhatsApp (para pedir sus páginas). Solo la leen y escriben las funciones. */
 const LISTAS_COLLECTION = 'tech_leap_chatbot_listas';
+/** Una lista deja de poder paginarse pasado este tiempo: los candidatos pudieron cambiar desde la búsqueda. */
+const MS_VIGENCIA_LISTA = 24 * 60 * 60 * 1000;
+/** Mensajes de WhatsApp ya respondidos. Meta puede reenviar uno horas después, así que se guardan más días que una tarea. */
+const PROCESADOS_COLLECTION = 'tech_leap_chatbot_procesados';
+const MS_VIGENCIA_PROCESADO = 7 * 24 * 60 * 60 * 1000;
 
 /** Guarda una lista de candidatos y devuelve su token. Es aleatorio, para que no se pueda adivinar la lista de otra persona. */
 async function guardarListaCandidatos(sesionId, lista) {
@@ -404,8 +409,28 @@ async function guardarListaCandidatos(sesionId, lista) {
     total: lista.total,
     candidatos: lista.candidatos,
     creadaEn: Timestamp.now(),
+    expiraEn: Timestamp.fromMillis(Date.now() + MS_VIGENCIA_LISTA),
   });
   return token;
+}
+
+/** Reserva un mensaje para responderlo una sola vez. Si ya está reservado (la tarea, el procesamiento de respaldo o un
+ * reenvío de Meta), devuelve false y no se responde de nuevo. */
+async function reservarMensaje(mensaje) {
+  if (!mensaje.id) return true;
+  const ahora = Date.now();
+  try {
+    // El id de WhatsApp puede traer «/», que Firestore no admite en un id de documento.
+    await db.collection(PROCESADOS_COLLECTION).doc(String(mensaje.id).replace(/\//g, '_')).create({
+      creadoEn: Timestamp.fromMillis(ahora),
+      expiraEn: Timestamp.fromMillis(ahora + MS_VIGENCIA_PROCESADO),
+    });
+    return true;
+  } catch (err) {
+    // ALREADY_EXISTS de Firestore: otra ejecución ya tomó este mensaje.
+    if (err && err.code === 6) return false;
+    throw err;
+  }
 }
 
 /** Procesa un mensaje de WhatsApp. No lanza: un error se registra y, si es posible, se avisa a quien escribió. */
@@ -415,6 +440,11 @@ async function procesarMensaje(mensaje, inicio) {
 
   try {
     if (!mensaje || (mensaje.type !== 'text' && mensaje.type !== 'interactive')) return; // Estados, imágenes, etc. — se ignoran.
+    // Un mensaje se responde una sola vez: si otra ejecución ya lo tomó, aquí se termina.
+    if (!(await reservarMensaje(mensaje))) {
+      logger.info('Mensaje de WhatsApp ya respondido o en proceso; se omite');
+      return;
+    }
 
     const desde = mensaje.from; // wa_id: dígitos con código de país, sin "+".
     const token = WHATSAPP_ACCESS_TOKEN.value();
@@ -433,16 +463,18 @@ async function procesarMensaje(mensaje, inicio) {
           return;
         }
         const guardada = await db.collection(LISTAS_COLLECTION).doc(pag[1]).get();
-        // Solo la conversación que pidió la lista puede pedir sus páginas.
-        if (!guardada.exists || guardada.data().sesionId !== `wa_${soloDigitos(desde)}`) {
+        const datos = guardada.exists ? guardada.data() : null;
+        // Solo la conversación que pidió la lista puede pedir sus páginas, y solo mientras la lista siga vigente.
+        const vigente = !!datos && !!datos.expiraEn && datos.expiraEn.toMillis() > Date.now();
+        if (!vigente || datos.sesionId !== `wa_${soloDigitos(desde)}`) {
           await enviarWhatsApp(desde, 'Esa lista ya no está disponible. Vuelve a pedir la búsqueda.', token, phoneId);
           return;
         }
-        const datos = guardada.data();
+        const pagina = Number(pag[2]);
         await enviarWhatsAppInteractivo(
           desde,
-          listaCandidatosPaginada({ cuerpo: datos.cuerpo, candidatos: datos.candidatos, total: datos.total, pagina: Number(pag[2]), token: pag[1] }),
-          textoRespaldoLista({ respuesta: datos.cuerpo, candidatos: datos.candidatos, total: datos.total }),
+          listaCandidatosPaginada({ cuerpo: datos.cuerpo, candidatos: datos.candidatos, total: datos.total, pagina, token: pag[1] }),
+          textoRespaldoLista({ respuesta: datos.cuerpo, candidatos: datos.candidatos, total: datos.total, pagina }),
           token,
           phoneId,
         );

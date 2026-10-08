@@ -151,32 +151,45 @@ function filasListaCandidatos(candidatos) {
 }
 
 /**
- * Texto con los mismos candidatos, para cuando Meta no acepta la lista: sin este respaldo la persona recibiría solo un
- * «encontré N» sin poder ver quiénes son. No incluye la cédula, igual que la lista.
+ * Texto con los candidatos desde `inicio` (el primero de la página pedida), para cuando Meta no acepta la lista: sin este
+ * respaldo la persona recibiría solo un «encontré N» sin poder ver quiénes son. No incluye la cédula, igual que la lista.
  */
-function candidatosComoTexto({ candidatos, total }, presupuesto = 3000) {
+function candidatosComoTexto({ candidatos, total, inicio = 0 }, presupuesto = 3000) {
   const lineas = [];
   let usado = 0;
-  for (const c of candidatos) {
+  for (const c of candidatos.slice(inicio)) {
     const ultima = c.postulaciones && c.postulaciones[0];
     const linea = `• ${limpiarTexto(c.nombre) || 'Sin nombre'}${ultima ? ` — ${limpiarTexto(ultima.vacante) || 'vacante sin nombre'}` : ''}`;
     if (usado + linea.length + 1 > presupuesto) break;
     lineas.push(linea);
     usado += linea.length + 1;
   }
-  if (total > lineas.length) lineas.push(`(mostrando ${lineas.length} de ${total})`);
+  if (!lineas.length) return '';
+  const hasta = inicio + lineas.length;
+  if (inicio > 0 || total > hasta) lineas.push(`(mostrando ${inicio + 1} a ${hasta} de ${total})`);
   return lineas.join('\n');
 }
 
 /**
- * Respaldo en texto de la lista: la respuesta del modelo se acorta si hace falta, pero los candidatos van completos.
- * Antes el texto se cortaba por el final y se perdían justo los últimos candidatos y el conteo.
+ * Respaldo en texto de la lista: la respuesta del modelo se acorta si hace falta, pero los candidatos de la página pedida
+ * van completos. Antes siempre empezaba por el candidato 1, así que «Ver más» en texto devolvía la página equivocada.
  */
-function textoRespaldoLista({ respuesta, candidatos, total }) {
-  const lista = candidatosComoTexto({ candidatos, total });
+function textoRespaldoLista({ respuesta, candidatos, total, pagina = 1 }) {
+  const { inicio } = paginaDeLista(candidatos, pagina);
+  const lista = candidatosComoTexto({ candidatos, total, inicio });
   const espacio = LIMITES.TEXTO - lista.length - 2;
   const parte = espacio > 0 ? recortar(String(respuesta || '').trim(), espacio) : '';
-  return parte ? `${parte}\n\n${lista}` : lista;
+  return [parte, lista].filter(Boolean).join('\n\n');
+}
+
+/**
+ * Página pedida dentro de la lista, acotada a las páginas que existen. `inicio` es el índice del primer candidato de esa
+ * página; la lista interactiva y el respaldo en texto usan la misma cuenta.
+ */
+function paginaDeLista(candidatos, pagina) {
+  const paginas = Math.max(1, Math.ceil(candidatos.length / CANDIDATOS_POR_PAGINA));
+  const actual = Math.min(Math.max(Number(pagina) || 1, 1), paginas);
+  return { actual, paginas, inicio: (actual - 1) * CANDIDATOS_POR_PAGINA };
 }
 
 /**
@@ -198,9 +211,7 @@ const CANDIDATOS_POR_PAGINA = 8;
  * @param {{cuerpo: string, candidatos: object[], total: number, pagina: number, token: string}} params
  */
 function listaCandidatosPaginada({ cuerpo, candidatos, total, pagina, token }) {
-  const paginas = Math.max(1, Math.ceil(candidatos.length / CANDIDATOS_POR_PAGINA));
-  const actual = Math.min(Math.max(Number(pagina) || 1, 1), paginas);
-  const inicio = (actual - 1) * CANDIDATOS_POR_PAGINA;
+  const { actual, paginas, inicio } = paginaDeLista(candidatos, pagina);
   const filas = filasListaCandidatos(candidatos.slice(inicio, inicio + CANDIDATOS_POR_PAGINA));
   if (actual < paginas) {
     filas.push({ id: `pag:${token}:${actual + 1}`, title: 'Ver más candidatos', description: recortar(`Página ${actual + 1} de ${paginas}`, LIMITES.LISTA_FILA_DESCRIPCION) });

@@ -29,6 +29,8 @@ function simularRed() {
       red.codigosHttpAlConsultar.push(estadoHttp.codigo);
       const siguiente = red.respuestasIA.shift();
       if (!siguiente) throw new Error('DeepSeek simulado sin más respuestas');
+      // Un turno puede preparar un fallo de Firestore para la lectura que venga después de la respuesta del modelo.
+      if (typeof siguiente.__antes === 'function') siguiente.__antes();
       if (siguiente.__http) return { ok: false, status: siguiente.__http, text: async () => 'fallo', json: async () => ({}) };
       return { ok: true, status: 200, json: async () => siguiente };
     }
@@ -575,6 +577,91 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal((await enviarAlWebhook({ cuerpo: { entry: [{ changes: [{ value: { statuses: [{ status: 'read' }] } }] }] } })).codigo, 200);
     assert.equal((await enviarAlWebhook({ cuerpo: { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'image' }] } }] }] } })).codigo, 200);
     assert.equal(env.colaTareas.encoladas.length, 0);
+  });
+
+  test('un mensaje que llega dos veces al worker (tarea y reenvío de Meta) se responde una sola vez', async () => {
+    registrarCelular();
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Respuesta única'));
+    const mensaje = { id: 'wamid.DOBLE=1', from: '573001234567', type: 'text', text: { body: '¿cuántos candidatos hay?' } };
+    await fn.techLeapChatbotProcesarWhatsApp({ data: { mensaje } });
+    await fn.techLeapChatbotProcesarWhatsApp({ data: { mensaje } });
+    const respuestas = red.whatsapp.filter((e) => e.body.type === 'text' && e.body.text.body === 'Respuesta única');
+    assert.equal(respuestas.length, 1);
+    assert.equal(red.deepseek.length, 2, 'la segunda ejecución no vuelve a consultar al asistente');
+  });
+
+  test('una lista vencida ya no se pagina: quien la pide recibe el aviso', async () => {
+    registrarCelular();
+    for (let i = 1; i <= 10; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8300${i}` });
+    red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 10.'));
+    await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
+    const token = red.whatsapp.at(-1).body.interactive.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos').id.split(':')[1];
+    env.poner('tech_leap_chatbot_listas', token, { ...env.leer('tech_leap_chatbot_listas', token), expiraEn: env.Timestamp.fromMillis(Date.now() - 1000) });
+    await llamar({ cuerpo: filaElegida(`pag:${token}:2`) });
+    assert.equal(red.whatsapp.at(-1).body.text.body, 'Esa lista ya no está disponible. Vuelve a pedir la búsqueda.');
+  });
+
+  test('si Meta rechaza la página pedida, el respaldo en texto trae los candidatos de esa página, no los de la primera', async () => {
+    registrarCelular();
+    for (let i = 1; i <= 14; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8400${i}` });
+    red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 14 candidatos.'));
+    await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
+    const token = red.whatsapp.at(-1).body.interactive.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos').id.split(':')[1];
+    red.rechazarInteractivos = true;
+    await llamar({ cuerpo: filaElegida(`pag:${token}:2`) });
+    const respaldo = red.whatsapp.at(-1).body.text.body;
+    assert.match(respaldo, /• Candidato 09 Prueba/);
+    assert.match(respaldo, /• Candidato 14 Prueba/);
+    assert.doesNotMatch(respaldo, /Candidato 01 Prueba/);
+    assert.match(respaldo, /\(mostrando 9 a 14 de 14\)/);
+  });
+
+  test('un candidato sin nombre o una postulación sin vacante no impiden la lista (Firestore no admite campos undefined)', async () => {
+    registrarCelular();
+    env.poner('tech_leap_candidatos', 'c1', { documento: '111', habilidadesTecnicas: 'Node' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222', habilidadesTecnicas: 'Node' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', estado: 'Activa' });
+    red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Node' }), texto('Encontré 2 candidatos.'));
+    await llamar({ cuerpo: mensajeTexto('busca node') });
+    const envio = red.whatsapp.at(-1).body;
+    assert.equal(envio.type, 'interactive');
+    assert.deepEqual(envio.interactive.action.sections[0].rows.map((f) => f.title), ['Sin nombre', 'Luis Paz']);
+    assert.equal(envio.interactive.action.sections[0].rows[0].description, 'Vacante sin nombre · Activa');
+  });
+
+  test('con dos búsquedas en el mismo turno, la lista corresponde a la última que pidió el modelo, aunque otra termine después', async () => {
+    registrarCelular();
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '901', habilidadesTecnicas: 'React' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Ana Paz', documento: '902', habilidadesTecnicas: 'React' });
+    env.poner('tech_leap_candidatos', 'c3', { nombreCompleto: 'Luis Mora', documento: '903', habilidadesTecnicas: 'Node' });
+    env.poner('tech_leap_candidatos', 'c4', { nombreCompleto: 'Luis Paz', documento: '904', habilidadesTecnicas: 'Node' });
+    red.respuestasIA.push({
+      choices: [{
+        message: {
+          content: null,
+          tool_calls: [
+            { id: 'call_ana', type: 'function', function: { name: 'buscar_candidatos', arguments: JSON.stringify({ texto: 'Ana' }) } },
+            { id: 'call_luis', type: 'function', function: { name: 'buscar_candidatos', arguments: JSON.stringify({ texto: 'Luis' }) } },
+          ],
+        },
+      }],
+    }, texto('Encontré candidatos.'));
+    // La primera lectura (la de «Ana») tarda: termina después de la de «Luis», que es la última que pidió el modelo.
+    env.fallos.retraso = { coleccion: 'tech_leap_candidatos', ms: 30 };
+    await llamar({ cuerpo: mensajeTexto('busca Ana y Luis') });
+    assert.deepEqual(red.whatsapp.at(-1).body.interactive.action.sections[0].rows.map((f) => f.id), ['cand:c3', 'cand:c4']);
+  });
+
+  test('si la segunda lectura de candidatos falla al armar la lista, la respuesta llega igual, sin lista', async () => {
+    registrarCelular();
+    mock.method(console, 'error', () => {});
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    red.respuestasIA.push(herramienta('buscar_candidatos', {}), { ...texto('Encontré 2 candidatos con ese criterio.'), __antes: () => env.fallos.lecturas.add('tech_leap_candidatos') });
+    await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
+    const envio = red.whatsapp.at(-1).body;
+    assert.equal(envio.type, 'text');
+    assert.equal(envio.text.body, 'Encontré 2 candidatos con ese criterio.');
   });
 
   test('si Cloud Tasks no está disponible, el mensaje se procesa en el mismo proceso: la persona igual recibe su respuesta', async () => {

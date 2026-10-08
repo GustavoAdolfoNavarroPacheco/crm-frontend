@@ -596,12 +596,24 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     if (accionFinal || !busquedaCandidatos || busquedaCandidatos.total < 2) return { texto: formateado, accion: accionFinal, lista: null };
     // La búsqueda se repite: entre la del turno y este cierre pueden cambiar los candidatos (alguien los borra o los edita).
     // La lista se decide con esta cifra: con menos de dos coincidencias no hay lista, ni de una fila ni de ninguna.
-    const todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args);
+    let todos;
+    try {
+      todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args);
+    } catch (err) {
+      // Si esta segunda lectura falla, la respuesta ya formateada llega igual, sin lista: no se pierde por una lectura.
+      console.error('[asistente-techleap] no se pudo armar la lista de candidatos', err);
+      return { texto: formateado, accion: null, lista: null };
+    }
     if (todos.length < 2) return { texto: formateado, accion: null, lista: null };
+    // Firestore no admite `undefined`: un dato que falte en el candidato o en su postulación se guarda como null.
     const candidatos = todos.map((c) => ({
       id: c.id,
-      nombre: c.nombre,
-      postulaciones: (c.postulaciones || []).slice(0, 1),
+      nombre: c.nombre ?? null,
+      postulaciones: (c.postulaciones || []).slice(0, 1).map((p) => ({
+        vacante: p.vacante ?? null,
+        empresa: p.empresa ?? null,
+        estado: p.estado ?? null,
+      })),
     }));
     // El cuerpo no nombra a nadie: los candidatos van en la lista, y el texto del modelo puede enumerarlos a medias.
     return {
@@ -649,7 +661,8 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     // Se ejecutan en paralelo, pero cada resultado se agrega en el mismo orden en que DeepSeek
     // pidió las llamadas — el protocolo de tool-calling exige que cada tool_call_id tenga su
     // propio mensaje 'tool' correspondiente, en cualquier orden relativo entre sí está bien.
-    const resultados = await Promise.all(mensaje.tool_calls.map(async (llamada) => {
+    const busquedasDelTurno = [];
+    const resultados = await Promise.all(mensaje.tool_calls.map(async (llamada, indice) => {
       let args = {};
       let argsValidos = true;
       // Con argumentos rotos, las demás herramientas se ejecutan sin filtros. En WhatsApp buscar_candidatos no, porque la lista
@@ -669,13 +682,17 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
       if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
       if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {
-        busquedaCandidatos = { total: resultado.total, args };
+        // Se guarda en el lugar de la llamada que la pidió, no en el de su término: las llamadas corren en paralelo.
+        busquedasDelTurno[indice] = { total: resultado.total, args };
         // En WhatsApp, con varios candidatos, el modelo no recibe sus nombres: la lista interactiva trae todos y así la
         // respuesta no puede enumerar a unos afuera de ella.
         if (canal === 'whatsapp' && resultado.total >= 2) resultado = sinNombresDeCandidatos(resultado);
       }
       return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
     }));
+    // La lista usa la última búsqueda que pidió el modelo en este turno, no la que terminó por último.
+    const ultimaBusqueda = busquedasDelTurno.filter(Boolean).pop();
+    if (ultimaBusqueda) busquedaCandidatos = ultimaBusqueda;
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
 

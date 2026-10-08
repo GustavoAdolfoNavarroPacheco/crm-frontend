@@ -2,7 +2,7 @@
 // la lista de candidatos, con los límites de la WhatsApp Cloud API.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, cuerpoListaCandidatos, listaCandidatosPaginada } = require('../functions/whatsappFormato');
+const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, textoRespaldoLista, cuerpoListaCandidatos, listaCandidatosPaginada } = require('../functions/whatsappFormato');
 
 const candidato = (n, extra = {}) => ({
   id: `c${n}`,
@@ -156,7 +156,15 @@ describe('filasListaCandidatos y listaCandidatosWhatsApp', () => {
     const texto = candidatosComoTexto({ candidatos: [candidato(1), candidato(2)], total: 5 });
     assert.match(texto, /^• Candidato con un nombre bastante largo número 1 — Soporte TI #33/m);
     assert.doesNotMatch(texto, /90001|90002/);
-    assert.match(texto, /\(mostrando 2 de 5\)$/);
+    assert.match(texto, /\(mostrando 1 a 2 de 5\)$/);
+  });
+
+  test('el respaldo de una página pedida empieza por sus candidatos, no por el primero de la lista', () => {
+    const candidatos = Array.from({ length: 20 }, (_, i) => candidato(i + 1));
+    const texto = textoRespaldoLista({ respuesta: 'Encontré 20.', candidatos, total: 20, pagina: 2 });
+    assert.match(texto, /^Encontré 20\.\n\n• Candidato con un nombre bastante largo número 9 /);
+    assert.doesNotMatch(texto, /número 1 —/);
+    assert.match(texto, /\(mostrando 9 a 20 de 20\)$/);
   });
 
   test('una página tiene como máximo 10 filas: 8 candidatos y la fila para ver más; el pie dice la página y cuántos hay', () => {
@@ -206,7 +214,7 @@ describe('filasListaCandidatos y listaCandidatosWhatsApp', () => {
     const candidatos = Array.from({ length: 200 }, (_, i) => candidato(i + 1));
     const texto = candidatosComoTexto({ candidatos, total: 200 }, 500);
     assert.ok(texto.length <= 530);
-    assert.match(texto, /\(mostrando \d+ de 200\)$/);
+    assert.match(texto, /\(mostrando 1 a \d+ de 200\)$/);
   });
 
   test('el cuerpo respeta el límite de la lista (4096)', () => {

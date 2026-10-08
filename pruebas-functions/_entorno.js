@@ -30,11 +30,24 @@ class Timestamp {
   constructor(ms) { this.ms = ms; }
   static now() { return new Timestamp(Date.now()); }
   static fromDate(d) { return new Timestamp(d.getTime()); }
+  static fromMillis(ms) { return new Timestamp(ms); }
   toDate() { return new Date(this.ms); }
   toMillis() { return this.ms; }
 }
 
 const FieldValue = { delete: () => BORRAR };
+
+/** Fallos a propósito para las pruebas: `lecturas` son colecciones cuya lectura falla; `retraso` hace que una lectura
+ * tarde (`{ coleccion, ms }`, una sola vez), para forzar el orden en que terminan las búsquedas. */
+const fallos = { lecturas: new Set(), retraso: null };
+
+/** Firestore rechaza `undefined` en cualquier campo, igual que el Admin SDK (salvo ignoreUndefinedProperties, que el proyecto no usa). */
+function sinIndefinidos(valor, ruta = 'datos') {
+  if (valor === undefined) throw new Error(`Cannot use "undefined" as a Firestore value (${ruta}).`);
+  if (valor === null || typeof valor !== 'object') return;
+  if (valor instanceof Timestamp || valor === BORRAR || valor instanceof Date) return;
+  for (const [clave, v] of Object.entries(valor)) sinIndefinidos(v, `${ruta}.${clave}`);
+}
 
 /** Copia profunda que conserva Timestamps y el marcador de borrado. */
 function clonar(valor) {
@@ -75,10 +88,17 @@ function crearBd() {
       const datos = docs.get(`${coleccion}/${id}`);
       return { id, exists: datos !== undefined, data: () => (datos === undefined ? undefined : clonar(datos)), ref: refDe(coleccion, id) };
     },
-    async set(datos) { docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    async set(datos) { sinIndefinidos(datos); docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    /** Como en Firestore: falla con ALREADY_EXISTS (código 6) si el documento ya está. */
+    async create(datos) {
+      if (docs.has(`${coleccion}/${id}`)) throw Object.assign(new Error(`ALREADY_EXISTS: ${coleccion}/${id}`), { code: 6 });
+      sinIndefinidos(datos);
+      docs.set(`${coleccion}/${id}`, clonar(datos));
+    },
     async update(cambios) {
       const actual = docs.get(`${coleccion}/${id}`);
       if (actual === undefined) throw new Error(`NOT_FOUND: ${coleccion}/${id}`);
+      sinIndefinidos(cambios);
       docs.set(`${coleccion}/${id}`, aplicarUpdate(actual, cambios));
     },
     async delete() { docs.delete(`${coleccion}/${id}`); },
@@ -99,6 +119,12 @@ function crearBd() {
   const consulta = (coleccion, filtros) => ({
     where: (campo, op, valor) => consulta(coleccion, [...filtros, [campo, op, valor]]),
     async get() {
+      if (fallos.lecturas.has(coleccion)) throw Object.assign(new Error('Firestore no disponible'), { code: 14 });
+      if (fallos.retraso && fallos.retraso.coleccion === coleccion) {
+        const { ms } = fallos.retraso;
+        fallos.retraso = null;
+        await new Promise((resolver) => setTimeout(resolver, ms));
+      }
       const lista = [...docs.entries()]
         .filter(([clave]) => clave.startsWith(`${coleccion}/`))
         .filter(([, datos]) => filtros.every((f) => cumple(datos, f)))
@@ -118,6 +144,7 @@ function crearBd() {
       async add(datos) {
         secuencia += 1;
         const id = `auto_${secuencia}`;
+        sinIndefinidos(datos);
         docs.set(`${coleccion}/${id}`, clonar(datos));
         return refDe(coleccion, id);
       },
@@ -222,4 +249,4 @@ function cargar(archivo) {
   return require(path.join(FUNCIONES, archivo));
 }
 
-module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; } };
+module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, fallos, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; fallos.lecturas.clear(); fallos.retraso = null; } };
