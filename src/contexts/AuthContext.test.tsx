@@ -75,7 +75,12 @@ import { obtenerTokenGraph, establecerTokenGraph } from '@/services/microsoftGra
 
 const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
 
-const snap = (data: Record<string, unknown> | null) => ({ exists: () => data !== null, data: () => data });
+/** `fromCache` imita `DocumentSnapshot.metadata`: true cuando la respuesta sale de la caché local, no del servidor. */
+const snap = (data: Record<string, unknown> | null, { fromCache = false }: { fromCache?: boolean } = {}) => ({
+  exists: () => data !== null,
+  data: () => data,
+  metadata: { fromCache },
+});
 const usuario = (email: string, extra: Record<string, unknown> = {}) => ({ email, providerData: [{ providerId: 'google.com' }], ...extra });
 
 /** Inicia sesión y entrega el documento de permisos. */
@@ -190,17 +195,39 @@ describe('AuthProvider — sesión y permisos', () => {
   it('con sesión pero sin documento en allowed_users: no autorizado y sin permisos', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     iniciarSesion('intruso@gmail.com', null);
-    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, roles: [], canModify: false, canManageUsers: false });
+    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, roles: [], canModify: false, canManageUsers: false, accesoNoVerificado: false });
     expect(result.current.currentUser?.email).toBe('intruso@gmail.com');
+  });
+
+  it('al iniciar sesión, sigue verificando hasta que el servidor responde (no hay veredicto todavía)', () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    // Antes del login, Firebase ya confirmó que no hay sesión: `loading` queda en false.
+    act(() => fb.estado.authListener!(null));
+    expect(result.current.loading).toBe(false);
+    // El login llega después: hasta que el documento responde no debe decidir nada.
+    act(() => fb.estado.authListener!(usuario('nueva@campuslands.com')));
+    expect(result.current).toMatchObject({ loading: true, isAuthorized: false, accesoNoVerificado: false });
+    expect(result.current.currentUser?.email).toBe('nueva@campuslands.com');
+  });
+
+  it('sin conexión, la caché sin el documento no se toma como «no autorizado»; el servidor sí decide', () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => fb.estado.authListener!(usuario('ana@campuslands.com')));
+    const documento = fb.estado.docs[fb.estado.docs.length - 1];
+    act(() => documento.next(snap(null, { fromCache: true })));
+    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, accesoNoVerificado: true });
+    act(() => documento.next(snap(null)));
+    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, accesoNoVerificado: false });
   });
 
   it('si la lectura del documento falla (p. ej. reglas), cierra el acceso en lugar de quedarse cargando', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     // Parte de una sesión ya autorizada: el error debe CERRAR el acceso, no solo dejarlo como estaba.
     const documento = iniciarSesion('ana@campuslands.com', { roles: ['dev'] });
-    expect(result.current).toMatchObject({ isAuthorized: true, canManageUsers: true });
+    expect(result.current).toMatchObject({ isAuthorized: true, canManageUsers: true, accesoNoVerificado: false });
     act(() => documento.error(new Error('permission-denied')));
-    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, roles: [], canManageUsers: false });
+    // Cerrado, pero NO es un «no autorizado» confirmado: no pudo comprobarse.
+    expect(result.current).toMatchObject({ loading: false, isAuthorized: false, roles: [], canManageUsers: false, accesoNoVerificado: true });
     expect(console.error).toHaveBeenCalledWith('Error escuchando permisos del usuario:', expect.any(Error));
   });
 

@@ -42,6 +42,10 @@ interface AuthContextType {
     /** Marcas guardadas en `allowed_users` que hacen a la persona administradora del «Usuarios» de su área. */
     admins: AdminsDeArea;
     loading: boolean;
+    /** Verdadero cuando no hay veredicto de acceso porque el servidor no confirmó el documento (sin conexión o lectura
+     * rechazada). Distinto de `!loading && !isAuthorized`, que significa que el servidor confirmó que el correo no está
+     * autorizado. */
+    accesoNoVerificado: boolean;
     login: () => Promise<void>;
     loginWithMicrosoft: () => Promise<void>;
     /** Correo pendiente de vincular con Microsoft, si el login quedó a medias. */
@@ -88,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
+    const [accesoNoVerificado, setAccesoNoVerificado] = useState<boolean>(false);
     const [permissions, setPermissions] = useState<Permissions>(SIN_PERMISOS);
     const [pendingMicrosoftLink, setPendingMicrosoftLink] = useState<
         { email: string; credential: OAuthCredential } | null
@@ -122,14 +127,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 establecerTokenGraph(null);
                 setIsAuthorized(false);
                 setPermissions(SIN_PERMISOS);
+                setAccesoNoVerificado(false);
                 setLoading(false);
                 return;
             }
+
+            // Hay sesión, pero todavía no hay veredicto sobre el correo: el servidor debe confirmarlo. Sin este
+            // `setLoading(true)`, `loading` seguía en `false` desde el estado sin sesión y la página de login mostraba
+            // «no autorizado» mientras se leía el documento, aunque el acceso era válido.
+            setLoading(true);
+            setAccesoNoVerificado(false);
 
             const normalizedEmail = user.email.toLowerCase();
             unsubDoc = onSnapshot(
                 doc(db, "allowed_users", normalizedEmail),
                 (userDoc) => {
+                    // La caché local puede responder «no existe» sin que el servidor lo haya confirmado (p. ej. sin
+                    // conexión). Eso no es un veredicto: se mantiene sin verificar hasta la respuesta del servidor.
+                    if (!userDoc.exists() && userDoc.metadata.fromCache) {
+                        setPermissions(SIN_PERMISOS);
+                        setIsAuthorized(false);
+                        setAccesoNoVerificado(true);
+                        setLoading(false);
+                        return;
+                    }
                     if (userDoc.exists()) {
                         const data = userDoc.data();
                         // Compatibilidad con documentos que aún no pasaron por la migración a
@@ -147,12 +168,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         setPermissions(SIN_PERMISOS);
                         setIsAuthorized(false);
                     }
+                    setAccesoNoVerificado(false);
                     setLoading(false);
                 },
                 (error) => {
                     console.error("Error escuchando permisos del usuario:", error);
+                    // Se cierra el acceso (no se asume autorizado), pero no se afirma que el correo no lo está: no se
+                    // pudo comprobar, y la persona debe saberlo para reintentar en vez de creer que no tiene permiso.
                     setPermissions(SIN_PERMISOS);
                     setIsAuthorized(false);
+                    setAccesoNoVerificado(true);
                     setLoading(false);
                 }
             );
@@ -348,6 +373,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isCotizador: permissions.isCotizador,
             admins: permissions.admins,
             loading,
+            accesoNoVerificado,
             login,
             loginWithMicrosoft,
             pendingLinkEmail: pendingMicrosoftLink?.email ?? null,

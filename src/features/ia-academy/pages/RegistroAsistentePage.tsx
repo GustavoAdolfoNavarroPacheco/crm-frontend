@@ -23,9 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { subscribeToDoc } from '@/services/firebaseService';
-import { addEstudiante, normalizeCedula } from '../data/estudiantesStore';
-import { causaErrorRegistro, mensajeErrorRegistro } from '../data/registroErrores';
-import { ocuparCupo } from '../data/formacionesStore';
+import { errorRegistroPublico, normalizeCedula, registrarEstudiantePublico } from '../data/estudiantesStore';
 import type { Formacion } from '../data/formacionesData';
 import { RegistroMasivoPreviewDialog, RegistroPreviewRow } from '../components/estudiantes/RegistroMasivoPreviewDialog';
 
@@ -154,7 +152,8 @@ export default function RegistroAsistentePage() {
 
   const registrarUno = async (data: { nombre: string; cedula: string; telefono: string; correo: string; subCompania: string }) => {
     if (!formacion) throw new Error('Formación no disponible.');
-    await addEstudiante({
+    // Inscripción y cupo en un solo lote: nunca queda un estudiante inscrito sin cupo ocupado, ni al revés.
+    await registrarEstudiantePublico(formacion.id, {
       nombre: data.nombre,
       cedula: data.cedula,
       telefono: data.telefono || 'N/A',
@@ -165,7 +164,6 @@ export default function RegistroAsistentePage() {
       plan: formacion.plan,
       formacionNombre: formacion.nombre,
     });
-    await ocuparCupo(formacion.id);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -199,10 +197,9 @@ export default function RegistroAsistentePage() {
       setRegistered(true);
     } catch (err) {
       console.error('Error al registrar al estudiante:', err);
-      const causa = causaErrorRegistro(err);
-      const mensaje = mensajeErrorRegistro(err);
       // Solo un documento repetido o inválido es un problema del campo «Documento»; lo demás es del envío en general.
-      setErrors(causa === 'duplicado' || causa === 'invalido' ? { documento: mensaje } : { general: mensaje });
+      const { campo, mensaje } = await errorRegistroPublico(err, formacion.id);
+      setErrors(campo === 'documento' ? { documento: mensaje } : { general: mensaje });
     } finally {
       setSubmitting(false);
     }
@@ -301,7 +298,8 @@ export default function RegistroAsistentePage() {
           imported++;
         } catch (err) {
           console.error(`Error al registrar la fila ${row.rowNum}:`, err);
-          errors.push(`Fila ${row.rowNum}: ${mensajeErrorRegistro(err)} (${row.nombre || row.cedula})`);
+          const { mensaje } = await errorRegistroPublico(err, formacion.id);
+          errors.push(`Fila ${row.rowNum}: ${mensaje} (${row.nombre || row.cedula})`);
         }
       }
 

@@ -1,5 +1,5 @@
 import {
-    collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment, writeBatch,
+    collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, query, orderBy, Timestamp, setDoc, increment, writeBatch, getDocFromServer,
     type DocumentData, type DocumentSnapshot, type Query, type SetOptions, type UpdateData, type WithFieldValue,
 } from 'firebase/firestore';
 import { db } from '@/firebase';
@@ -67,6 +67,13 @@ export const subscribeToCollection = <T extends { id: string }>(
     );
 };
 
+/** Lee un documento directamente del servidor, ignorando la caché local. Para decidir algo con datos confirmados: una
+ * suscripción puede entregar primero lo que hay en caché o un documento que todavía no se confirmó. */
+export const leerDocumentoDelServidor = async <T extends { id: string }>(collectionName: string, docId: string): Promise<T | null> => {
+    const snap = await getDocFromServer(doc(db, collectionName, docId));
+    return snap.exists() ? convertDoc<T>(snap) : null;
+};
+
 export const subscribeToDoc = <T extends { id: string }>(
     collectionName: string,
     docId: string,
@@ -96,6 +103,8 @@ const MAX_OPERACIONES_BATCH = 500;
 export type OperacionLote =
     | { tipo: 'crear'; coleccion: string; data: Record<string, unknown>; id?: string }
     | { tipo: 'actualizar'; coleccion: string; id: string; data: Record<string, unknown> }
+    /** Suma `cantidad` al campo numérico en el servidor (FieldValue increment), sin leer el valor antes. */
+    | { tipo: 'incrementar'; coleccion: string; id: string; campo: string; cantidad: number }
     | { tipo: 'eliminar'; coleccion: string; id: string };
 
 /**
@@ -116,6 +125,9 @@ export const escribirLote = async (operaciones: OperacionLote[]): Promise<string
                 ids.push(ref.id);
             } else if (op.tipo === 'actualizar') {
                 batch.update(doc(db, op.coleccion, op.id), paraActualizar(op.data));
+            } else if (op.tipo === 'incrementar') {
+                // No pasa por paraActualizar: sanitizar reconstruiría el FieldValue `increment` como un objeto vacío.
+                batch.update(doc(db, op.coleccion, op.id), { [op.campo]: increment(op.cantidad) });
             } else {
                 batch.delete(doc(db, op.coleccion, op.id));
             }

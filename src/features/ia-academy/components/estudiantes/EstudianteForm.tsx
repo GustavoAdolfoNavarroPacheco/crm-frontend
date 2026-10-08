@@ -137,7 +137,10 @@ export function EstudianteForm({
   };
 
   const correoValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim());
+  // Mientras se guarda, el estudiante nuevo ya figura en `estudiantes` (Firestore lo muestra en local antes de confirmarlo)
+  // y se marcaría a sí mismo como duplicado: la cédula repetida solo se valida fuera del envío.
   const cedulaDuplicada =
+    !isSubmitting &&
     cedula.trim().length > 0 &&
     estudiantes.some((est) => normalizeCedula(est.cedula) === normalizeCedula(cedula) && est.id !== initialData?.id);
   const obligatorio = (vacio: boolean) => intentado && vacio && 'Este campo es obligatorio.';
@@ -150,6 +153,8 @@ export function EstudianteForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Un segundo envío (Enter mientras se guarda) intentaría registrar al mismo estudiante otra vez.
+    if (isSubmitting) return;
     setIntentado(true);
 
     if (!nombre.trim()) {

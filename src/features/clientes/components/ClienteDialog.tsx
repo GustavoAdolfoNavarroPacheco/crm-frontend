@@ -58,10 +58,13 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
   const cargadoRef = useRef({ celular: '', cedula: '', correo: '' });
 
   const clientesDeEmpresa = useMemo(() => clientes.filter(c => c.empresaId === effectiveEmpresaId), [clientes, effectiveEmpresaId]);
-  const cedulaDuplicada = useMemo(
+  // Mientras se guarda, el cliente nuevo ya figura en `clientes` (Firestore lo muestra en local antes de confirmarlo) y se
+  // marcaría a sí mismo como duplicado: los duplicados solo se validan fuera del envío.
+  const cedulaRepetida = useMemo(
     () => isDuplicateValue(clientesDeEmpresa, c => c.cedula || '', formData.cedula, cliente?.id),
     [clientesDeEmpresa, formData.cedula, cliente?.id]
   );
+  const cedulaDuplicada = !isSubmitting && cedulaRepetida;
   const celularInvalido = formData.celular.trim().length > 0 && formData.celular !== cargadoRef.current.celular && !isValidCelular(formData.celular);
   const cedulaInvalida = formData.cedula.trim().length > 0 && formData.cedula !== cargadoRef.current.cedula && !isValidCedula(formData.cedula);
   const correoInvalido = formData.correo.trim().length > 0 && formData.correo !== cargadoRef.current.correo && !isValidEmail(formData.correo);
@@ -107,6 +110,8 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Un segundo envío (Enter mientras se guarda) crearía el cliente dos veces.
+    if (isSubmitting) return;
     setIntentado(true);
     if (!formData.nombre.trim()) return;
     if (!effectiveEmpresaId) return;

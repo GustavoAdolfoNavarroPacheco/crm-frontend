@@ -3,7 +3,7 @@
 import { collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
-import { addItem, updateItem, deleteItem, incrementField } from '@/services/firebaseService';
+import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
 import { Formacion } from './formacionesData';
 import { eliminarAsistenciaPorSesiones } from './asistenciaStore';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
@@ -141,10 +141,4 @@ export async function deleteFormacion(
 
   // 3. Eliminar la formación en Firestore
   await deleteItem(COLLECTION, id);
-}
-
-/** Ocupa un cupo (registro de un nuevo estudiante) — incremento atómico para que los cupos
- * mostrados en /registro/:id se mantengan correctos incluso con registros concurrentes. */
-export async function ocuparCupo(id: string) {
-  await incrementField(COLLECTION, id, 'personasActuales', 1);
 }

@@ -45,15 +45,19 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
   // Errores de "obligatorio" solo tras el primer intento de guardar.
   const [intentado, setIntentado] = useState(false);
 
-  const nitDuplicado = useMemo(
+  // Mientras se guarda, la empresa que se está creando ya aparece en `empresas` (Firestore la muestra en local antes de
+  // que el servidor la confirme) y se marcaría a sí misma como duplicada. Por eso los duplicados solo se validan fuera del envío.
+  const nitRepetido = useMemo(
     () => isDuplicateValue(empresas, e => e.nit || '', formData.nit, empresa?.id),
     [empresas, formData.nit, empresa?.id]
   );
-  const nombreExistente = useMemo(() => {
+  const nitDuplicado = !isSubmitting && nitRepetido;
+  const nombreRepetido = useMemo(() => {
     const normalized = formData.nombre.trim().toLowerCase();
     if (!normalized) return undefined;
     return empresas.find(e => e.id !== empresa?.id && (e.nombre || '').trim().toLowerCase() === normalized);
   }, [empresas, formData.nombre, empresa?.id]);
+  const nombreExistente = isSubmitting ? undefined : nombreRepetido;
 
   useEffect(() => {
     if (open) setIntentado(false);
@@ -94,6 +98,8 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Un segundo envío (Enter mientras se guarda) crearía la empresa dos veces.
+    if (isSubmitting) return;
     setIntentado(true);
     if (!formData.nombre.trim() || !formData.razonSocial.trim()) return;
     if (nitDuplicado) return;

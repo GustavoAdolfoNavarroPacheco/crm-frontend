@@ -57,10 +57,13 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
     () => proyectos.filter(p => p.empresaId === formData.empresaId),
     [proyectos, formData.empresaId]
   );
-  const nombreDuplicado = useMemo(
+  // Mientras se guarda, el proyecto nuevo ya figura en `proyectos` (Firestore lo muestra en local antes de confirmarlo) y se
+  // marcaría a sí mismo como duplicado: los duplicados solo se validan fuera del envío.
+  const nombreRepetido = useMemo(
     () => isDuplicateValue(proyectosDeEmpresa, p => p.nombre, formData.nombre, proyecto?.id),
     [proyectosDeEmpresa, formData.nombre, proyecto?.id]
   );
+  const nombreDuplicado = !isSubmitting && nombreRepetido;
 
   useEffect(() => {
     setIntentado(false);
@@ -91,6 +94,8 @@ export function ProyectoDialog({ open, onClose, proyecto }: ProyectoDialogProps)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Un segundo envío (Enter mientras se guarda) crearía el proyecto dos veces.
+    if (isSubmitting) return;
     setIntentado(true);
     if (!formData.nombre.trim() || !formData.empresaId || nombreDuplicado) return;
 

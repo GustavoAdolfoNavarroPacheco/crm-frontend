@@ -8,9 +8,10 @@ import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
+import { MENSAJE_ACCESO_NO_VERIFICADO, MENSAJE_NO_AUTORIZADO } from "@/lib/mensajesAcceso";
 
 const LoginPage: React.FC = () => {
-    const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, pendingLinkEmail, roles } = useAuth();
+    const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, accesoNoVerificado, pendingLinkEmail, roles } = useAuth();
     const [error, setError] = useState<string | null>(null);
     const [isLoggingIn, setIsLoggingIn] = useState(false);
     const navigate = useNavigate();
@@ -26,14 +27,19 @@ const LoginPage: React.FC = () => {
     }, [initialError]);
 
     useEffect(() => {
+        // Mientras el servidor no confirma el acceso (`loading`) no hay veredicto: decidir antes mostraba «no autorizado»
+        // durante la lectura del documento, y después la persona entraba sin ningún error que lo explicara.
+        if (loading) return;
         if (currentUser && isAuthorized) {
             // Un rol de área (IA Academy/Tech Leap/Hubux) siempre entra por su Guía, aunque
             // venga de otra URL guardada: es la primera pantalla que debe ver al iniciar sesión.
             navigate(guiaInicial(roles) ?? from, { replace: true });
+        } else if (currentUser && accesoNoVerificado) {
+            setError(MENSAJE_ACCESO_NO_VERIFICADO);
         } else if (currentUser && !isAuthorized) {
-            setError("Tu usuario no está autorizado para acceder. Contacta con el administrador.");
+            setError(MENSAJE_NO_AUTORIZADO);
         }
-    }, [currentUser, isAuthorized, navigate, from, roles]);
+    }, [currentUser, isAuthorized, accesoNoVerificado, loading, navigate, from, roles]);
 
     const handleGoogleLogin = async () => {
         setError(null);

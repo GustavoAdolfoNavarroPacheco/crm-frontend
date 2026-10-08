@@ -186,11 +186,13 @@ export function UsuariosTab() {
   const newUserEmail = newUserEmailLocal ? `${newUserEmailLocal}${EMAIL_DOMAIN}` : '';
   // Dos personas con el mismo nombre generarían el mismo correo (= mismo ID de documento):
   // sin este chequeo, dar de alta a la segunda sobrescribiría en silencio el acceso de la primera.
-  const newUserEmailTaken = !!newUserEmail
+  // Mientras se guarda, el alta en curso ya figura en `allowedUsers` (Firestore la muestra en local antes de confirmarla):
+  // no se valida como repetida hasta que el guardado termine.
+  const newUserEmailTaken = !isSaving && !!newUserEmail
     && allowedUsers.some(u => (u.email || u.id).toLowerCase() === newUserEmail.toLowerCase());
 
   const handleAddAllowedUser = async () => {
-    if (!newUserNombre.trim() || !newUserEmailLocal || newUserEmailTaken) return;
+    if (!newUserNombre.trim() || !newUserEmailLocal || newUserEmailTaken || isSaving) return;
     setIsSaving(true);
     try {
       await addAllowedUser(newUserEmail, newUserNombre, newPermissions);

@@ -165,6 +165,15 @@ describe('escribirLote', () => {
     expect((lote.delete.mock.calls[0][0] as { path: string }).path).toBe('c/c1');
   });
 
+  it('incrementar suma en el servidor dentro del lote, sin sanitizar el incremento (el mock de increment lo marca)', async () => {
+    await escribirLote([{ tipo: 'incrementar', coleccion: 'formaciones', id: 'f1', campo: 'personasActuales', cantidad: 1 }]);
+    const [lote] = lotes;
+    expect(lote.update).toHaveBeenCalledTimes(1);
+    expect((lote.update.mock.calls[0][0] as { path: string }).path).toBe('formaciones/f1');
+    // Si pasara por sanitizeForFirestore, el incremento (un objeto con prototipo) se perdería y quedaría `{}`.
+    expect(lote.update.mock.calls[0][1]).toEqual({ personasActuales: { __incremento: 1 } });
+  });
+
   it('sin operaciones no abre ningún lote', async () => {
     expect(await escribirLote([])).toEqual([]);
     expect(lotes).toHaveLength(0);
