@@ -2,7 +2,7 @@
 // la lista de candidatos, con los límites de la WhatsApp Cloud API.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, listaCandidatosWhatsApp } = require('../functions/whatsappFormato');
+const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, textoSinListado, listaCandidatosPaginada } = require('../functions/whatsappFormato');
 
 const candidato = (n, extra = {}) => ({
   id: `c${n}`,
@@ -159,25 +159,97 @@ describe('filasListaCandidatos y listaCandidatosWhatsApp', () => {
     assert.match(texto, /\(mostrando 2 de 5\)$/);
   });
 
-  test('una lista no pasa de 10 filas y el pie dice cuántas se muestran de cuántas', () => {
-    const lista = listaCandidatosWhatsApp({ cuerpo: 'Encontré 40.', candidatos: Array.from({ length: 12 }, (_, i) => candidato(i + 1)), total: 40 });
-    assert.equal(lista.action.sections[0].rows.length, LIMITES.LISTA_FILAS);
-    assert.equal(lista.footer.text, 'Mostrando 10 de 40');
+  test('una página tiene como máximo 10 filas: 8 candidatos y la fila para ver más; el pie dice la página y cuántos hay', () => {
+    const candidatos = Array.from({ length: 20 }, (_, i) => candidato(i + 1));
+    const lista = listaCandidatosPaginada({ cuerpo: 'Encontré 20.', candidatos, total: 20, pagina: 1, token: 'a'.repeat(16) });
+    const filas = lista.action.sections[0].rows;
+    assert.ok(filas.length <= LIMITES.LISTA_FILAS);
+    assert.equal(filas.filter((f) => f.id.startsWith('cand:')).length, 8);
+    assert.equal(filas.at(-1).title, 'Ver más candidatos');
+    assert.equal(filas.at(-1).id, `pag:${'a'.repeat(16)}:2`);
+    assert.equal(lista.footer.text, 'Página 1 de 3 · 20 candidatos');
     assert.equal(lista.action.button, 'Ver candidatos');
     assert.equal(lista.action.sections[0].title, 'Candidatos');
   });
 
-  test('sin más resultados que los mostrados no hay pie, y el cuerpo respeta el límite de la lista (4096)', () => {
-    const lista = listaCandidatosWhatsApp({ cuerpo: 'x'.repeat(3000), candidatos: [candidato(1), candidato(2)], total: 2 });
-    assert.equal(lista.footer, undefined);
-    assert.equal(lista.body.text.length, 3000);
-    const largo = listaCandidatosWhatsApp({ cuerpo: 'x'.repeat(9000), candidatos: [candidato(1), candidato(2)], total: 2 });
-    assert.ok(largo.body.text.length <= LIMITES.LISTA_CUERPO);
+  test('una página intermedia tiene las dos filas de navegación; la última solo la de volver', () => {
+    const candidatos = Array.from({ length: 20 }, (_, i) => candidato(i + 1));
+    const token = 'b'.repeat(16);
+    const media = listaCandidatosPaginada({ cuerpo: 'x', candidatos, total: 20, pagina: 2, token }).action.sections[0].rows;
+    assert.equal(media.filter((f) => f.id.startsWith('cand:')).length, 8);
+    assert.deepEqual(media.slice(-2).map((f) => f.id), [`pag:${token}:3`, `pag:${token}:1`]);
+    const ultima = listaCandidatosPaginada({ cuerpo: 'x', candidatos, total: 20, pagina: 3, token });
+    const filasUltima = ultima.action.sections[0].rows;
+    assert.equal(filasUltima.filter((f) => f.id.startsWith('cand:')).length, 4);
+    assert.deepEqual(filasUltima.slice(-1).map((f) => f.title), ['Candidatos anteriores']);
+    assert.equal(ultima.footer.text, 'Página 3 de 3 · 20 candidatos');
   });
 
-  test('sin texto de respuesta el cuerpo lleva una instrucción por defecto', () => {
-    const lista = listaCandidatosWhatsApp({ cuerpo: '   ', candidatos: [candidato(1), candidato(2)], total: 2 });
-    assert.equal(lista.body.text, 'Elige un candidato para ver su ficha:');
+  test('si hay más candidatos que los que caben en la lista, el pie lo dice', () => {
+    const candidatos = Array.from({ length: 80 }, (_, i) => candidato(i + 1));
+    const lista = listaCandidatosPaginada({ cuerpo: 'x', candidatos, total: 136, pagina: 1, token: 'c'.repeat(16) });
+    assert.equal(lista.footer.text, 'Página 1 de 10 · 80 de 136 candidatos');
+  });
+
+  test('sin texto el cuerpo lleva una instrucción, y una página fuera de rango muestra la última', () => {
+    const candidatos = [candidato(1), candidato(2)];
+    assert.equal(listaCandidatosPaginada({ cuerpo: '   ', candidatos, total: 2, pagina: 1, token: 'd'.repeat(16) }).body.text, 'Elige un candidato para ver su ficha:');
+    const fuera = listaCandidatosPaginada({ cuerpo: 'x', candidatos, total: 2, pagina: 9, token: 'd'.repeat(16) });
+    assert.equal(fuera.footer.text, 'Página 1 de 1 · 2 candidatos');
+  });
+
+  test('el texto del asistente se limpia del listado de candidatos: el resumen y las cifras se conservan', () => {
+    const candidatos = [candidato(1), { ...candidato(2), documento: '9000222' }];
+    const texto = [
+      '📌 Encontré 2 candidatos con Node.',
+      '',
+      'Disponibilidad',
+      '• Inmediata: 1',
+      '',
+      'Algunos de los mostrados:',
+      `• "${candidato(1).nombre}" — Node.js`,
+      '• Doc 9000222 — Express',
+      '',
+      '¿Quieres filtrar?',
+    ].join('\n');
+    const limpio = textoSinListado(texto, candidatos);
+    assert.match(limpio, /Encontré 2 candidatos con Node\./);
+    assert.match(limpio, /Inmediata: 1/);
+    assert.match(limpio, /¿Quieres filtrar\?/);
+    assert.doesNotMatch(limpio, /Candidato con un nombre/);
+    assert.doesNotMatch(limpio, /9000222/);
+    assert.doesNotMatch(limpio, /mostrados/);
+  });
+
+  test('el texto no nombra a ningún candidato aunque cambie el formato: mayúsculas, tildes, apellido primero o documento con puntos', () => {
+    const candidatos = [
+      { id: 'c1', nombre: 'José Pérez Gómez', documento: '1020304050' },
+      { id: 'c2', nombre: 'Ana Ruiz', documento: '51234567' },
+    ];
+    const texto = [
+      '📌 Encontré 2 candidatos con Node.',
+      '• PEREZ GOMEZ, JOSE — Node.js',
+      '• Ruiz Ana — Express',
+      '• CC 1.020.304.050 — Soporte',
+      '• Documento 51.234.567',
+      '• Inmediata: 1',
+      '¿Quieres filtrar?',
+    ].join('\n');
+    assert.equal(textoSinListado(texto, candidatos), '📌 Encontré 2 candidatos con Node.\n• Inmediata: 1\n¿Quieres filtrar?');
+  });
+
+  test('el texto de respaldo con muchos candidatos cabe en su presupuesto y dice cuántos quedaron fuera', () => {
+    const candidatos = Array.from({ length: 200 }, (_, i) => candidato(i + 1));
+    const texto = candidatosComoTexto({ candidatos, total: 200 }, 500);
+    assert.ok(texto.length <= 530);
+    assert.match(texto, /\(mostrando \d+ de 200\)$/);
+  });
+
+  test('el cuerpo respeta el límite de la lista (4096)', () => {
+    const lista = listaCandidatosPaginada({ cuerpo: 'x'.repeat(3000), candidatos: [candidato(1), candidato(2)], total: 2, pagina: 1, token: 'e'.repeat(16) });
+    assert.equal(lista.body.text.length, 3000);
+    const largo = listaCandidatosPaginada({ cuerpo: 'x'.repeat(9000), candidatos: [candidato(1), candidato(2)], total: 2, pagina: 1, token: 'e'.repeat(16) });
+    assert.ok(largo.body.text.length <= LIMITES.LISTA_CUERPO);
   });
 
   test('se omiten los candidatos sin id o con un id demasiado largo para el id de fila', () => {

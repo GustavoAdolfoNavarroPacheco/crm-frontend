@@ -281,6 +281,12 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.accion, null);
   });
 
+  test('el prompt incluye la regla de continuidad: no volver a buscar por nombre a un candidato ya identificado', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar();
+    assert.match(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
+  });
+
   test('en la web, un saludo sigue pasando por el modelo: el canal web no cambia', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('¡Hola! ¿En qué te ayudo?'));
     const r = await preguntar({ pregunta: 'hola ?', canal: 'web' });
@@ -344,6 +350,96 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.texto, 'Encontré 2 candidatos.');
     assert.equal(r.lista.total, 2);
     assert.deepEqual(r.lista.candidatos.map((c) => c.id), ['c1', 'c2']);
+  });
+
+  test('en WhatsApp la lista trae TODOS los candidatos coincidentes (no solo los 15 que muestra la herramienta) y el texto no los repite', async () => {
+    for (let i = 1; i <= 20; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
+    dirigir(
+      herramienta('buscar_candidatos', { texto: 'Candidato Prueba' }),
+      texto('📌 Encontré 20 candidatos.\n\n• Candidato Prueba 01 — Node.js\n• Candidato Prueba 02 — Node.js\n\n¿Quieres filtrar?'),
+    );
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes tienen Node?' });
+    assert.equal(r.lista.total, 20);
+    assert.equal(r.lista.candidatos.length, 20);
+    assert.match(r.lista.cuerpo, /Encontré 20 candidatos\./);
+    assert.match(r.lista.cuerpo, /¿Quieres filtrar\?/);
+    assert.doesNotMatch(r.lista.cuerpo, /Candidato Prueba/);
+  });
+
+  test('si los argumentos de buscar_candidatos no son JSON, no se busca sin filtro: nunca sale una lista con toda la base', async () => {
+    for (let i = 1; i <= 20; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
+    dirigir(
+      herramienta('buscar_candidatos', '{"texto": "Node'),
+      texto('No pude consultarlo.'),
+    );
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes tienen Node?' });
+    assert.equal(r.lista, null);
+    const resultado = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content);
+    assert.match(resultado.error, /criterio de búsqueda/);
+    assert.equal(resultado.mostrados, undefined);
+  });
+
+  test('si un candidato desaparece entre la búsqueda y el cierre, no sale una lista de uno: la lista se decide con la cifra nueva', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    const enviarDeepSeek = globalThis.fetch;
+    // Tras la búsqueda del turno y antes del cierre de la respuesta, alguien borra a Luis.
+    globalThis.fetch = async (url, init) => {
+      if (llamadas.length === 1) await env.bd.collection('tech_leap_candidatos').doc('c2').delete();
+      return enviarDeepSeek(url, init);
+    };
+    dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).total, 2);
+    assert.equal(r.lista, null);
+    assert.equal(r.texto, 'Encontré 2 candidatos.');
+  });
+
+  test('si no queda ningún candidato al cerrar, tampoco hay lista: Meta no admite una lista sin filas', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    const enviarDeepSeek = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (llamadas.length === 1) {
+        await env.bd.collection('tech_leap_candidatos').doc('c1').delete();
+        await env.bd.collection('tech_leap_candidatos').doc('c2').delete();
+      }
+      return enviarDeepSeek(url, init);
+    };
+    dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(r.lista, null);
+    assert.equal(r.texto, 'Encontré 2 candidatos.');
+  });
+
+  test('en WhatsApp el modelo no recibe los nombres de varios candidatos (los muestra la lista); en la web sí los recibe', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes son los candidatos?' });
+    const enviado = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content);
+    assert.equal(enviado.total, 2);
+    assert.deepEqual(enviado.mostrados, []);
+    assert.doesNotMatch(JSON.stringify(enviado), /Ana Ruiz|Luis Paz/);
+    assert.deepEqual(r.lista.candidatos.map((c) => c.id), ['c1', 'c2']);
+    dirigir(herramienta('buscar_candidatos', {}), texto('Hay 2.'));
+    await preguntar({ canal: 'web' });
+    const enWeb = JSON.parse(llamadas[3].body.messages.find((m) => m.role === 'tool').content);
+    assert.equal(enWeb.mostrados.length, 2);
+  });
+
+  test('el cuerpo de la lista (que se guarda) no lleva correo, teléfono ni cédula, aunque el modelo los escriba', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '1020304050', email: 'ana@x.co', telefono: '3001234567' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '51234567', email: 'luis@x.co', telefono: '3109876543' });
+    dirigir(
+      herramienta('buscar_candidatos', {}),
+      texto('📌 Encontré 2 candidatos.\n• Ana Ruiz — ana@x.co — 3001234567\n• CC 51234567 — Luis Paz\n• Luis Paz (luis@x.co, 3109876543)\n¿Quieres filtrar?'),
+    );
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(r.lista.total, 2);
+    assert.match(r.lista.cuerpo, /Encontré 2 candidatos\./);
+    assert.match(r.lista.cuerpo, /¿Quieres filtrar\?/);
+    assert.doesNotMatch(r.lista.cuerpo, /ana@x\.co|luis@x\.co|3001234567|3109876543|1020304050|51234567|Ana Ruiz|Luis Paz/);
   });
 
   test('con un solo candidato, o en la web, no hay lista', async () => {

@@ -239,8 +239,23 @@ describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
 describe('techLeapChatbotWebhook (WhatsApp)', () => {
   const firmar = (raw, secreto = env.secretos.WHATSAPP_APP_SECRET) => `sha256=${crypto.createHmac('sha256', secreto).update(raw).digest('hex')}`;
 
-  /** Ejecuta el webhook y devuelve el código HTTP que respondió (y lo que envió). */
-  async function llamar({ method = 'POST', query = {}, cuerpo, firma = 'auto' }) {
+  /** Procesa las tareas encoladas, como haría Cloud Tasks al despachar cada una al worker. */
+  async function procesarCola() {
+    while (env.colaTareas.encoladas.length) {
+      const tarea = env.colaTareas.encoladas.shift();
+      await fn.techLeapChatbotProcesarWhatsApp({ data: tarea.datos });
+    }
+  }
+
+  /** Llama al webhook y, después, procesa lo que haya encolado (Meta solo ve el 200; el trabajo corre en el worker). */
+  async function llamar(opciones) {
+    const resultado = await enviarAlWebhook(opciones);
+    await procesarCola();
+    return resultado;
+  }
+
+  /** Llama al webhook sin procesar la cola, como lo ve Meta: solo importa el código HTTP que devuelve. */
+  async function enviarAlWebhook({ method = 'POST', query = {}, cuerpo, firma = 'auto' }) {
     const raw = Buffer.from(cuerpo === undefined ? '' : JSON.stringify(cuerpo));
     const cabeceras = { 'x-hub-signature-256': firma === 'auto' ? firmar(raw) : firma };
     const resultado = { codigo: null, enviado: null };
@@ -256,6 +271,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
   const mensajeTexto = (cuerpo, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'text', text: { body: cuerpo } }] } }] }] });
   const mensajeBoton = (id, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { button_reply: { id } } }] } }] }] });
   const registrarCelular = (extra = {}) => sembrarUsuario(CORREO, { celular: '+57 300 123 4567', ...extra });
+  /** Mensaje de WhatsApp en el que la persona elige una fila de una lista (un candidato o una página). */
+  const filaElegida = (id, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { list_reply: { id, title: 'x' } } }] } }] }] });
 
   test('GET: verificación de Meta con el token correcto devuelve el desafío; con otro, 403', async () => {
     const bueno = await llamar({ method: 'GET', query: { 'hub.mode': 'subscribe', 'hub.verify_token': env.secretos.WHATSAPP_VERIFY_TOKEN, 'hub.challenge': '12345' } });
@@ -352,6 +369,41 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.ok(env.logs.some((l) => l.nivel === 'error' && /mensaje interactivo de WhatsApp/.test(String(l.args[0]))));
   });
 
+  test('con más candidatos que filas: la primera página muestra 8 y «Ver más» trae el resto, dentro de la misma lista', async () => {
+    registrarCelular();
+    for (let i = 1; i <= 14; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8100${i}` });
+    red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 14 candidatos.'));
+    await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
+    const primera = red.whatsapp.at(-1).body.interactive;
+    assert.equal(primera.action.sections[0].rows.filter((f) => f.id.startsWith('cand:')).length, 8);
+    assert.equal(primera.footer.text, 'Página 1 de 2 · 14 candidatos');
+    const verMas = primera.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos');
+    assert.match(verMas.id, /^pag:[a-f0-9]{16}:2$/);
+    // Se pulsa «Ver más candidatos»: llega la página 2 con los 6 que faltan.
+    await llamar({ cuerpo: filaElegida(verMas.id) });
+    const segunda = red.whatsapp.at(-1).body.interactive;
+    assert.equal(segunda.action.sections[0].rows.filter((f) => f.id.startsWith('cand:')).length, 6);
+    assert.equal(segunda.footer.text, 'Página 2 de 2 · 14 candidatos');
+    assert.ok(segunda.action.sections[0].rows.some((f) => f.title === 'Candidatos anteriores'));
+  });
+
+  test('una página de una lista que no existe avisa, en vez de mostrar nada', async () => {
+    registrarCelular();
+    await llamar({ cuerpo: filaElegida('pag:0123456789abcdef:2') });
+    assert.equal(red.whatsapp.at(-1).body.text.body, 'Esa lista ya no está disponible. Vuelve a pedir la búsqueda.');
+  });
+
+  test('una lista solo la puede pedir la conversación que la recibió: otra persona con su token recibe el aviso', async () => {
+    registrarCelular();
+    for (let i = 1; i <= 10; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8200${i}` });
+    sembrarUsuario('otra@campuslands.test', { celular: '573009999999', roles: ['tech-leap'] });
+    red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 10.'));
+    await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
+    const token = red.whatsapp.at(-1).body.interactive.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos').id.split(':')[1];
+    await llamar({ cuerpo: filaElegida(`pag:${token}:2`, '573009999999') });
+    assert.equal(red.whatsapp.at(-1).body.text.body, 'Esa lista ya no está disponible. Vuelve a pedir la búsqueda.');
+  });
+
   test('si la conexión con Meta se corta al enviar la lista, también se manda el respaldo en texto', async () => {
     registrarCelular();
     env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
@@ -390,10 +442,22 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.match(envio.text.body, /👤 \*Ana Ruiz\*/);
     assert.match(envio.text.body, /• Soporte TI — Acme: Entrevista/);
     const mensajes = env.todos('tech_leap_chatbot_mensajes');
-    assert.ok(mensajes.some((m) => m.rol === 'usuario' && m.texto === 'Ver la ficha de Ana Ruiz'));
-    // En la conversación queda solo el aviso, no la ficha: sus datos personales no vuelven a DeepSeek en la siguiente pregunta.
-    assert.ok(mensajes.some((m) => m.rol === 'asistente' && m.texto === 'Mostré la ficha de Ana Ruiz.'));
-    assert.ok(mensajes.every((m) => !/111|ana@x\.co/.test(m.texto)), 'ningún dato personal se guarda en la conversación');
+    // Queda el nombre y el documento (sin ellos el modelo vuelve a buscar por nombre), pero no el correo ni el teléfono.
+    assert.ok(mensajes.some((m) => m.rol === 'usuario' && m.texto === 'Me refiero a Ana Ruiz (documento 111).'));
+    assert.ok(mensajes.some((m) => m.rol === 'asistente' && m.texto === 'Mostré la ficha de Ana Ruiz (documento 111).'));
+    assert.ok(mensajes.every((m) => !/ana@x\.co/.test(m.texto)), 'el correo no se guarda en la conversación');
+  });
+
+  test('tras elegir un candidato, la siguiente petición llega al modelo con su documento (así no vuelve a buscar por nombre)', async () => {
+    registrarCelular();
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+    const seleccion = { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'interactive', interactive: { list_reply: { id: 'cand:c1', title: 'Ana Ruiz' } } }] } }] }] };
+    await llamar({ cuerpo: seleccion });
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Listo'));
+    await llamar({ cuerpo: mensajeTexto('elimínalo') });
+    const contextoModelo = red.deepseek[0].messages.map((m) => m.content).join('\n');
+    assert.match(contextoModelo, /Me refiero a Ana Ruiz \(documento 111\)\./);
+    assert.doesNotMatch(contextoModelo, /ana@x\.co/);
   });
 
   test('elegir un candidato que ya no existe avisa en vez de quedarse callado', async () => {
@@ -483,6 +547,44 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.ok(textos.includes('Primera respuesta'));
     assert.ok(textos.includes('Segunda respuesta'));
     assert.ok(textos.indexOf('Primera respuesta') < textos.indexOf('Segunda respuesta'));
+  });
+
+  test('el webhook solo encola y responde 200: no consulta ni responde nada hasta que el worker procesa la tarea', async () => {
+    registrarCelular();
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('ok'));
+    const r = await enviarAlWebhook({ cuerpo: mensajeTexto('¿cuántos candidatos hay?') });
+    assert.equal(r.codigo, 200);
+    assert.equal(env.colaTareas.encoladas.length, 1);
+    assert.equal(red.deepseek.length + red.whatsapp.length, 0);
+    await procesarCola();
+    assert.equal(env.colaTareas.encoladas.length, 0);
+    assert.equal(red.whatsapp.at(-1).body.text.body, 'ok');
+  });
+
+  test('un mensaje que Meta reenvía (mismo id) se encola una sola vez, con un id válido para Cloud Tasks', async () => {
+    registrarCelular();
+    const cuerpo = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.HBgM=ABC', from: '573001234567', type: 'text', text: { body: 'hola ?' } }] } }] }] };
+    assert.equal((await enviarAlWebhook({ cuerpo })).codigo, 200);
+    assert.equal((await enviarAlWebhook({ cuerpo })).codigo, 200);
+    assert.equal(env.colaTareas.encoladas.length, 1);
+    assert.equal(env.colaTareas.encoladas[0].opciones.id, 'wamid_HBgM_ABC');
+  });
+
+  test('los estados y los tipos que no se responden no se encolan', async () => {
+    registrarCelular();
+    assert.equal((await enviarAlWebhook({ cuerpo: { entry: [{ changes: [{ value: { statuses: [{ status: 'read' }] } }] }] } })).codigo, 200);
+    assert.equal((await enviarAlWebhook({ cuerpo: { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'image' }] } }] }] } })).codigo, 200);
+    assert.equal(env.colaTareas.encoladas.length, 0);
+  });
+
+  test('si Cloud Tasks no está disponible, el mensaje se procesa en el mismo proceso: la persona igual recibe su respuesta', async () => {
+    registrarCelular();
+    env.colaTareas.fallar = true;
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Respuesta de respaldo'));
+    const r = await enviarAlWebhook({ cuerpo: mensajeTexto('¿cuántos candidatos hay?') });
+    assert.equal(r.codigo, 200);
+    assert.ok(env.logs.some((l) => l.nivel === 'error' && /No se pudo encolar/.test(String(l.args[0]))));
+    assert.equal(red.whatsapp.at(-1).body.text.body, 'Respuesta de respaldo');
   });
 
   test('si Meta rechaza los botones con una propuesta larga, el respaldo lleva la propuesta completa (no la cortada a 1024)', async () => {

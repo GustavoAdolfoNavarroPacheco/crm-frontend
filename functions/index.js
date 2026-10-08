@@ -8,13 +8,15 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onRequest } = require('firebase-functions/v2/https');
+const { onTaskDispatched } = require('firebase-functions/v2/tasks');
+const { getFunctions } = require('firebase-admin/functions');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const crypto = require('crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { responderPregunta, esSaludo, obtenerFichaCandidato } = require('./techLeapAssistant');
-const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosWhatsApp } = require('./whatsappFormato');
+const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosPaginada } = require('./whatsappFormato');
 const { ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 
 initializeApp();
@@ -321,14 +323,61 @@ exports.techLeapChatbotWebhook = onRequest(
       return;
     }
 
-    // Meta reintenta el mensaje si no recibe 200 a tiempo, y Firestore, Meta y DeepSeek pueden tardar más que eso: el 200
-    // sale en cuanto la firma es válida, antes de cualquier otra consulta o envío.
-    res.sendStatus(200);
-    const inicio = Date.now();
-    // Un mismo envío de Meta puede traer varios mensajes: cada uno se procesa por separado, en orden.
-    for (const mensaje of mensajesDelEnvio(req.body)) {
-      await procesarMensaje(mensaje, inicio);
+    // Procesar un mensaje tarda decenas de segundos (DeepSeek, Firestore, Meta) y no se hace aquí. Cada mensaje se encola en
+    // Cloud Tasks y el 200 sale en cuanto está encolado: así Meta no reintenta, y el procesamiento corre en el worker
+    // `techLeapChatbotProcesarWhatsApp`, con todos los recursos de su propio proceso.
+    const sinEncolar = [];
+    for (const mensaje of mensajesDelEnvio(req.body).filter(esMensajeAtendible)) {
+      try {
+        await getFunctions().taskQueue(COLA_MENSAJES_WHATSAPP).enqueue({ mensaje }, opcionesTarea(mensaje));
+      } catch (err) {
+        if (esTareaDuplicada(err)) {
+          // Meta reenvió un mensaje que ya está encolado: no se responde dos veces.
+          logger.info('Mensaje de WhatsApp repetido por Meta; ya estaba encolado');
+          continue;
+        }
+        logger.error('No se pudo encolar un mensaje de WhatsApp; se procesa en este mismo proceso', err);
+        sinEncolar.push(mensaje);
+      }
     }
+    res.sendStatus(200);
+    // Solo si Cloud Tasks falló: se procesa aquí, después de responder, para que quien escribió no se quede sin respuesta.
+    for (const mensaje of sinEncolar) {
+      await procesarMensaje(mensaje, Date.now());
+    }
+  },
+);
+
+/** Nombre de la cola de mensajes. Es también el nombre del worker que despacha cada tarea (ver más abajo). */
+const COLA_MENSAJES_WHATSAPP = 'techLeapChatbotProcesarWhatsApp';
+
+/** Solo los mensajes que el bot responde: los de estado, imágenes, etc. no se encolan. */
+function esMensajeAtendible(mensaje) {
+  return !!mensaje && (mensaje.type === 'text' || mensaje.type === 'interactive');
+}
+
+/** Opciones de la tarea. Su id es el del mensaje de WhatsApp: si Meta lo reenvía, Cloud Tasks lo rechaza como repetido. */
+function opcionesTarea(mensaje) {
+  // Cloud Tasks solo admite letras, números, «-» y «_» (hasta 500 caracteres); el id de WhatsApp trae «.» y «=».
+  const id = mensaje.id ? String(mensaje.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 500) : undefined;
+  return { dispatchDeadlineSeconds: 600, ...(id ? { id } : {}) };
+}
+
+function esTareaDuplicada(err) {
+  return !!err && String(err.code || '').endsWith('task-already-exists');
+}
+
+// Worker: procesa un mensaje encolado por el webhook. Sin reintentos: procesarMensaje ya avisa a la persona si algo falla,
+// y un reintento repetiría la respuesta.
+exports.techLeapChatbotProcesarWhatsApp = onTaskDispatched(
+  {
+    secrets: [DEEPSEEK_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID],
+    timeoutSeconds: 600,
+    retryConfig: { maxAttempts: 1 },
+    rateLimits: { maxConcurrentDispatches: 10 },
+  },
+  async (req) => {
+    await procesarMensaje(req.data && req.data.mensaje, Date.now());
   },
 );
 
@@ -341,6 +390,22 @@ function mensajesDelEnvio(cuerpo) {
     }
   }
   return mensajes;
+}
+
+/** Colección de las listas de candidatos enviadas por WhatsApp (para pedir sus páginas). Solo la leen y escriben las funciones. */
+const LISTAS_COLLECTION = 'tech_leap_chatbot_listas';
+
+/** Guarda una lista de candidatos y devuelve su token. Es aleatorio, para que no se pueda adivinar la lista de otra persona. */
+async function guardarListaCandidatos(sesionId, lista) {
+  const token = crypto.randomBytes(8).toString('hex');
+  await db.collection(LISTAS_COLLECTION).doc(token).set({
+    sesionId,
+    cuerpo: lista.cuerpo,
+    total: lista.total,
+    candidatos: lista.candidatos,
+    creadaEn: Timestamp.now(),
+  });
+  return token;
 }
 
 /** Procesa un mensaje de WhatsApp. No lanza: un error se registra y, si es posible, se avisa a quien escribió. */
@@ -358,7 +423,33 @@ async function procesarMensaje(mensaje, inicio) {
 
     // Elegir un candidato de la lista: se responde con su ficha, armada aquí y sin pasar por el modelo.
     if (mensaje.type === 'interactive' && mensaje.interactive && mensaje.interactive.list_reply) {
-      const fila = String(mensaje.interactive.list_reply.id || '').match(/^cand:(.+)$/);
+      const idFila = String(mensaje.interactive.list_reply.id || '');
+      // «Ver más candidatos» / «Candidatos anteriores»: otra página de la misma lista.
+      const pag = idFila.match(/^pag:([a-f0-9]{16}):(\d{1,3})$/);
+      if (pag) {
+        const permisosPagina = await resolverPermisosPorCelular(desde);
+        if (!permisosPagina) {
+          await enviarWhatsApp(desde, MENSAJE_NO_AUTORIZADO, token, phoneId);
+          return;
+        }
+        const guardada = await db.collection(LISTAS_COLLECTION).doc(pag[1]).get();
+        // Solo la conversación que pidió la lista puede pedir sus páginas.
+        if (!guardada.exists || guardada.data().sesionId !== `wa_${soloDigitos(desde)}`) {
+          await enviarWhatsApp(desde, 'Esa lista ya no está disponible. Vuelve a pedir la búsqueda.', token, phoneId);
+          return;
+        }
+        const datos = guardada.data();
+        await enviarWhatsAppInteractivo(
+          desde,
+          listaCandidatosPaginada({ cuerpo: datos.cuerpo, candidatos: datos.candidatos, total: datos.total, pagina: Number(pag[2]), token: pag[1] }),
+          textoRespaldoLista({ respuesta: datos.cuerpo, candidatos: datos.candidatos, total: datos.total }),
+          token,
+          phoneId,
+        );
+        pendiente = null;
+        return;
+      }
+      const fila = idFila.match(/^cand:(.+)$/);
       if (!fila) return;
       const permisosLista = await resolverPermisosPorCelular(desde);
       if (!permisosLista) {
@@ -370,9 +461,11 @@ async function procesarMensaje(mensaje, inicio) {
       await obtenerHistorial(sesionId);
       const ficha = await obtenerFichaCandidato(fila[1]);
       if (ficha) {
-        // Solo el nombre queda en la conversación: la ficha tiene datos personales y no vuelve al modelo.
-        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'usuario', texto: `Ver la ficha de ${ficha.nombre || 'un candidato'}` });
-        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'asistente', texto: `Mostré la ficha de ${ficha.nombre || 'el candidato'}.` });
+        // Quedan el nombre y el documento, pero no el correo ni el teléfono. Sin el documento, el modelo vuelve a buscar por
+        // nombre cuando la persona pide algo sobre este candidato («elimínalo»), y eso es lo que provocó el bucle.
+        const identificado = `${ficha.nombre || 'un candidato'} (documento ${ficha.documento || 'sin documento'})`;
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'usuario', texto: `Me refiero a ${identificado}.` });
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'asistente', texto: `Mostré la ficha de ${identificado}.` });
       }
       const textoFicha = ficha ? fichaCandidatoWhatsApp(ficha) : 'No encontré ese candidato. Puede que ya no esté registrado.';
       await enviarWhatsApp(desde, textoFicha, token, phoneId);
@@ -427,8 +520,16 @@ async function procesarMensaje(mensaje, inicio) {
     if (accion) {
       await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId);
     } else if (lista) {
+      // La lista se guarda para que sus páginas («Ver más candidatos») se pidan después, desde esta misma conversación.
+      const tokenLista = await guardarListaCandidatos(`wa_${soloDigitos(desde)}`, lista);
       // Si Meta rechaza la lista, el texto de respaldo trae los mismos candidatos: nunca se queda solo el «encontré N».
-      await enviarWhatsAppInteractivo(desde, listaCandidatosWhatsApp({ cuerpo: respuesta, candidatos: lista.candidatos, total: lista.total }), textoRespaldoLista({ respuesta, candidatos: lista.candidatos, total: lista.total }), token, phoneId);
+      await enviarWhatsAppInteractivo(
+        desde,
+        listaCandidatosPaginada({ cuerpo: lista.cuerpo, candidatos: lista.candidatos, total: lista.total, pagina: 1, token: tokenLista }),
+        textoRespaldoLista({ respuesta: lista.cuerpo, candidatos: lista.candidatos, total: lista.total }),
+        token,
+        phoneId,
+      );
     } else {
       await enviarWhatsApp(desde, respuesta, token, phoneId);
     }

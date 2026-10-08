@@ -13,7 +13,7 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion } = require('./techLeapAcciones');
-const { aFormatoWhatsApp } = require('./whatsappFormato');
+const { aFormatoWhatsApp, textoSinListado } = require('./whatsappFormato');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -21,6 +21,8 @@ const DEEPSEEK_MODEL = 'deepseek-chat';
 // Bajarlo a 4 hizo que cadenas de búsquedas más largas terminaran sin respuesta, así que se mantiene el valor original.
 const MAX_TURNOS_HERRAMIENTAS = 6;
 const MAX_RESULTADOS_POR_HERRAMIENTA = 15;
+// Tope de candidatos en la lista de WhatsApp (10 páginas de 8). Si la búsqueda trae más, el pie lo dice.
+const MAX_CANDIDATOS_LISTA = 80;
 const MAX_MENSAJES_HISTORIAL = 20;
 
 // --- Permisos de valores: fuente única compartida con la web (src/features/tech-leap/reglas). ---
@@ -374,7 +376,8 @@ function fichaDeCandidato(c, postulaciones, vinculaciones) {
   };
 }
 
-async function herramientaBuscarCandidatos({ texto, nombre }) {
+/** Todos los candidatos que coinciden con la búsqueda, sin el tope de la herramienta. La lista de WhatsApp los usa. */
+async function buscarCandidatosCoincidentes({ texto, nombre } = {}) {
   const buscado = texto || nombre;
   const [snap, postSnap, vincSnap] = await Promise.all([
     db().collection('tech_leap_candidatos').get(),
@@ -383,11 +386,14 @@ async function herramientaBuscarCandidatos({ texto, nombre }) {
   ]);
   const postulaciones = conId(postSnap);
   const vinculaciones = conId(vincSnap);
-  const lista = conId(snap)
+  return conId(snap)
     .filter((c) => !buscado || [c.nombreCompleto, c.documento, c.email, c.telefono, c.habilidadesTecnicas, c.experiencia, c.disponibilidad]
       .some((campo) => contiene(campo, buscado)))
     .map((c) => fichaDeCandidato(c, postulaciones, vinculaciones));
-  return limitar(lista, { por_disponibilidad: (c) => c.disponibilidad });
+}
+
+async function herramientaBuscarCandidatos(args) {
+  return limitar(await buscarCandidatosCoincidentes(args), { por_disponibilidad: (c) => c.disponibilidad });
 }
 
 /** Ficha completa de un candidato por su id. Se pide al elegir una fila de la lista de WhatsApp, sin pasar por el modelo. */
@@ -466,6 +472,16 @@ async function herramientaProponerAccion(args, permisos) {
   };
 }
 
+/** Resultado de buscar_candidatos sin los nombres, para WhatsApp: el conteo y el criterio siguen; los candidatos van a la lista. */
+function sinNombresDeCandidatos(resultado) {
+  return {
+    total: resultado.total,
+    ...(resultado.conteos_sobre_todos_los_resultados ? { conteos_sobre_todos_los_resultados: resultado.conteos_sobre_todos_los_resultados } : {}),
+    mostrados: [],
+    aviso: 'Los candidatos encontrados se muestran todos en una lista interactiva para elegir. No los nombres ni los enumeres: di cuántos encontraste y por qué criterio.',
+  };
+}
+
 /** `permisos` = { roles, funcion } de quien pregunta — determina si se redactan valores. */
 async function ejecutarHerramienta(nombre, args, permisos) {
   switch (nombre) {
@@ -496,7 +512,8 @@ REGLAS ESTRICTAS:
 8. NUNCA muestres ids internos (cadenas como VLaBt…), rutas ni nombres de herramientas al usuario: son datos técnicos. Habla de las cosas por su nombre.
 9. Formato: respuestas escaneables. Para varios datos de una misma cosa usa líneas "Etiqueta: valor" (una por línea); para listas usa viñetas; para agrupar usa un título corto en negrita (**Título**). Nombres de personas, empresas, oportunidades o tareas entre comillas dobles.
 10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
-11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.`;
+11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.
+12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
@@ -565,17 +582,32 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   let accion = null;
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
-  // Última búsqueda de candidatos del turno: si devolvió varios, en WhatsApp la respuesta se envía como lista para elegir.
+  // Última búsqueda de candidatos del turno (su criterio y cuántos coinciden). En WhatsApp, si hay varios, la respuesta
+  // se envía como lista para elegir, con todos ellos.
   let busquedaCandidatos = null;
-  // Cierra la respuesta. En WhatsApp le da el formato propio y, si hubo varios candidatos, adjunta la lista.
-  const cerrar = (texto, accionFinal) => {
+  // Cierra la respuesta. En WhatsApp le da el formato propio y, si hubo varios candidatos, arma la lista con todos los
+  // coincidentes. El texto deja de enumerarlos: la lista ya los muestra.
+  const cerrar = async (texto, accionFinal) => {
     if (canal !== 'whatsapp') return { texto, accion: accionFinal, lista: null };
-    const lista = !accionFinal && busquedaCandidatos && busquedaCandidatos.mostrados.length >= 2
-      ? { candidatos: busquedaCandidatos.mostrados, total: busquedaCandidatos.total }
-      : null;
     // Si el formato deja la respuesta vacía, Meta la rechazaría: se usa un aviso en su lugar.
     const formateado = aFormatoWhatsApp(texto) || 'No obtuve una respuesta clara. Intenta reformular la pregunta.';
-    return { texto: formateado, accion: accionFinal, lista };
+    if (accionFinal || !busquedaCandidatos || busquedaCandidatos.total < 2) return { texto: formateado, accion: accionFinal, lista: null };
+    // La búsqueda se repite: entre la del turno y este cierre pueden cambiar los candidatos (alguien los borra o los edita).
+    // La lista se decide con esta cifra: con menos de dos coincidencias no hay lista, ni de una fila ni de ninguna.
+    const todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args);
+    if (todos.length < 2) return { texto: formateado, accion: null, lista: null };
+    const candidatos = todos.slice(0, MAX_CANDIDATOS_LISTA).map((c) => ({
+      id: c.id,
+      nombre: c.nombre,
+      postulaciones: (c.postulaciones || []).slice(0, 1),
+    }));
+    // El cuerpo se guarda en la colección de listas: no debe repetir el dato buscado (un teléfono, un correo o una cédula).
+    const datoBuscado = busquedaCandidatos.args.texto || busquedaCandidatos.args.nombre;
+    return {
+      texto: formateado,
+      accion: null,
+      lista: { candidatos, total: todos.length, cuerpo: textoSinListado(formateado, todos, datoBuscado) },
+    };
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
@@ -618,10 +650,14 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     // propio mensaje 'tool' correspondiente, en cualquier orden relativo entre sí está bien.
     const resultados = await Promise.all(mensaje.tool_calls.map(async (llamada) => {
       let args = {};
-      try { args = JSON.parse(llamada.function.arguments || '{}'); } catch { /* args inválidos, se ejecuta sin filtros */ }
+      let argsValidos = true;
+      // Con argumentos rotos, las demás herramientas se ejecutan sin filtros; buscar_candidatos no, porque devolvería toda la base.
+      try { args = JSON.parse(llamada.function.arguments || '{}'); } catch { argsValidos = false; }
       let resultado;
       try {
-        resultado = await ejecutarHerramienta(llamada.function.name, args, permisos);
+        resultado = !argsValidos && llamada.function.name === 'buscar_candidatos'
+          ? { error: 'Falta el criterio de búsqueda: indica el nombre, documento, correo, teléfono o habilidad de la persona.' }
+          : await ejecutarHerramienta(llamada.function.name, args, permisos);
       } catch (err) {
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
       }
@@ -630,7 +666,12 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
       console.log('[asistente-techleap] herramienta', llamada.function.name,
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
       if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
-      if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) busquedaCandidatos = resultado;
+      if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {
+        busquedaCandidatos = { total: resultado.total, args };
+        // En WhatsApp, con varios candidatos, el modelo no recibe sus nombres: la lista interactiva trae todos y así la
+        // respuesta no puede enumerar a unos afuera de ella.
+        if (canal === 'whatsapp' && resultado.total >= 2) resultado = sinNombresDeCandidatos(resultado);
+      }
       return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
     }));
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
@@ -643,4 +684,4 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   return cerrar('No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', null);
 }
 
-module.exports = { responderPregunta, ejecutarHerramienta, obtenerFichaCandidato, puedeVerValoresComerciales, puedeVerValoresVinculacion, esSaludo };
+module.exports = { responderPregunta, ejecutarHerramienta, obtenerFichaCandidato, buscarCandidatosCoincidentes, puedeVerValoresComerciales, puedeVerValoresVinculacion, esSaludo };

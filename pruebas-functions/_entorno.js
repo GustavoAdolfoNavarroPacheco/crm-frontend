@@ -198,9 +198,28 @@ instalarStub('firebase-functions/logger', {
   error: (...args) => logs.push({ nivel: 'error', args }),
 });
 
+// Cloud Tasks: la cola guarda las tareas encoladas y el id de cada una, para simular el rechazo de duplicados. Las pruebas
+// despachan las tareas al worker (ver index.test.js); `fallar` simula una cola caída.
+const colaTareas = { encoladas: [], ids: new Set(), fallar: false };
+instalarStub('firebase-functions/v2/tasks', { onTaskDispatched: (_opciones, manejador) => manejador });
+instalarStub('firebase-admin/functions', {
+  getFunctions: () => ({
+    taskQueue: (nombre) => ({
+      enqueue: async (datos, opciones = {}) => {
+        if (colaTareas.fallar) throw Object.assign(new Error('Cloud Tasks no disponible'), { code: 'functions/unavailable' });
+        if (opciones.id && colaTareas.ids.has(opciones.id)) {
+          throw Object.assign(new Error(`A task with ID ${opciones.id} already exists`), { code: 'functions/task-already-exists' });
+        }
+        if (opciones.id) colaTareas.ids.add(opciones.id);
+        colaTareas.encoladas.push({ nombre, datos, opciones });
+      },
+    }),
+  }),
+});
+
 /** Carga un módulo de `functions/` con los stubs ya instalados. */
 function cargar(archivo) {
   return require(path.join(FUNCIONES, archivo));
 }
 
-module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; } };
+module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; } };

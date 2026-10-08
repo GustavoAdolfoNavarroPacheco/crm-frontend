@@ -154,13 +154,16 @@ function filasListaCandidatos(candidatos) {
  * Texto con los mismos candidatos, para cuando Meta no acepta la lista: sin este respaldo la persona recibiría solo un
  * «encontré N» sin poder ver quiénes son. No incluye la cédula, igual que la lista.
  */
-function candidatosComoTexto({ candidatos, total }) {
-  const lineas = candidatos
-    .slice(0, LIMITES.LISTA_FILAS)
-    .map((c) => {
-      const ultima = c.postulaciones && c.postulaciones[0];
-      return `• ${limpiarTexto(c.nombre) || 'Sin nombre'}${ultima ? ` — ${limpiarTexto(ultima.vacante) || 'vacante sin nombre'}` : ''}`;
-    });
+function candidatosComoTexto({ candidatos, total }, presupuesto = 3000) {
+  const lineas = [];
+  let usado = 0;
+  for (const c of candidatos) {
+    const ultima = c.postulaciones && c.postulaciones[0];
+    const linea = `• ${limpiarTexto(c.nombre) || 'Sin nombre'}${ultima ? ` — ${limpiarTexto(ultima.vacante) || 'vacante sin nombre'}` : ''}`;
+    if (usado + linea.length + 1 > presupuesto) break;
+    lineas.push(linea);
+    usado += linea.length + 1;
+  }
   if (total > lineas.length) lineas.push(`(mostrando ${lineas.length} de ${total})`);
   return lineas.join('\n');
 }
@@ -176,18 +179,85 @@ function textoRespaldoLista({ respuesta, candidatos, total }) {
   return parte ? `${parte}\n\n${lista}` : lista;
 }
 
+/** Minúsculas, sin tildes y con espacios simples: así un nombre se reconoce aunque el modelo lo escriba de otra forma. */
+function claveComparacion(valor) {
+  return String(valor ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** Solo dígitos, sin separadores ni código de país: «+57 300 123 4567» y «3001234567» dan la misma clave. */
+function digitosClave(valor) {
+  const digitos = String(valor ?? '').replace(/\D/g, '');
+  return digitos.length > 10 ? digitos.slice(-10) : digitos;
+}
+
+/** Palabras que no sirven para reconocer a alguien por su nombre («de», «la», «con»…). */
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'da', 'do', 'das', 'dos', 'y', 'un', 'una', 'con', 'en']);
+
+/** Palabras del nombre de un candidato, sin tildes y en minúsculas. */
+function palabrasDeNombre(nombre) {
+  return claveComparacion(limpiarTexto(nombre)).split(/[^a-z0-9]+/).filter((p) => p.length >= 2 && !PARTICULAS.has(p));
+}
+
 /**
- * Mensaje interactivo de lista con los candidatos encontrados. El cuerpo es la respuesta del asistente (ya en formato
- * WhatsApp) y el pie indica cuántos se muestran si hay más. Quien elige uno recibe su ficha.
- * @param {{cuerpo: string, candidatos: object[], total: number}} params
+ * Quita del texto del asistente los candidatos que ya muestra la lista: la lista interactiva ya los muestra, y repetirlos
+ * encima confunde. Un candidato se reconoce por dos de sus palabras (en cualquier orden, sin tildes ni mayúsculas: «PEREZ
+ * GOMEZ, JOSE» es José Pérez Gómez), por su documento, su correo, su teléfono o el dato que se buscó. Las líneas que hablan
+ * de «mostrados» también se quitan, y lo demás (resúmenes, cifras, preguntas) se conserva. El texto se guarda en la colección
+ * de listas, así que tampoco debe llevar correo, teléfono ni cédula.
+ * @param {string} buscado lo que escribió la persona para buscar: un nombre, un documento, un correo o un teléfono.
  */
-function listaCandidatosWhatsApp({ cuerpo, candidatos, total }) {
-  const filas = filasListaCandidatos(candidatos);
-  const cuerpoLimpio = String(cuerpo || '').trim() || 'Elige un candidato para ver su ficha:';
+function textoSinListado(texto, candidatos, buscado = '') {
+  const nombres = candidatos.map((c) => palabrasDeNombre(c.nombre)).filter((p) => p.join('').length >= 6);
+  const documentos = candidatos.map((c) => String(c.documento || '').replace(/\D/g, '')).filter((d) => d.length >= 4);
+  const correos = candidatos.map((c) => claveComparacion(c.correo)).filter((e) => e.length >= 5);
+  const telefonos = candidatos.map((c) => digitosClave(c.telefono)).filter((t) => t.length >= 7);
+  const datoBuscadoTexto = claveComparacion(buscado);
+  const datoBuscadoDigitos = digitosClave(buscado);
+  return String(texto ?? '')
+    .split('\n')
+    .filter((linea) => !/mostrad|muestro|mostré|más resultados|hay más/i.test(linea))
+    .filter((linea) => {
+      const norma = claveComparacion(linea);
+      const palabras = new Set(norma.split(/[^a-z0-9]+/));
+      const digitos = linea.replace(/\D/g, '');
+      const nombraACandidato = nombres.some((p) => p.filter((w) => palabras.has(w)).length >= Math.min(2, p.length));
+      return !nombraACandidato
+        && !documentos.some((d) => digitos.includes(d))
+        && !correos.some((e) => norma.includes(e))
+        && !telefonos.some((t) => digitos.includes(t))
+        && !(datoBuscadoTexto.length >= 4 && norma.includes(datoBuscadoTexto))
+        && !(datoBuscadoDigitos.length >= 4 && digitos.includes(datoBuscadoDigitos));
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Candidatos por página. Con las dos filas de navegación se llega a 10, el máximo de una lista de WhatsApp. */
+const CANDIDATOS_POR_PAGINA = 8;
+
+/**
+ * Página de la lista interactiva con los candidatos encontrados. Una lista de WhatsApp admite 10 filas, así que los
+ * candidatos se reparten en páginas: «Ver más candidatos» y «Candidatos anteriores» cambian de página dentro de la misma
+ * lista. Quien elige un candidato recibe su ficha.
+ * @param {{cuerpo: string, candidatos: object[], total: number, pagina: number, token: string}} params
+ */
+function listaCandidatosPaginada({ cuerpo, candidatos, total, pagina, token }) {
+  const paginas = Math.max(1, Math.ceil(candidatos.length / CANDIDATOS_POR_PAGINA));
+  const actual = Math.min(Math.max(Number(pagina) || 1, 1), paginas);
+  const inicio = (actual - 1) * CANDIDATOS_POR_PAGINA;
+  const filas = filasListaCandidatos(candidatos.slice(inicio, inicio + CANDIDATOS_POR_PAGINA));
+  if (actual < paginas) {
+    filas.push({ id: `pag:${token}:${actual + 1}`, title: 'Ver más candidatos', description: recortar(`Página ${actual + 1} de ${paginas}`, LIMITES.LISTA_FILA_DESCRIPCION) });
+  }
+  if (actual > 1) {
+    filas.push({ id: `pag:${token}:${actual - 1}`, title: 'Candidatos anteriores', description: recortar(`Página ${actual - 1} de ${paginas}`, LIMITES.LISTA_FILA_DESCRIPCION) });
+  }
+  const cuantos = total > candidatos.length ? `${candidatos.length} de ${total}` : `${total}`;
   return {
     type: 'list',
-    body: { text: recortar(cuerpoLimpio, LIMITES.LISTA_CUERPO) },
-    ...(total > filas.length ? { footer: { text: recortar(`Mostrando ${filas.length} de ${total}`, LIMITES.PIE) } } : {}),
+    body: { text: recortar(String(cuerpo || '').trim() || 'Elige un candidato para ver su ficha:', LIMITES.LISTA_CUERPO) },
+    footer: { text: recortar(`Página ${actual} de ${paginas} · ${cuantos} candidatos`, LIMITES.PIE) },
     action: {
       button: recortar('Ver candidatos', LIMITES.LISTA_BOTON),
       sections: [{ title: recortar('Candidatos', LIMITES.LISTA_SECCION), rows: filas }],
@@ -203,5 +273,6 @@ module.exports = {
   filasListaCandidatos,
   candidatosComoTexto,
   textoRespaldoLista,
-  listaCandidatosWhatsApp,
+  textoSinListado,
+  listaCandidatosPaginada,
 };
