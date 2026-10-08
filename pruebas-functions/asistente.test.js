@@ -364,6 +364,18 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.lista.cuerpo, 'Encontré 20 candidatos. Elige uno para ver su ficha.');
   });
 
+  test('en WhatsApp la lista trae todos los candidatos aunque sean más de 80: ninguno queda fuera de la lista', async () => {
+    for (let i = 1; i <= 85; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Masivo ${String(i).padStart(2, '0')}`, documento: `8100${i}` });
+    dirigir(
+      herramienta('buscar_candidatos', { texto: 'Candidato Masivo' }),
+      texto('📌 Encontré 85 candidatos.'),
+    );
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes son?' });
+    assert.equal(r.lista.total, 85);
+    assert.equal(r.lista.candidatos.length, 85);
+    assert.equal(r.lista.candidatos.at(-1).id, 'c85');
+  });
+
   test('si los argumentos de buscar_candidatos no son JSON, no se busca sin filtro: nunca sale una lista con toda la base', async () => {
     for (let i = 1; i <= 20; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
     dirigir(

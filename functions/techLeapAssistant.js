@@ -21,8 +21,6 @@ const DEEPSEEK_MODEL = 'deepseek-chat';
 // Bajarlo a 4 hizo que cadenas de búsquedas más largas terminaran sin respuesta, así que se mantiene el valor original.
 const MAX_TURNOS_HERRAMIENTAS = 6;
 const MAX_RESULTADOS_POR_HERRAMIENTA = 15;
-// Tope de candidatos en la lista de WhatsApp (10 páginas de 8). Si la búsqueda trae más, el pie lo dice.
-const MAX_CANDIDATOS_LISTA = 80;
 const MAX_MENSAJES_HISTORIAL = 20;
 
 // --- Permisos de valores: fuente única compartida con la web (src/features/tech-leap/reglas). ---
@@ -596,7 +594,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     // La lista se decide con esta cifra: con menos de dos coincidencias no hay lista, ni de una fila ni de ninguna.
     const todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args);
     if (todos.length < 2) return { texto: formateado, accion: null, lista: null };
-    const candidatos = todos.slice(0, MAX_CANDIDATOS_LISTA).map((c) => ({
+    const candidatos = todos.map((c) => ({
       id: c.id,
       nombre: c.nombre,
       postulaciones: (c.postulaciones || []).slice(0, 1),
