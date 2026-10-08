@@ -7,8 +7,8 @@ import { hslToHex, parseHslVar } from '@/lib/resolveCssColor';
  * animación de estrellas anterior (ver historial). Adaptado del componente homónimo de
  * reactbits.dev/backgrounds/ghost-fibers (WebGL2 vía `ogl`, con shader propio); se tipó y se
  * ajustaron dos cosas respecto al original:
- * 1. El color ya no es el morado por defecto del demo — se deriva del token `--primary` de
- *    index.css (el azul de marca) en dos tonos: `glowColor` es el azul de marca tal cual, y
+ * 1. El color ya no es el morado por defecto del demo — se deriva del token `--marca` de
+ *    index.css (el azul de marca, constante en todos los temas) en dos tonos: `glowColor` es el azul de marca tal cual, y
  *    `lineColor` es una variante mucho más oscura del mismo matiz (mismo H/S, L bajo), para que
  *    el efecto se sienta "azul de la página" en vez de un morado genérico de la librería.
  * 2. `lightMode` sigue el tema real de la app (`useIsDarkMode`) en vez de quedar fijo: el shader
@@ -174,11 +174,11 @@ type GhostFibersContext = {
 const FALLBACK_GLOW = '#29abfb';
 const FALLBACK_LINE = '#0a1a2b';
 
-/** Deriva line/glow del azul de marca (--primary) en vez de usar el morado del demo original:
+/** Deriva line/glow del azul de marca CONSTANTE (--marca, no --primary: en Cobalto --primary es blanco) en vez de usar el morado del demo original:
  * mismo matiz (H/S) para ambos, glow a la luminosidad real de marca y line mucho más oscuro
  * (L bajo) para que las líneas lean como "sombra azul" y el glow como "el azul de la web". */
 function resolveGhostFibersColors(): { lineColor: string; glowColor: string } {
-  const parsed = parseHslVar('--primary');
+  const parsed = parseHslVar('--marca');
   if (!parsed) return { lineColor: FALLBACK_LINE, glowColor: FALLBACK_GLOW };
   const { h, s, l } = parsed;
   return {

@@ -2,20 +2,30 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { guiaInicial } from "@/lib/rutaInicial";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
+import { BotonAcceso, ICONO_PROVEEDOR } from "@/features/auth/components/BotonAcceso";
+import { useEsEscritorio } from "@/hooks/useEsEscritorio";
 import { MENSAJE_ACCESO_NO_VERIFICADO, MENSAJE_NO_AUTORIZADO } from "@/lib/mensajesAcceso";
 
+type Proveedor = "google" | "microsoft";
+
+/** Cada cuadro del logo de Microsoft se desplaza un poco hacia afuera con el cursor encima del botón (`group` de BotonAcceso). */
+const CUADRO_MICROSOFT = "transition-transform duration-300 ease-out motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0";
+
+/* El login tiene una apariencia FIJA (Cobalto, ver src/lib/tema.ts): no ofrece cambiar de tema. Por eso aquí se usan los tokens del
+   tema sin variantes `dark:` ni selector. */
 const LoginPage: React.FC = () => {
     const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, accesoNoVerificado, pendingLinkEmail, roles } = useAuth();
     const [error, setError] = useState<string | null>(null);
-    const [isLoggingIn, setIsLoggingIn] = useState(false);
+    // Proveedor con el que se está accediendo (null = ninguno): ese botón muestra «Conectando…» y el otro se apaga.
+    const [proveedor, setProveedor] = useState<Proveedor | null>(null);
+    const isLoggingIn = proveedor !== null;
     const navigate = useNavigate();
     const location = useLocation();
+    // El fondo animado vive en el panel de marca, que solo existe en escritorio: en móvil ni se crea el contexto WebGL.
+    const esEscritorio = useEsEscritorio();
 
     const from = location.state?.from?.pathname || "/";
     const initialError = location.state?.error;
@@ -43,7 +53,7 @@ const LoginPage: React.FC = () => {
 
     const handleGoogleLogin = async () => {
         setError(null);
-        setIsLoggingIn(true);
+        setProveedor("google");
         try {
             await login();
         } catch (err: unknown) {
@@ -54,13 +64,13 @@ const LoginPage: React.FC = () => {
             } else {
                 setError("Error al iniciar sesión con Google.");
             }
-            setIsLoggingIn(false);
+            setProveedor(null);
         }
     };
 
     const handleMicrosoftLogin = async () => {
         setError(null);
-        setIsLoggingIn(true);
+        setProveedor("microsoft");
         try {
             await loginWithMicrosoft();
         } catch (err: unknown) {
@@ -77,7 +87,7 @@ const LoginPage: React.FC = () => {
             } else {
                 setError("Error al iniciar sesión con Microsoft. Verifica que el proveedor esté configurado.");
             }
-            setIsLoggingIn(false);
+            setProveedor(null);
         }
     };
 
@@ -93,46 +103,53 @@ const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
-            <GhostFibersBackground />
-
+        <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             {/* ========================================== */}
-            {/* BOTÓN THEME TOGGLE (ESQUINA SUPERIOR DERECHA) */}
+            {/* PANEL DE MARCA (solo escritorio)           */}
             {/* ========================================== */}
-            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-                <ThemeToggle className="bg-card/80 backdrop-blur-xs border-border/80 hover:bg-card shadow-xs text-foreground" />
-            </div>
+            <aside className="relative hidden overflow-hidden border-r border-border bg-sidebar lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+                {esEscritorio && <GhostFibersBackground />}
+                {/* Velo para que el texto se lea sobre las fibras más brillantes. */}
+                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/45 to-background/85" />
 
-            <div className="relative z-10 w-full max-w-md space-y-6">
-                {/* LOGO E IDENTIFICACIÓN DE MARCA */}
-                <div className="text-center">
-                    <img
-                        src="/login-icon.svg"
-                        alt="CampusLands"
-                        className="mx-auto h-60 w-auto sm:h-72"
-                    />
-                    {/* En oscuro, este texto vive directo sobre el fondo animado (Ghost Fibers)
-                        en vez de sobre bg-card/bg-background — ahí text-muted-foreground (gris
-                        claro) pierde contraste contra los listones de luz más brillantes. Se
-                        sube a un tono casi blanco + sombra sutil solo en dark, para que siga
-                        siendo legible sin importar qué parte del fondo quede detrás. */}
-                    <p className="mt-4 text-sm text-muted-foreground dark:text-foreground/90 dark:[text-shadow:0_2px_8px_rgba(0,0,0,0.85)]">
-                        Sistema de gestión y proyección
+                <header className="relative z-10">
+                    {/* Solo el nombre (sin el casco): el ícono queda para la versión móvil. */}
+                    <img src="/campuslands-texto.svg" alt="Campuslands" className="logo-marca h-9 w-auto xl:h-10" />
+                </header>
+
+                <div className="relative z-10 max-w-xl space-y-5">
+                    {/* Sobre las fibras animadas el texto secundario sube a text-foreground/85: así se lee (≥ 4,5:1) incluso donde pasa la fibra más brillante. */}
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/85">Plataforma interna</p>
+                    <h2 className="text-4xl font-bold leading-[1.1] tracking-tight text-foreground xl:text-6xl">
+                        Todo el trabajo del equipo, en un solo lugar.
+                    </h2>
+                    <p className="max-w-md text-base leading-relaxed text-foreground/85 xl:text-lg">
+                        Empresas, proyectos, talento y formación conectados, para decidir con información al día.
                     </p>
                 </div>
 
-                <Card className="border border-border/60 shadow-lg bg-card/95 backdrop-blur-xs">
-                    {/* ========================================== */}
-                    {/* SECCIÓN 1: ENCABEZADO                      */}
-                    {/* ========================================== */}
-                    <CardHeader className="space-y-1 pb-4 text-center">
-                        <CardTitle className="text-2xl font-bold tracking-tight">Bienvenido</CardTitle>
-                        <CardDescription className="text-sm text-muted-foreground">
-                            Ingresa a tu cuenta para continuar
-                        </CardDescription>
-                    </CardHeader>
+                <p className="relative z-10 text-xs text-muted-foreground">© {new Date().getFullYear()} Campuslands</p>
+            </aside>
 
-                    <CardContent className="space-y-4 px-6 sm:px-8 pb-6">
+            {/* ========================================== */}
+            {/* PANEL DE ACCESO                            */}
+            {/* ========================================== */}
+            <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-12 sm:px-10">
+                {/* Resplandor sutil del azul de marca, arriba. */}
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--marca)/0.16),transparent)]" />
+
+                <div className="relative w-full max-w-sm space-y-8">
+                    {/* Solo el ícono (sin el texto): el nombre queda para el panel de marca de escritorio. */}
+                    <img src="/campuslands-icon-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-14 w-auto lg:hidden" />
+
+                    <div className="space-y-2 text-center lg:text-left">
+                        <h1 className="text-3xl font-bold tracking-tight">Inicia sesión</h1>
+                        <p className="text-balance text-sm leading-relaxed text-muted-foreground">
+                            Entra con tu cuenta corporativa para continuar.
+                        </p>
+                    </div>
+
+                    <div className="animate-in fade-in-0 slide-in-from-bottom-4 fill-mode-backwards space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xl duration-700 motion-reduce:animate-none sm:p-8">
                         {error && (
                             <Alert variant={isNotice ? "default" : "destructive"} className={isNotice ? "border-border bg-muted" : ""}>
                                 <AlertCircle className="h-4 w-4" />
@@ -150,41 +167,49 @@ const LoginPage: React.FC = () => {
                         {/* ========================================== */}
                         {/* BOTONES SSO / SOCIAL LOGIN                 */}
                         {/* ========================================== */}
-                        <div className="space-y-2.5">
-                            <Button
-                                type="button"
+                        <div className="space-y-3">
+                            <BotonAcceso
+                                icono={<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className={ICONO_PROVEEDOR} alt="" aria-hidden="true" />}
+                                etiqueta="Continuar con Google"
+                                etiquetaCargando="Conectando con Google…"
+                                cargando={proveedor === "google"}
+                                deshabilitado={isLoggingIn}
                                 onClick={handleGoogleLogin}
-                                disabled={isLoggingIn}
-                                variant="outline"
-                                className="h-11 w-full text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground bg-card border-border"
-                            >
-                                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="mr-2.5 h-4 w-4" alt="Google Logo" />
-                                Continuar con Google
-                            </Button>
+                                retrasoEntrada={250}
+                            />
 
-                            <Button
-                                type="button"
+                            <BotonAcceso
+                                icono={
+                                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                        <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:-translate-y-px"} fill="#F35325" d="M1 1h10v10H1z"/>
+                                        <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:-translate-y-px"} fill="#81BC06" d="M12 1h10v10H12z"/>
+                                        <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:translate-y-px"} fill="#05A6F0" d="M1 12h10v10H1z"/>
+                                        <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:translate-y-px"} fill="#FFBA08" d="M12 12h10v10H12z"/>
+                                    </svg>
+                                }
+                                etiqueta="Continuar con Microsoft"
+                                etiquetaCargando="Conectando con Microsoft…"
+                                cargando={proveedor === "microsoft"}
+                                deshabilitado={isLoggingIn}
                                 onClick={handleMicrosoftLogin}
-                                disabled={isLoggingIn}
-                                variant="outline"
-                                className="h-11 w-full text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground bg-card border-border"
-                            >
-                                <svg className="mr-2.5 h-4 w-4" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path fill="#F35325" d="M1 1h10v10H1z"/>
-                                    <path fill="#81BC06" d="M12 1h10v10H12z"/>
-                                    <path fill="#05A6F0" d="M1 12h10v10H1z"/>
-                                    <path fill="#FFBA08" d="M12 12h10v10H12z"/>
-                                </svg>
-                                Continuar con Microsoft
-                            </Button>
-                        </div>
-                    </CardContent>
+                                retrasoEntrada={350}
+                            />
 
-                    <CardFooter className="flex flex-col border-t border-border bg-muted/40 p-5 text-center text-[10px] text-muted-foreground rounded-b-lg">
-                        <p className="uppercase tracking-widest font-bold">Acceso restringido solo a personal autorizado.</p>
-                    </CardFooter>
-                </Card>
-            </div>
+                            {/* Aviso para lectores de pantalla: el texto del botón cambia, pero no siempre se anuncia solo. */}
+                            <p role="status" className="sr-only">{proveedor ? `Conectando con ${proveedor === "google" ? "Google" : "Microsoft"}…` : ""}</p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 text-xs leading-relaxed text-muted-foreground">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <p>
+                            El acceso es solo para personal autorizado. Si tu cuenta no puede entrar, pide a un administrador que habilite tu correo.
+                        </p>
+                    </div>
+
+                    <p className="text-center text-xs text-muted-foreground lg:hidden">© {new Date().getFullYear()} Campuslands</p>
+                </div>
+            </main>
         </div>
     );
 };

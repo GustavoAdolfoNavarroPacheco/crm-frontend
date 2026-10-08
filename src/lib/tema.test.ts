@@ -33,20 +33,21 @@ describe('tema', () => {
     expect(contextoTema('/encuesta/abc')).toBe('web');
   });
 
-  it('predeterminados: login oscuro, web claro', () => {
-    expect(preferenciaDe('login')).toBe('dark');
+  it('la web es clara por defecto y el login tiene una apariencia fija: cobalto', () => {
     expect(preferenciaDe('web')).toBe('light');
+    expect(preferenciaDe('login')).toBe('cobalto');
   });
 
-  it('respeta la elección de la persona en cada contexto por separado', () => {
-    localStorage.setItem('tema-login', 'light');
-    expect(preferenciaDe('login')).toBe('light');
-    expect(preferenciaDe('web')).toBe('light');
+  it('la elección de la persona vale para la web; el login no la hereda ni se puede cambiar', () => {
     localStorage.setItem('tema-web', 'dark');
     expect(preferenciaDe('web')).toBe('dark');
+    expect(preferenciaDe('login')).toBe('cobalto');
+    // Una elección guardada antigua para el login (cuando tenía selector de tema) tampoco cuenta.
+    localStorage.setItem('tema-login', 'light');
+    expect(preferenciaDe('login')).toBe('cobalto');
   });
 
-  it('reconoce las cuatro preferencias: claro, oscuro, cobalto y automático', () => {
+  it('reconoce las cuatro preferencias en la web: claro, oscuro, cobalto y automático', () => {
     for (const valor of ['light', 'dark', 'cobalto', 'auto']) {
       localStorage.setItem('tema-web', valor);
       expect(preferenciaDe('web')).toBe(valor);
@@ -55,9 +56,8 @@ describe('tema', () => {
 
   it('ignora la clave antigua y valores inválidos', () => {
     localStorage.setItem('theme', 'dark');
-    localStorage.setItem('tema-login', 'azul');
+    localStorage.setItem('tema-web', 'azul');
     expect(preferenciaDe('web')).toBe('light');
-    expect(preferenciaDe('login')).toBe('dark');
   });
 
   describe('resolverApariencia', () => {
