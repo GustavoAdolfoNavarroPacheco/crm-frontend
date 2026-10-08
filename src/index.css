@@ -444,6 +444,8 @@
 
     --primary: 203 96% 57%;      /* #29abfb — azul de marca actualizado (antes #1f73b7) */
     --primary-foreground: 0 0% 100%;
+    /* Azul de marca CONSTANTE: ningún tema lo redefine. Sirve cuando hace falta el azul aunque --primary cambie (en Cobalto es blanco), p. ej. en las miniaturas de Perfil > Apariencia. */
+    --marca: 203 96% 57%;
 
     --secondary: 0 0% 90%;
     --secondary-foreground: 0 0% 0%;
@@ -647,6 +649,115 @@
     --module-foreground: 0 0% 100%;
     --surface-accent: 240 6% 4%;
   }
+
+  /* ============================================================== */
+  /*  TEMA COBALTO — oscuro con tinte azul                           */
+  /*  Es el tema oscuro (data-theme="dark", así que la variante     */
+  /*  `dark:` y todas las reglas oscuras siguen valiendo) con una    */
+  /*  paleta propia encima: data-paleta="cobalto" en <html>.         */
+  /*  `.vista-previa-cobalto` aplica la MISMA paleta a la miniatura  */
+  /*  de Perfil > Apariencia, para que muestre los colores reales.   */
+  /*                                                                 */
+  /*  Contraste (WCAG, medido sobre estos valores; lo comprueba      */
+  /*  src/lib/contrasteCobalto.test.ts):                             */
+  /*   · Texto (foreground / muted-foreground / primary / destructive) ≥ 4,5:1 sobre fondo, tarjeta, popover, */
+  /*     muted, secondary, accent y barra lateral.                   */
+  /*   · El "azul de Campuslands" de la interfaz (botones, encabezados de tabla, selección) es BLANCO con texto */
+  /*     azul marino: --primary blanco / --primary-foreground marino = 17:1. Como texto o enlace, el blanco */
+  /*     también supera 4,5:1 sobre todas las superficies. El azul de marca queda solo en gráficas y en el anillo de foco. */
+  /*   · Texto azul marino sobre el rojo de acción (botones, burbuja de notificaciones) ≥ 4,5:1. */
+  /*   · Borde de campos (--input) ≥ 3:1 sobre tarjeta y fondo.      */
+  /*   · Series de gráficas ≥ 3:1 sobre tarjeta y fondo.             */
+  /*  Íconos, etiquetas de grupo y logos van en blanco: --sidebar-primary */
+  /*  es blanco (íconos inactivos, etiquetas y la píldora del ítem    */
+  /*  activo, con texto azul marino) y `.logo-marca` invierte los SVG.  */
+  /* ============================================================== */
+  :root[data-theme="dark"][data-paleta="cobalto"],
+  .vista-previa-cobalto {
+    color-scheme: dark;
+
+    --bg-main: #070d1d;                /* fondo principal (body) */
+    --dark-surf-1: #0b1328;            /* barra lateral */
+    --dark-surf-2: #111b36;            /* tarjeta */
+    --dark-surf-3: #182444;            /* flotante / popover / diálogos */
+
+    --background: 224 62% 7%;          /* #070d1d */
+    --foreground: 214 100% 98%;        /* #f5f9ff — blanco con un soplo de azul */
+    --surface-accent: 224 62% 7%;
+
+    --card: 224 52% 14%;               /* #111b36 */
+    --card-foreground: 214 100% 98%;
+
+    --popover: 224 48% 18%;            /* #182444 */
+    --popover-foreground: 214 100% 98%;
+
+    --primary: 0 0% 100%;              /* blanco: botones, encabezados de tabla y selección van en blanco en lugar del azul de marca */
+    --primary-foreground: 224 62% 7%;  /* azul marino sobre ese blanco (17:1) */
+
+    --secondary: 224 42% 21%;          /* #1f2b4c */
+    --secondary-foreground: 214 100% 98%;
+
+    --muted: 224 44% 17%;              /* #18223e */
+    --muted-foreground: 220 32% 74%;   /* #a7b6d2 — ≥ 6,6:1 sobre todas las superficies */
+
+    --accent: 224 42% 22%;             /* #212d50 */
+    --accent-foreground: 214 100% 98%;
+
+    --destructive: 0 84% 67%;          /* #f26464 — más claro que en oscuro neutro para llegar a 4,5:1 como texto */
+    --destructive-foreground: 224 62% 7%; /* marino sobre el rojo: 6,3:1 (el blanco daba 3,1:1), igual que los botones blancos */
+    --destructive-insignia: 0 72% 50%; /* rojo profundo de la burbuja de notificaciones, que lleva texto BLANCO: 4,8:1 */
+
+    --border: 224 40% 26%;             /* #28365d */
+    --input: 221 30% 50%;              /* borde de campos: ≥ 3:1 sobre la tarjeta */
+    --ring: 203 96% 57%;
+
+    --module: 205 92% 50%;             /* acento de cifras y métricas: azul con 4,7:1 como texto */
+    --module-foreground: 0 0% 100%;
+
+    --chart-1: 203 96% 57%;
+    --chart-otros: 222 22% 55%;
+    --chart-bien: 152 55% 48%;
+    --chart-atencion: 38 92% 55%;
+    --chart-critico: 350 85% 66%;
+
+    --sidebar-background: 224 58% 10%; /* #0b1328 */
+    --sidebar-foreground: 214 100% 98%;
+    --sidebar-primary: 0 0% 100%;      /* blanco: íconos inactivos y píldora del ítem activo */
+    --sidebar-primary-foreground: 224 62% 7%; /* texto e ícono del ítem activo, sobre la píldora blanca */
+    --sidebar-accent: 224 50% 15%;     /* hover en barra lateral */
+    --sidebar-accent-foreground: 214 100% 98%;
+    --sidebar-border: 224 45% 17%;
+    --sidebar-ring: 203 96% 57%;
+
+    --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+
+    --text-main: #f5f9ff;
+    --text-secondary: #a7b6d2;
+    --chart-accent: #29abfb;
+    --sombra: 0 0% 0%;
+  }
+
+  /* Los módulos fijan su propio fondo en oscuro (negro neutro): en Cobalto es el fondo cobalto. */
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-royal,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-midnight,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-obsidian,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-ocean,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-emerald,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-forest,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-wine,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-indigo,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-slate,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-amber,
+  :root[data-theme="dark"][data-paleta="cobalto"] .theme-hubux {
+    --module: 205 92% 50%;
+    --module-foreground: 0 0% 100%;
+    --surface-accent: 224 62% 7%;
+  }
+
+  /* Logos de marca: son SVG en azul de marca fijo; en Cobalto se muestran en blanco. */
+  :root[data-paleta="cobalto"] .logo-marca {
+    filter: brightness(0) invert(1);
+  }
 }
 
 @layer utilities {
@@ -658,6 +769,18 @@
  * ítem está activo, algo que esta regla CSS plana no puede condicionar). Mismo valor en ambos
  * temas (--sidebar-primary ya es igual en claro/oscuro), así que no hace falta un bloque `.dark`
  * aparte. */
+  /* En Cobalto, la burbuja roja de notificaciones ("99+") lleva texto blanco: un rojo más profundo que el de acción lo hace legible (4,8:1). */
+  :root[data-paleta='cobalto'] .insignia-notificacion {
+    background-color: hsl(var(--destructive-insignia));
+    color: hsl(0 0% 100%);
+  }
+
+  /* En Cobalto, el título de la barra superior y la campana van en blanco (como los íconos de la barra lateral y los logos). Va en esta
+     capa para imponerse a `text-primary` y a `hover:text-primary`, que son utilidades. En los demás temas no hace nada. */
+  :root[data-paleta='cobalto'] .blanco-cobalto {
+    color: hsl(var(--foreground));
+  }
+
   [data-sidebar='group-label'] {
     color: hsl(var(--sidebar-primary));
   }
@@ -916,4 +1039,19 @@
    Acabados hechos solo con gradientes, sombras y tokens (sin imágenes ni colores fijos), que se adaptan a claro/oscuro.
    - .fondo-textura: retícula de puntos que se desvanece hacia el centro (el contenido queda limpio) y un halo azul arriba.
    - .sombra-*: profundidad en lugar de bordes. Los paneles se mantienen lisos; la textura va solo en el fondo. */
+}
+
+/* Grises neutros de Tailwind en Cobalto: los componentes que fijan colores como `dark:bg-zinc-900` o `dark:border-zinc-700` toman el tinte
+   azul. Va SIN CAPA a propósito: dentro de `@layer base` perdía contra la capa `theme`, donde Tailwind define estas variables, y el gris
+   neutro original seguía mandando. Una declaración sin capa gana a todas las capas. */
+:root[data-theme="dark"][data-paleta="cobalto"],
+.vista-previa-cobalto {
+  --color-zinc-300: #c9d3ea;
+  --color-zinc-400: #9db0d1;
+  --color-zinc-500: #6c80a6;
+  --color-zinc-600: #4a5b82;
+  --color-zinc-700: #33446b;
+  --color-zinc-800: #213154;
+  --color-zinc-900: #16223f;
+  --color-zinc-950: #0b1328;
 }

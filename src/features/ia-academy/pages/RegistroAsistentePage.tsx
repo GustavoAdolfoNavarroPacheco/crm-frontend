@@ -382,7 +382,7 @@ export default function RegistroAsistentePage() {
                     </div>
                   </div>
 
-                  <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="h-10 w-auto shrink-0 sm:h-12" />
+                  <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="logo-marca h-10 w-auto shrink-0 sm:h-12" />
                 </div>
 
                 <div className="mt-6 border-t border-border pt-5">

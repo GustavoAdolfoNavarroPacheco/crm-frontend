@@ -132,7 +132,7 @@ export default function EncuestaPublicaPage() {
         </div>
 
         <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-xl space-y-4 animate-in zoom-in-95">
-          <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="mx-auto h-10 w-auto" />
+          <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-10 w-auto" />
 
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
             <CheckCircle2 className="h-10 w-10" />
@@ -173,7 +173,7 @@ export default function EncuestaPublicaPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Cabecera Institucional */}
         <header className="rounded-2xl border border-border bg-card p-6 shadow-xs text-center space-y-2">
-          <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="mx-auto h-12 w-auto" />
+          <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-12 w-auto" />
 
           <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <GraduationCap className="h-4 w-4" />

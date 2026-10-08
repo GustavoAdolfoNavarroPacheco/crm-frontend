@@ -31,7 +31,7 @@ export function NotificationBell() {
       title="Notificaciones"
       onClick={() => centroNotificaciones.alternar()}
       className={cn(
-        'relative shrink-0 border-transparent text-primary hover:bg-primary/10 hover:text-primary',
+        'blanco-cobalto relative shrink-0 border-transparent text-primary hover:bg-primary/10 hover:text-primary',
         abierto && 'bg-primary/10',
       )}
     >
@@ -39,7 +39,7 @@ export function NotificationBell() {
       {noLeidasCount > 0 && (
         <span
           key={noLeidasCount}
-          className="animate-badge-pop absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground"
+          className="insignia-notificacion animate-badge-pop absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground"
         >
           {noLeidasCount > 99 ? '99+' : noLeidasCount}
         </span>

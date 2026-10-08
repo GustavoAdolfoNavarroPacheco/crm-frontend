@@ -1,17 +1,34 @@
-import { useLayoutEffect, useReducer } from 'react';
+import { useEffect, useLayoutEffect, useReducer } from 'react';
 import { useLocation } from 'react-router-dom';
 import { withFadeTransition } from './viewTransition';
 
+/** Lo que la persona elige en Perfil > Apariencia. `auto` sigue el tema del sistema o del navegador. */
+export type Preferencia = 'light' | 'dark' | 'cobalto' | 'auto';
+
+/** Apariencia base que se aplica de verdad. Todo el sistema de diseño (variante `dark:` de Tailwind, reglas `[data-theme='dark']`)
+ * solo entiende claro u oscuro: Cobalto es "oscuro" con una paleta propia encima (`data-paleta`, ver `Apariencia`). */
 export type Tema = 'light' | 'dark';
+
+/** Paleta que redefine los colores de un tema base. Hoy solo existe Cobalto, sobre el tema oscuro. */
+export type Paleta = 'cobalto';
+
+export interface Apariencia {
+  tema: Tema;
+  paleta: Paleta | null;
+}
 
 /** El login y el resto de la web tienen tema predeterminado y preferencia independientes. */
 export type ContextoTema = 'login' | 'web';
 
-const PREDETERMINADO: Record<ContextoTema, Tema> = { login: 'dark', web: 'light' };
+export const PREFERENCIAS: readonly Preferencia[] = ['light', 'dark', 'cobalto', 'auto'];
+
+const PREDETERMINADO: Record<ContextoTema, Preferencia> = { login: 'dark', web: 'light' };
 
 /** Claves nuevas: solo se escriben cuando la persona cambia el tema a mano. La antigua clave
  * 'theme' se guardaba automáticamente al cargar, así que no distingue una elección real. */
 const CLAVE: Record<ContextoTema, string> = { login: 'tema-login', web: 'tema-web' };
+
+const CONSULTA_SISTEMA_OSCURO = '(prefers-color-scheme: dark)';
 
 export const contextoTema = (pathname: string): ContextoTema => (pathname === '/login' ? 'login' : 'web');
 
@@ -23,45 +40,77 @@ function leer(clave: string): string | null {
   }
 }
 
-/** Tema elegido por la persona en ese contexto, o el predeterminado si nunca lo cambió. */
-export function temaDe(contexto: ContextoTema): Tema {
+const esPreferencia = (valor: string | null): valor is Preferencia => PREFERENCIAS.includes(valor as Preferencia);
+
+/** Preferencia elegida por la persona en ese contexto, o la predeterminada si nunca la cambió. */
+export function preferenciaDe(contexto: ContextoTema): Preferencia {
   const guardado = leer(CLAVE[contexto]);
-  return guardado === 'light' || guardado === 'dark' ? guardado : PREDETERMINADO[contexto];
+  return esPreferencia(guardado) ? guardado : PREDETERMINADO[contexto];
 }
 
-export function aplicarTema(tema: Tema): void {
+/** true si el sistema operativo o el navegador piden un tema oscuro. Sin `matchMedia` se asume claro. */
+export function sistemaPrefiereOscuro(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(CONSULTA_SISTEMA_OSCURO).matches;
+}
+
+/** Qué apariencia corresponde a una preferencia. Misma regla que el script de prevención de parpadeo de `index.html`. */
+export function resolverApariencia(preferencia: Preferencia, sistemaOscuro: boolean): Apariencia {
+  if (preferencia === 'auto') return { tema: sistemaOscuro ? 'dark' : 'light', paleta: null };
+  if (preferencia === 'cobalto') return { tema: 'dark', paleta: 'cobalto' };
+  return { tema: preferencia, paleta: null };
+}
+
+/** Aplica la preferencia al documento: `data-theme` + clase `dark` (tema base) y `data-paleta` (solo si hay una). */
+export function aplicarPreferencia(preferencia: Preferencia): Apariencia {
+  const apariencia = resolverApariencia(preferencia, sistemaPrefiereOscuro());
   const root = document.documentElement;
-  root.setAttribute('data-theme', tema);
-  root.classList.toggle('dark', tema === 'dark');
+  root.setAttribute('data-theme', apariencia.tema);
+  root.classList.toggle('dark', apariencia.tema === 'dark');
+  if (apariencia.paleta) root.setAttribute('data-paleta', apariencia.paleta);
+  else root.removeAttribute('data-paleta');
+  return apariencia;
 }
 
-/** Tema del contexto de la ruta actual. Lo aplica al cambiar de ruta (login ↔ web) y
- * `cambiarTema` guarda la elección solo para ese contexto. */
-export function useTema(): { tema: Tema; cambiarTema: (tema: Tema) => void } {
+/** Tema del contexto de la ruta actual. Lo aplica al cambiar de ruta (login ↔ web) y `cambiarTema` guarda la elección solo para
+ * ese contexto. `tema` es la apariencia base ya resuelta (con `auto`, la del sistema en este momento); `preferencia` es lo que
+ * la persona eligió. */
+export function useTema(): { tema: Tema; preferencia: Preferencia; cambiarTema: (preferencia: Preferencia) => void } {
   const contexto = contextoTema(useLocation().pathname);
   const [, refrescar] = useReducer((n: number) => n + 1, 0);
-  const tema = temaDe(contexto);
+  const preferencia = preferenciaDe(contexto);
 
   // Sin dependencias a propósito: otro selector pudo cambiar el DOM desde el último render, así
   // que al volver a renderizar (p. ej. por cambio de ruta) siempre se reafirma el tema correcto.
   useLayoutEffect(() => {
-    aplicarTema(tema);
+    aplicarPreferencia(preferencia);
   });
 
-  const cambiarTema = (nuevo: Tema) => {
+  // En automático, si el sistema cambia mientras la app está abierta (p. ej. anochece), la apariencia lo sigue sin recargar.
+  useEffect(() => {
+    if (preferencia !== 'auto' || typeof window.matchMedia !== 'function') return undefined;
+    const consulta = window.matchMedia(CONSULTA_SISTEMA_OSCURO);
+    const alCambiar = () => {
+      aplicarPreferencia('auto');
+      refrescar();
+    };
+    consulta.addEventListener('change', alCambiar);
+    return () => consulta.removeEventListener('change', alCambiar);
+  }, [preferencia]);
+
+  const cambiarTema = (nueva: Preferencia) => {
     // La mutación del DOM debe ser síncrona dentro de withFadeTransition (ver viewTransition.ts).
     withFadeTransition(() => {
       try {
-        localStorage.setItem(CLAVE[contexto], nuevo);
+        localStorage.setItem(CLAVE[contexto], nueva);
       } catch {
         // Sin almacenamiento el cambio solo dura hasta recargar.
       }
-      aplicarTema(nuevo);
+      aplicarPreferencia(nueva);
       refrescar();
     });
   };
 
-  return { tema, cambiarTema };
+  return { tema: resolverApariencia(preferencia, sistemaPrefiereOscuro()).tema, preferencia, cambiarTema };
 }
 
 /** Aplica el tema del contexto en cada cambio de ruta (p. ej. al pasar del login a la web),

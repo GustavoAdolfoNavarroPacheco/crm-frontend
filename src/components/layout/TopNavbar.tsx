@@ -38,7 +38,7 @@ export function TopNavbar() {
             <img
               src="/campuslands-icon-vertical.svg"
               alt=""
-              className="h-7 w-auto shrink-0 object-contain mr-0 transition-[margin] duration-500 ease-out group-hover:mr-2 sm:h-8"
+              className="logo-marca h-7 w-auto shrink-0 object-contain mr-0 transition-[margin] duration-500 ease-out group-hover:mr-2 sm:h-8"
             />
             <span
               className="block h-11 w-0 overflow-hidden transition-[width] duration-500 ease-out will-change-[width] group-hover:w-[81px] sm:h-12 sm:group-hover:w-[88px]"
@@ -46,7 +46,7 @@ export function TopNavbar() {
               <img
                 src="/campuslands-wordmark.svg"
                 alt="Campuslands"
-                className="h-11 w-auto max-w-none sm:h-12"
+                className="logo-marca h-11 w-auto max-w-none sm:h-12"
                 style={{ transform: 'translateX(-42.73%)' }}
               />
             </span>
@@ -55,7 +55,7 @@ export function TopNavbar() {
           {sectionTitle && (
             <>
               <span className="h-7 w-px shrink-0 bg-border" aria-hidden="true" />
-              <span className="truncate font-sans text-lg font-bold text-primary sm:text-xl md:text-2xl">
+              <span className="blanco-cobalto truncate font-sans text-lg font-bold text-primary sm:text-xl md:text-2xl">
                 {sectionTitle}
               </span>
             </>
