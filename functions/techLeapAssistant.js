@@ -13,7 +13,7 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion } = require('./techLeapAcciones');
-const { aFormatoWhatsApp, cuerpoListaCandidatos } = require('./whatsappFormato');
+const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -517,6 +517,10 @@ REGLAS ESTRICTAS:
 const REGLA_CONTINUIDAD_WHATSAPP = `
 12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
 
+/** Regla 13, solo para WhatsApp: interpretar la intención y no las palabras. La web no la recibe, para que su prompt no cambie. */
+const REGLA_INTERPRETACION_WHATSAPP = `
+13. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS los candidatos: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y el texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Las preguntas sobre ti ("¿puedes crear candidatos?", "¿qué sabes hacer?") NO son búsquedas: llama no_requiere_datos y responde con franqueza. Puedes consultar todo el área y proponer (con botón de confirmar) eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas, cambiar etapas o estados y crear tareas; crear o editar fichas de candidatos se hace desde el CRM.`;
+
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
 function contextoDelMomento(persona) {
@@ -615,16 +619,16 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
         estado: p.estado ?? null,
       })),
     }));
-    // El cuerpo no nombra a nadie: los candidatos van en la lista, y el texto del modelo puede enumerarlos a medias.
+    // El cuerpo conserva lo que dijo el modelo (criterio e interpretación) solo si no nombra a nadie ni trae datos de contacto.
     return {
       texto: formateado,
       accion: null,
-      lista: { candidatos, total: todos.length, cuerpo: cuerpoListaCandidatos(todos.length) },
+      lista: { candidatos, total: todos.length, cuerpo: cuerpoListaDesdeRespuesta(formateado, todos, todos.length) },
     };
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + REGLA_INTERPRETACION_WHATSAPP + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
@@ -680,6 +684,9 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
       // Sin los argumentos: son texto de búsqueda de la persona (nombres, cédulas) y no deben acabar en los logs.
       console.log('[asistente-techleap] herramienta', llamada.function.name,
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
+      if (canal === 'whatsapp' && llamada.function.name === 'buscar_candidatos' && resultado && resultado.total === 0 && args.texto) {
+        resultado = { ...resultado, aviso: 'Sin coincidencias para ese texto. Si no es un dato real de una ficha (p. ej. "disponible"), vuelve a llamar buscar_candidatos sin texto o con una palabra más amplia antes de responder.' };
+      }
       if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
       if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {
         // Se guarda en el lugar de la llamada que la pidió, no en el de su término: las llamadas corren en paralelo.

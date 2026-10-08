@@ -201,6 +201,24 @@ function cuerpoListaCandidatos(total) {
   return `Encontré ${total} candidatos. Elige uno para ver su ficha.`;
 }
 
+const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Cuerpo de la lista a partir de lo que respondió el modelo: conserva su interpretación («encontré 25 con Java») en vez de
+ * una frase fija. Solo se usa si el texto es seguro: sin correos, teléfonos ni cédulas (se guarda con la lista), sin
+ * nombres de los candidatos (los enumeraría afuera de la lista) y corto. Si no, el cuerpo es el fijo.
+ * @param {string} respuesta texto ya formateado para WhatsApp
+ * @param {{nombre?: string|null}[]} candidatos todos los coincidentes
+ */
+function cuerpoListaDesdeRespuesta(respuesta, candidatos, total) {
+  const fijo = cuerpoListaCandidatos(total);
+  const texto = String(respuesta ?? '').trim();
+  if (!texto || texto.length > 600 || /@|\d{4,}/.test(texto)) return fijo;
+  const normalizado = ` ${sinTildes(texto).replace(/[^a-z0-9ñ]+/g, ' ')} `;
+  const nombraAlguien = candidatos.some((c) => sinTildes(c.nombre).split(/\s+/).some((p) => p.length >= 4 && normalizado.includes(` ${p} `)));
+  return nombraAlguien ? fijo : `${texto}\n\nElige uno para ver su ficha.`;
+}
+
 /** Candidatos por página. Con las dos filas de navegación se llega a 10, el máximo de una lista de WhatsApp. */
 const CANDIDATOS_POR_PAGINA = 8;
 
@@ -240,5 +258,6 @@ module.exports = {
   candidatosComoTexto,
   textoRespaldoLista,
   cuerpoListaCandidatos,
+  cuerpoListaDesdeRespuesta,
   listaCandidatosPaginada,
 };

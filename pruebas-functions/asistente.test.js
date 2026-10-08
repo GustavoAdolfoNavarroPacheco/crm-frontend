@@ -287,6 +287,39 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.match(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
   });
 
+  test('el prompt de WhatsApp lleva la regla de interpretación (candidatos disponibles = todos; preguntas sobre el asistente no se buscan) y el de la web no', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'whatsapp' });
+    await preguntar({ canal: 'web' });
+    assert.match(llamadas[0].body.messages[0].content, /INTERPRETACIÓN[\s\S]*SIN texto[\s\S]*no_requiere_datos/);
+    assert.doesNotMatch(llamadas[2].body.messages[0].content, /INTERPRETACIÓN/);
+  });
+
+  test('en WhatsApp, una búsqueda con texto sin resultados le indica al modelo que repita sin texto; la web no recibe el aviso', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'), herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'));
+    await preguntar({ canal: 'whatsapp' });
+    await preguntar({ canal: 'web' });
+    assert.match(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).aviso, /sin texto/);
+    assert.equal(JSON.parse(llamadas[3].body.messages.find((m) => m.role === 'tool').content).aviso, undefined);
+  });
+
+  test('el cuerpo de la lista conserva la interpretación del modelo si no nombra a nadie ni trae datos de contacto', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('📌 Hay 2 candidatos registrados en total.'));
+    const r = await preguntar({ canal: 'whatsapp', pregunta: 'consulta los candidatos disponibles' });
+    assert.equal(r.lista.cuerpo, '📌 Hay 2 candidatos registrados en total.\n\nElige uno para ver su ficha.');
+  });
+
+  test('si el texto del modelo nombra a un candidato (aunque sea solo su nombre de pila), el cuerpo vuelve a ser el fijo', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('📌 Hay 2 candidatos; el primero es Ruiz.'));
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.equal(r.lista.cuerpo, 'Encontré 2 candidatos. Elige uno para ver su ficha.');
+  });
+
   test('el prompt de la web no cambia: no lleva la regla de continuidad', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'web' });
