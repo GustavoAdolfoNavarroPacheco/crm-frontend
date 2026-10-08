@@ -15,9 +15,9 @@ const logger = require('firebase-functions/logger');
 const crypto = require('crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
-const { responderPregunta, esSaludo, obtenerFichaCandidato } = require('./techLeapAssistant');
-const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosPaginada } = require('./whatsappFormato');
-const { ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
+const { responderPregunta, obtenerFichaCandidato } = require('./techLeapAssistant');
+const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosPaginada, listaTareasEliminacion } = require('./whatsappFormato');
+const { ejecutarAccion, prepararConfirmacionFinal, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 
 initializeApp();
 const db = getFirestore();
@@ -250,11 +250,21 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
   const { m } = previo;
   let estadoFinal = previo.estado;
   let texto = 'Listo, no hice ningún cambio.';
+  // Si esta confirmación solo abre la segunda (eliminación en masa), aquí queda la propuesta final ya guardada.
+  let siguiente = null;
   if (previo.estado === 'ejecutando') {
     try {
-      await ejecutarAccion(m.accion, permisos, permisos.email);
-      estadoFinal = 'confirmada';
-      texto = m.accion.exito;
+      if (m.accion.masiva && m.accion.etapa === 1) {
+        const { accion: final } = await prepararConfirmacionFinal(m.accion, permisos);
+        const mensajeId = await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto: final.resumen, accion: final });
+        siguiente = { mensajeId, accion: final };
+        estadoFinal = 'confirmada';
+        texto = final.resumen;
+      } else {
+        const resultado = await ejecutarAccion(m.accion, permisos, permisos.email);
+        estadoFinal = 'confirmada';
+        texto = (resultado && resultado.texto) || m.accion.exito;
+      }
     } catch (err) {
       logger.error('Error ejecutando acción del asistente de Tech Leap', err);
       estadoFinal = 'error';
@@ -265,9 +275,12 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
     await ref.update({ 'accion.estado': estadoFinal })
       .catch((err) => logger.error('No se pudo registrar el estado de la acción (la acción sí se ejecutó)', err));
   }
-  await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto })
-    .catch((err) => logger.error('No se pudo guardar en la conversación el resultado de la acción', err));
-  return { estado: estadoFinal, texto, nuevoMensaje: true };
+  // La propuesta final ya se guardó como mensaje; el resto de resultados se guardan aquí.
+  if (!siguiente) {
+    await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto })
+      .catch((err) => logger.error('No se pudo guardar en la conversación el resultado de la acción', err));
+  }
+  return { estado: estadoFinal, texto, nuevoMensaje: true, siguiente };
 }
 
 exports.techLeapChatbotResolverAccion = onCall({ cors: true }, async (request) => {
@@ -519,7 +532,12 @@ async function procesarMensaje(mensaje, inicio) {
         mensajeId: partes[2], decision: partes[1] === 'ok' ? 'confirmar' : 'cancelar',
         permisos: permisosBoton, sesionEsperada: `wa_${soloDigitos(desde)}`,
       });
-      await enviarWhatsApp(desde, r.texto, token, phoneId);
+      if (r.siguiente) {
+        // 1.ª confirmación de una eliminación en masa superada: llega la última, con su resumen y sus propios botones.
+        await enviarWhatsAppBotones(desde, r.texto, r.siguiente.mensajeId, true, token, phoneId, r.siguiente.accion.botonOk);
+      } else {
+        await enviarWhatsApp(desde, r.texto, token, phoneId);
+      }
       pendiente = null;
       return;
     }
@@ -540,17 +558,14 @@ async function procesarMensaje(mensaje, inicio) {
       return;
     }
 
-    // Acuse inmediato: la consulta puede tardar y, sin él, la persona no sabe si el mensaje llegó. Los saludos se
-    // contestan al instante, así que no llevan acuse. Si el acuse falla, la consulta sigue igual.
-    if (!esSaludo(texto)) {
-      await enviarWhatsApp(desde, 'Consultando la información, un momento…', token, phoneId)
-        .catch((err) => logger.warn('No se pudo enviar el acuse de WhatsApp de Tech Leap', err));
-    }
-
     const inicioAsistente = Date.now();
     const { respuesta, accion, lista, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
     if (accion) {
-      await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId);
+      // Eliminación en masa: primero la lista COMPLETA de lo que se borraría (armada por el servidor), luego los botones.
+      if (accion.masiva) {
+        for (const parte of listaTareasEliminacion(accion.tareas)) await enviarWhatsApp(desde, parte, token, phoneId);
+      }
+      await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId, accion.botonOk);
     } else if (lista) {
       // La lista se guarda para que sus páginas («Ver más candidatos») se pidan después, desde esta misma conversación.
       const tokenLista = await guardarListaCandidatos(`wa_${soloDigitos(desde)}`, lista);
@@ -626,8 +641,9 @@ async function enviarWhatsAppInteractivo(paraNumero, interactivo, textoRespaldo,
  * `button_reply` (ver el webhook). Si los botones no se pueden enviar, la propuesta se avisa en texto para que la persona
  * no espere una confirmación que no va a llegar.
  */
-async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, accessToken, phoneNumberId) {
+async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, accessToken, phoneNumberId, etiquetaOk) {
   const cuerpo = recortar(texto, LIMITES.CUERPO_INTERACTIVO);
+  const tituloOk = recortar(etiquetaOk || (peligrosa ? 'Sí, eliminar' : 'Confirmar'), LIMITES.BOTON_RESPUESTA);
   let respuesta = null;
   try {
     respuesta = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
@@ -642,7 +658,7 @@ async function enviarWhatsAppBotones(paraNumero, texto, mensajeId, peligrosa, ac
           body: { text: cuerpo },
           action: {
             buttons: [
-              { type: 'reply', reply: { id: `acc_ok_${mensajeId}`, title: peligrosa ? 'Sí, eliminar' : 'Confirmar' } },
+              { type: 'reply', reply: { id: `acc_ok_${mensajeId}`, title: tituloOk } },
               { type: 'reply', reply: { id: `acc_no_${mensajeId}`, title: 'Cancelar' } },
             ],
           },

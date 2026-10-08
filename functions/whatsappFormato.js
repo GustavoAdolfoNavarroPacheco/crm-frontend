@@ -10,6 +10,7 @@ const LIMITES = Object.freeze({
   CUERPO_INTERACTIVO: 1024, // Botones de respuesta: el texto de la propuesta a confirmar.
   LISTA_CUERPO: 4096, // Mensajes de lista: el texto que acompaña a las filas.
   LISTA_BOTON: 20,
+  BOTON_RESPUESTA: 20,
   LISTA_SECCION: 24,
   LISTA_FILA_TITULO: 24,
   LISTA_FILA_DESCRIPCION: 72,
@@ -249,6 +250,29 @@ function listaCandidatosPaginada({ cuerpo, candidatos, total, pagina, token }) {
   };
 }
 
+/**
+ * Lista numerada y COMPLETA de las tareas que se van a eliminar, en uno o más mensajes (cada uno cabe en el límite de
+ * texto de WhatsApp). La arma el servidor con los datos de las tareas, no el modelo: la persona decide con lo que ve aquí.
+ * @param {{titulo: string, vence: string, responsable: string}[]} tareas con `vence` en YYYY-MM-DD
+ * @returns {string[]}
+ */
+function listaTareasEliminacion(tareas) {
+  const MAX_MENSAJE = 3800;
+  const fecha = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const partes = [];
+  let actual = `🗑️ *Tareas vencidas que se eliminarían (${tareas.length})*`;
+  tareas.forEach((t, i) => {
+    const linea = `${i + 1}. ${recortar(limpiarTexto(t.titulo) || 'Sin título', 90)} — vence ${fecha(t.vence)} — ${limpiarTexto(t.responsable) || 'sin responsable'}`;
+    if (actual.length + linea.length + 1 > MAX_MENSAJE) {
+      partes.push(actual);
+      actual = '(continuación)';
+    }
+    actual += `\n${linea}`;
+  });
+  partes.push(actual);
+  return partes;
+}
+
 module.exports = {
   LIMITES,
   recortar,
@@ -260,4 +284,5 @@ module.exports = {
   cuerpoListaCandidatos,
   cuerpoListaDesdeRespuesta,
   listaCandidatosPaginada,
+  listaTareasEliminacion,
 };

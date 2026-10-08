@@ -111,6 +111,133 @@ async function obtener(coleccion, id, etiqueta) {
   return { snap, data: snap.data() };
 }
 
+// ----------------------------------------------------------------------------------------
+// Eliminación en masa de tareas vencidas (WhatsApp y web, con doble confirmación)
+// ----------------------------------------------------------------------------------------
+// El modelo NO elige qué se borra: pide el tipo y, como mucho, un responsable. El servidor calcula la lista, la muestra
+// completa (1.ª confirmación), la vuelve a verificar tarea por tarea y pide una última confirmación con el resumen (2.ª).
+// Solo entonces borra, otra vez verificando cada tarea y guardando antes un respaldo. Nunca se agrega a la lista algo que
+// la persona no vio: si algo cambió, la lista solo puede encogerse.
+
+const TIPO_ELIMINAR_TAREAS_VENCIDAS = 'eliminar_tareas_vencidas';
+const MAX_ELIMINACION_MASIVA = 100;
+const COLECCION_RESPALDOS = 'tech_leap_chatbot_respaldos';
+
+/** Fecha de hoy (YYYY-MM-DD) en Colombia: «vencida» se decide con el día de allá, no con el del servidor. */
+function hoyBogota() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** Misma definición que usa el asistente para contar vencidas: abierta y con fecha anterior a hoy. */
+const esTareaVencida = (t, hoy) => t.estado !== 'Completada' && typeof t.fechaVencimiento === 'string' && esFecha(t.fechaVencimiento) && t.fechaVencimiento < hoy;
+const coincideResponsable = (t, filtro) => !filtro || String(t.responsable || '').toLowerCase().includes(filtro);
+const fechaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+/** Tareas vencidas hoy (más antiguas primero), ya reducidas a lo que se muestra y se guarda en la propuesta. */
+async function tareasVencidas(filtro, hoy) {
+  const snap = await db().collection('tech_leap_tareas').get();
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((t) => esTareaVencida(t, hoy) && coincideResponsable(t, filtro))
+    .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || String(a.titulo || '').localeCompare(String(b.titulo || '')))
+    .map((t) => ({ id: t.id, titulo: String(t.titulo || 'Sin título'), vence: t.fechaVencimiento, responsable: String(t.responsable || 'sin responsable') }));
+}
+
+/**
+ * Vuelve a leer cada tarea de la propuesta: sigue la que existe y sigue vencida (y del responsable pedido). Devuelve las
+ * que continúan (con su referencia) y las omitidas con el motivo. Nunca suma tareas nuevas.
+ */
+async function verificarTareasMasivas(accion) {
+  const hoy = hoyBogota();
+  const filtro = accion.filtroResponsable || '';
+  const leidas = await Promise.all(accion.tareas.map(async (t) => ({ t, snap: await db().collection('tech_leap_tareas').doc(t.id).get() })));
+  const vigentes = [];
+  const omitidas = [];
+  for (const { t, snap } of leidas) {
+    if (!snap.exists) omitidas.push({ ...t, motivo: 'ya no existe' });
+    else if (!esTareaVencida(snap.data(), hoy) || !coincideResponsable(snap.data(), filtro)) omitidas.push({ ...t, motivo: 'ya no está vencida' });
+    else vigentes.push({ ...t, ref: snap.ref, datos: snap.data() });
+  }
+  return { vigentes, omitidas };
+}
+
+/** Texto de la 1.ª confirmación (el botón); la lista completa se envía antes, aparte. */
+function resumenPrimeraConfirmacion(tareas, filtro, hoy) {
+  return `Eliminar ${plural(tareas.length, 'tarea vencida', 'tareas vencidas')}${filtro ? ` de «${filtro}»` : ''} (abiertas, con fecha anterior al ${fechaCorta(hoy)}). Arriba está la lista completa: revísala. Esta es la 1.ª de 2 confirmaciones; todavía no se borra nada.`;
+}
+
+/** Texto de la 2.ª confirmación: qué va a pasar, con cifras, y que no se puede deshacer. */
+function resumenConfirmacionFinal(tareas, omitidas, filtro) {
+  const porResponsable = new Map();
+  tareas.forEach((t) => porResponsable.set(t.responsable, (porResponsable.get(t.responsable) || 0) + 1));
+  const ordenados = [...porResponsable.entries()].sort((a, b) => b[1] - a[1]);
+  const mostrados = ordenados.slice(0, 6).map(([r, n]) => `${r} (${n})`).join(', ');
+  const resto = ordenados.length > 6 ? ` y ${ordenados.length - 6} más` : '';
+  const fechas = tareas.map((t) => t.vence).sort();
+  return [
+    '⚠️ ÚLTIMA CONFIRMACIÓN',
+    `Vas a eliminar DEFINITIVAMENTE ${plural(tareas.length, 'tarea vencida', 'tareas vencidas')}${filtro ? ` de «${filtro}»` : ''}.`,
+    `• Responsables: ${mostrados}${resto}.`,
+    `• Vencimientos: del ${fechaCorta(fechas[0])} al ${fechaCorta(fechas[fechas.length - 1])}.`,
+    '• No se tocan las completadas ni las que no están vencidas.',
+    '• Guardo un respaldo, pero desde el CRM no se pueden recuperar.',
+    ...(omitidas.length ? [`• ${plural(omitidas.length, 'tarea de la lista anterior se omitió', 'tareas de la lista anterior se omitieron')} porque ya no estaban vencidas o no existen.`] : []),
+    `¿Eliminas estas ${tareas.length}?`,
+  ].join('\n');
+}
+
+/**
+ * Mensaje de la 1.ª confirmación para la web: la lista COMPLETA de tareas y el resumen, en un solo mensaje (WhatsApp envía
+ * la lista aparte, en mensajes de texto). Lo arma el sistema: el título y el responsable no pueden alterar el formato.
+ */
+function textoMasivoWeb(accion) {
+  const limpio = (v) => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/[*_~`#<>|[\]]/g, '').replace(/\s+/g, ' ').trim();
+  const lineas = accion.tareas.map((t, i) => `${i + 1}. ${limpio(t.titulo).slice(0, 90) || 'Sin título'} — vence ${fechaCorta(t.vence)} — ${limpio(t.responsable) || 'sin responsable'}`);
+  return `**Tareas vencidas que se eliminarían (${accion.tareas.length})**\n\n${lineas.join('\n')}\n\n${accion.resumen}`;
+}
+
+/**
+ * Paso de la 1.ª a la 2.ª confirmación: comprueba permisos, verifica la lista y arma la propuesta final (pendiente). No
+ * escribe nada: quien la guarda es el que atiende el botón.
+ */
+async function prepararConfirmacionFinal(accion, permisos) {
+  if (accion.tipo !== TIPO_ELIMINAR_TAREAS_VENCIDAS || accion.etapa !== 1) throw new Error('Esta propuesta no está en su primera confirmación.');
+  if (!puedeEliminar(permisos)) throw new Error(ERROR_ELIMINAR);
+  const { vigentes, omitidas } = await verificarTareasMasivas(accion);
+  if (!vigentes.length) throw new Error('Ninguna de esas tareas sigue vencida, así que no hay nada que eliminar.');
+  const tareas = vigentes.map(({ id, titulo, vence, responsable }) => ({ id, titulo, vence, responsable }));
+  const resumen = resumenConfirmacionFinal(tareas, omitidas, accion.filtroResponsable);
+  return {
+    accion: limpiar({
+      estado: 'pendiente', creadaEn: Date.now(), tipo: TIPO_ELIMINAR_TAREAS_VENCIDAS, id: 'masiva', peligrosa: true, masiva: true, etapa: 2,
+      botonOk: `Sí, eliminar ${tareas.length}`, filtroResponsable: accion.filtroResponsable || undefined, tareas, resumen,
+    }),
+  };
+}
+
+/** Ejecución (solo desde la 2.ª etapa): respalda y borra las tareas que siguen vencidas. */
+async function ejecutarEliminacionMasiva(accion, permisos, actor) {
+  if (accion.etapa !== 2) throw new Error('La eliminación en masa exige las dos confirmaciones.');
+  if (!puedeEliminar(permisos)) throw new Error(ERROR_ELIMINAR);
+  const { vigentes, omitidas } = await verificarTareasMasivas(accion);
+  if (!vigentes.length) throw new Error('Ninguna de esas tareas sigue vencida, así que no borré nada.');
+  // Primero el respaldo: si no se puede guardar, no se borra nada.
+  await db().collection(COLECCION_RESPALDOS).add({
+    tipo: TIPO_ELIMINAR_TAREAS_VENCIDAS, actor, fecha: ahoraTs(),
+    tareas: vigentes.map((t) => ({ id: t.id, ...t.datos })),
+  });
+  for (let i = 0; i < vigentes.length; i += 400) {
+    const batch = db().batch();
+    vigentes.slice(i, i + 400).forEach((t) => batch.delete(t.ref));
+    await batch.commit();
+  }
+  const omitio = omitidas.length ? ` Omití ${plural(omitidas.length, 'tarea', 'tareas')} porque cambió desde que las revisaste.` : '';
+  return { texto: `Listo, eliminé ${plural(vigentes.length, 'tarea vencida', 'tareas vencidas')}.${omitio} Guardé un respaldo por si hace falta consultarlas.` };
+}
+
 /** Fase 1: valida y arma la propuesta. No escribe nada. */
 async function prepararAccion(p, permisos) {
   const { tipo } = p;
@@ -266,6 +393,25 @@ async function prepararAccion(p, permisos) {
       descripcion: p.descripcion ? String(p.descripcion).trim() : undefined,
       resumen: `Crear la tarea "${titulo}" — prioridad ${prioridad}, vence el ${p.fecha_vencimiento}, responsable ${responsable}.`,
       exito: `Listo, creé la tarea "${titulo}" para ${responsable} (vence el ${p.fecha_vencimiento}).`,
+    });
+  }
+
+  if (tipo === TIPO_ELIMINAR_TAREAS_VENCIDAS) {
+    if (!puedeEliminar(permisos)) return { error: ERROR_ELIMINAR };
+    const filtro = String(p.responsable || '').trim().toLowerCase();
+    const hoy = hoyBogota();
+    const tareas = await tareasVencidas(filtro, hoy);
+    if (!tareas.length) return { error: `No hay tareas vencidas${filtro ? ` de «${filtro}»` : ''}: no hay nada que eliminar.` };
+    if (tareas.length > MAX_ELIMINACION_MASIVA) {
+      return { error: `Hay ${tareas.length} tareas vencidas${filtro ? ` de «${filtro}»` : ''} y el máximo por operación es ${MAX_ELIMINACION_MASIVA}. Dile a la persona que acote la petición (por ejemplo, por responsable).` };
+    }
+    const esperada = p.cantidad_esperada === undefined || p.cantidad_esperada === null ? null : Number(p.cantidad_esperada);
+    if (esperada !== null && esperada !== tareas.length) {
+      return { error: `La persona esperaba ${esperada} tareas pero hay ${tareas.length} vencidas${filtro ? ` de «${filtro}»` : ''}. Díselo y pregunta si quiere continuar con las ${tareas.length}; solo entonces vuelve a proponer, sin cantidad_esperada.` };
+    }
+    return propuesta({
+      id: 'masiva', peligrosa: true, masiva: true, etapa: 1, botonOk: 'Sí, continuar', filtroResponsable: filtro || undefined, tareas,
+      resumen: resumenPrimeraConfirmacion(tareas, filtro, hoy),
     });
   }
 
@@ -462,7 +608,9 @@ async function ejecutarAccion(accion, permisos, actor) {
     return;
   }
 
+  if (tipo === TIPO_ELIMINAR_TAREAS_VENCIDAS) return ejecutarEliminacionMasiva(accion, permisos, actor);
+
   throw new Error(`Acción no soportada: ${tipo}`);
 }
 
-module.exports = { prepararAccion, ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA };
+module.exports = { prepararAccion, prepararConfirmacionFinal, textoMasivoWeb, ejecutarAccion, MINUTOS_VIGENCIA_PROPUESTA, MAX_ELIMINACION_MASIVA };

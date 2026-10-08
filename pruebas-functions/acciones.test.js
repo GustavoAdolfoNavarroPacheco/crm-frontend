@@ -4,7 +4,7 @@ const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const env = require('./_entorno');
 
-const { prepararAccion, ejecutarAccion } = env.cargar('techLeapAcciones.js');
+const { prepararAccion, prepararConfirmacionFinal, ejecutarAccion } = env.cargar('techLeapAcciones.js');
 
 const persona = (funcion, roles = ['tech-leap']) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona', roles, funcion });
 const LIDER = persona('Líderes');
@@ -346,5 +346,116 @@ describe('ejecutarAccion — vacante, postulación, vinculación y tarea', () =>
 
   test('un tipo desconocido falla al ejecutar', async () => {
     await assert.rejects(() => ejecutarAccion({ tipo: 'formatear_todo', id: 'x' }, LIDER, LIDER.email), /Acción no soportada: formatear_todo/);
+  });
+});
+
+describe('eliminación en masa de tareas vencidas', () => {
+  const VENCIDA = '2020-01-15';
+  const FUTURA = '2099-01-01';
+  const LIDER_WA = { ...LIDER, canal: 'whatsapp' };
+
+  const sembrar = () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Vencida 1', estado: 'Pendiente', fechaVencimiento: '2020-03-01', responsable: 'ana@campuslands.test' });
+    env.poner('tech_leap_tareas', 't2', { titulo: 'Vencida 2', estado: 'En progreso', fechaVencimiento: VENCIDA, responsable: 'luis@campuslands.test' });
+    env.poner('tech_leap_tareas', 't3', { titulo: 'Completada vieja', estado: 'Completada', fechaVencimiento: VENCIDA, responsable: 'ana@campuslands.test' });
+    env.poner('tech_leap_tareas', 't4', { titulo: 'Futura', estado: 'Pendiente', fechaVencimiento: FUTURA, responsable: 'ana@campuslands.test' });
+    env.poner('tech_leap_tareas', 't5', { titulo: 'Sin fecha', estado: 'Pendiente', responsable: 'ana@campuslands.test' });
+  };
+  const proponer = (extra = {}, permisos = LIDER_WA) => prepararAccion({ tipo: 'eliminar_tareas_vencidas', ...extra }, permisos);
+
+  test('la propuesta lista solo las vencidas y abiertas, de la más antigua a la más reciente, y no escribe nada', async () => {
+    sembrar();
+    const r = await proponer();
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.accion.tareas.map((t) => t.id), ['t2', 't1']);
+    assert.deepEqual([r.accion.masiva, r.accion.etapa, r.accion.peligrosa, r.accion.botonOk], [true, 1, true, 'Sí, continuar']);
+    assert.match(r.accion.resumen, /Eliminar 2 tareas vencidas/);
+    assert.equal(env.todos('tech_leap_tareas').length, 5, 'proponer no borra');
+  });
+
+  test('el responsable limita la lista', async () => {
+    sembrar();
+    const r = await proponer({ responsable: 'ANA' });
+    assert.deepEqual(r.accion.tareas.map((t) => t.id), ['t1']);
+    assert.equal(r.accion.filtroResponsable, 'ana');
+  });
+
+  test('solo Líderes o acceso total, en cualquier canal', async () => {
+    sembrar();
+    for (const p of [COMERCIAL, OPERATIVO, SIN_FUNCION]) assert.match((await proponer({}, { ...p, canal: 'whatsapp' })).error, /solo la función Líderes/);
+    for (const canal of ['web', 'whatsapp', undefined]) assert.equal((await proponer({}, { ...LIDER, canal })).ok, true, `un Líder puede por el canal ${canal}`);
+    assert.equal((await proponer({}, { ...CEO, canal: 'web' })).ok, true);
+  });
+
+  test('sin tareas vencidas, o con más del máximo, no hay propuesta', async () => {
+    assert.match((await proponer()).error, /No hay tareas vencidas/);
+    for (let i = 0; i < 101; i += 1) env.poner('tech_leap_tareas', `m${i}`, { titulo: `T${i}`, estado: 'Pendiente', fechaVencimiento: VENCIDA, responsable: 'a@x.co' });
+    assert.match((await proponer()).error, /Hay 101 tareas vencidas y el máximo por operación es 100/);
+  });
+
+  test('si la cantidad que dijo la persona no coincide, la propuesta se frena y el modelo debe preguntar', async () => {
+    sembrar();
+    assert.match((await proponer({ cantidad_esperada: 23 })).error, /esperaba 23 tareas pero hay 2/);
+    assert.equal((await proponer({ cantidad_esperada: 2 })).ok, true);
+  });
+
+  test('la 1.ª confirmación NUNCA borra: ejecutar la etapa 1 falla y no toca nada', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    await assert.rejects(() => ejecutarAccion(accion, LIDER_WA, LIDER.email), /dos confirmaciones/);
+    assert.equal(env.todos('tech_leap_tareas').length, 5);
+    assert.equal(env.todos('tech_leap_chatbot_respaldos').length, 0);
+  });
+
+  test('la 2.ª etapa verifica de nuevo: las que ya no están vencidas se omiten y las nuevas vencidas NO se suman', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Vencida 1', estado: 'Completada', fechaVencimiento: '2020-03-01', responsable: 'ana@campuslands.test' });
+    env.poner('tech_leap_tareas', 't9', { titulo: 'Se venció después', estado: 'Pendiente', fechaVencimiento: VENCIDA, responsable: 'ana@campuslands.test' });
+    const { accion: final } = await prepararConfirmacionFinal(accion, LIDER_WA);
+    assert.deepEqual(final.tareas.map((t) => t.id), ['t2']);
+    assert.equal(final.etapa, 2);
+    assert.equal(final.botonOk, 'Sí, eliminar 1');
+    assert.match(final.resumen, /ÚLTIMA CONFIRMACIÓN[\s\S]*DEFINITIVAMENTE 1 tarea vencida[\s\S]*se omitió[\s\S]*¿Eliminas estas 1\?/);
+    assert.equal(env.todos('tech_leap_tareas').length, 6, 'pasar a la 2.ª etapa tampoco borra');
+  });
+
+  test('sin permiso al pasar a la 2.ª etapa o si ninguna sigue vencida, se frena', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    await assert.rejects(() => prepararConfirmacionFinal(accion, { ...COMERCIAL, canal: 'whatsapp' }), /solo la función Líderes/);
+    await assert.rejects(() => prepararConfirmacionFinal({ ...accion, etapa: 2 }, LIDER_WA), /primera confirmación/);
+    ['t1', 't2'].forEach((id) => env.poner('tech_leap_tareas', id, { titulo: id, estado: 'Completada', fechaVencimiento: VENCIDA, responsable: 'a@x.co' }));
+    await assert.rejects(() => prepararConfirmacionFinal(accion, LIDER_WA), /no hay nada que eliminar/);
+  });
+
+  test('la ejecución (2.ª etapa) respalda y borra solo las que siguen vencidas; lo demás no se toca', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    const { accion: final } = await prepararConfirmacionFinal(accion, LIDER_WA);
+    env.poner('tech_leap_tareas', 't2', { titulo: 'Vencida 2', estado: 'Completada', fechaVencimiento: VENCIDA, responsable: 'luis@campuslands.test' });
+    const r = await ejecutarAccion(final, LIDER_WA, LIDER.email);
+    assert.match(r.texto, /eliminé 1 tarea vencida\. Omití 1 tarea/);
+    assert.deepEqual(env.todos('tech_leap_tareas').map((t) => t.id).sort(), ['t2', 't3', 't4', 't5']);
+    const [respaldo] = env.todos('tech_leap_chatbot_respaldos');
+    assert.equal(respaldo.actor, LIDER.email);
+    assert.deepEqual(respaldo.tareas.map((t) => [t.id, t.titulo]), [['t1', 'Vencida 1']]);
+  });
+
+  test('si el respaldo no se puede guardar, no se borra nada', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    const { accion: final } = await prepararConfirmacionFinal(accion, LIDER_WA);
+    env.fallos.escrituras.add('tech_leap_chatbot_respaldos');
+    await assert.rejects(() => ejecutarAccion(final, LIDER_WA, LIDER.email), /Firestore no disponible/);
+    assert.equal(env.todos('tech_leap_tareas').length, 5);
+  });
+
+  test('al ejecutar se vuelven a comprobar los permisos', async () => {
+    sembrar();
+    const { accion } = await proponer();
+    const { accion: final } = await prepararConfirmacionFinal(accion, LIDER_WA);
+    await assert.rejects(() => ejecutarAccion(final, { ...COMERCIAL, canal: 'whatsapp' }, COMERCIAL.email), /solo la función Líderes/);
+    assert.equal(env.todos('tech_leap_tareas').length, 5);
   });
 });

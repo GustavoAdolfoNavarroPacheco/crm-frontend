@@ -111,25 +111,33 @@ describe('techLeapChatbotEnviarMensaje (web)', () => {
     assert.equal(await codigo(enviar('ia@x.co', 'hola')), 'permission-denied');
     sembrarUsuario('jefe@x.co', { roles: ['ceo'] });
     red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefe'));
-    assert.deepEqual(await enviar('jefe@x.co', 'hola'), { respuesta: 'Hola jefe' });
+    assert.deepEqual(await enviar('jefe@x.co', '¿cuántos candidatos hay?'), { respuesta: 'Hola jefe' });
   });
 
   test('guarda la pregunta y la respuesta en la conversación de esa persona (sesión = su correo en minúsculas)', async () => {
     sembrarUsuario();
     red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola, Ana'));
-    const r = await enviar('ANA@Campuslands.test', 'hola');
+    const r = await enviar('ANA@Campuslands.test', '¿cuántos candidatos hay?');
     assert.deepEqual(r, { respuesta: 'Hola, Ana' });
     const mensajes = env.todos('tech_leap_chatbot_mensajes');
     assert.deepEqual(mensajes.map((m) => [m.rol, m.texto, m.canal, m.sesionId, m.usuarioEmail]).sort(), [
       ['asistente', 'Hola, Ana', 'web', CORREO, CORREO],
-      ['usuario', 'hola', 'web', CORREO, CORREO],
+      ['usuario', '¿cuántos candidatos hay?', 'web', CORREO, CORREO],
     ]);
+  });
+
+  test('un saludo suelto se contesta al instante, igual que en WhatsApp: sin consultar al modelo, y queda guardado en la conversación', async () => {
+    sembrarUsuario();
+    const r = await enviar(CORREO, 'Buenos días');
+    assert.match(r.respuesta, /^Hola Ana, soy el asistente de Tech Leap/);
+    assert.equal(red.deepseek.length, 0);
+    assert.deepEqual(env.todos('tech_leap_chatbot_mensajes').map((m) => m.rol).sort(), ['asistente', 'usuario']);
   });
 
   test('si DeepSeek falla, la persona recibe una disculpa (no un error) y queda registrada', async () => {
     sembrarUsuario();
     red.respuestasIA.push({ __http: 500 });
-    const r = await enviar(CORREO, 'hola');
+    const r = await enviar(CORREO, '¿cuántos candidatos hay?');
     assert.match(r.respuesta, /Tuve un problema para consultar la información/);
     assert.ok(env.logs.some((l) => l.nivel === 'error'));
   });
@@ -236,6 +244,37 @@ describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
     assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'error');
     assert.ok(env.leer('tech_leap_candidatos', 'c1'), 'el candidato sigue ahí');
   });
+
+  test('eliminación en masa por la web: lista completa → confirmar → resumen final en un mensaje nuevo con sus botones → confirmar → borra', async () => {
+    sembrarUsuario(CORREO, { funcionTechLeap: 'Líderes' });
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Confirmar sala', estado: 'Pendiente', fechaVencimiento: '2020-09-25', responsable: CORREO });
+    env.poner('tech_leap_tareas', 't2', { titulo: 'Llamar a Acme', estado: 'En progreso', fechaVencimiento: '2020-10-01', responsable: CORREO });
+    env.poner('tech_leap_tareas', 't3', { titulo: 'Futura', estado: 'Pendiente', fechaVencimiento: '2099-01-01', responsable: CORREO });
+    red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas', cantidad_esperada: 2 }), texto('Texto del modelo que NO debe verse'));
+    const { respuesta } = await fn.techLeapChatbotEnviarMensaje(solicitud(CORREO, { pregunta: 'Elimina las 2 vencidas' }));
+    // 1.ª confirmación: la lista completa y el resumen, armados por el servidor, en el mismo mensaje.
+    assert.match(respuesta, /Tareas vencidas que se eliminarían \(2\)[\s\S]*1\. Confirmar sala — vence 25\/09\/2020[\s\S]*2\. Llamar a Acme[\s\S]*1\.ª de 2 confirmaciones/);
+    assert.doesNotMatch(respuesta, /NO debe verse|Futura/);
+    const pendientes = () => env.todos('tech_leap_chatbot_mensajes').filter((m) => m.accion);
+    const [uno] = pendientes();
+    assert.deepEqual([uno.accion.etapa, uno.accion.botonOk, uno.accion.estado], [1, 'Sí, continuar', 'pendiente']);
+
+    const r1 = await resolver(CORREO, uno.id, 'confirmar');
+    assert.equal(r1.estado, 'confirmada');
+    assert.match(r1.texto, /ÚLTIMA CONFIRMACIÓN[\s\S]*DEFINITIVAMENTE 2 tareas vencidas/);
+    assert.equal(env.todos('tech_leap_tareas').length, 3, 'la 1.ª confirmación no borra');
+    const dos = pendientes().find((m) => m.accion.etapa === 2);
+    assert.deepEqual([dos.canal, dos.sesionId, dos.accion.estado, dos.accion.botonOk], ['web', CORREO, 'pendiente', 'Sí, eliminar 2']);
+    assert.equal(env.todos('tech_leap_chatbot_mensajes').filter((m) => /ÚLTIMA CONFIRMACIÓN/.test(m.texto)).length, 1, 'el resumen final se guarda una sola vez');
+
+    assert.equal((await resolver(CORREO, uno.id, 'confirmar')).estado, 'rechazada');
+    assert.equal(env.todos('tech_leap_tareas').length, 3);
+
+    const r2 = await resolver(CORREO, dos.id, 'confirmar');
+    assert.match(r2.texto, /^Listo, eliminé 2 tareas vencidas\./);
+    assert.deepEqual(env.todos('tech_leap_tareas').map((t) => t.id), ['t3']);
+    assert.equal(env.todos('tech_leap_chatbot_respaldos')[0].tareas.length, 2);
+  });
 });
 
 describe('techLeapChatbotWebhook (WhatsApp)', () => {
@@ -311,15 +350,15 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.match(red.whatsapp[0].url, /\/555000111\/messages$/);
   });
 
-  test('un número registrado (aunque el formato del celular difiera) recibe el acuse y después la respuesta del asistente', async () => {
+  test('un número registrado (aunque el formato del celular difiera) recibe directamente la respuesta del asistente, sin mensaje de acuse', async () => {
     registrarCelular();
     red.respuestasIA.push(herramienta('resumen_general', {}), texto('Hay 2 candidatos'));
     const r = await llamar({ cuerpo: mensajeTexto('¿cuántos candidatos hay?') });
     assert.equal(r.codigo, 200);
-    assert.equal(red.whatsapp.length, 2);
-    assert.equal(red.whatsapp[0].body.text.body, 'Consultando la información, un momento…');
-    assert.equal(red.whatsapp[1].body.type, 'text');
-    assert.equal(red.whatsapp[1].body.text.body, 'Hay 2 candidatos');
+    assert.equal(red.whatsapp.length, 1);
+    assert.equal(red.whatsapp[0].body.type, 'text');
+    assert.equal(red.whatsapp[0].body.text.body, 'Hay 2 candidatos');
+    assert.ok(red.whatsapp.every((e) => !/Consultando la información/.test(JSON.stringify(e.body))));
     const mensajes = env.todos('tech_leap_chatbot_mensajes');
     assert.ok(mensajes.every((m) => m.canal === 'whatsapp' && m.sesionId === 'wa_573001234567'));
   });
@@ -489,8 +528,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', responsable: CORREO });
     red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tarea', id: 't1' }), texto('Voy a eliminar la tarea. ¿Confirmas?'));
     await llamar({ cuerpo: mensajeTexto('elimina la tarea Llamar') });
-    // Antes de los botones llega el acuse de texto; los botones son el último envío.
-    assert.equal(red.whatsapp[0].body.type, 'text');
+    // Sin acuse: lo único que se envía son los botones.
+    assert.equal(red.whatsapp.length, 1);
     const envio = red.whatsapp.at(-1).body;
     assert.equal(envio.type, 'interactive');
     const [ok, no] = envio.interactive.action.buttons.map((b) => b.reply);
@@ -663,6 +702,111 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     const envio = red.whatsapp.at(-1).body;
     assert.equal(envio.type, 'text');
     assert.equal(envio.text.body, 'Encontré 2 candidatos con ese criterio.');
+  });
+
+  describe('eliminación en masa de tareas vencidas', () => {
+    const sembrarTareas = () => {
+      env.poner('tech_leap_tareas', 't1', { titulo: 'Confirmar sala', estado: 'Pendiente', fechaVencimiento: '2020-09-25', responsable: CORREO });
+      env.poner('tech_leap_tareas', 't2', { titulo: 'Llamar a Acme', estado: 'En progreso', fechaVencimiento: '2020-10-01', responsable: 'luis@campuslands.test' });
+      env.poner('tech_leap_tareas', 't3', { titulo: 'Enviar propuesta', estado: 'Pendiente', fechaVencimiento: '2020-10-02', responsable: CORREO });
+      env.poner('tech_leap_tareas', 't4', { titulo: 'Ya completada', estado: 'Completada', fechaVencimiento: '2020-10-02', responsable: CORREO });
+      env.poner('tech_leap_tareas', 't5', { titulo: 'Futura', estado: 'Pendiente', fechaVencimiento: '2099-01-01', responsable: CORREO });
+    };
+    const pedirEliminacion = async (args = { tipo: 'eliminar_tareas_vencidas', cantidad_esperada: 3 }) => {
+      registrarCelular({ funcionTechLeap: 'Líderes' });
+      sembrarTareas();
+      red.respuestasIA.push(herramienta('proponer_accion', args), texto('Texto del modelo que NO debe verse'));
+      await llamar({ cuerpo: mensajeTexto('Elimina las 3 que están vencidas') });
+    };
+    const botones = () => red.whatsapp.at(-1).body.interactive.action.buttons.map((b) => b.reply);
+    const idsTareas = () => env.todos('tech_leap_tareas').map((t) => t.id).sort();
+
+    test('doble confirmación: lista completa → «Sí, continuar» → resumen final → «Sí, eliminar 3» → borra solo las vencidas', async () => {
+      await pedirEliminacion();
+      // 1.ª confirmación: primero la lista COMPLETA armada por el servidor, luego los botones. Nada del modelo.
+      const lista = red.whatsapp.at(-2).body;
+      assert.equal(lista.type, 'text');
+      assert.match(lista.text.body, /Tareas vencidas que se eliminarían \(3\)/);
+      for (const titulo of ['Confirmar sala', 'Llamar a Acme', 'Enviar propuesta']) assert.match(lista.text.body, new RegExp(titulo));
+      assert.doesNotMatch(lista.text.body, /Ya completada|Futura/);
+      assert.match(lista.text.body, /1\. Confirmar sala — vence 25\/09\/2020/);
+      const envio1 = red.whatsapp.at(-1).body.interactive;
+      assert.match(envio1.body.text, /1\.ª de 2 confirmaciones; todavía no se borra nada/);
+      assert.doesNotMatch(JSON.stringify(red.whatsapp), /NO debe verse/);
+      const [ok1] = botones();
+      assert.equal(ok1.title, 'Sí, continuar');
+      assert.equal(idsTareas().length, 5);
+
+      // Confirma la 1.ª: llega la última confirmación y todavía no se borra nada.
+      await llamar({ cuerpo: mensajeBoton(ok1.id) });
+      const envio2 = red.whatsapp.at(-1).body.interactive;
+      assert.match(envio2.body.text, /ÚLTIMA CONFIRMACIÓN[\s\S]*DEFINITIVAMENTE 3 tareas vencidas/);
+      const [ok2, no2] = botones();
+      assert.deepEqual([ok2.title, no2.title], ['Sí, eliminar 3', 'Cancelar']);
+      assert.equal(idsTareas().length, 5, 'la 1.ª confirmación no borra');
+
+      // La 1.ª ya no se puede usar otra vez.
+      await llamar({ cuerpo: mensajeBoton(ok1.id) });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Esa propuesta ya fue resuelta.');
+      assert.equal(idsTareas().length, 5);
+
+      // Confirma la 2.ª: se borran solo las vencidas abiertas, con respaldo.
+      await llamar({ cuerpo: mensajeBoton(ok2.id) });
+      assert.match(red.whatsapp.at(-1).body.text.body, /^Listo, eliminé 3 tareas vencidas\./);
+      assert.deepEqual(idsTareas(), ['t4', 't5']);
+      assert.equal(env.todos('tech_leap_chatbot_respaldos')[0].tareas.length, 3);
+      // Y la 2.ª tampoco se repite.
+      await llamar({ cuerpo: mensajeBoton(ok2.id) });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Esa propuesta ya fue resuelta.');
+    });
+
+    test('cancelar en la 1.ª o en la 2.ª no borra nada', async () => {
+      await pedirEliminacion();
+      await llamar({ cuerpo: mensajeBoton(botones()[1].id) });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Listo, no hice ningún cambio.');
+      assert.equal(idsTareas().length, 5);
+
+      red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas' }), texto('x'));
+      await llamar({ cuerpo: mensajeTexto('elimina las vencidas') });
+      await llamar({ cuerpo: mensajeBoton(botones()[0].id) });
+      await llamar({ cuerpo: mensajeBoton(botones()[1].id) });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Listo, no hice ningún cambio.');
+      assert.equal(idsTareas().length, 5);
+      assert.equal(env.todos('tech_leap_chatbot_respaldos').length, 0);
+    });
+
+    test('si entre la 1.ª y la 2.ª una tarea se completa, la última confirmación ya no la incluye y se avisa', async () => {
+      await pedirEliminacion();
+      env.poner('tech_leap_tareas', 't2', { titulo: 'Llamar a Acme', estado: 'Completada', fechaVencimiento: '2020-10-01', responsable: 'luis@campuslands.test' });
+      await llamar({ cuerpo: mensajeBoton(botones()[0].id) });
+      const final = red.whatsapp.at(-1).body.interactive;
+      assert.match(final.body.text, /DEFINITIVAMENTE 2 tareas vencidas/);
+      assert.match(final.body.text, /1 tarea de la lista anterior se omitió/);
+      await llamar({ cuerpo: mensajeBoton(botones()[0].id) });
+      assert.deepEqual(idsTareas(), ['t2', 't4', 't5']);
+    });
+
+    test('quien no es Líder no puede: el sistema lo rechaza y no hay botones ni cambios', async () => {
+      registrarCelular({ funcionTechLeap: 'Comercial' });
+      sembrarTareas();
+      red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas' }), texto('Solo un Líder puede eliminar en masa.'));
+      await llamar({ cuerpo: mensajeTexto('elimina las vencidas') });
+      assert.equal(red.whatsapp.at(-1).body.type, 'text');
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Solo un Líder puede eliminar en masa.');
+      assert.equal(idsTareas().length, 5);
+    });
+
+    test('si la cantidad que dijo la persona no coincide, no hay propuesta: el modelo debe preguntar', async () => {
+      registrarCelular({ funcionTechLeap: 'Líderes' });
+      sembrarTareas();
+      red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas', cantidad_esperada: 23 }), texto('Son 3, no 23. ¿Continúo con las 3?'));
+      await llamar({ cuerpo: mensajeTexto('Elimina las 23 que están vencidas') });
+      assert.equal(red.whatsapp.at(-1).body.type, 'text');
+      assert.match(red.whatsapp.at(-1).body.text.body, /Son 3, no 23/);
+      const herramientaResultado = JSON.parse(red.deepseek[1].messages.find((m) => m.role === 'tool').content);
+      assert.match(herramientaResultado.error, /esperaba 23 tareas pero hay 3/);
+      assert.equal(idsTareas().length, 5);
+    });
   });
 
   test('si Cloud Tasks no está disponible, el mensaje se procesa en el mismo proceso: la persona igual recibe su respuesta', async () => {

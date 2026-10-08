@@ -248,7 +248,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.accion.tipo, 'cambiar_estado_tarea');
   });
 
-  test('en la web, al agotar los turnos el resultado no cambia: sin botones y con el aviso de siempre', async () => {
+  test('al agotar los turnos con una propuesta ya registrada, la propuesta se conserva también en la web (sin lista)', async () => {
     env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente' });
     dirigir(
       herramienta('buscar_tareas', {}),
@@ -259,8 +259,9 @@ describe('responderPregunta (DeepSeek simulado)', () => {
       herramienta('no_requiere_datos', {}),
     );
     const r = await preguntar({ canal: 'web' });
-    assert.equal(r.accion, null);
-    assert.match(r.texto, /No pude terminar de resolver tu pregunta/);
+    assert.equal(llamadas.length, 6);
+    assert.equal(r.accion.tipo, 'cambiar_estado_tarea');
+    assert.equal(r.lista, null);
   });
 
   test('en WhatsApp, si el modelo responde algo que el formato deja vacío, se envía un aviso y no un texto vacío', async () => {
@@ -297,21 +298,45 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.texto, 'No puedo crear fichas; eso se hace desde el CRM.');
   });
 
-  test('en WhatsApp las herramientas de consulta exigen un «motivo» y no_requiere_datos cubre lo que trate del asistente; las de la web no cambian', async () => {
+  test('las herramientas de consulta exigen un «motivo» y no_requiere_datos cubre lo que trate del asistente, en WhatsApp y en la web', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'whatsapp' });
     await preguntar({ canal: 'web' });
     const herr = (i, nombre) => llamadas[i].body.tools.find((h) => h.function.name === nombre).function;
-    for (const nombre of ['buscar_candidatos', 'buscar_vacantes', 'resumen_general']) {
-      assert.ok(herr(0, nombre).parameters.required.includes('motivo'), `${nombre} exige motivo en WhatsApp`);
-      assert.equal(herr(2, nombre).parameters.properties.motivo, undefined, `${nombre} no cambia en la web`);
+    for (const i of [0, 2]) {
+      for (const nombre of ['buscar_candidatos', 'buscar_vacantes', 'resumen_general']) {
+        assert.ok(herr(i, nombre).parameters.required.includes('motivo'), `${nombre} exige motivo (llamada ${i})`);
+      }
+      assert.match(herr(i, 'no_requiere_datos').description, /trate de TI/);
+      assert.ok(herr(i, 'proponer_accion'), 'proponer_accion sigue disponible');
     }
-    assert.match(herr(0, 'no_requiere_datos').description, /trate de TI/);
-    assert.doesNotMatch(herr(2, 'no_requiere_datos').description, /trate de TI/);
-    assert.ok(herr(0, 'proponer_accion'), 'proponer_accion sigue disponible');
   });
 
-  test('el prompt de WhatsApp enseña a razonar el destino del mensaje, lo que se puede y no, y los permisos REALES de quien escribe', async () => {
+  test('la eliminación en masa de tareas vencidas existe en WhatsApp y en la web, y el texto de la propuesta lo arma el sistema, no el modelo', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Vieja *urgente*', estado: 'Pendiente', fechaVencimiento: '2020-01-01', responsable: 'ana@campuslands.test' });
+    dirigir(
+      herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas' }), texto('Texto inventado por el modelo'),
+      herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas' }), texto('Texto inventado por el modelo'),
+    );
+    const enWhatsApp = await preguntar({ canal: 'whatsapp', permisos: LIDER });
+    const enWeb = await preguntar({ canal: 'web', permisos: LIDER });
+    const tipos = (i) => llamadas[i].body.tools.find((h) => h.function.name === 'proponer_accion').function.parameters.properties.tipo.enum;
+    assert.ok(tipos(0).includes('eliminar_tareas_vencidas'));
+    assert.ok(tipos(2).includes('eliminar_tareas_vencidas'));
+    for (const r of [enWhatsApp, enWeb]) {
+      assert.equal(r.accion.masiva, true);
+      assert.equal(r.accion.etapa, 1);
+      assert.doesNotMatch(r.texto, /inventado/);
+    }
+    // WhatsApp: el texto es el resumen (la lista completa se envía aparte, en mensajes de texto).
+    assert.equal(enWhatsApp.texto, enWhatsApp.accion.resumen);
+    // Web: la lista completa y el resumen, en un solo mensaje; el título no puede meter formato.
+    assert.match(enWeb.texto, /^\*\*Tareas vencidas que se eliminarían \(1\)\*\*\n\n1\. Vieja urgente — vence 01\/01\/2020 — ana@campuslands\.test\n\nEliminar 1 tarea vencida/);
+    assert.equal(llamadas[0].body.tools.find((h) => h.function.name === 'proponer_accion').function.parameters.properties.cantidad_esperada.type, 'integer');
+    assert.match(llamadas[0].body.messages[0].content, /eliminar EN MASA las tareas vencidas/);
+  });
+
+  test('el prompt enseña a razonar el destino del mensaje, lo que se puede y no, y los permisos REALES de quien escribe (en ambos canales); el formato de WhatsApp es solo de WhatsApp', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'whatsapp', permisos: { email: 'l@x.co', nombre: 'Lía', roles: ['tech-leap'], funcion: 'Líderes' } });
     await preguntar({ canal: 'whatsapp', permisos: { email: 'c@x.co', nombre: 'Carlos', roles: ['tech-leap'], funcion: 'Comercial' } });
@@ -320,24 +345,24 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.match(prompt(0), /RAZONA ANTES DE ACTUAR[\s\S]*NO puedes crear ni editar fichas/);
     assert.match(prompt(0), /Eliminar registros: sí/);
     assert.match(prompt(2), /Eliminar registros: no/);
-    assert.doesNotMatch(prompt(4), /RAZONA ANTES DE ACTUAR|Permisos reales/);
+    assert.match(prompt(4), /RAZONA ANTES DE ACTUAR[\s\S]*Permisos reales[\s\S]*Eliminar registros: no/);
+    assert.match(prompt(0), /Canal: WhatsApp/);
+    assert.doesNotMatch(prompt(4), /Canal: WhatsApp/);
   });
 
-  test('el prompt de WhatsApp lleva la regla de interpretación (candidatos disponibles = todos; preguntas sobre el asistente no se buscan) y el de la web no', async () => {
+  test('el prompt lleva la regla de interpretación (candidatos disponibles = todos; preguntas sobre el asistente no se buscan) en ambos canales', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'whatsapp' });
     await preguntar({ canal: 'web' });
-    assert.match(llamadas[0].body.messages[0].content, /INTERPRETACIÓN[\s\S]*SIN texto[\s\S]*no_requiere_datos/);
-    assert.doesNotMatch(llamadas[2].body.messages[0].content, /INTERPRETACIÓN/);
+    for (const i of [0, 2]) assert.match(llamadas[i].body.messages[0].content, /INTERPRETACIÓN[\s\S]*SIN texto[\s\S]*no_requiere_datos/);
   });
 
-  test('en WhatsApp, una búsqueda con texto sin resultados le indica al modelo que repita sin texto; la web no recibe el aviso', async () => {
+  test('una búsqueda con texto sin resultados le indica al modelo que repita sin texto, en WhatsApp y en la web', async () => {
     env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
     dirigir(herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'), herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'));
     await preguntar({ canal: 'whatsapp' });
     await preguntar({ canal: 'web' });
-    assert.match(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).aviso, /sin texto/);
-    assert.equal(JSON.parse(llamadas[3].body.messages.find((m) => m.role === 'tool').content).aviso, undefined);
+    for (const i of [1, 3]) assert.match(JSON.parse(llamadas[i].body.messages.find((m) => m.role === 'tool').content).aviso, /sin texto/);
   });
 
   test('el cuerpo de la lista conserva la interpretación del modelo si no nombra a nadie ni trae datos de contacto', async () => {
@@ -356,24 +381,24 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.lista.cuerpo, 'Encontré 2 candidatos. Elige uno para ver su ficha.');
   });
 
-  test('el prompt de la web no cambia: no lleva la regla de continuidad', async () => {
-    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+  test('la regla de continuidad (usar el candidato ya identificado) está en ambos canales', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'whatsapp' });
     await preguntar({ canal: 'web' });
-    assert.doesNotMatch(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
+    for (const i of [0, 2]) assert.match(llamadas[i].body.messages[0].content, /CONTINUIDAD/);
   });
 
-  test('en la web, argumentos de buscar_candidatos que no son JSON siguen como antes: se buscan sin filtro', async () => {
+  test('argumentos de buscar_candidatos que no son JSON se rechazan también en la web: nunca se busca sin filtro', async () => {
     env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    dirigir(herramienta('buscar_candidatos', '{"texto": "Node'), texto('Hay 1.'));
+    dirigir(herramienta('buscar_candidatos', '{"texto": "Node'), texto('Necesito el criterio.'));
     await preguntar({ canal: 'web' });
-    assert.equal(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).total, 1);
+    assert.match(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).error, /Falta el criterio de búsqueda/);
   });
 
-  test('en la web, un saludo sigue pasando por el modelo: el canal web no cambia', async () => {
-    dirigir(herramienta('no_requiere_datos', {}), texto('¡Hola! ¿En qué te ayudo?'));
+  test('un saludo suelto se contesta al instante también en la web, sin consultar al modelo', async () => {
     const r = await preguntar({ pregunta: 'hola ?', canal: 'web' });
-    assert.equal(llamadas.length, 2);
-    assert.equal(r.texto, '¡Hola! ¿En qué te ayudo?');
+    assert.equal(llamadas.length, 0);
+    assert.match(r.texto, /^Hola .*soy el asistente de Tech Leap/);
   });
 
   test('una herramienta que falla no tumba la conversación: el modelo recibe el error', async () => {

@@ -12,7 +12,7 @@
 // valores comerciales, para que las dos vías respondan exactamente igual.
 
 const { getFirestore } = require('firebase-admin/firestore');
-const { prepararAccion } = require('./techLeapAcciones');
+const { prepararAccion, textoMasivoWeb } = require('./techLeapAcciones');
 const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
@@ -512,20 +512,19 @@ REGLAS ESTRICTAS:
 10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
 11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.`;
 
-/** Regla 12, solo para WhatsApp: la continuidad nace de elegir un candidato de la lista, que existe solo en ese canal.
- * La web no la recibe, para que su prompt no cambie. */
-const REGLA_CONTINUIDAD_WHATSAPP = `
+/** Regla 12, para ambos canales: una vez identificado un candidato (por ejemplo, al elegirlo de la lista de WhatsApp), se sigue con él. */
+const REGLA_CONTINUIDAD = `
 12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
 
-/** Reglas 13 a 15, solo para WhatsApp: razonar a dónde va el mensaje, saber qué se puede y qué no (con los permisos reales de
- * quien escribe) e interpretar la intención. La web no las recibe, para que su prompt no cambie. */
-const reglasRazonamientoWhatsApp = (permisos) => `
+/** Reglas 13 a 15, para ambos canales: razonar a dónde va el mensaje, saber qué se puede y qué no (con los permisos reales de
+ * quien escribe) e interpretar la intención. */
+const reglasRazonamiento = (permisos) => `
 13. RAZONA ANTES DE ACTUAR. Primero decide a dónde va el mensaje, sin importar qué tan largo, formal o parafraseado esté, ni qué palabras use (mencionar "candidatos" no lo vuelve una consulta). Importa lo que la persona quiere:
   a) DATOS del área (quiénes, cuántos, en qué estado, cuándo…) → herramientas de consulta.
   b) CAMBIO en el CRM (eliminar, mover de etapa, crear una tarea…) → revisa los permisos de abajo y, si procede, proponer_accion.
   c) Sobre TI o sobre la persona: qué puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción, charla → NO hay dato que consultar: llama no_requiere_datos y responde con tu propio criterio. La regla 1 (solo datos de herramientas) rige para los datos del área, no para explicar lo que haces ni para conversar.
   Si de verdad es ambiguo y consultar no cuesta nada, consulta. Si te falta un dato que solo la persona tiene, pregúntalo.
-14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas; cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; y crear tareas. NO puedes crear ni editar fichas (candidatos, empresas, vacantes, oportunidades), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
+14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas; cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear ni editar fichas (candidatos, empresas, vacantes, oportunidades), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
 Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
 ${resumenPermisos(permisos)}
 15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
@@ -581,20 +580,39 @@ function respuestaSaludo(permisos) {
   return `Hola${primerNombre}, soy el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
 }
 
-// Solo WhatsApp. Con la primera llamada obligada a usar una herramienta, el modelo tomaba por búsqueda cualquier pregunta que
+// Ambos canales. Con la primera llamada obligada a usar una herramienta, el modelo tomaba por búsqueda cualquier pregunta que
 // mencionara "candidatos" (también las que son sobre el propio asistente). En vez de reglas por frase, cada herramienta de
 // consulta exige explicar qué dato necesita: si la persona solo pregunta por lo que el asistente puede hacer, sus permisos,
-// ayuda o charla, ese dato no existe, y el modelo lo nota y usa no_requiere_datos. La web conserva sus herramientas.
+// ayuda o charla, ese dato no existe, y el modelo lo nota y usa no_requiere_datos.
 const PARAMETRO_MOTIVO = {
   type: 'string',
   description: 'En una frase: qué dato concreto del área pide la persona y solo puedes obtener consultando esto. Si el mensaje es sobre lo que puedes o no puedes hacer, sus permisos, cómo funcionas, ayuda, redacción o charla, NO hay dato que consultar: no llames esta herramienta y usa no_requiere_datos.',
 };
 
-function herramientasWhatsApp(herramientas) {
+function herramientasConRazonamiento(herramientas) {
   return herramientas.map((h) => {
     const { name, parameters } = h.function;
     if (name === 'no_requiere_datos') {
       return { ...h, function: { ...h.function, description: `${h.function.description} Úsala también para todo lo que trate de TI o de la persona y no de los datos del área: lo que puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción o conversación, aunque el mensaje sea largo, formal o mencione "candidatos", "vacantes", etc.` } };
+    }
+    if (name === 'proponer_accion') {
+      // La eliminación en masa de tareas vencidas se agrega aquí como un tipo más de proponer_accion.
+      const propiedades = parameters.properties;
+      return {
+        ...h,
+        function: {
+          ...h.function,
+          description: `${h.function.description} ELIMINACIÓN EN MASA de tareas vencidas ("elimina las vencidas", "borra las 23 que están vencidas"): usa tipo eliminar_tareas_vencidas, SIN id. "responsable" (correo o parte) la limita a una persona; si la persona dijo cuántas son, pásalo en cantidad_esperada. NUNCA elimines varias tareas una por una ni pases ids: el sistema calcula la lista real, se la muestra completa y pide dos confirmaciones. Si el sistema te dice que la cantidad no coincide, díselo y pregunta antes de continuar.`,
+          parameters: {
+            ...parameters,
+            properties: {
+              ...propiedades,
+              tipo: { ...propiedades.tipo, enum: [...propiedades.tipo.enum, 'eliminar_tareas_vencidas'] },
+              cantidad_esperada: { type: 'integer', description: 'Solo eliminar_tareas_vencidas: cuántas tareas dijo la persona que son. Si no coincide con las reales, el sistema lo avisa.' },
+            },
+          },
+        },
+      };
     }
     if (name.startsWith('buscar_') || name === 'resumen_general') {
       const propiedades = { motivo: PARAMETRO_MOTIVO, ...((parameters && parameters.properties) || {}) };
@@ -612,7 +630,7 @@ function resumenPermisos(permisos) {
   const puede = areas.filter((a) => reglas.puedeEscribirTechLeap(a, permisos.roles, permisos.funcion));
   const noPuede = areas.filter((a) => !puede.includes(a));
   return [
-    `- Eliminar registros: ${si(reglas.puedeEliminarTechLeap(permisos.roles, permisos.funcion))} (solo la función Líderes o acceso total).`,
+    `- Eliminar registros: ${si(reglas.puedeEliminarTechLeap(permisos.roles, permisos.funcion))} (solo la función Líderes o acceso total; incluye la eliminación en masa de tareas vencidas).`,
     `- Cambiar etapas o estados en: ${puede.length ? puede.join(', ') : 'ninguna área'}${noPuede.length ? `; NO en: ${noPuede.join(', ')}` : ''}.`,
     '- Crear tareas: sí.',
     `- Avanzar como excepción sin cumplir requisitos: ${si(reglas.puedeOmitirRequisitosTechLeap(permisos.roles, permisos.funcion))}.`,
@@ -626,15 +644,12 @@ function resumenPermisos(permisos) {
  * @param {{pregunta: string, historial: Array<{rol: string, texto: string}>, permisos: {roles: string[], funcion?: string}, apiKey: string}} params
  */
 async function responderPregunta({ pregunta, historial, permisos, apiKey, canal }) {
-  // Solo en WhatsApp: en la web el saludo sigue pasando por el modelo, como antes.
-  if (canal === 'whatsapp' && esSaludo(pregunta)) return { texto: respuestaSaludo(permisos), accion: null, lista: null };
+  if (esSaludo(pregunta)) return { texto: respuestaSaludo(permisos), accion: null, lista: null };
 
   // Las acciones se confirman con un botón: en la web (Confirmar/Cancelar bajo el mensaje) y en
   // WhatsApp (botones de respuesta rápida). Ambos canales usan la misma propuesta y la misma
   // función de confirmación.
-  const herramientas = canal === 'whatsapp'
-    ? herramientasWhatsApp([...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION])
-    : [...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION];
+  const herramientas = herramientasConRazonamiento([...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION]);
   let accion = null;
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
@@ -644,9 +659,12 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   // Cierra la respuesta. En WhatsApp le da el formato propio y, si hubo varios candidatos, arma la lista con todos los
   // coincidentes. El texto deja de enumerarlos: la lista ya los muestra.
   const cerrar = async (texto, accionFinal) => {
-    if (canal !== 'whatsapp') return { texto, accion: accionFinal, lista: null };
+    // La web no tiene lista interactiva: los candidatos los enumera el modelo. En la eliminación en masa el texto lo arma el
+    // sistema: la lista completa de tareas y el resumen, en un mismo mensaje con sus botones.
+    if (canal !== 'whatsapp') return { texto: accionFinal && accionFinal.masiva ? textoMasivoWeb(accionFinal) : texto, accion: accionFinal, lista: null };
     // Si el formato deja la respuesta vacía, Meta la rechazaría: se usa un aviso en su lugar.
-    const formateado = aFormatoWhatsApp(texto) || 'No obtuve una respuesta clara. Intenta reformular la pregunta.';
+    // En la eliminación en masa el texto lo arma el sistema (la lista y el resumen exactos), no el modelo.
+    const formateado = aFormatoWhatsApp(accionFinal && accionFinal.masiva ? accionFinal.resumen : texto) ||'No obtuve una respuesta clara. Intenta reformular la pregunta.';
     if (accionFinal || !busquedaCandidatos || busquedaCandidatos.total < 2) return { texto: formateado, accion: accionFinal, lista: null };
     // La búsqueda se repite: entre la del turno y este cierre pueden cambiar los candidatos (alguien los borra o los edita).
     // La lista se decide con esta cifra: con menos de dos coincidencias no hay lista, ni de una fila ni de ninguna.
@@ -678,7 +696,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + reglasRazonamientoWhatsApp(permisos) + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
@@ -719,12 +737,11 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     const resultados = await Promise.all(mensaje.tool_calls.map(async (llamada, indice) => {
       let args = {};
       let argsValidos = true;
-      // Con argumentos rotos, las demás herramientas se ejecutan sin filtros. En WhatsApp buscar_candidatos no, porque la lista
-      // devolvería toda la base; la web conserva su comportamiento anterior.
+      // Con argumentos rotos, las demás herramientas se ejecutan sin filtros. buscar_candidatos no: devolvería toda la base.
       try { args = JSON.parse(llamada.function.arguments || '{}'); } catch { argsValidos = false; }
       let resultado;
       try {
-        resultado = canal === 'whatsapp' && !argsValidos && llamada.function.name === 'buscar_candidatos'
+        resultado = !argsValidos && llamada.function.name === 'buscar_candidatos'
           ? { error: 'Falta el criterio de búsqueda: indica el nombre, documento, correo, teléfono o habilidad de la persona.' }
           : await ejecutarHerramienta(llamada.function.name, args, permisos);
       } catch (err) {
@@ -734,7 +751,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
       // Sin los argumentos: son texto de búsqueda de la persona (nombres, cédulas) y no deben acabar en los logs.
       console.log('[asistente-techleap] herramienta', llamada.function.name,
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
-      if (canal === 'whatsapp' && llamada.function.name === 'buscar_candidatos' && resultado && resultado.total === 0 && args.texto) {
+      if (llamada.function.name === 'buscar_candidatos' && resultado && resultado.total === 0 && args.texto) {
         resultado = { ...resultado, aviso: 'Sin coincidencias para ese texto. Si no es un dato real de una ficha (p. ej. "disponible"), vuelve a llamar buscar_candidatos sin texto o con una palabra más amplia antes de responder.' };
       }
       if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
@@ -754,9 +771,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   }
 
   // Si se llegó al límite después de registrar una propuesta, se conserva: sin ella no aparecen los botones de confirmar.
-  // En WhatsApp, si se llegó al límite después de registrar una propuesta, se conserva: sin ella no hay botones de confirmar.
-  // La web conserva su comportamiento anterior.
-  if (accion && canal === 'whatsapp') return cerrar('Te propongo esta acción; confírmala con los botones.', accion);
+  if (accion) return cerrar('Te propongo esta acción; confírmala con los botones.', accion);
   return cerrar('No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', null);
 }
 

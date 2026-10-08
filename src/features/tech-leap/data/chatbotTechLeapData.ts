@@ -13,6 +13,8 @@ export interface AccionChatbotTechLeap {
   /** Acciones irreversibles (eliminar): el botón de confirmar se muestra en rojo. */
   peligrosa: boolean;
   resumen: string;
+  /** Texto del botón de confirmar cuando no es el genérico (p. ej. «Sí, continuar» o «Sí, eliminar 23» en una eliminación en masa). */
+  botonOk?: string;
 }
 
 export interface MensajeChatbotTechLeap {

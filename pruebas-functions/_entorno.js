@@ -39,7 +39,8 @@ const FieldValue = { delete: () => BORRAR };
 
 /** Fallos a propósito para las pruebas: `lecturas` son colecciones cuya lectura falla; `retraso` hace que una lectura
  * tarde (`{ coleccion, ms }`, una sola vez), para forzar el orden en que terminan las búsquedas. */
-const fallos = { lecturas: new Set(), retraso: null };
+const fallos = { lecturas: new Set(), escrituras: new Set(), retraso: null };
+const fallarEscritura = (coleccion) => { if (fallos.escrituras.has(coleccion)) throw Object.assign(new Error('Firestore no disponible'), { code: 14 }); };
 
 /** Firestore rechaza `undefined` en cualquier campo, igual que el Admin SDK (salvo ignoreUndefinedProperties, que el proyecto no usa). */
 function sinIndefinidos(valor, ruta = 'datos') {
@@ -88,10 +89,11 @@ function crearBd() {
       const datos = docs.get(`${coleccion}/${id}`);
       return { id, exists: datos !== undefined, data: () => (datos === undefined ? undefined : clonar(datos)), ref: refDe(coleccion, id) };
     },
-    async set(datos) { sinIndefinidos(datos); docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    async set(datos) { fallarEscritura(coleccion); sinIndefinidos(datos); docs.set(`${coleccion}/${id}`, clonar(datos)); },
     /** Como en Firestore: falla con ALREADY_EXISTS (código 6) si el documento ya está. */
     async create(datos) {
       if (docs.has(`${coleccion}/${id}`)) throw Object.assign(new Error(`ALREADY_EXISTS: ${coleccion}/${id}`), { code: 6 });
+      fallarEscritura(coleccion);
       sinIndefinidos(datos);
       docs.set(`${coleccion}/${id}`, clonar(datos));
     },
@@ -144,6 +146,7 @@ function crearBd() {
       async add(datos) {
         secuencia += 1;
         const id = `auto_${secuencia}`;
+        fallarEscritura(coleccion);
         sinIndefinidos(datos);
         docs.set(`${coleccion}/${id}`, clonar(datos));
         return refDe(coleccion, id);
@@ -249,4 +252,4 @@ function cargar(archivo) {
   return require(path.join(FUNCIONES, archivo));
 }
 
-module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, fallos, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; fallos.lecturas.clear(); fallos.retraso = null; } };
+module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, fallos, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; fallos.lecturas.clear(); fallos.escrituras.clear(); fallos.retraso = null; } };

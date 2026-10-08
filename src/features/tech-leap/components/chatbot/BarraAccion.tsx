@@ -36,7 +36,7 @@ export function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
         )}
       >
         {resolviendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" strokeWidth={2.5} />}
-        Confirmar
+        {accion.botonOk ?? 'Confirmar'}
       </button>
       <button
         type="button"

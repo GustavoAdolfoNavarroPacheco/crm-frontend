@@ -2,7 +2,7 @@
 // la lista de candidatos, con los límites de la WhatsApp Cloud API.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, textoRespaldoLista, cuerpoListaCandidatos, listaCandidatosPaginada } = require('../functions/whatsappFormato');
+const { LIMITES, recortar, aFormatoWhatsApp, fichaCandidatoWhatsApp, filasListaCandidatos, candidatosComoTexto, textoRespaldoLista, cuerpoListaCandidatos, listaCandidatosPaginada, listaTareasEliminacion } = require('../functions/whatsappFormato');
 
 const candidato = (n, extra = {}) => ({
   id: `c${n}`,
@@ -226,5 +226,32 @@ describe('filasListaCandidatos y listaCandidatosWhatsApp', () => {
 
   test('se omiten los candidatos sin id o con un id demasiado largo para el id de fila', () => {
     assert.deepEqual(filasListaCandidatos([{ nombre: 'Sin id' }, { id: 'x'.repeat(250), nombre: 'Id largo' }]), []);
+  });
+});
+
+describe('listaTareasEliminacion', () => {
+  const tarea = (n) => ({ id: `t${n}`, titulo: `Tarea número ${n} con un título bastante largo para ocupar espacio en el mensaje`, vence: '2020-09-25', responsable: 'responsable.largo@campuslands.test' });
+
+  test('una lista corta cabe en un solo mensaje, numerada y con fecha y responsable', () => {
+    const partes = listaTareasEliminacion([tarea(1), tarea(2)]);
+    assert.equal(partes.length, 1);
+    assert.match(partes[0], /Tareas vencidas que se eliminarían \(2\)/);
+    assert.match(partes[0], /1\. Tarea número 1 .* — vence 25\/09\/2020 — responsable\.largo@campuslands\.test/);
+    assert.match(partes[0], /2\. Tarea número 2/);
+  });
+
+  test('con 100 tareas la lista se parte en varios mensajes que caben en WhatsApp, sin perder ni repetir ninguna', () => {
+    const tareas = Array.from({ length: 100 }, (_, i) => tarea(i + 1));
+    const partes = listaTareasEliminacion(tareas);
+    assert.ok(partes.length > 1);
+    partes.forEach((p) => assert.ok(p.length <= LIMITES.TEXTO, `un mensaje de ${p.length} caracteres supera el límite`));
+    const texto = partes.join('\n');
+    for (let i = 1; i <= 100; i += 1) assert.equal(texto.split(`\n${i}. Tarea número ${i} `).length - 1, 1, `la tarea ${i} aparece una vez`);
+  });
+
+  test('el título y el responsable no pueden alterar el formato (saltos de línea ni asteriscos)', () => {
+    const [parte] = listaTareasEliminacion([{ id: 't', titulo: '*Urgente*\n2. Otra tarea falsa', vence: '2020-01-01', responsable: 'a@x.co\nb@x.co' }]);
+    assert.equal(parte.split('\n').length, 2);
+    assert.doesNotMatch(parte.split('\n')[1], /\*/);
   });
 });

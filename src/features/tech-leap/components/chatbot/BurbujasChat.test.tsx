@@ -36,6 +36,17 @@ describe('BarraAccion', () => {
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
   });
+
+  it('usa el texto de botón propio de la acción (eliminación en masa: «Sí, continuar» y «Sí, eliminar 23»)', async () => {
+    const alDecidir = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<BarraAccion accion={accion({ peligrosa: true, botonOk: 'Sí, continuar' })} vigente resolviendo={false} onAccion={alDecidir} />);
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Sí, continuar' }));
+    expect(alDecidir).toHaveBeenCalledWith('confirmar');
+    rerender(<BarraAccion accion={accion({ peligrosa: true, botonOk: 'Sí, eliminar 23' })} vigente resolviendo={false} onAccion={alDecidir} />);
+    expect(screen.getByRole('button', { name: 'Sí, eliminar 23' })).toBeInTheDocument();
+  });
 });
 
 describe('BurbujaMensaje', () => {
