@@ -517,9 +517,18 @@ REGLAS ESTRICTAS:
 const REGLA_CONTINUIDAD_WHATSAPP = `
 12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
 
-/** Regla 13, solo para WhatsApp: interpretar la intención y no las palabras. La web no la recibe, para que su prompt no cambie. */
-const REGLA_INTERPRETACION_WHATSAPP = `
-13. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS los candidatos: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y el texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Las preguntas sobre ti ("¿puedes crear candidatos?", "¿qué sabes hacer?") NO son búsquedas: llama no_requiere_datos y responde con franqueza. Puedes consultar todo el área y proponer (con botón de confirmar) eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas, cambiar etapas o estados y crear tareas; crear o editar fichas de candidatos se hace desde el CRM.`;
+/** Reglas 13 a 15, solo para WhatsApp: razonar a dónde va el mensaje, saber qué se puede y qué no (con los permisos reales de
+ * quien escribe) e interpretar la intención. La web no las recibe, para que su prompt no cambie. */
+const reglasRazonamientoWhatsApp = (permisos) => `
+13. RAZONA ANTES DE ACTUAR. Primero decide a dónde va el mensaje, sin importar qué tan largo, formal o parafraseado esté, ni qué palabras use (mencionar "candidatos" no lo vuelve una consulta). Importa lo que la persona quiere:
+  a) DATOS del área (quiénes, cuántos, en qué estado, cuándo…) → herramientas de consulta.
+  b) CAMBIO en el CRM (eliminar, mover de etapa, crear una tarea…) → revisa los permisos de abajo y, si procede, proponer_accion.
+  c) Sobre TI o sobre la persona: qué puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción, charla → NO hay dato que consultar: llama no_requiere_datos y responde con tu propio criterio. La regla 1 (solo datos de herramientas) rige para los datos del área, no para explicar lo que haces ni para conversar.
+  Si de verdad es ambiguo y consultar no cuesta nada, consulta. Si te falta un dato que solo la persona tiene, pregúntalo.
+14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas; cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; y crear tareas. NO puedes crear ni editar fichas (candidatos, empresas, vacantes, oportunidades), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
+Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
+${resumenPermisos(permisos)}
+15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
@@ -572,31 +581,43 @@ function respuestaSaludo(permisos) {
   return `Hola${primerNombre}, soy el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
 }
 
-// «¿Puedes crear candidatos?», «¿tienes la habilidad de editar vacantes?»: preguntas sobre el asistente, no búsquedas. Con la
-// primera llamada obligada a usar una herramienta, el modelo las convertía en una búsqueda de «crear» y devolvía una lista.
-// Las de tareas quedan fuera: crear tareas sí se puede y lo resuelve el modelo.
-const PREGUNTA_CREAR_FICHAS = /\b(tienes|tiene|puedes|puede|sabes|sabe|podrias|podria|eres capaz)\b[^?]*\b(crear|creas|agregar|anadir|registrar|inscribir|editar|modificar|actualizar)\b[^?]*\b(candidatos?|candidatas?|empresas?|vacantes?|oportunidades|oportunidad|vinculaciones|vinculacion|fichas?|postulaciones|postulacion)\b/;
+// Solo WhatsApp. Con la primera llamada obligada a usar una herramienta, el modelo tomaba por búsqueda cualquier pregunta que
+// mencionara "candidatos" (también las que son sobre el propio asistente). En vez de reglas por frase, cada herramienta de
+// consulta exige explicar qué dato necesita: si la persona solo pregunta por lo que el asistente puede hacer, sus permisos,
+// ayuda o charla, ese dato no existe, y el modelo lo nota y usa no_requiere_datos. La web conserva sus herramientas.
+const PARAMETRO_MOTIVO = {
+  type: 'string',
+  description: 'En una frase: qué dato concreto del área pide la persona y solo puedes obtener consultando esto. Si el mensaje es sobre lo que puedes o no puedes hacer, sus permisos, cómo funcionas, ayuda, redacción o charla, NO hay dato que consultar: no llames esta herramienta y usa no_requiere_datos.',
+};
 
-/** true si preguntan si el asistente puede crear o editar fichas (no tareas). */
-function esPreguntaCrearFichas(texto) {
-  const normalizado = normalizarTexto(texto);
-  return PREGUNTA_CREAR_FICHAS.test(normalizado) && !/\btareas?\b/.test(normalizado);
-}
-
-const RESPUESTA_CREAR_FICHAS = 'No, crear o editar fichas de candidatos, empresas, vacantes u oportunidades se hace desde el CRM. Yo puedo consultar toda el área y proponerte, con botón para confirmar, eliminar registros, cambiar etapas o estados y crear tareas. ¿Qué necesitas?';
-
-/** Descripciones solo para WhatsApp: el modelo pesa más lo que dice la herramienta que lo que dice el prompt. La web conserva las suyas. */
 function herramientasWhatsApp(herramientas) {
   return herramientas.map((h) => {
-    const nombre = h.function.name;
-    if (nombre === 'no_requiere_datos') {
-      return { ...h, function: { ...h.function, description: `${h.function.description} También úsala para preguntas sobre el propio asistente: lo que puede o no puede hacer, si tiene una habilidad (p. ej. "¿puedes crear candidatos?", "¿qué sabes hacer?"). Mencionar la palabra "candidatos" en esas preguntas NO las vuelve una búsqueda.` } };
+    const { name, parameters } = h.function;
+    if (name === 'no_requiere_datos') {
+      return { ...h, function: { ...h.function, description: `${h.function.description} Úsala también para todo lo que trate de TI o de la persona y no de los datos del área: lo que puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción o conversación, aunque el mensaje sea largo, formal o mencione "candidatos", "vacantes", etc.` } };
     }
-    if (nombre === 'buscar_candidatos') {
-      return { ...h, function: { ...h.function, description: `${h.function.description} NO la uses para preguntas sobre lo que el asistente puede hacer (usa no_requiere_datos). Para "candidatos disponibles", "todos los candidatos" o "los candidatos", llámala SIN texto.` } };
+    if (name.startsWith('buscar_') || name === 'resumen_general') {
+      const propiedades = { motivo: PARAMETRO_MOTIVO, ...((parameters && parameters.properties) || {}) };
+      return { ...h, function: { ...h.function, parameters: { ...parameters, type: 'object', properties: propiedades, required: ['motivo', ...((parameters && parameters.required) || [])] } } };
     }
     return h;
   });
+}
+
+/** Permisos reales de la persona, calculados con las mismas reglas que valida el servidor al confirmar. El modelo los usa para responder si puede hacer algo. */
+function resumenPermisos(permisos) {
+  const si = (v) => (v ? 'sí' : 'no');
+  // Solo las áreas donde el asistente puede proponer cambios (ver techLeapAcciones.js).
+  const areas = ['oportunidades', 'vacantes', 'postulaciones', 'vinculaciones'];
+  const puede = areas.filter((a) => reglas.puedeEscribirTechLeap(a, permisos.roles, permisos.funcion));
+  const noPuede = areas.filter((a) => !puede.includes(a));
+  return [
+    `- Eliminar registros: ${si(reglas.puedeEliminarTechLeap(permisos.roles, permisos.funcion))} (solo la función Líderes o acceso total).`,
+    `- Cambiar etapas o estados en: ${puede.length ? puede.join(', ') : 'ninguna área'}${noPuede.length ? `; NO en: ${noPuede.join(', ')}` : ''}.`,
+    '- Crear tareas: sí.',
+    `- Avanzar como excepción sin cumplir requisitos: ${si(reglas.puedeOmitirRequisitosTechLeap(permisos.roles, permisos.funcion))}.`,
+    `- Ver valores comerciales: ${si(puedeVerValoresComerciales(permisos.roles, permisos.funcion))}; ver valores de vinculaciones: ${si(puedeVerValoresVinculacion(permisos.roles, permisos.funcion))}.`,
+  ].join('\n');
 }
 
 /**
@@ -611,7 +632,6 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   // Las acciones se confirman con un botón: en la web (Confirmar/Cancelar bajo el mensaje) y en
   // WhatsApp (botones de respuesta rápida). Ambos canales usan la misma propuesta y la misma
   // función de confirmación.
-  if (canal === 'whatsapp' && esPreguntaCrearFichas(pregunta)) return { texto: RESPUESTA_CREAR_FICHAS, accion: null, lista: null };
   const herramientas = canal === 'whatsapp'
     ? herramientasWhatsApp([...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION])
     : [...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION];
@@ -658,7 +678,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + REGLA_INTERPRETACION_WHATSAPP + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + (canal === 'whatsapp' ? REGLA_CONTINUIDAD_WHATSAPP + reglasRazonamientoWhatsApp(permisos) + instruccionWhatsApp : '') + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,
