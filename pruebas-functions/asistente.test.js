@@ -287,6 +287,36 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.match(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
   });
 
+  test('en WhatsApp, «¿puedes crear candidatos?» se responde sin buscar nada ni armar una lista; en la web sigue pasando por el modelo', async () => {
+    for (const pregunta of ['¿Tienes la habilidad de crear candidatos?', 'puedes registrar una vacante?', 'Podrías editar la ficha de un candidato?']) {
+      const r = await preguntar({ canal: 'whatsapp', pregunta });
+      assert.equal(r.lista, null);
+      assert.match(r.texto, /se hace desde el CRM/);
+    }
+    assert.equal(llamadas.length, 0, 'no se consultó al modelo');
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'web', pregunta: '¿Tienes la habilidad de crear candidatos?' });
+    assert.equal(llamadas.length, 2);
+  });
+
+  test('«¿puedes crear una tarea para la vacante X?» NO se corta: crear tareas sí se puede y lo resuelve el modelo', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('Sí, dime el título.'));
+    const r = await preguntar({ canal: 'whatsapp', pregunta: '¿Puedes crear una tarea para la vacante de Acme?' });
+    assert.equal(r.texto, 'Sí, dime el título.');
+    assert.equal(llamadas.length, 2);
+  });
+
+  test('en WhatsApp las herramientas dicen que las preguntas sobre el asistente no son búsquedas; las de la web no cambian', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'whatsapp' });
+    await preguntar({ canal: 'web' });
+    const descripcion = (i, nombre) => llamadas[i].body.tools.find((h) => h.function.name === nombre).function.description;
+    assert.match(descripcion(0, 'no_requiere_datos'), /propio asistente/);
+    assert.match(descripcion(0, 'buscar_candidatos'), /NO la uses para preguntas sobre lo que el asistente puede hacer/);
+    assert.doesNotMatch(descripcion(2, 'no_requiere_datos'), /propio asistente/);
+    assert.doesNotMatch(descripcion(2, 'buscar_candidatos'), /NO la uses/);
+  });
+
   test('el prompt de WhatsApp lleva la regla de interpretación (candidatos disponibles = todos; preguntas sobre el asistente no se buscan) y el de la web no', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'), herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'whatsapp' });

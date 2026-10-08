@@ -572,6 +572,33 @@ function respuestaSaludo(permisos) {
   return `Hola${primerNombre}, soy el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
 }
 
+// «¿Puedes crear candidatos?», «¿tienes la habilidad de editar vacantes?»: preguntas sobre el asistente, no búsquedas. Con la
+// primera llamada obligada a usar una herramienta, el modelo las convertía en una búsqueda de «crear» y devolvía una lista.
+// Las de tareas quedan fuera: crear tareas sí se puede y lo resuelve el modelo.
+const PREGUNTA_CREAR_FICHAS = /\b(tienes|tiene|puedes|puede|sabes|sabe|podrias|podria|eres capaz)\b[^?]*\b(crear|creas|agregar|anadir|registrar|inscribir|editar|modificar|actualizar)\b[^?]*\b(candidatos?|candidatas?|empresas?|vacantes?|oportunidades|oportunidad|vinculaciones|vinculacion|fichas?|postulaciones|postulacion)\b/;
+
+/** true si preguntan si el asistente puede crear o editar fichas (no tareas). */
+function esPreguntaCrearFichas(texto) {
+  const normalizado = normalizarTexto(texto);
+  return PREGUNTA_CREAR_FICHAS.test(normalizado) && !/\btareas?\b/.test(normalizado);
+}
+
+const RESPUESTA_CREAR_FICHAS = 'No, crear o editar fichas de candidatos, empresas, vacantes u oportunidades se hace desde el CRM. Yo puedo consultar toda el área y proponerte, con botón para confirmar, eliminar registros, cambiar etapas o estados y crear tareas. ¿Qué necesitas?';
+
+/** Descripciones solo para WhatsApp: el modelo pesa más lo que dice la herramienta que lo que dice el prompt. La web conserva las suyas. */
+function herramientasWhatsApp(herramientas) {
+  return herramientas.map((h) => {
+    const nombre = h.function.name;
+    if (nombre === 'no_requiere_datos') {
+      return { ...h, function: { ...h.function, description: `${h.function.description} También úsala para preguntas sobre el propio asistente: lo que puede o no puede hacer, si tiene una habilidad (p. ej. "¿puedes crear candidatos?", "¿qué sabes hacer?"). Mencionar la palabra "candidatos" en esas preguntas NO las vuelve una búsqueda.` } };
+    }
+    if (nombre === 'buscar_candidatos') {
+      return { ...h, function: { ...h.function, description: `${h.function.description} NO la uses para preguntas sobre lo que el asistente puede hacer (usa no_requiere_datos). Para "candidatos disponibles", "todos los candidatos" o "los candidatos", llámala SIN texto.` } };
+    }
+    return h;
+  });
+}
+
 /**
  * Orquesta la conversación: arma el prompt con el historial reciente, deja que DeepSeek pida
  * herramientas (hasta MAX_TURNOS_HERRAMIENTAS veces) y devuelve el texto final de la respuesta.
@@ -584,7 +611,10 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   // Las acciones se confirman con un botón: en la web (Confirmar/Cancelar bajo el mensaje) y en
   // WhatsApp (botones de respuesta rápida). Ambos canales usan la misma propuesta y la misma
   // función de confirmación.
-  const herramientas = [...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION];
+  if (canal === 'whatsapp' && esPreguntaCrearFichas(pregunta)) return { texto: RESPUESTA_CREAR_FICHAS, accion: null, lista: null };
+  const herramientas = canal === 'whatsapp'
+    ? herramientasWhatsApp([...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION])
+    : [...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION];
   let accion = null;
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
