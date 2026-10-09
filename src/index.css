@@ -113,6 +113,11 @@
   --animate-bell-ring: bell-ring 0.9s ease-in-out;
   --animate-notif-flash: notif-flash 2.4s ease-out forwards;
   --animate-destello-acceso: destello-acceso 0.9s ease-out;
+  --animate-ingreso-pop: ingreso-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-ingreso-trazo: ingreso-trazo 0.5s ease-out both;
+  --animate-ingreso-onda: ingreso-onda 1.8s ease-out infinite;
+  --animate-ingreso-chispa: ingreso-chispa 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-ingreso-progreso: ingreso-progreso linear both;
 
   /* Destello que cruza de izquierda a derecha los botones de acceso del login al pasar el cursor (BotonAcceso.tsx). El elemento mide el
      40 % del botón y arranca fuera de él por la izquierda (-left-2/5); 450 % de su propio ancho lo deja fuera por la derecha. */
@@ -120,6 +125,27 @@
     0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
     25% { opacity: 1; }
     100% { transform: translateX(450%) skewX(-18deg); opacity: 0; }
+  }
+
+  /* Animación de ingreso exitoso (IngresoExitoso.tsx). Los keyframes solo declaran el estado de PARTIDA (oculto); el estado final es el del
+     propio elemento. Así, con «reducir movimiento» (sin animación) todo se ve ya terminado, y no hay que duplicar valores finales. */
+  @keyframes ingreso-pop {
+    from { transform: scale(0.4); opacity: 0; }
+  }
+  @keyframes ingreso-trazo {
+    from { stroke-dashoffset: 1; }
+  }
+  @keyframes ingreso-onda {
+    from { transform: scale(0.75); opacity: 0.55; }
+    to { transform: scale(2.2); opacity: 0; }
+  }
+  @keyframes ingreso-chispa {
+    0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; }
+  }
+  @keyframes ingreso-progreso {
+    from { transform: scaleX(0); }
   }
 
   @keyframes accordion-down {

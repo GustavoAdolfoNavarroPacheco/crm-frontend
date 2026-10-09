@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 /* Estado de `useAuth` mutable: cada prueba fija la fase de verificación y luego la hace avanzar, como lo haría Firebase. */
@@ -18,6 +18,8 @@ vi.mock('@/features/auth/components/GhostFibersBackground', () => ({ GhostFibers
 vi.mock('@/hooks/useEsEscritorio', () => ({ useEsEscritorio: () => fb.escritorio }));
 
 import LoginPage from './LoginPage';
+import { guiaInicial } from '@/lib/rutaInicial';
+import { DURACION_INGRESO_MS } from '../data/ingresoExitosoData';
 import { MENSAJE_ACCESO_NO_VERIFICADO, MENSAJE_NO_AUTORIZADO } from '@/lib/mensajesAcceso';
 
 const sesion = { login: vi.fn(), loginWithMicrosoft: vi.fn(), pendingLinkEmail: null, roles: ['ia-academy'], currentUser: { email: 'ana@campuslands.com' } };
@@ -167,5 +169,187 @@ describe('LoginPage — diseño', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar con Google' }));
     expect(await screen.findByText('Error al iniciar sesión con Google.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
+  });
+});
+
+describe('LoginPage — ingreso exitoso', () => {
+  const cuenta = { email: 'ana@campuslands.com', displayName: 'Ana Pérez' };
+  const sinSesion = () => {
+    fb.auth = { login: vi.fn(), loginWithMicrosoft: vi.fn(), pendingLinkEmail: null, roles: ['ia-academy'], currentUser: null, isAuthorized: false, loading: false, accesoNoVerificado: false };
+  };
+  /** Pulsa un proveedor y deja el acceso «en curso» (la ventana emergente sigue abierta). */
+  const elegir = (nombre: 'Google' | 'Microsoft') => {
+    const proveedor = (nombre === 'Google' ? fb.auth.login : fb.auth.loginWithMicrosoft) as ReturnType<typeof vi.fn>;
+    proveedor.mockReturnValue(new Promise<void>(() => {}));
+    fireEvent.click(screen.getByRole('button', { name: `Continuar con ${nombre}` }));
+  };
+  const avanzar = (ms: number) => {
+    let restante = ms;
+    do {
+      const paso = Math.min(100, restante);
+      act(() => { vi.advanceTimersByTime(paso); });
+      restante -= paso;
+    } while (restante > 0);
+  };
+
+  /**
+   * Registra si un texto llegó a AGREGARSE al documento en algún momento. Mirar el DOM al final no basta: una pantalla que aparece y se
+   * quita en el mismo ciclo de React (un destello de un fotograma) no deja rastro, pero la persona sí la vería.
+   */
+  const vigilarAparicion = (texto: string) => {
+    let aparecio = false;
+    const revisar = (registros: MutationRecord[]) => {
+      for (const registro of registros) {
+        registro.addedNodes.forEach((nodo) => { if (nodo.textContent?.includes(texto)) aparecio = true; });
+      }
+    };
+    const observador = new MutationObserver(revisar);
+    observador.observe(document.body, { childList: true, subtree: true });
+    return {
+      /** Vacía los registros pendientes y dice si el texto apareció alguna vez. */
+      aparecio: () => { revisar(observador.takeRecords()); return aparecio; },
+      detener: () => observador.disconnect(),
+    };
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('tras elegir un proveedor: verifica el acceso, celebra el ingreso con el nombre y, al terminar, entra al CRM', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    elegir('Google');
+
+    // La cuenta se autenticó, pero el servidor aún confirma que el correo tenga acceso.
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: true };
+    rerender(<LoginPage />);
+    expect(screen.getByText('Verificando tu acceso…')).toBeInTheDocument();
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+    expect(fb.navigate).not.toHaveBeenCalled();
+
+    // El servidor confirma el acceso: ahora sí, el ingreso es exitoso.
+    fb.auth = { ...fb.auth, loading: false, isAuthorized: true };
+    rerender(<LoginPage />);
+    expect(screen.getByText('Ingreso exitoso')).toBeInTheDocument();
+    expect(screen.getByText('Hola, Ana')).toBeInTheDocument();
+    expect(screen.queryByText('Verificando tu acceso…')).toBeNull();
+    // Mientras se ve la animación no se navega, y la página de login ya no está (ni su fondo animado).
+    expect(fb.navigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Continuar con/ })).toBeNull();
+    expect(screen.queryByTestId('fibras')).toBeNull();
+
+    // Al terminar, entra por la pantalla que le corresponde, reemplazando /login en el historial.
+    avanzar(DURACION_INGRESO_MS + 300);
+    expect(fb.navigate).toHaveBeenCalledTimes(1);
+    expect(fb.navigate).toHaveBeenCalledWith(guiaInicial(['ia-academy']) ?? '/', { replace: true });
+  });
+
+  it('el observador detecta una aparición real, aunque se quite enseguida (control de las pruebas de «no celebra»)', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    const celebracion = vigilarAparicion('Ingreso exitoso');
+    elegir('Google');
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: false, isAuthorized: true };
+    rerender(<LoginPage />);
+    // La pantalla de éxito se dibuja…
+    fb.auth = { ...fb.auth, isAuthorized: false };
+    rerender(<LoginPage />);
+    // …y se retiró en el mismo test: el DOM final ya no la tiene, pero sí quedó registrada.
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+    expect(celebracion.aparecio()).toBe(true);
+    celebracion.detener();
+  });
+
+  it('también con Microsoft', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    elegir('Microsoft');
+    fb.auth = { ...fb.auth, currentUser: { ...cuenta, displayName: 'LUIS GÓMEZ' }, loading: false, isAuthorized: true };
+    rerender(<LoginPage />);
+    expect(screen.getByText('Hola, Luis')).toBeInTheDocument();
+    avanzar(DURACION_INGRESO_MS + 300);
+    expect(fb.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Entrar ahora» entra sin esperar el tiempo completo, una sola vez', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    elegir('Google');
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: false, isAuthorized: true };
+    rerender(<LoginPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar ahora' }));
+    avanzar(300);
+    expect(fb.navigate).toHaveBeenCalledTimes(1);
+    avanzar(DURACION_INGRESO_MS * 2);
+    expect(fb.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('con la sesión ya abierta (no ingresó desde esta página) entra directo, sin celebración', () => {
+    fb.auth = { ...sesion, isAuthorized: true, loading: false, accesoNoVerificado: false, currentUser: cuenta };
+    render(<LoginPage />);
+    expect(fb.navigate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+  });
+
+  it('al abrir la app (aún cargando la sesión) muestra el spinner simple, sin hablar de verificación', () => {
+    fb.auth = { ...sesion, isAuthorized: false, loading: true, accesoNoVerificado: false, currentUser: null };
+    render(<LoginPage />);
+    expect(screen.queryByText('Verificando tu acceso…')).toBeNull();
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+  });
+
+  it('si la cuenta no está autorizada NO celebra: avisa y deja los botones disponibles para probar con otra cuenta', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    const celebracion = vigilarAparicion('Ingreso exitoso');
+    elegir('Google');
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: true };
+    rerender(<LoginPage />);
+    fb.auth = { ...fb.auth, loading: false, isAuthorized: false };
+    rerender(<LoginPage />);
+
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+    // Ni siquiera un destello: la pantalla de éxito no llegó a dibujarse en ningún momento.
+    expect(celebracion.aparecio()).toBe(false);
+    celebracion.detener();
+    expect(screen.getByText(MENSAJE_NO_AUTORIZADO)).toBeInTheDocument();
+    // Antes quedaban deshabilitados para siempre tras un acceso que no se podía usar.
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continuar con Microsoft' })).toBeEnabled();
+    avanzar(DURACION_INGRESO_MS + 1000);
+    expect(fb.navigate).not.toHaveBeenCalled();
+  });
+
+  it('sin conexión (el servidor no confirmó el acceso) NO celebra y deja reintentar', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    const celebracion = vigilarAparicion('Ingreso exitoso');
+    elegir('Microsoft');
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: false, isAuthorized: false, accesoNoVerificado: true };
+    rerender(<LoginPage />);
+
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+    expect(celebracion.aparecio()).toBe(false);
+    celebracion.detener();
+    expect(screen.getByText(MENSAJE_ACCESO_NO_VERIFICADO)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con Microsoft' })).toBeEnabled();
+    avanzar(DURACION_INGRESO_MS + 1000);
+    expect(fb.navigate).not.toHaveBeenCalled();
+  });
+
+  it('si el acceso se concede y luego se retira mientras se ve la animación, la animación se va y se avisa', () => {
+    sinSesion();
+    const { rerender } = render(<LoginPage />);
+    elegir('Google');
+    fb.auth = { ...fb.auth, currentUser: cuenta, loading: false, isAuthorized: true };
+    rerender(<LoginPage />);
+    expect(screen.getByText('Ingreso exitoso')).toBeInTheDocument();
+
+    fb.auth = { ...fb.auth, isAuthorized: false };
+    rerender(<LoginPage />);
+    expect(screen.queryByText('Ingreso exitoso')).toBeNull();
+    expect(screen.getByText(MENSAJE_NO_AUTORIZADO)).toBeInTheDocument();
+    avanzar(DURACION_INGRESO_MS + 1000);
+    expect(fb.navigate).not.toHaveBeenCalled();
   });
 });

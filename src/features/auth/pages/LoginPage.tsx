@@ -2,10 +2,11 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { guiaInicial } from "@/lib/rutaInicial";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
 import { BotonAcceso, ICONO_PROVEEDOR } from "@/features/auth/components/BotonAcceso";
+import { IngresoExitoso } from "@/features/auth/components/IngresoExitoso";
 import { useEsEscritorio } from "@/hooks/useEsEscritorio";
 import { MENSAJE_ACCESO_NO_VERIFICADO, MENSAJE_NO_AUTORIZADO } from "@/lib/mensajesAcceso";
 
@@ -30,6 +31,14 @@ const LoginPage: React.FC = () => {
     const from = location.state?.from?.pathname || "/";
     const initialError = location.state?.error;
 
+    // Acceso concedido = el servidor ya confirmó que el correo está autorizado (no basta con haberse autenticado con el proveedor).
+    const accesoConcedido = !loading && !!currentUser && isAuthorized;
+    // Solo se celebra el ingreso hecho desde esta página. Abrir /login con la sesión ya abierta entra directo, como siempre.
+    const animarIngreso = accesoConcedido && proveedor !== null;
+    // Un rol de área (IA Academy/Tech Leap/Hubux) siempre entra por su Guía, aunque venga de otra URL guardada: es la primera
+    // pantalla que debe ver al iniciar sesión.
+    const destino = guiaInicial(roles) ?? from;
+
     useEffect(() => {
         if (initialError) {
             setError(initialError);
@@ -41,15 +50,17 @@ const LoginPage: React.FC = () => {
         // durante la lectura del documento, y después la persona entraba sin ningún error que lo explicara.
         if (loading) return;
         if (currentUser && isAuthorized) {
-            // Un rol de área (IA Academy/Tech Leap/Hubux) siempre entra por su Guía, aunque
-            // venga de otra URL guardada: es la primera pantalla que debe ver al iniciar sesión.
-            navigate(guiaInicial(roles) ?? from, { replace: true });
+            // Si la persona acaba de ingresar aquí, la pantalla de ingreso exitoso navega al terminar (ver IngresoExitoso); si no, entra directo.
+            if (!animarIngreso) navigate(destino, { replace: true });
         } else if (currentUser && accesoNoVerificado) {
             setError(MENSAJE_ACCESO_NO_VERIFICADO);
+            // La cuenta se autenticó pero no hay acceso: los botones vuelven a estar disponibles para intentar con otra cuenta.
+            setProveedor(null);
         } else if (currentUser && !isAuthorized) {
             setError(MENSAJE_NO_AUTORIZADO);
+            setProveedor(null);
         }
-    }, [currentUser, isAuthorized, accesoNoVerificado, loading, navigate, from, roles]);
+    }, [currentUser, isAuthorized, accesoNoVerificado, loading, navigate, destino, animarIngreso]);
 
     const handleGoogleLogin = async () => {
         setError(null);
@@ -95,11 +106,25 @@ const LoginPage: React.FC = () => {
     const isNotice = !!error && (error.includes("no está autorizado") || !!pendingLinkEmail);
 
     if (loading) {
+        // Tras elegir un proveedor, el servidor aún confirma que el correo tenga acceso: se dice, en lugar de un spinner mudo.
+        if (proveedor !== null) {
+            return (
+                <div role="status" className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background text-foreground animate-in fade-in-0 duration-300 motion-reduce:animate-none">
+                    <Loader2 className="h-10 w-10 animate-spin text-[hsl(var(--marca))]" aria-hidden="true" />
+                    <p className="text-sm text-muted-foreground">Verificando tu acceso…</p>
+                </div>
+            );
+        }
         return (
             <div className="flex h-screen w-full items-center justify-center bg-background">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
             </div>
         );
+    }
+
+    // Ingreso exitoso: reemplaza a la página (así tampoco sigue corriendo el fondo animado) y, al terminar, entra al CRM.
+    if (animarIngreso) {
+        return <IngresoExitoso nombre={currentUser?.displayName} onTerminar={() => navigate(destino, { replace: true })} />;
     }
 
     return (
