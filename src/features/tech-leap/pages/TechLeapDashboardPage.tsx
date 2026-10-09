@@ -196,7 +196,7 @@ export default function TechLeapDashboardPage() {
                               <span className="block truncate text-sm text-foreground">{item.titulo}</span>
                               <span className="mt-1 block truncate text-xs text-muted-foreground">{item.detalle}</span>
                             </span>
-                            <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'text-destructive/80' : 'text-muted-foreground')}>
+                            <span className={cn('shrink-0 text-xs tabular-nums', item.urgente ? 'text-destructive' : 'text-muted-foreground')}>
                               {item.meta}
                             </span>
                             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
@@ -255,7 +255,7 @@ export default function TechLeapDashboardPage() {
                               title={`Prioridad ${tarea.prioridad.toLowerCase()}`}
                               aria-label={`Prioridad ${tarea.prioridad.toLowerCase()}`}
                             />
-                            <span className={cn('shrink-0', grupo === 'Vencidas' && 'text-destructive/80')}>{formatVencimientoRelativo(tarea)}</span>
+                            <span className={cn('shrink-0', grupo === 'Vencidas' && 'text-destructive')}>{formatVencimientoRelativo(tarea)}</span>
                             {tarea.entidadNombre && <span className="truncate">· {tarea.entidadNombre}</span>}
                           </span>
                         </button>

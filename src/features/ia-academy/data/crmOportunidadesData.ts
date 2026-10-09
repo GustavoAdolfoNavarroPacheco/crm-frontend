@@ -142,11 +142,11 @@ export const ETAPA_COLOR_FALLBACK = {
 };
 
 export const PROBABILIDAD_CONFIG: Record<ProbabilidadOportunidad, { porcentaje: number; color: string }> = {
-  Baja: { porcentaje: 20, color: 'text-slate-500' },
-  Media: { porcentaje: 50, color: 'text-amber-500' },
-  Alta: { porcentaje: 80, color: 'text-blue-500' },
-  Ganada: { porcentaje: 100, color: 'text-emerald-500' },
-  Perdida: { porcentaje: 0, color: 'text-rose-500' },
+  Baja: { porcentaje: 20, color: 'text-slate-600 dark:text-slate-400' },
+  Media: { porcentaje: 50, color: 'text-amber-700 dark:text-amber-400' },
+  Alta: { porcentaje: 80, color: 'text-blue-700 dark:text-blue-400' },
+  Ganada: { porcentaje: 100, color: 'text-emerald-700 dark:text-emerald-400' },
+  Perdida: { porcentaje: 0, color: 'text-rose-700 dark:text-rose-400' },
 };
 
 export const CHECKLIST_DEFAULT_ETAPAS: { etapa: EtapaOportunidad; tareas: string[] }[] = [

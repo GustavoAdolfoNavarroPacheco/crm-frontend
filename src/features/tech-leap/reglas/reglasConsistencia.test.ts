@@ -35,7 +35,8 @@ const ordenar = (lista: FuncionTechLeap[]) => [...lista].sort();
 
 describe('Reglas de Tech Leap: una sola fuente de verdad', () => {
   it('functions/reglasTechLeap.generado.js está al día con src/features/tech-leap/reglas (si falla: npm run reglas:generar)', () => {
-    expect(readFileSync(SALIDA, 'utf8')).toBe(empaquetar());
+    // En Windows, Git (core.autocrlf) puede dejar el archivo con CRLF; el contenido es el mismo, así que solo se compara el texto.
+    expect(readFileSync(SALIDA, 'utf8').replace(/\r\n/g, '\n')).toBe(empaquetar());
   });
 
   it('las Cloud Functions no redefinen reglas por su cuenta (solo usan el archivo generado)', () => {

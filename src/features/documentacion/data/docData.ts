@@ -1,3 +1,5 @@
+import { CHATBOT_FULLSERVICE_HABILITADO } from '@/features/chatbot/habilitado';
+
 export interface DocStep {
   title: string;
   description: string;
@@ -220,12 +222,15 @@ export const docSections: DocSection[] = [
     ]
   },
   {
-    id: 'clientes-chatbot',
-    title: 'Directorio de Clientes y Asistente IA',
-    shortTitle: 'Clientes y IA',
+    // El id es el ancla que se muestra en la tarjeta de la sección: sin el ChatBot, no debe nombrarlo.
+    id: CHATBOT_FULLSERVICE_HABILITADO ? 'clientes-chatbot' : 'clientes',
+    title: CHATBOT_FULLSERVICE_HABILITADO ? 'Directorio de Clientes y Asistente IA' : 'Directorio de Clientes',
+    shortTitle: CHATBOT_FULLSERVICE_HABILITADO ? 'Clientes y IA' : 'Clientes',
     iconName: 'Users',
     badge: 'Herramientas',
-    summary: 'Gestión centralizada de contactos de clientes y asistencia inteligente mediante el ChatBot de la plataforma.',
+    summary: CHATBOT_FULLSERVICE_HABILITADO
+      ? 'Gestión centralizada de contactos de clientes y asistencia inteligente mediante el ChatBot de la plataforma.'
+      : 'Gestión centralizada de los contactos de clientes de la organización.',
     subsections: [
       {
         id: 'cli-directorio',
@@ -242,11 +247,12 @@ export const docSections: DocSection[] = [
           }
         ]
       },
-      {
+      // El ChatBot de FullService no está en funcionamiento: su subsección se oculta mientras el módulo esté deshabilitado.
+      ...(CHATBOT_FULLSERVICE_HABILITADO ? [{
         id: 'bot-asistente',
         title: 'Asistente Virtual ChatBot',
         description: 'Herramienta de consulta interactiva impulsada por IA para responder preguntas de negocio en tiempo real.',
-        mockType: 'chatbot',
+        mockType: 'chatbot' as const,
         steps: [
           {
             title: 'Consultas Financieras',
@@ -257,7 +263,7 @@ export const docSections: DocSection[] = [
             description: 'Ejemplo: "Resumen de proyectos activos en la empresa X."'
           }
         ],
-      }
+      }] : []),
     ]
   },
   {

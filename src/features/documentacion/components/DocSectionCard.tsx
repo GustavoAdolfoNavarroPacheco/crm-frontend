@@ -142,7 +142,7 @@ export const DocSectionCard: React.FC<DocSectionCardProps> = ({
               {/* Advertencias */}
               {sub.warnings && sub.warnings.length > 0 && (
                 <div className="p-3.5 rounded-md border border-amber-500/30 bg-amber-500/5 space-y-1">
-                  <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-xs">
+                  <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-xs">
                     <AlertTriangle className="h-4 w-4" />
                     <span>Advertencia / Precaución</span>
                   </div>

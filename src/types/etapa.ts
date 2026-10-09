@@ -52,6 +52,12 @@ export const ETAPA_COLORS: Record<string, string> = {
 /** Color de una etapa que no está en la lista (dato inesperado). */
 export const ETAPA_COLOR_DESCONOCIDA = 'hsl(var(--etapa-desconocida))';
 
+/**
+ * Color del TEXTO de una etapa (el borde conserva el color puro): el de la etapa mezclado con el del texto del tema, que es oscuro en el
+ * tema claro y claro en los oscuros. Así se lee (≥ 4,5:1) en todos; el color puro de la etapa sobre blanco rendía entre 2,1:1 y 3,7:1.
+ */
+export const colorTextoEtapa = (color: string): string => `color-mix(in srgb, ${color} 60%, hsl(var(--foreground)))`;
+
 interface EtapaFlags {
   conexion?: boolean;
   primerMensaje?: boolean;

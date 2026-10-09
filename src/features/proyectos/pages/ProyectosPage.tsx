@@ -227,7 +227,7 @@ export default function ProyectosPage() {
         return (
           <span className={cn(
             "font-bold",
-            margen > 30 ? "text-blue-500" : margen > 15 ? "text-blue-400" : "text-muted-foreground"
+            margen > 30 ? "text-blue-700 dark:text-blue-500" : margen > 15 ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground"
           )}>
             {margen}%
           </span>

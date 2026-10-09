@@ -130,7 +130,7 @@ export default function CarteraEmpresaDetallePage() {
       headerLabel: 'Recaudo',
       type: 'number',
       format: (value) => formatCurrency(value),
-      render: (value) => <span className="text-blue-500 font-medium">{formatCurrency(value)}</span>,
+      render: (value) => <span className="text-blue-700 dark:text-blue-400 font-medium">{formatCurrency(value)}</span>,
     },
     {
       key: 'saldoPendiente',
@@ -145,7 +145,7 @@ export default function CarteraEmpresaDetallePage() {
             <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">a favor {formatCurrency(-value)}</span>
           </span>
         ) : (
-          <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
+          <span className={value > 0 ? 'text-blue-700 dark:text-blue-400 font-bold' : 'text-muted-foreground'}>
             {formatCurrency(value)}
           </span>
         ),
@@ -181,7 +181,7 @@ export default function CarteraEmpresaDetallePage() {
       type: 'number',
       editable: canModify,
       format: (value) => formatCurrency(value),
-      render: (value) => <span className="font-bold text-blue-500">{formatCurrency(value)}</span>,
+      render: (value) => <span className="font-bold text-blue-700 dark:text-blue-400">{formatCurrency(value)}</span>,
     },
   ];
 

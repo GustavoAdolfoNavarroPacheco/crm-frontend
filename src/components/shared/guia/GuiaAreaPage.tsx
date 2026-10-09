@@ -110,7 +110,7 @@ export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
         </GuiaRevelar>
       </section>
 
-      <footer className="-mt-4 text-center text-xs uppercase tracking-[0.2em] text-muted-foreground/60 md:-mt-8">
+      <footer className="-mt-4 text-center text-xs uppercase tracking-[0.2em] text-muted-foreground md:-mt-8">
         {config.pie}
       </footer>
     </div>

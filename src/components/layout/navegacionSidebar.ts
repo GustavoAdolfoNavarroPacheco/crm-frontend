@@ -3,6 +3,7 @@
 
 import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Library } from 'lucide-react';
 import { RoleSlug } from '@/lib/permissions';
+import { CHATBOT_FULLSERVICE_HABILITADO } from '@/features/chatbot/habilitado';
 
 export interface NavItem {
   key: string;
@@ -117,13 +118,16 @@ export const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
  * las demás rutas del área, que empiezan igual. */
 export const RUTAS_RAIZ_DE_AREA = new Set(['/fullservice', '/tech-leap', '/ia-academy', '/hubux']);
 
+/** ChatBot de FullService. Solo forma parte del menú si el módulo está habilitado (ver features/chatbot/habilitado.ts). */
+const chatbotFullServiceItem: NavItem = { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare };
+
 export const fullServiceMainItems: NavItem[] = [
   { key: 'dashboard-fullservice', title: 'Dashboard', url: '/fullservice', icon: LayoutDashboard },
   { key: 'proyectos', title: 'Proyectos', url: '/fullservice/proyectos', icon: FolderKanban },
   { key: 'facturacion', title: 'Facturación', url: '/fullservice/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/fullservice/cartera', icon: Wallet },
   { key: 'proyeccion', title: 'Proyección', url: '/fullservice/proyeccion', icon: BarChart3 },
-  { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare },
+  ...(CHATBOT_FULLSERVICE_HABILITADO ? [chatbotFullServiceItem] : []),
 ];
 
 // Catálogos y metas propios de FullService: un único apartado con un switch arriba (Categorías,

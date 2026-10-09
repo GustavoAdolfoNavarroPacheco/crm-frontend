@@ -333,7 +333,7 @@ export default function InfoEmpresaPage() {
     <div className="h-full flex flex-col gap-4 overflow-y-auto xl:overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-3 shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/empresas')}>
+        <Button variant="ghost" size="icon" aria-label="Volver a Empresas" onClick={() => navigate('/empresas')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -341,7 +341,7 @@ export default function InfoEmpresaPage() {
             <h1 className="text-2xl font-bold text-foreground">{empresa.nombre}</h1>
             <Badge className="text-[10px] font-bold uppercase transition-colors duration-300">{etapa}</Badge>
             {!!empresa.montoCotizado && empresa.montoCotizado > 0 && (
-              <Badge variant="outline" className="text-[10px] font-bold gap-1 border-blue-400/40 text-blue-500">
+              <Badge variant="outline" className="text-[10px] font-bold gap-1 border-blue-400/40 text-blue-700 dark:text-blue-400">
                 <DollarSign className="h-3 w-3" />
                 Valor potencial: {formatCurrency(empresa.montoCotizado)}
               </Badge>
@@ -544,10 +544,10 @@ export default function InfoEmpresaPage() {
                       </div>
                       {canModify && (
                         <div className="flex gap-1 shrink-0">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEditContact(c)}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Editar contacto ${c.nombre}`} onClick={() => startEditContact(c)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteContactTarget(c)}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" aria-label={`Eliminar contacto ${c.nombre}`} onClick={() => setDeleteContactTarget(c)}>
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
@@ -669,6 +669,7 @@ export default function InfoEmpresaPage() {
               onChange={(e) => setObservaciones(e.target.value)}
               onBlur={saveObservaciones}
               placeholder="Observaciones adicionales"
+              aria-label="Observaciones"
               maxLength={TEXT_LIMITS.comentarioLargo}
               disabled={!observacionesUnlocked}
               className="flex-1 min-h-24 resize-none transition-shadow focus-visible:shadow-md"

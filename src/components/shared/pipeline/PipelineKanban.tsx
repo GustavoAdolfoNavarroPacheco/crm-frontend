@@ -177,7 +177,7 @@ export function PipelineColumna({
           )}
         >
           {cantidad === 0 ? (
-            <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 py-10 text-center text-xs text-muted-foreground/60">
+            <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/60 py-10 text-center text-xs text-muted-foreground">
               Sin oportunidades
             </div>
           ) : (

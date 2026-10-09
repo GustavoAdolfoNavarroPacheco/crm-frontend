@@ -11,6 +11,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import ProtectedRoute from "@/components/layout/ProtectedRoute";
 import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
+import { CHATBOT_FULLSERVICE_HABILITADO } from "@/features/chatbot/habilitado";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
 import { ErrorBoundary, ErrorBoundaryDeRuta } from "@/components/shared/ErrorBoundary";
 import { EsqueletoPagina } from "@/components/shared/esqueleto/Esqueletos";
@@ -180,7 +181,14 @@ const App = () => {
                         <Route path="/fullservice/facturacion" element={<RequireModuleAccess module="facturacion"><FacturacionPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
-                        <Route path="/fullservice/chatbot" element={<RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>} />
+                        {/* ChatBot de FullService: sin funcionar por ahora, así que no se muestra (su dirección lleva al Dashboard). El módulo se
+                            conserva completo; ver features/chatbot/habilitado.ts. */}
+                        <Route
+                          path="/fullservice/chatbot"
+                          element={CHATBOT_FULLSERVICE_HABILITADO
+                            ? <RequireModuleAccess module="chatbot"><ChatBotPage /></RequireModuleAccess>
+                            : <Navigate to="/fullservice" replace />}
+                        />
                         {/* Catálogos y metas de FullService (antes en Configuración). */}
                         <Route path="/fullservice/catalogos" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/catalogos/:seccion" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
@@ -267,7 +275,7 @@ const App = () => {
                         <Route path="/facturacion" element={<LegacyRedirect to="/fullservice/facturacion" />} />
                         <Route path="/cartera" element={<LegacyRedirect to="/fullservice/cartera" />} />
                         <Route path="/cartera/:empresaId" element={<LegacyRedirect to="/fullservice/cartera/:empresaId" />} />
-                        <Route path="/chatbot" element={<LegacyRedirect to="/fullservice/chatbot" />} />
+                        <Route path="/chatbot" element={<LegacyRedirect to={CHATBOT_FULLSERVICE_HABILITADO ? "/fullservice/chatbot" : "/fullservice"} />} />
                         <Route path="/metricas/proyectos" element={<LegacyRedirect to="/fullservice/metricas/proyectos" />} />
                         <Route path="/metricas/cartera" element={<LegacyRedirect to="/fullservice/metricas/cartera" />} />
                         <Route path="/metricas/comercial" element={<LegacyRedirect to="/fullservice/metricas/comercial" />} />

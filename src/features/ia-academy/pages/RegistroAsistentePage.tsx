@@ -97,6 +97,9 @@ function FieldInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={required ? `${placeholder} *` : placeholder}
+          aria-label={placeholder}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
           className={cn('h-11 pl-9', error && 'border-destructive focus-visible:ring-destructive')}
         />
       </div>
@@ -485,7 +488,7 @@ export default function RegistroAsistentePage() {
                     {parsingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                     Registro masivo
                   </Button>
-                  <Button type="submit" disabled={submitting || cuposDisponibles <= 0} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Button type="submit" disabled={submitting || cuposDisponibles <= 0} className="bg-emerald-700 hover:bg-emerald-800 text-white">
                     {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Registrar asistente
                   </Button>

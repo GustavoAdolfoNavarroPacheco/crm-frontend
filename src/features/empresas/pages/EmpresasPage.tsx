@@ -11,7 +11,7 @@ import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/compo
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
 import { useData } from '@/contexts/DataContext';
 import { Empresa, ColumnConfig } from '@/types';
-import { getEtapaSeguimiento, ETAPA_COLORS, ETAPA_COLOR_DESCONOCIDA } from '@/types/etapa';
+import { getEtapaSeguimiento, ETAPA_COLORS, ETAPA_COLOR_DESCONOCIDA, colorTextoEtapa } from '@/types/etapa';
 import * as XLSX from 'xlsx';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -197,7 +197,7 @@ export default function EmpresasPage() {
         const etapa = getEtapaSeguimiento(row);
         const color = ETAPA_COLORS[etapa] || ETAPA_COLOR_DESCONOCIDA;
         return (
-          <Badge variant="outline" className="text-xs font-bold whitespace-nowrap" style={{ borderColor: color, color }}>
+          <Badge variant="outline" className="text-xs font-bold whitespace-nowrap" style={{ borderColor: color, color: colorTextoEtapa(color) }}>
             {etapa}
           </Badge>
         );

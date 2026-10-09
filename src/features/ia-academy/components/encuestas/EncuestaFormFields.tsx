@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Star, Sparkles, HeartHandshake, MessageSquare } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -44,6 +45,7 @@ export function EncuestaFormFields({
   comentarios,
   onChangeComentarios,
 }: EncuestaFormFieldsProps) {
+  const idComentarios = useId();
   const preguntasEstrellas = [
     { pregunta: PREGUNTAS_ENCUESTA[0], value: q1, onChange: onChangeQ1, iconClassName: 'text-amber-500' },
     { pregunta: PREGUNTAS_ENCUESTA[1], value: q2, onChange: onChangeQ2, iconClassName: 'text-primary' },
@@ -123,11 +125,12 @@ export function EncuestaFormFields({
 
       {/* Comentarios abiertos */}
       <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-2">
-        <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+        <Label htmlFor={idComentarios} className="text-xs font-bold text-foreground flex items-center gap-1.5">
           <MessageSquare className="h-3.5 w-3.5 text-primary" />
           Comentarios y sugerencias (Opcional)
         </Label>
         <Textarea
+          id={idComentarios}
           value={comentarios}
           onChange={(e) => onChangeComentarios(e.target.value)}
           placeholder="¿Qué fue lo que más te gustó? ¿Qué podemos mejorar?"

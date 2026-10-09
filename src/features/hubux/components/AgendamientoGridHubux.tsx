@@ -152,7 +152,7 @@ export function AgendamientoGridHubux({ espacios, agendamientos, fecha, onSelecc
                     {espacio.tipo} · {espacio.capacidad} pers. · {espacio.ubicacion}
                   </p>
                   {!!espacio.observaciones && (
-                    <p className="mt-0.5 text-[10px] italic text-amber-600 dark:text-amber-400">{espacio.observaciones}</p>
+                    <p className="mt-0.5 text-[10px] italic text-amber-700 dark:text-amber-400">{espacio.observaciones}</p>
                   )}
                 </td>
                 {segmentos.map((seg) => {

@@ -117,7 +117,7 @@ export function TareaDetalleDialog({ open, onOpenChange, tarea, onEditar, onElim
               <span className="flex flex-col">
                 {/* En una completada el texto relativo solo repetiría "Completada": basta la fecha. */}
                 {tarea.estado !== 'Completada' && (
-                  <span className={cn(vencida && 'text-destructive/80')}>{formatVencimientoRelativo(tarea)}</span>
+                  <span className={cn(vencida && 'text-destructive')}>{formatVencimientoRelativo(tarea)}</span>
                 )}
                 <span className={cn('first-letter:uppercase', tarea.estado !== 'Completada' && 'text-xs text-muted-foreground')}>
                   {formatoFechaLarga.format(fechaSoloDiaALocal(tarea.fechaVencimiento))}

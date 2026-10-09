@@ -77,7 +77,7 @@ export default function CarteraPage() {
       headerLabel: 'Valor Recaudado',
       type: 'number',
       format: (value) => formatCurrency(value),
-      render: (value) => <span className="text-blue-500 font-medium">{formatCurrency(value)}</span>
+      render: (value) => <span className="text-blue-700 dark:text-blue-400 font-medium">{formatCurrency(value)}</span>
     },
     {
       key: 'carteraPendienteTotal',
@@ -91,7 +91,7 @@ export default function CarteraPage() {
       type: 'number',
       format: (value) => formatCurrency(value),
       render: (value) => (
-        <span className={value > 0 ? 'text-blue-400 font-bold' : 'text-muted-foreground'}>
+        <span className={value > 0 ? 'text-blue-700 dark:text-blue-400 font-bold' : 'text-muted-foreground'}>
           {formatCurrency(value)}
         </span>
       )

@@ -53,7 +53,7 @@ export function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; 
 
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <EtiquetaEstado estilo={estiloPrioridad.badge} className="h-5 shrink-0 px-1.5">{tarea.prioridad}</EtiquetaEstado>
-        <span className={cn('min-w-0 truncate', vencida && 'text-destructive/80')} title={formatVencimientoRelativo(tarea)}>
+        <span className={cn('min-w-0 truncate', vencida && 'text-destructive')} title={formatVencimientoRelativo(tarea)}>
           {formatVencimientoRelativo(tarea)}
         </span>
       </div>

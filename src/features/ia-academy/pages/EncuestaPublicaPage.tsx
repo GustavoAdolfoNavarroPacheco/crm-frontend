@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, Send, Loader2, GraduationCap } from 'lucide-react';
 import { toast } from '@/lib/toast';
@@ -50,6 +50,9 @@ export default function EncuestaPublicaPage() {
   const [comentarios, setComentarios] = useState('');
 
   // Identificación opcional
+  const idNombre = useId();
+  const idDocumento = useId();
+  const idCorreo = useId();
   const [nombre, setNombre] = useState('');
   const [documento, setDocumento] = useState('');
   const [correo, setCorreo] = useState('');
@@ -228,8 +231,9 @@ export default function EncuestaPublicaPage() {
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label className="text-[11px]">Nombre Completo</Label>
+                <Label htmlFor={idNombre} className="text-[11px]">Nombre Completo</Label>
                 <Input
+                  id={idNombre}
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
                   placeholder="Ej: Laura Morales"
@@ -237,8 +241,9 @@ export default function EncuestaPublicaPage() {
                 />
               </div>
               <div>
-                <Label className="text-[11px]">Documento / Cédula</Label>
+                <Label htmlFor={idDocumento} className="text-[11px]">Documento / Cédula</Label>
                 <Input
+                  id={idDocumento}
                   value={documento}
                   onChange={(e) => setDocumento(e.target.value)}
                   placeholder="Ej: 1098765432"
@@ -246,8 +251,9 @@ export default function EncuestaPublicaPage() {
                 />
               </div>
               <div>
-                <Label className="text-[11px]">Correo Electrónico</Label>
+                <Label htmlFor={idCorreo} className="text-[11px]">Correo Electrónico</Label>
                 <Input
+                  id={idCorreo}
                   type="email"
                   value={correo}
                   onChange={(e) => setCorreo(e.target.value)}

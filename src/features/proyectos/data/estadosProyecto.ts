@@ -28,7 +28,7 @@ export const ESTADOS_PROYECTO_ORDENADOS: EstadoProyectoItem[] = [
     step: 2,
     grupo: 'flujo',
     dotColor: 'bg-amber-500',
-    badgeColor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    badgeColor: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
     description: 'En propuesta técnico-económica y negociación comercial',
   },
   {
@@ -38,7 +38,7 @@ export const ESTADOS_PROYECTO_ORDENADOS: EstadoProyectoItem[] = [
     step: 3,
     grupo: 'flujo',
     dotColor: 'bg-emerald-500',
-    badgeColor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    badgeColor: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
     description: 'Proyecto formalizado y en ejecución operativa activa',
   },
   {
@@ -70,7 +70,7 @@ export const ESTADOS_PROYECTO_ORDENADOS: EstadoProyectoItem[] = [
     step: null,
     grupo: 'especial',
     dotColor: 'bg-orange-500',
-    badgeColor: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30',
+    badgeColor: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30',
     description: 'Proyecto detenido temporalmente a la espera de reactivación',
   },
   {
@@ -102,7 +102,7 @@ const DEFAULT_ESTADO_CONFIG: EstadoProyectoItem = {
   step: 3,
   grupo: 'flujo',
   dotColor: 'bg-emerald-500',
-  badgeColor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  badgeColor: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
   description: 'Proyecto en curso',
 };
 

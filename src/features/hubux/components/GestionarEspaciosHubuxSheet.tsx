@@ -83,7 +83,7 @@ export function GestionarEspaciosHubuxSheet({ open, onOpenChange, espacios }: Ge
                         {espacio.tipo} · {espacio.capacidad} pers. · {espacio.ubicacion}
                       </p>
                       {!!espacio.observaciones && (
-                        <p className="text-[11px] italic text-amber-600 dark:text-amber-400">{espacio.observaciones}</p>
+                        <p className="text-[11px] italic text-amber-700 dark:text-amber-400">{espacio.observaciones}</p>
                       )}
                     </div>
                     <Switch checked={espacio.activo} onCheckedChange={() => handleToggleActivo(espacio)} title="Activo" />

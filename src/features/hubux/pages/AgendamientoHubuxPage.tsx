@@ -62,16 +62,17 @@ export default function AgendamientoHubuxPage() {
           h-8/h-9/text-xs) y fondo blanco (bg-card) en inputs y botones outline. */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="icon" className="bg-card" onClick={() => setFecha((f) => sumarDias(f, -1))}>
+          <Button type="button" variant="outline" size="icon" className="bg-card" aria-label="Día anterior" onClick={() => setFecha((f) => sumarDias(f, -1))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Input
             type="date"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
+            aria-label="Fecha del agendamiento"
             className="w-[160px] bg-card"
           />
-          <Button type="button" variant="outline" size="icon" className="bg-card" onClick={() => setFecha((f) => sumarDias(f, 1))}>
+          <Button type="button" variant="outline" size="icon" className="bg-card" aria-label="Día siguiente" onClick={() => setFecha((f) => sumarDias(f, 1))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button type="button" variant="outline" className="bg-card" onClick={() => setFecha(hoyISO())}>

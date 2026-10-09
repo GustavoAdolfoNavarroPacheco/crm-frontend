@@ -542,6 +542,9 @@
     --paso-3: 217 91% 60%;
     --paso-4: 221 83% 53%;
     --paso-5: 224 76% 48%;
+    /* Texto (número y visto) sobre el relleno de cada paso: oscuro sobre los tonos 0–3 y claro sobre 4–5. El relleno es igual en todos los temas, y esto también. */
+    --paso-texto-oscuro: 222 47% 11%;
+    --paso-texto-claro: 0 0% 100%;
 
     /* Color de marca de Microsoft Teams (indicador de sesión sincronizada con Teams). Es de un tercero, no del CRM. */
     --teams: 236 45% 50%;
@@ -607,6 +610,7 @@
 
     --destructive: 0 72% 51%;          /* #ef4444 */
     --destructive-foreground: 0 0% 100%;
+    --destructive-texto: 0 84% 70%;    /* #f47676 — el rojo como TEXTO (errores, «N d» de mora…): el de arriba rinde 3,7:1 sobre el fondo oscuro; este, 6,5:1 */
 
     --border: 240 5% 18%;              /* #2c2c31 — bordes sutiles y definidos */
     --input: 240 5% 18%;               /* #2c2c31 */
@@ -741,6 +745,7 @@
     --destructive: 0 84% 67%;          /* #f26464 — más claro que en oscuro neutro para llegar a 4,5:1 como texto */
     --destructive-foreground: 224 62% 7%; /* marino sobre el rojo: 6,3:1 (el blanco daba 3,1:1), igual que los botones blancos */
     --destructive-insignia: 0 72% 50%; /* rojo profundo de la burbuja de notificaciones, que lleva texto BLANCO: 4,8:1 */
+    --destructive-texto: 0 84% 67%;    /* igual que --destructive: aquí el propio rojo ya se lee como texto */
 
     --border: 224 40% 26%;             /* #28365d */
     --input: 221 30% 50%;              /* borde de campos: ≥ 3:1 sobre la tarjeta */
@@ -1089,4 +1094,11 @@
   --color-zinc-800: #213154;
   --color-zinc-900: #16223f;
   --color-zinc-950: #0b1328;
+}
+
+/* Texto rojo (`text-destructive`: errores, días de mora…) en el tema oscuro neutro. El rojo de acción es el relleno de los botones con texto
+   blanco, y como TEXTO sobre el fondo oscuro rinde 3,7:1; aquí se usa el rojo claro (--destructive-texto). Cobalto ya trae el suyo. Va SIN CAPA
+   por la misma razón que el bloque de arriba: dentro de una capa perdería contra la utilidad de Tailwind. */
+:root[data-theme="dark"]:not([data-paleta="cobalto"]) .text-destructive {
+  color: hsl(var(--destructive-texto));
 }
