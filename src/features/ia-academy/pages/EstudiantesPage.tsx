@@ -4,6 +4,8 @@ import { Award, Download, Plus, User, Mail, Phone, Building2, GraduationCap } fr
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { ColumnConfig } from '@/types';
 import { Estudiante, ESTADO_ESTUDIANTE_STYLES } from '../data/estudiantesData';
 import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
@@ -25,6 +27,7 @@ export default function EstudiantesPage() {
   const { datos: formaciones, cargando: cargandoFormaciones } = useFormacionesConEstado();
   const scope = useTrainerScope();
   const cargando = cargandoEstudiantes || cargandoFormaciones;
+  const vista = usePreferenciasTabla('ia-academy:tabla:estudiantes');
 
   // Estados de filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -285,6 +288,7 @@ export default function EstudiantesPage() {
           </FiltrosDesplegable>
 
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={columns} preferencias={vista} />
             <Button
               type="button"
               variant="outline"
@@ -321,6 +325,7 @@ export default function EstudiantesPage() {
             <ExcelTable
               data={filteredEstudiantes}
               columns={columns}
+              vista={vista}
               onEdit={(estudiante) => navigate(`/ia-academy/estudiantes/${estudiante.id}/editar`)}
               onDelete={handleDelete}
               deleteConfirmTitle="Eliminar estudiante"

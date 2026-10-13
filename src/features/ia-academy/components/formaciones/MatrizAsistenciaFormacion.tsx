@@ -25,6 +25,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
@@ -82,6 +84,7 @@ export function MatrizAsistenciaFormacion({
   estudiantes,
 }: MatrizAsistenciaFormacionProps) {
   const registros = useAsistencia();
+  const vista = usePreferenciasTabla('ia-academy:tabla:matriz-asistencia');
   const [busqueda, setBusqueda] = useState('');
   const [filtroRendimiento, setFiltroRendimiento] = useState<FiltroRendimiento>('todos');
 
@@ -273,6 +276,7 @@ export function MatrizAsistenciaFormacion({
       },
       ...sesionesOrdenadas.map<ColumnConfig<FilaMatriz>>((sesion, idx) => ({
         key: `s_${sesion.id}`,
+        headerLabel: `S${idx + 1} · ${sesion.nombre}`,
         header: (
           <span className="flex flex-col items-center leading-tight" title={sesion.nombre}>
             <span className="text-[10px] uppercase tracking-wider opacity-70">
@@ -385,6 +389,7 @@ export function MatrizAsistenciaFormacion({
         </FiltrosDesplegable>
 
         <div className="flex flex-wrap items-center gap-2">
+          {sesiones.length > 0 && estudiantes.length > 0 && <MenuVistaTabla columnas={columnas} preferencias={vista} />}
           {sesionesOrdenadas.length > 0 && estudiantes.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -431,7 +436,7 @@ export function MatrizAsistenciaFormacion({
           No hay estudiantes inscritos en esta formación.
         </div>
       ) : (
-        <ExcelTable data={filas} columns={columnas} />
+        <ExcelTable data={filas} columns={columnas} vista={vista} />
       )}
     </div>
   );

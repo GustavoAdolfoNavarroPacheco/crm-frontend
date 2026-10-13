@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { Aparecer, EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { ProyectoDialog } from '@/features/proyectos/components/ProyectoDialog';
 import { useData } from '@/contexts/DataContext';
@@ -52,6 +54,7 @@ export default function ProyectosPage() {
   const [editingProyecto, setEditingProyecto] = useState<Proyecto | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const vista = usePreferenciasTabla('proyectos:tabla:lista');
 
   const filteredProyectos = useMemo(() => {
     let result = proyectos.filter(p => {
@@ -317,6 +320,7 @@ export default function ProyectosPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={columns} preferencias={vista} />
             <Button
               variant={showArchived ? "secondary" : "outline"}
               onClick={() => setShowArchived(!showArchived)}
@@ -347,6 +351,7 @@ export default function ProyectosPage() {
             <ExcelTable
               data={filteredProyectos}
               columns={columns}
+              vista={vista}
               onRowClick={handleRowClick}
               onEdit={canModify ? handleEdit : undefined}
               onDelete={canModify ? handleDelete : undefined}

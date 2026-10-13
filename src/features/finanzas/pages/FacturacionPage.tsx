@@ -3,6 +3,8 @@ import { Plus, Download, Calendar, User, Hash, Building2, FileText, Package, Dol
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { FacturaDialog } from '@/features/finanzas/components/FacturaDialog';
 import { useData } from '@/contexts/DataContext';
@@ -27,6 +29,7 @@ export default function FacturacionPage() {
   const { canModify } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingFactura, setEditingFactura] = useState<Factura | null>(null);
+  const vista = usePreferenciasTabla('facturacion:tabla:lista');
 
   // Estados de filtro
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
@@ -245,6 +248,7 @@ export default function FacturacionPage() {
           </FiltrosDesplegable>
 
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={columns} preferencias={vista} />
             <Button variant="outline" className="bg-card" onClick={handleExportExcel}>
               <Download className="h-4 w-4 mr-2" />
               Exportar
@@ -267,6 +271,7 @@ export default function FacturacionPage() {
             <ExcelTable
               data={filteredFacturas}
               columns={columns}
+              vista={vista}
               onEdit={canModify ? handleEdit : undefined}
               onDelete={canModify ? handleDelete : undefined}
               deleteConfirmTitle="Eliminar factura"

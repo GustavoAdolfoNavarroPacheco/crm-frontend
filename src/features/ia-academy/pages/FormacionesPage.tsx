@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button';
 import { FormacionesToolbar, FormacionesVista } from '../components/formaciones/FormacionesToolbar';
 import { FormacionCard } from '../components/formaciones/FormacionCard';
 import { FormacionesTable } from '../components/formaciones/FormacionesTable';
+import { columnasFormaciones } from '../components/formaciones/columnasFormaciones';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { useFormacionesConEstado } from '../data/formacionesStore';
 import { useTrainerScope, filterFormacionesByScope } from '../data/trainerScope';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
@@ -20,6 +23,8 @@ export default function FormacionesPage() {
   const scope = useTrainerScope();
 
   const [vista, setVista] = useState<FormacionesVista>('cards');
+  // Columnas y densidad de la vista «Lista» (la de «Cards» no es una tabla).
+  const preferencias = usePreferenciasTabla('ia-academy:tabla:formaciones');
   const [estado, setEstado] = useState('all');
   const [categoria, setCategoria] = useState('all');
   const [trainer, setTrainer] = useState('all');
@@ -80,14 +85,17 @@ export default function FormacionesPage() {
           onBusquedaChange={setBusqueda}
           scope={scope}
           actions={
-            <Button
-              type="button"
-              onClick={() => navigate('/ia-academy/formaciones/nueva')}
-              className="gap-1.5 shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              Nueva Formación
-            </Button>
+            <>
+              {vista === 'lista' && <MenuVistaTabla columnas={columnasFormaciones} preferencias={preferencias} />}
+              <Button
+                type="button"
+                onClick={() => navigate('/ia-academy/formaciones/nueva')}
+                className="gap-1.5 shadow-xs"
+              >
+                <Plus className="h-4 w-4" />
+                Nueva Formación
+              </Button>
+            </>
           }
         />
       </StickyToolbar>
@@ -122,7 +130,7 @@ export default function FormacionesPage() {
           />
         </>
       ) : (
-        <FormacionesTable formaciones={filtered} />
+        <FormacionesTable formaciones={filtered} vista={preferencias} />
       )}
     </div>
   );

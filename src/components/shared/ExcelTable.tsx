@@ -31,6 +31,9 @@ import {
 import { ColumnConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, clampNumber } from '@/lib/validation';
+import { textoDeNodo } from '@/lib/textoDeNodo';
+import { ESPACIADO_COMPACTO_VISTA, columnasVisibles } from '@/lib/preferenciasTabla';
+import type { PreferenciasTablaControl } from '@/hooks/usePreferenciasTabla';
 
 const PAGE_SIZE = 20;
 
@@ -54,6 +57,11 @@ export interface ExcelTableProps<T extends { id: string }> {
    * no cambia nada. */
   headerInverted?: boolean;
   stickyColumnCount?: number;
+  /** La vista que eligió la persona con el botón «Vista» (`usePreferenciasTabla` + `MenuVistaTabla`): qué columnas se muestran —la
+   * primera, que identifica la fila, siempre— y la densidad de las filas. Con `vista`, manda sobre `compact`; el relleno de la densidad
+   * compacta es `espaciadoCompacto` si la tabla lo declara, o el de la vista por defecto. Sin `vista`, la tabla se ve como la declara su
+   * página. `columns` debe traer TODAS las columnas: es la tabla la que oculta las que la persona quitó. */
+  vista?: PreferenciasTablaControl;
   compact?: boolean;
   /** Relleno de celdas y encabezados en modo `compact` (por defecto `py-1 px-1` y `h-8 px-1`).
    * Permite a una tabla densa dar más aire a sus textos sin cambiar las demás tablas compactas. */
@@ -120,35 +128,12 @@ const formatCellValue = <T,>(value: unknown, column: ColumnConfig<T>): string =>
   return String(value);
 };
 
-const extractTextFromReactElement = (element: unknown): string => {
-  if (typeof element === 'string') return element;
-  if (typeof element === 'number') return String(element);
-  if (typeof element === 'boolean') return '';
-  if (element === null || element === undefined) return '';
-
-  if (Array.isArray(element)) {
-    return element.map(extractTextFromReactElement).join('');
-  }
-
-  const children = (element as { props?: { children?: unknown } }).props?.children;
-  if (children) {
-    if (Array.isArray(children)) {
-      return children.map(extractTextFromReactElement).join('');
-    }
-    return extractTextFromReactElement(children);
-  }
-
-  if (typeof element === 'object') return '';
-
-  return String(element);
-};
-
 const getDisplayValue = <T,>(row: T, column: ColumnConfig<T>): string => {
   const rawVal = getCellValue(row, String(column.key));
 
   if (column.render) {
     const rendered = column.render(rawVal, row);
-    return extractTextFromReactElement(rendered);
+    return textoDeNodo(rendered);
   }
 
   return formatCellValue(rawVal, column);
@@ -156,7 +141,8 @@ const getDisplayValue = <T,>(row: T, column: ColumnConfig<T>): string => {
 
 export function ExcelTable<T extends { id: string }>({
   data,
-  columns,
+  columns: todasLasColumnas,
+  vista,
   onRowClick,
   onEdit,
   onDelete,
@@ -167,8 +153,8 @@ export function ExcelTable<T extends { id: string }>({
   headerClassName,
   headerInverted = false,
   stickyColumnCount = 1,
-  compact = false,
-  espaciadoCompacto,
+  compact: compactoDeLaPagina = false,
+  espaciadoCompacto: espaciadoCompactoDeLaPagina,
   isSummaryRow,
   boundedHeight = false,
   iconOnlyActions = false,
@@ -176,6 +162,23 @@ export function ExcelTable<T extends { id: string }>({
 }: ExcelTableProps<T>) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: null });
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
+
+  // La vista de la persona (botón «Vista»): columnas visibles y densidad. Sin ella, la tabla es la que declara su página.
+  const ocultasPorVista = vista?.ocultas;
+  const columns = useMemo(
+    () => (ocultasPorVista ? columnasVisibles(todasLasColumnas, ocultasPorVista) : todasLasColumnas),
+    [todasLasColumnas, ocultasPorVista],
+  );
+  const compact = vista ? vista.densidad === 'compacta' : compactoDeLaPagina;
+  const espaciadoCompacto = vista
+    ? (compact ? (espaciadoCompactoDeLaPagina ?? ESPACIADO_COMPACTO_VISTA) : undefined)
+    : espaciadoCompactoDeLaPagina;
+
+  // Si la columna por la que se ordenaba deja de verse (la ocultó la persona), el orden se quita: sin su flecha en el encabezado nadie
+  // sabría por qué las filas están en ese orden.
+  useEffect(() => {
+    if (sortConfig.key && !columns.some((c) => String(c.key) === sortConfig.key)) setSortConfig({ key: '', direction: null });
+  }, [columns, sortConfig.key]);
 
   // Las filas de resumen (p. ej. "TOTAL GENERAL") no participan del filtrado/orden/paginación
   // de la tabla: siempre se muestran, fijas al final del área visible.

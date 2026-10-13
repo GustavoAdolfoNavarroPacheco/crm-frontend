@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { ColumnConfig } from '@/types';
 import {
@@ -83,6 +85,7 @@ interface FormErrors {
 
 export default function UsuariosIaAcademyPage() {
   const { datos: usuarios, cargando } = useUsuariosIaAcademyConEstado();
+  const vista = usePreferenciasTabla('ia-academy:tabla:usuarios');
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState('all');
   const [rolFiltro, setRolFiltro] = useState('all');
@@ -225,10 +228,13 @@ export default function UsuariosIaAcademyPage() {
             </CampoFiltro>
           </FiltrosDesplegable>
 
-          <Button className="gap-1.5" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            Nuevo usuario
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={usuariosColumns} preferencias={vista} />
+            <Button className="gap-1.5" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Nuevo usuario
+            </Button>
+          </div>
         </div>
       </StickyToolbar>
 
@@ -240,6 +246,7 @@ export default function UsuariosIaAcademyPage() {
             <ExcelTable
               data={rows}
               columns={usuariosColumns}
+              vista={vista}
               onEdit={(u) => openEdit(u.id)}
               onDelete={handleEliminarUsuario}
               deleteConfirmTitle="Eliminar usuario"

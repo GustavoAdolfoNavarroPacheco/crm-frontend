@@ -19,6 +19,9 @@ import {
 import { HubuxSummaryKpis } from '../components/HubuxSummaryKpis';
 import { HubuxPipelineKanban } from '../components/HubuxPipelineKanban';
 import { HubuxOportunidadesTable } from '../components/HubuxOportunidadesTable';
+import { columnasHubuxOportunidades } from '../components/columnasHubuxOportunidades';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { CrearOportunidadHubuxDialog } from '../components/CrearOportunidadHubuxDialog';
 import { DetalleOportunidadHubuxDialog } from '../components/DetalleOportunidadHubuxDialog';
 import { StickyToolbar } from '@/components/shared/StickyToolbar';
@@ -34,6 +37,8 @@ export default function OportunidadesHubuxPage() {
   const vistaIndicator = useHorizontalSlidingIndicator(vistaSwitchRef, vista);
   const [busqueda, setBusqueda] = useState('');
   const [filtroEtapa, setFiltroEtapa] = useState('all');
+  // Columnas y densidad de la vista «Lista» (el Pipeline no es una tabla).
+  const preferencias = usePreferenciasTabla('hubux:tabla:oportunidades');
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [detalleOpen, setDetalleOpen] = useState(false);
@@ -131,6 +136,8 @@ export default function OportunidadesHubuxPage() {
               </CampoFiltro>
             </FiltrosDesplegable>
 
+            {vista === 'tabla' && <MenuVistaTabla columnas={columnasHubuxOportunidades} preferencias={preferencias} />}
+
             <Button type="button" onClick={() => setCrearOpen(true)} className="h-10 gap-1.5 text-sm shadow-xs">
               <Plus className="h-4 w-4" />
               Nueva Oportunidad
@@ -149,6 +156,7 @@ export default function OportunidadesHubuxPage() {
         />
       ) : (
         <HubuxOportunidadesTable
+          vista={preferencias}
           oportunidades={oportunidadesFiltradas}
           onSelectOportunidad={handleSelectOportunidad}
           onEliminarOportunidad={handleEliminarOportunidad}

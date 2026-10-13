@@ -5,6 +5,9 @@ import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { Badge } from '@/components/ui/badge';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
+import { StickyToolbar } from '@/components/shared/StickyToolbar';
 import { ColumnConfig, CarteraEmpresaResumen, EstadoFinalCartera } from '@/types';
 import { Hash, DollarSign, CheckCircle2, AlertCircle, Building2, Wallet, Receipt } from 'lucide-react';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
@@ -28,6 +31,7 @@ export default function CarteraPage() {
   const resumenPorEmpresa = useCartera();
   const { estaCargada } = useData();
   const cargando = !estaCargada('facturas') || !estaCargada('recaudos');
+  const vista = usePreferenciasTabla('cartera:tabla:empresas');
 
   const rows: CarteraRow[] = useMemo(
     () => resumenPorEmpresa.map(r => ({ ...r, id: r.empresaId })),
@@ -150,6 +154,12 @@ export default function CarteraPage() {
         </KpiGrid>
       )}
 
+      <StickyToolbar>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <MenuVistaTabla columnas={columns} preferencias={vista} />
+        </div>
+      </StickyToolbar>
+
       <div className="flex-1 min-h-0">
         {cargando ? (
           <EsqueletoTabla filas={10} columnas={6} />
@@ -158,6 +168,7 @@ export default function CarteraPage() {
             <ExcelTable
               data={rows}
               columns={columns}
+              vista={vista}
               onRowClick={(row) => navigate(`/fullservice/cartera/${row.empresaId}`)}
               headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
               headerInverted

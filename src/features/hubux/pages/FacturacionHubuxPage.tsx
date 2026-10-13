@@ -4,6 +4,8 @@ import { toast } from '@/lib/toast';
 import { construirHojaEstilizada, descargarLibroEstilizado } from '@/lib/excelExport';
 import { Button } from '@/components/ui/button';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { ColumnConfig } from '@/types';
 import {
   OportunidadHubux,
@@ -24,6 +26,7 @@ export default function FacturacionHubuxPage() {
   const oportunidades = useOportunidadesHubux();
   const [cambiandoId, setCambiandoId] = useState<string | null>(null);
   const [gestionarOpen, setGestionarOpen] = useState(false);
+  const vista = usePreferenciasTabla('hubux:tabla:facturacion');
 
   const listasParaFacturar = useMemo(
     () => oportunidades.filter((op) => op.etapa === 'Cerrado' || op.etapa === 'Facturado'),
@@ -109,6 +112,7 @@ export default function FacturacionHubuxPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={columns} preferencias={vista} />
             <Button type="button" variant="outline" className="gap-1.5 bg-card" onClick={() => setGestionarOpen(true)}>
               <Settings2 className="h-4 w-4" />
               Gestionar Facturación
@@ -125,6 +129,7 @@ export default function FacturacionHubuxPage() {
         <ExcelTable
           data={listasParaFacturar}
           columns={columns}
+          vista={vista}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
           headerInverted
         />

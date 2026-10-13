@@ -10,12 +10,15 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { useData } from '@/contexts/DataContext';
 import { Cliente, ColumnConfig } from '@/types';
 
 export default function ListaClientesPage() {
     const navigate = useNavigate();
     const { clientes, empresas, updateCliente, deleteCliente } = useData();
+    const vista = usePreferenciasTabla('clientes:tabla:lista-global');
 
     // Combine client data with company info
     const displayData = clientes.map(cliente => {
@@ -94,6 +97,7 @@ export default function ListaClientesPage() {
                     </div>
                 </div>
                 <div className="flex gap-2">
+                    <MenuVistaTabla columnas={columns} preferencias={vista} />
                     <Button variant="outline" onClick={handleExportExcel}>
                         <Download className="h-4 w-4 mr-2" />
                         Exportar Excel
@@ -104,6 +108,7 @@ export default function ListaClientesPage() {
             <ExcelTable
                 data={displayData}
                 columns={columns}
+                vista={vista}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 deleteConfirmTitle="Eliminar cliente"

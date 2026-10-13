@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EmpresaDialog } from '@/features/empresas/components/EmpresaDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/empresas/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -61,6 +63,7 @@ export default function EmpresasPage() {
   const navigate = useNavigate();
   const { empresas, empresasLoading, sectores, ciudades, addEmpresa, deleteEmpresa } = useData();
   const { canModifyEmpresas: canModify } = useAuth();
+  const vista = usePreferenciasTabla('empresas:tabla:lista');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEmpresa, setEditingEmpresa] = useState<Empresa | null>(null);
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
@@ -485,6 +488,7 @@ export default function EmpresasPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={columns} preferencias={vista} />
             {canModify && (
               <>
                 <input
@@ -533,6 +537,7 @@ export default function EmpresasPage() {
         <ExcelTable
           data={displayedEmpresas}
           columns={columns}
+          vista={vista}
           onRowClick={handleRowClick}
           onEdit={canModify ? handleEdit : undefined}
           onDelete={canModify ? handleDelete : undefined}

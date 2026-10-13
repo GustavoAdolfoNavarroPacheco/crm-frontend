@@ -15,6 +15,10 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
+import { columnasVisibles } from '@/lib/preferenciasTabla';
+import type { ColumnConfig } from '@/types';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable } from '@/components/shared/filtros/ControlesFiltro';
 import { RoleSlug, ROLE_LABELS, ALL_ROLES, canEditUser, isCoordinadorOperacionesOnly } from '@/lib/permissions';
 
@@ -83,6 +87,14 @@ function getInitials(displayName: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+/** Columnas de la tabla (para el botón «Vista»): «Usuario» identifica la fila y no se oculta; «Acción» siempre se muestra y no figura aquí. */
+const COLUMNAS_VISTA_USUARIOS: ColumnConfig<unknown>[] = [
+  { key: 'usuario', header: 'Usuario' },
+  { key: 'permisos', header: 'Permisos' },
+  { key: 'asignadoPor', header: 'Asignado Por' },
+  { key: 'fechaAsignacion', header: 'Fecha Asignación' },
+];
 
 function formatAssignedDate(date?: Date): string {
   if (!date) return '—';
@@ -180,6 +192,7 @@ export function UsuariosTab() {
   const [cotizadorFilter, setCotizadorFilter] = useState(false);
   const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
   const [userPage, setUserPage] = useState(1);
+  const vista = usePreferenciasTabla('configuracion:tabla:usuarios');
   const USERS_PER_PAGE = 10;
 
   const newUserEmailLocal = suggestEmailLocalPart(newUserNombre);
@@ -328,6 +341,12 @@ export function UsuariosTab() {
     URL.revokeObjectURL(url);
   };
 
+  // Vista elegida: qué columnas se dibujan y cuánto relleno llevan las filas.
+  const columnasQueSeVen = columnasVisibles(COLUMNAS_VISTA_USUARIOS, vista.ocultas);
+  const seVe = (clave: string) => columnasQueSeVen.some((c) => c.key === clave);
+  const cabecera = vista.densidad === 'compacta' ? 'h-9' : '';
+  const celda = vista.densidad === 'compacta' ? 'py-2' : '';
+
   return (
       <div className="h-full flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -382,6 +401,7 @@ export function UsuariosTab() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <MenuVistaTabla columnas={COLUMNAS_VISTA_USUARIOS} preferencias={vista} />
             <Button variant="outline" className="h-10 gap-2 bg-card" onClick={handleExportUsersCsv}>
               <Download className="h-4 w-4" />
               Exportar
@@ -401,17 +421,17 @@ export function UsuariosTab() {
             <Table>
               <TableHeader className="sticky top-0 bg-card z-10">
                 <TableRow>
-                  <TableHead>Usuario</TableHead>
-                  <TableHead className="text-center">Permisos</TableHead>
-                  <TableHead>Asignado Por</TableHead>
-                  <TableHead>Fecha Asignación</TableHead>
-                  <TableHead className="w-10 text-right">Acción</TableHead>
+                  <TableHead className={cabecera}>Usuario</TableHead>
+                  {seVe('permisos') && <TableHead className={cn('text-center', cabecera)}>Permisos</TableHead>}
+                  {seVe('asignadoPor') && <TableHead className={cabecera}>Asignado Por</TableHead>}
+                  {seVe('fechaAsignacion') && <TableHead className={cabecera}>Fecha Asignación</TableHead>}
+                  <TableHead className={cn('w-10 text-right', cabecera)}>Acción</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paginatedUsers.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 text-sm text-muted-foreground">
+                    <TableCell colSpan={columnasQueSeVen.length + 1} className="text-center py-10 text-sm text-muted-foreground">
                       No se encontraron usuarios.
                     </TableCell>
                   </TableRow>
@@ -421,7 +441,7 @@ export function UsuariosTab() {
                   const canEditThisUser = canEditUser(currentUserRoles, user.roles);
                   return (
                     <TableRow key={user.id}>
-                      <TableCell>
+                      <TableCell className={celda}>
                         <div className="flex items-center gap-3">
                           <div className="h-9 w-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs shadow-xs overflow-hidden">
                             {user.fotoUrl ? (
@@ -436,7 +456,8 @@ export function UsuariosTab() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      {seVe('permisos') && (
+                      <TableCell className={celda}>
                         <div className="flex flex-wrap justify-center gap-1.5">
                           {user.roles.map(r => (
                             <Badge key={r} variant="outline" title={ROLE_LABELS[r]} className={cn('w-28 justify-center rounded-md', ROLE_BADGE_CLASSES[r])}>
@@ -455,11 +476,14 @@ export function UsuariosTab() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">Admin</TableCell>
-                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                        {formatAssignedDate(user.createdAt)}
-                      </TableCell>
-                      <TableCell className="text-right">
+                      )}
+                      {seVe('asignadoPor') && <TableCell className={cn('text-sm text-muted-foreground', celda)}>Admin</TableCell>}
+                      {seVe('fechaAsignacion') && (
+                        <TableCell className={cn('text-sm text-muted-foreground whitespace-nowrap', celda)}>
+                          {formatAssignedDate(user.createdAt)}
+                        </TableCell>
+                      )}
+                      <TableCell className={cn('text-right', celda)}>
                         {canManageUsers && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>

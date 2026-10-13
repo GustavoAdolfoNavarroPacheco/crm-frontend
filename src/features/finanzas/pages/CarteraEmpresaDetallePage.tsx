@@ -7,6 +7,8 @@ import { KpiCard } from '@/components/shared/metricas/KpiCard';
 import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { fmtCOP, fmtPct, pct, plural } from '@/components/shared/metricas/formatos';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { ColumnConfig, CarteraFacturaDetalle, EstadoFinalCartera, Recaudo } from '@/types';
 import { useCartera } from '@/features/finanzas/hooks/useCartera';
 import { useData } from '@/contexts/DataContext';
@@ -38,6 +40,8 @@ export default function CarteraEmpresaDetallePage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRecaudo, setEditingRecaudo] = useState<Recaudo | null>(null);
+  const vistaFacturas = usePreferenciasTabla('cartera:tabla:facturas');
+  const vistaRecaudos = usePreferenciasTabla('cartera:tabla:recaudos');
 
   const empresa = useMemo(
     () => resumenPorEmpresa.find(e => e.empresaId === empresaId),
@@ -257,18 +261,25 @@ export default function CarteraEmpresaDetallePage() {
       </KpiGrid>
 
       <div className="shrink-0">
-        <h3 className="text-sm font-semibold text-foreground mb-2">Facturas</h3>
-        <ExcelTable data={empresa.facturas} columns={columnasFacturas} />
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">Facturas</h3>
+          <MenuVistaTabla columnas={columnasFacturas} preferencias={vistaFacturas} />
+        </div>
+        <ExcelTable data={empresa.facturas} columns={columnasFacturas} vista={vistaFacturas} />
       </div>
 
       <div className="shrink-0 pb-4">
-        <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-          <Wallet className="h-3.5 w-3.5 opacity-70" />
-          Recaudos registrados a nombre de esta empresa
-        </h3>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <Wallet className="h-3.5 w-3.5 opacity-70" />
+            Recaudos registrados a nombre de esta empresa
+          </h3>
+          <MenuVistaTabla columnas={columnasRecaudos} preferencias={vistaRecaudos} />
+        </div>
         <ExcelTable
           data={recaudosDeEstaEmpresa}
           columns={columnasRecaudos}
+          vista={vistaRecaudos}
           onEdit={canModify ? handleEditRecaudo : undefined}
           onDelete={canModify ? handleDeleteRecaudo : undefined}
           deleteConfirmTitle="Eliminar recaudo"

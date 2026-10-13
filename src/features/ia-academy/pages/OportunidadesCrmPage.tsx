@@ -32,6 +32,9 @@ import { EsqueletoKanban, EsqueletoKpis, EsqueletoTabla } from '@/components/sha
 import { CrmPipelineKanban } from '../components/crm/CrmPipelineKanban';
 import { CrmOportunidadesTable } from '../components/crm/CrmOportunidadesTable';
 import { CrmContactosTable } from '../components/crm/CrmContactosTable';
+import { columnasCrmContactos, columnasCrmOportunidades } from '../components/crm/columnasCrm';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { CrearOportunidadDialog } from '../components/crm/CrearOportunidadDialog';
 import { DetalleOportunidadDialog } from '../components/crm/DetalleOportunidadDialog';
 import { CrearContactoDialog } from '../components/crm/CrearContactoDialog';
@@ -49,6 +52,9 @@ export default function OportunidadesCrmPage() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroEtapa, setFiltroEtapa] = useState('all');
   const [filtroProbabilidad, setFiltroProbabilidad] = useState('all');
+  // Cada lista con tabla (Lista y Contactos) recuerda su propia vista.
+  const preferenciasOportunidades = usePreferenciasTabla('ia-academy:tabla:oportunidades');
+  const preferenciasContactos = usePreferenciasTabla('ia-academy:tabla:contactos');
 
   // Modales
   const [crearOportunidadOpen, setCrearOportunidadOpen] = useState(false);
@@ -235,6 +241,9 @@ export default function OportunidadesCrmPage() {
               )}
             </FiltrosDesplegable>
 
+            {vista === 'tabla' && <MenuVistaTabla columnas={columnasCrmOportunidades} preferencias={preferenciasOportunidades} className="w-full justify-center px-2 sm:w-auto sm:px-4" />}
+            {vista === 'contactos' && <MenuVistaTabla columnas={columnasCrmContactos} preferencias={preferenciasContactos} className="w-full justify-center px-2 sm:w-auto sm:px-4" />}
+
             <Button
               type="button"
               variant="outline"
@@ -285,6 +294,7 @@ export default function OportunidadesCrmPage() {
         <EsqueletoTabla filas={8} columnas={6} />
       ) : (
         <CrmOportunidadesTable
+          vista={preferenciasOportunidades}
           oportunidades={oportunidadesFiltradas}
           onSelectOportunidad={handleSelectOportunidad}
           onEliminarOportunidad={handleEliminarOportunidad}
@@ -295,6 +305,7 @@ export default function OportunidadesCrmPage() {
         <EsqueletoTabla filas={8} columnas={4} />
       ) : (
         <CrmContactosTable
+          vista={preferenciasContactos}
           contactos={contactosFiltrados}
           onEditarContacto={handleEditarContacto}
           onEliminarContacto={handleEliminarContacto}

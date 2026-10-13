@@ -4,6 +4,8 @@ import { Download, Upload, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { ImportPreviewDialog, ImportPreviewRow } from '@/features/clientes/components/ImportPreviewDialog';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -44,6 +46,7 @@ export default function ClientesGlobalPage() {
     const [importErrors, setImportErrors] = useState<string[]>([]);
     const [importErrorsOpen, setImportErrorsOpen] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const vista = usePreferenciasTabla('clientes:tabla:lista');
 
     const getEmpresaNombre = (empresaId: string) => {
         return empresas.find(e => e.id === empresaId)?.nombre || 'N/A';
@@ -284,6 +287,7 @@ export default function ClientesGlobalPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <MenuVistaTabla columnas={columns} preferencias={vista} />
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -316,6 +320,7 @@ export default function ClientesGlobalPage() {
                 <ExcelTable
                     data={displayedClientes}
                     columns={columns}
+                    vista={vista}
                     onEdit={handleEdit}
                     onDelete={handleDelete}
                     deleteConfirmTitle="Eliminar cliente"
