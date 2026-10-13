@@ -131,6 +131,20 @@ service cloud.firestore {
         && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
     }
 
+    // Funciones que un administrador de Tech Leap puede asignar: las de FUNCIONES_TECH_LEAP en
+    // features/tech-leap/reglas/permisos.ts (reglasConsistencia.test.ts compara ambas listas).
+    // Sin función (null o campo ausente) también es válido: significa «quitar la función».
+    function funcionTechLeapAsignable(funcion) {
+      return funcion == null || funcion in ['Comercial', 'Operativo', 'Líderes', 'Administrativa/Jurídica', 'Financiera'];
+    }
+
+    // «Líderes» borra y lee todo el área (ver puedeEliminarTechLeap y los helpers puedeVer*): un administrador de
+    // Usuarios de Tech Leap no puede asignarla salvo que él mismo sea Líder o tenga acceso total. Sin esto, un
+    // administrador se subía a Líder con un solo cambio.
+    function puedeAsignarFuncionTechLeap(funcion) {
+      return funcion != 'Líderes' || requesterFuncionTechLeap() == 'Líderes' || hasFullAccess();
+    }
+
     // Apartado "Perfil" (para CUALQUIER usuario autenticado, ver features/perfil): solo permite
     // tocar `nombre` y/o `fotoUrl` de SU PROPIO documento — nunca roles, isCotizador,
     // funcionTechLeap, email ni createdAt. Mismo criterio que esCambioSoloFuncionTechLeap(), pero
@@ -158,8 +172,14 @@ service cloud.firestore {
       allow update: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
         && !selfLosingUserManagement(email);
+      // Escape de privilegio cerrado (G-01): nadie cambia su propia función, y la función asignada
+      // debe ser una de las del área. Sin esto, un administrador se asignaba «Comercial» o «Líderes»
+      // y con ello lecturas y escrituras sensibles de Tech Leap.
       allow update: if request.auth != null && requesterRoles().hasAny(['tech-leap']) && isTechLeapUsuariosAdmin()
-        && esCambioSoloFuncionTechLeap();
+        && esCambioSoloFuncionTechLeap()
+        && requesterEmail() != email
+        && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
+        && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null));
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloPerfilPropio();
       allow delete: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
@@ -264,6 +284,31 @@ service cloud.firestore {
       return hasTechLeapAccess() && (hasFullAccess() || esFuncionTechLeapEn(funciones));
     }
 
+    // Lectura de los datos sensibles de Tech Leap (G-01), un helper por grupo de lectores. Todos
+    // incluyen el acceso total. Espejo de puedeVer*TechLeap() en features/tech-leap/reglas/permisos.ts.
+    function puedeVerValoresComercialesRules() {
+      return hasTechLeapAccess() && (hasFullAccess() || esFuncionTechLeapEn(['Comercial', 'Líderes']));
+    }
+
+    function puedeVerSalarioVacanteRules() {
+      return hasTechLeapAccess()
+        && (hasFullAccess() || esFuncionTechLeapEn(['Comercial', 'Líderes', 'Financiera', 'Administrativa/Jurídica']));
+    }
+
+    function puedeVerValoresVinculacionRules() {
+      return hasTechLeapAccess()
+        && (hasFullAccess() || esFuncionTechLeapEn(['Comercial', 'Líderes', 'Financiera', 'Administrativa/Jurídica']));
+    }
+
+    function puedeVerDatosPersonalesCandidatoRules() {
+      return hasTechLeapAccess() && (hasFullAccess() || esFuncionTechLeapEn(['Operativo', 'Líderes']));
+    }
+
+    function puedeVerDocumentosFormalizacionRules() {
+      return hasTechLeapAccess()
+        && (hasFullAccess() || esFuncionTechLeapEn(['Comercial', 'Administrativa/Jurídica', 'Líderes']));
+    }
+
     function puedeAprobarDocumentoTechLeap(tipo) {
       return hasFullAccess() || requesterFuncionTechLeap() == funcionRequeridaParaDocumentoTechLeap(tipo);
     }
@@ -326,83 +371,161 @@ service cloud.firestore {
       return hasFullAccess() || requesterFuncionTechLeap() == 'Líderes';
     }
 
-    // Una Oportunidad Ganada o Perdida ya cerró su negociación: el valor estimado y la
-    // modalidad no deberían poder cambiar después — la ETAPA en sí sigue pudiéndose revertir
-    // libremente en cualquier momento (eso no cambia, ver §5 de la especificación), solo estos
-    // dos campos comerciales quedan bloqueados mientras esté en uno de esos dos estados.
+    // Una Oportunidad Ganada o Perdida ya cerró su negociación: la modalidad no debería poder
+    // cambiar después — la ETAPA en sí sigue pudiéndose revertir libremente en cualquier momento
+    // (eso no cambia, ver §5 de la especificación). El valor estimado vive en
+    // tech_leap_oportunidades_valores y se bloquea allí, con oportunidadCerradaRules().
     function oportunidadEstaCerrada() {
       return resource.data.etapa == 'Ganada' || resource.data.etapa == 'Perdida';
     }
 
-    function esCambioDeCondicionesComercialesOportunidad() {
-      return request.resource.data.get('valorEstimado', null) != resource.data.get('valorEstimado', null)
-        || request.resource.data.get('modalidad', null) != resource.data.get('modalidad', null);
+    function esCambioDeModalidadOportunidad() {
+      return request.resource.data.get('modalidad', null) != resource.data.get('modalidad', null);
+    }
+
+    // Valores sensibles (tech_leap_oportunidades_valores, tech_leap_vinculaciones_valores): su bloqueo
+    // depende del estado del documento PRINCIPAL con el mismo id. exists() evita un error de evaluación
+    // si el principal todavía no existe (un principal inexistente no está cerrado).
+    function oportunidadCerradaRules(id) {
+      return exists(/databases/$(database)/documents/tech_leap_oportunidades/$(id))
+        && get(/databases/$(database)/documents/tech_leap_oportunidades/$(id)).data.etapa in ['Ganada', 'Perdida'];
     }
 
     // Una Vinculación "Vinculado" o "Finalizado" ya generó su Factura (ver
-    // crearFacturaDesdeVinculacionTechLeap en facturasTechLeapStore.ts) — el valor acordado y
-    // la forma de facturación no deberían cambiar después desde aquí.
-    function vinculacionEstaCerrada() {
-      return resource.data.estado == 'Vinculado' || resource.data.estado == 'Finalizado';
+    // crearFacturaDesdeVinculacionTechLeap en facturasTechLeapStore.ts): su valor acordado y su
+    // forma de facturación no deberían cambiar después.
+    function vinculacionCerradaRules(id) {
+      return exists(/databases/$(database)/documents/tech_leap_vinculaciones/$(id))
+        && get(/databases/$(database)/documents/tech_leap_vinculaciones/$(id)).data.estado in ['Vinculado', 'Finalizado'];
     }
 
-    function esCambioDeCondicionesFacturacionVinculacion() {
-      return request.resource.data.get('valorAcordado', null) != resource.data.get('valorAcordado', null)
-        || request.resource.data.get('periodicidadFacturacion', null) != resource.data.get('periodicidadFacturacion', null)
-        || request.resource.data.get('fechaInicioFacturacion', null) != resource.data.get('fechaInicioFacturacion', null);
-    }
-
+    // Principal de la oportunidad: sin valor estimado (G-01). Ni al crearla ni al editarla.
     match /tech_leap_oportunidades/{docId} {
       allow read: if hasTechLeapAccess();
-      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes']);
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
+        && !('valorEstimado' in request.resource.data);
       allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
-        && (!oportunidadEstaCerrada() || !esCambioDeCondicionesComercialesOportunidad());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['valorEstimado'])
+        && (!oportunidadEstaCerrada() || !esCambioDeModalidadOportunidad());
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
+    // Valor estimado de la oportunidad: lo leen Comercial y Líderes (y acceso total). Una oportunidad
+    // Ganada o Perdida no deja cambiar el valor. Se borra junto con su principal (solo Líderes).
+    match /tech_leap_oportunidades_valores/{docId} {
+      allow read: if puedeVerValoresComercialesRules();
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes']);
+      allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
+        && (!oportunidadCerradaRules(docId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['valorEstimado']));
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Principal de la vacante: sin salario o presupuesto (G-01).
     match /tech_leap_vacantes/{docId} {
       allow read: if hasTechLeapAccess();
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
+        && !('salarioPresupuesto' in request.resource.data);
+      allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['salarioPresupuesto']);
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Salario o presupuesto de la vacante: lo leen Comercial, Líderes, Financiera y Administrativa/Jurídica.
+    match /tech_leap_vacantes_salario/{docId} {
+      allow read: if puedeVerSalarioVacanteRules();
       allow create, update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes']);
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
+    // Principal del candidato: sin datos personales (G-01). Esos viven en tech_leap_candidatos_datos,
+    // con el mismo id, y solo los leen Operativo y Líderes.
     match /tech_leap_candidatos/{docId} {
       allow read: if hasTechLeapAccess();
-      allow create, update: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
+      allow create: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && !request.resource.data.keys().hasAny(['documento', 'email', 'telefono', 'hojaVidaUrl', 'hojaVidaNombre', 'soportes', 'resultadosEvaluacion', 'observaciones']);
+      allow update: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['documento', 'email', 'telefono', 'hojaVidaUrl', 'hojaVidaNombre', 'soportes', 'resultadosEvaluacion', 'observaciones']);
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
+    // Datos personales del candidato (mismo id que su principal).
+    match /tech_leap_candidatos_datos/{docId} {
+      allow read: if puedeVerDatosPersonalesCandidatoRules();
+      allow create: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
+      // El documento no cambia después del alta: el índice de cédulas apunta a él (ver tech_leap_candidatos_cedulas).
+      allow update: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && request.resource.data.get('documento', null) == resource.data.get('documento', null);
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Índice de unicidad por documento: `tech_leap_candidatos_cedulas/{documentoNormalizado}` → `{ candidatoId }`.
+    // Solo se crea. Un documento ya registrado no se sobreescribe (update: false), así dos altas con la
+    // misma cédula no pueden colarse aunque sean simultáneas: la segunda falla de forma atómica.
+    match /tech_leap_candidatos_cedulas/{docId} {
+      allow read: if puedeVerDatosPersonalesCandidatoRules();
+      allow create: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && request.resource.data.keys().hasOnly(['candidatoId'])
+        && request.resource.data.candidatoId is string;
+      allow update: if false;
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Vinculación: sin condiciones de facturación ni documento del candidato (G-01). Esos viven en
+    // tech_leap_vinculaciones_valores y en tech_leap_candidatos_datos.
     match /tech_leap_vinculaciones/{docId} {
       allow read: if hasTechLeapAccess();
-      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica']);
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica'])
+        && !request.resource.data.keys().hasAny(['valorAcordado', 'periodicidadFacturacion', 'fechaInicioFacturacion', 'candidatoDocumento']);
       allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica'])
-        && (!vinculacionEstaCerrada() || !esCambioDeCondicionesFacturacionVinculacion());
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['valorAcordado', 'periodicidadFacturacion', 'fechaInicioFacturacion', 'candidatoDocumento']);
       allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
     }
 
-    // Postulaciones (candidato + vacante): las gestiona Operativo (y Líderes).
+    // Condiciones económicas de la vinculación: las leen quienes ven valores de vinculación. Una vinculación
+    // Vinculado o Finalizado no deja cambiar valor acordado, periodicidad ni inicio de facturación.
+    match /tech_leap_vinculaciones_valores/{docId} {
+      allow read: if puedeVerValoresVinculacionRules();
+      allow create: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica']);
+      allow update: if puedeEscribirTechLeapEn(['Comercial', 'Líderes', 'Administrativa/Jurídica'])
+        && (!vinculacionCerradaRules(docId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['valorAcordado', 'periodicidadFacturacion', 'fechaInicioFacturacion']));
+      allow delete: if hasTechLeapAccess() && puedeEliminarTechLeap();
+    }
+
+    // Postulaciones (candidato + vacante): las gestiona Operativo (y Líderes). Sin documento del candidato (G-01).
     match /tech_leap_postulaciones/{docId} {
       allow read: if hasTechLeapAccess();
-      allow create, update, delete: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
+      allow create: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && !('candidatoDocumento' in request.resource.data);
+      allow update: if puedeEscribirTechLeapEn(['Operativo', 'Líderes'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['candidatoDocumento']);
+      allow delete: if puedeEscribirTechLeapEn(['Operativo', 'Líderes']);
     }
 
     // Facturación: la Factura se GENERA sola al pasar una Vinculación a "Vinculado" (lo hace quien
     // mueve la vinculación: Comercial, Líderes o Administrativa/Jurídica), pero solo Financiera
     // (y Líderes) la edita, la cambia de estado o la elimina, y registra los pagos.
+    // Su lectura sigue la de los valores de vinculación: contiene el valor cobrado.
     match /tech_leap_facturas/{docId} {
-      allow read: if hasTechLeapAccess();
+      allow read: if puedeVerValoresVinculacionRules();
       allow create: if puedeEscribirTechLeapEn(['Financiera', 'Comercial', 'Líderes', 'Administrativa/Jurídica']);
       allow update, delete: if puedeEscribirTechLeapEn(['Financiera', 'Líderes']);
     }
 
     match /tech_leap_recaudos/{docId} {
-      allow read: if hasTechLeapAccess();
+      allow read: if puedeVerValoresVinculacionRules();
       allow create, update, delete: if puedeEscribirTechLeapEn(['Financiera', 'Líderes']);
     }
 
+    // Documentos de formalización: lectura y creación para quien los redacta o aprueba (G-01). Un documento nuevo
+    // nace en Borrador (la aprobación la hace quien aprueba, por update) y su tipo no cambia después del alta: si
+    // cambiara, se podría cambiar a un tipo que no aprueba quien edita para eludir la aprobación. Borrar sigue igual
+    // que antes (pendiente G-03/G-07).
     match /tech_leap_documentos_formalizacion/{docId} {
-      allow read, create, delete: if hasTechLeapAccess();
+      allow read: if puedeVerDocumentosFormalizacionRules();
+      allow create: if puedeVerDocumentosFormalizacionRules() && request.resource.data.estado == 'Borrador';
+      allow delete: if hasTechLeapAccess();
       allow update: if hasTechLeapAccess()
+        && request.resource.data.tipo == resource.data.tipo
         && (!esCambioAprobatorioDocumentoTechLeap() || puedeAprobarDocumentoTechLeap(resource.data.tipo));
     }
 

@@ -9,8 +9,12 @@ import { TEXT_LIMITS, EMAIL_MAX_LENGTH, CELULAR_MAX_LENGTH, isValidEmail, isVali
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap } from '@/lib/permissions';
+import { nuevoIdDocumento } from '@/services/firebaseService';
 import { Candidato } from '../data/candidatosData';
-import { useCandidatosTechLeapConEstado, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento } from '../data/candidatosStore';
+import {
+  useCandidatosTechLeapConEstado, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento,
+  buscarIdCandidatoPorDocumento, DocumentoDuplicadoError,
+} from '../data/candidatosStore';
 import { usePostulacionesTechLeapConEstado } from '../data/postulacionesStore';
 import { ESTADO_POSTULACION_STYLES, resumirProcesosCandidato, type ProcesosCandidato } from '../data/postulacionesData';
 import { CandidatoDialog } from '../components/CandidatoDialog';
@@ -20,10 +24,11 @@ import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
 import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { CandidatoImportPreviewDialog, CandidatoImportRow } from '../components/CandidatoImportPreviewDialog';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
-import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
-import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
 
 type CandidatoImportField = 'nombreCompleto' | 'documento' | 'email' | 'telefono' | 'experiencia' | 'habilidadesTecnicas' | 'disponibilidad';
 
@@ -83,7 +88,8 @@ function CeldaProcesos({ procesos }: { procesos: ProcesosCandidato | undefined }
 
 export default function CandidatosTechLeapPage() {
   const permisos = usePermisosEscrituraTechLeap();
-  const preferencias = usePreferenciasTabla('candidatos', ['experiencia', 'createdAt']);
+  const sensibles = usePermisosSensiblesTechLeap();
+  const preferencias = usePreferenciasTabla('tech-leap:tabla:candidatos', ['experiencia', 'createdAt']);
   const { datos: candidatos, cargando: cargandoCandidatos } = useCandidatosTechLeapConEstado();
   const { datos: postulaciones, cargando: cargandoPostulaciones } = usePostulacionesTechLeapConEstado();
   const { currentUser, roles } = useAuth();
@@ -132,18 +138,7 @@ export default function CandidatosTechLeapPage() {
         return;
       }
 
-      // Documentos ya existentes (BBDD o repetidos dentro del propio archivo) para no crear
-      // candidatos duplicados — mismo criterio que usa el formulario manual (el documento
-      // normalizado ES el id del documento en Firestore, ver candidatosStore.ts).
-      const seenDocumentos = new Map<string, { source: 'db' | 'file'; label: string }>();
-      candidatos.forEach((c) => {
-        const key = normalizeDocumento(c.documento);
-        if (key && !seenDocumentos.has(key)) {
-          seenDocumentos.set(key, { source: 'db', label: c.nombreCompleto || c.documento });
-        }
-      });
-
-      const preview: CandidatoImportRow[] = rows.map((row, i) => {
+      const filasExcel = rows.map((row, i) => {
         const rowNum = i + 2;
         const mapped: Record<string, unknown> = {};
         for (const header of Object.keys(row)) {
@@ -153,37 +148,58 @@ export default function CandidatosTechLeapPage() {
 
         // Mismos límites que CandidatoDialog.tsx (formulario manual) — sin esto, importar por
         // Excel era una vía para colar nombres/textos que el formulario nunca habría permitido.
-        const nombreCompleto = String(mapped.nombreCompleto || '').trim().slice(0, TEXT_LIMITS.nombreCorto);
-        const documentoRaw = String(mapped.documento ?? '').trim().slice(0, TEXT_LIMITS.identificador);
-        const email = String(mapped.email ?? '').trim().slice(0, EMAIL_MAX_LENGTH);
-        const telefono = String(mapped.telefono ?? '').trim().slice(0, CELULAR_MAX_LENGTH);
-        const experiencia = String(mapped.experiencia ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo);
-        const habilidadesTecnicas = String(mapped.habilidadesTecnicas ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo);
-        const disponibilidad = String(mapped.disponibilidad ?? '').trim().slice(0, TEXT_LIMITS.cargo);
-        const base = { rowNum, nombreCompleto, documento: documentoRaw, email, telefono, experiencia, habilidadesTecnicas, disponibilidad };
+        return {
+          rowNum,
+          nombreCompleto: String(mapped.nombreCompleto || '').trim().slice(0, TEXT_LIMITS.nombreCorto),
+          documento: String(mapped.documento ?? '').trim().slice(0, TEXT_LIMITS.identificador),
+          email: String(mapped.email ?? '').trim().slice(0, EMAIL_MAX_LENGTH),
+          telefono: String(mapped.telefono ?? '').trim().slice(0, CELULAR_MAX_LENGTH),
+          experiencia: String(mapped.experiencia ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo),
+          habilidadesTecnicas: String(mapped.habilidadesTecnicas ?? '').trim().slice(0, TEXT_LIMITS.comentarioLargo),
+          disponibilidad: String(mapped.disponibilidad ?? '').trim().slice(0, TEXT_LIMITS.cargo),
+        };
+      });
 
-        if (!nombreCompleto || !documentoRaw) {
-          return { ...base, status: 'invalid' as const, reason: 'Falta el nombre completo o el documento (ambos son obligatorios)' };
+      // Repetidos dentro del propio archivo; los que ya existen en la base se consultan uno a uno en el índice
+      // de cédulas (quien puede importar ya tiene el permiso de datos personales que esa consulta exige).
+      const seenDocumentos = new Map<string, number>();
+      const preview: CandidatoImportRow[] = [];
+      for (const fila of filasExcel) {
+        const { rowNum, nombreCompleto, documento, email, telefono } = fila;
+
+        if (!nombreCompleto || !documento) {
+          preview.push({ ...fila, status: 'invalid', reason: 'Falta el nombre completo o el documento (ambos son obligatorios)' });
+          continue;
         }
         if (email && !isValidEmail(email)) {
-          return { ...base, status: 'invalid' as const, reason: 'El correo no tiene un formato válido' };
+          preview.push({ ...fila, status: 'invalid', reason: 'El correo no tiene un formato válido' });
+          continue;
         }
         if (telefono && !isValidCelular(telefono)) {
-          return { ...base, status: 'invalid' as const, reason: 'El teléfono no es válido (7 a 20 caracteres)' };
+          preview.push({ ...fila, status: 'invalid', reason: 'El teléfono no es válido (7 a 20 caracteres)' });
+          continue;
         }
 
-        const dedupeKey = normalizeDocumento(documentoRaw);
-        if (seenDocumentos.has(dedupeKey)) {
-          const match = seenDocumentos.get(dedupeKey)!;
-          const reason = match.source === 'db'
-            ? `Ya existe en el banco de talento: documento ${documentoRaw}, coincide con "${match.label}"`
-            : `Repetido dentro del archivo: documento ${documentoRaw}, igual a la fila ${match.label}`;
-          return { ...base, status: 'duplicate' as const, reason };
+        const dedupeKey = normalizeDocumento(documento);
+        const filaPrevia = seenDocumentos.get(dedupeKey);
+        if (filaPrevia !== undefined) {
+          preview.push({ ...fila, status: 'duplicate', reason: `Repetido dentro del archivo: documento ${documento}, igual a la fila ${filaPrevia}` });
+          continue;
         }
-        seenDocumentos.set(dedupeKey, { source: 'file', label: String(rowNum) });
+        seenDocumentos.set(dedupeKey, rowNum);
 
-        return { ...base, status: 'ok' as const };
-      });
+        const idExistente = await buscarIdCandidatoPorDocumento(documento);
+        if (idExistente) {
+          const nombre = candidatos.find((c) => c.id === idExistente)?.nombreCompleto;
+          preview.push({
+            ...fila,
+            status: 'duplicate',
+            reason: `Ya existe en el banco de talento: documento ${documento}${nombre ? `, coincide con "${nombre}"` : ''}`,
+          });
+          continue;
+        }
+        preview.push({ ...fila, status: 'ok' });
+      }
 
       setPreviewFileName(file.name);
       setPreviewRows(preview);
@@ -215,11 +231,15 @@ export default function CandidatosTechLeapPage() {
             experiencia: row.experiencia,
             habilidadesTecnicas: row.habilidadesTecnicas,
             disponibilidad: row.disponibilidad,
-          }, responsable);
+          }, responsable, nuevoIdDocumento('tech_leap_candidatos'));
           imported++;
         } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : 'Error desconocido';
-          errors.push(`Fila ${row.rowNum}: Error inesperado — ${message}`);
+          if (err instanceof DocumentoDuplicadoError) {
+            errors.push(`Fila ${row.rowNum}: Ya existe un candidato con ese documento`);
+          } else {
+            const message = err instanceof Error ? err.message : 'Error desconocido';
+            errors.push(`Fila ${row.rowNum}: Error inesperado — ${message}`);
+          }
         }
       }
 
@@ -251,9 +271,11 @@ export default function CandidatosTechLeapPage() {
     const q = busqueda.trim().toLowerCase();
     if (q === '') return candidatos;
     return candidatos.filter(
-      (c) => c.nombreCompleto.toLowerCase().includes(q) || c.documento.includes(q) || c.habilidadesTecnicas.toLowerCase().includes(q),
+      (c) => c.nombreCompleto.toLowerCase().includes(q)
+        || (sensibles.datosPersonalesCandidato && c.documento?.includes(q))
+        || c.habilidadesTecnicas.toLowerCase().includes(q),
     );
-  }, [candidatos, busqueda]);
+  }, [candidatos, busqueda, sensibles.datosPersonalesCandidato]);
 
   const filas = useMemo<FilaCandidato[]>(
     () => candidatosFiltrados.map((c) => ({ ...c, postulacionesActivas: procesosPorCandidato.get(c.id)?.activas.length ?? 0 })),
@@ -269,7 +291,7 @@ export default function CandidatosTechLeapPage() {
 
   const handleEliminarCandidato = async (c: Candidato) => {
     try {
-      await eliminarCandidatoTechLeap(c.id, c.hojaVidaUrl, c.soportes);
+      await eliminarCandidatoTechLeap(c);
       toast.success('Candidato eliminado');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -279,6 +301,21 @@ export default function CandidatosTechLeapPage() {
 
   // Mismas columnas/filas que tenía la tabla nativa de este apartado, con el estilo de
   // ExcelTable (el mismo componente/diseño que usan Empresas y Clientes).
+  // Documento, correo y teléfono son datos personales (G-01): solo se muestran con su permiso, y sin él ni
+  // siquiera llegan a la tabla (el store los omite).
+  const columnaContacto: ColumnConfig<FilaCandidato> = {
+    key: 'email',
+    header: 'Contacto',
+    headerLabel: 'Contacto',
+    render: (_value, row) => (
+      <div className="flex flex-col gap-0.5 text-muted-foreground">
+        {row.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3 shrink-0" />{row.email}</span>}
+        {row.telefono && <span className="flex items-center gap-1"><Phone className="h-3 w-3 shrink-0" />{row.telefono}</span>}
+        {!row.email && !row.telefono && '—'}
+      </div>
+    ),
+  };
+
   const columnas: ColumnConfig<FilaCandidato>[] = [
     {
       key: 'nombreCompleto',
@@ -290,22 +327,11 @@ export default function CandidatosTechLeapPage() {
             {value}
             {row.hojaVidaUrl && <Paperclip className="h-3 w-3 text-muted-foreground shrink-0" />}
           </p>
-          <p className="text-xs text-muted-foreground">Doc. {row.documento}</p>
+          {sensibles.datosPersonalesCandidato && <p className="text-xs text-muted-foreground">Doc. {row.documento}</p>}
         </div>
       ),
     },
-    {
-      key: 'email',
-      header: 'Contacto',
-      headerLabel: 'Contacto',
-      render: (_value, row) => (
-        <div className="flex flex-col gap-0.5 text-muted-foreground">
-          {row.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3 shrink-0" />{row.email}</span>}
-          {row.telefono && <span className="flex items-center gap-1"><Phone className="h-3 w-3 shrink-0" />{row.telefono}</span>}
-          {!row.email && !row.telefono && '—'}
-        </div>
-      ),
-    },
+    ...(sensibles.datosPersonalesCandidato ? [columnaContacto] : []),
     {
       key: 'habilidadesTecnicas',
       header: 'Habilidades técnicas',
@@ -352,7 +378,12 @@ export default function CandidatosTechLeapPage() {
       filtros={(
         <FiltrosDesplegableTechLeap activos={busqueda.trim() ? 1 : 0} onLimpiar={() => setBusqueda('')}>
           <CampoFiltroTechLeap etiqueta="Buscar">
-            <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Nombre, documento o habilidades…" ancho="completo" />
+            <BuscadorTechLeap
+              valor={busqueda}
+              onChange={setBusqueda}
+              placeholder={sensibles.datosPersonalesCandidato ? 'Nombre, documento o habilidades…' : 'Nombre o habilidades…'}
+              ancho="completo"
+            />
           </CampoFiltroTechLeap>
         </FiltrosDesplegableTechLeap>
       )}

@@ -70,3 +70,19 @@ export function puedeVerValoresComercialesTechLeap(roles: Roles, funcion: Funcio
 export function puedeVerValoresVinculacionTechLeap(roles: Roles, funcion: Funcion): boolean {
   return tieneAccesoTotal(roles) || funcion === 'Comercial' || funcion === 'Líderes' || funcion === 'Financiera' || funcion === 'Administrativa/Jurídica';
 }
+
+/** Salario o presupuesto de una vacante: los mismos que ven los valores de vinculación. */
+export function puedeVerSalarioVacanteTechLeap(roles: Roles, funcion: Funcion): boolean {
+  return puedeVerValoresVinculacionTechLeap(roles, funcion);
+}
+
+/** Datos personales de un candidato (documento, correo, teléfono, hoja de vida, soportes, resultados, observaciones):
+ * Operativo y Líderes. Comercial ve nombre y perfil profesional, nada más. */
+export function puedeVerDatosPersonalesCandidatoTechLeap(roles: Roles, funcion: Funcion): boolean {
+  return tieneAccesoTotal(roles) || funcion === 'Operativo' || funcion === 'Líderes';
+}
+
+/** Documentos de formalización (metadatos, archivos y versiones): quien los redacta o aprueba. */
+export function puedeVerDocumentosFormalizacionTechLeap(roles: Roles, funcion: Funcion): boolean {
+  return tieneAccesoTotal(roles) || funcion === 'Comercial' || funcion === 'Administrativa/Jurídica' || funcion === 'Líderes';
+}

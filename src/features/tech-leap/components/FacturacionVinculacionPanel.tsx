@@ -28,6 +28,7 @@ import {
 import { METODOS_PAGO_TECH_LEAP, MetodoPagoTechLeap } from '../data/recaudosTechLeapData';
 import { useRecaudosPorFactura, registrarRecaudoTechLeap, eliminarRecaudoTechLeap, subirSoporteRecaudoTechLeap } from '../data/recaudosTechLeapStore';
 import { AvisoSoloLectura } from './AvisoSoloLectura';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 
 interface FacturacionVinculacionPanelProps {
   vinculacion: Vinculacion;
@@ -44,8 +45,10 @@ interface FacturacionVinculacionPanelProps {
 export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, avisoSoloLectura }: FacturacionVinculacionPanelProps) {
   const { currentUser } = useAuth();
   const responsable = currentUser?.email || 'Sistema';
-  const factura = useFacturaPorVinculacion(vinculacion.id);
-  const recaudos = useRecaudosPorFactura(factura?.id);
+  // Facturas y recaudos solo se leen con permiso sobre valores de vinculación: sin él, no se suscribe.
+  const habilitada = usePermisosSensiblesTechLeap().valoresVinculacion;
+  const factura = useFacturaPorVinculacion(vinculacion.id, habilitada);
+  const recaudos = useRecaudosPorFactura(factura?.id, habilitada);
 
   const [numeroFactura, setNumeroFactura] = useState('');
   const [observaciones, setObservaciones] = useState('');

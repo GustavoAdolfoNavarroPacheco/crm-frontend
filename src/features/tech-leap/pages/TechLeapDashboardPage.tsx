@@ -20,6 +20,7 @@ import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { useDocumentosFormalizacionPendientes } from '../data/documentosFormalizacionStore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { formatVencimientoRelativo, PRIORIDAD_TAREA_TECH_LEAP_STYLES } from '../data/tareasTechLeapData';
 import { useTareasTechLeap, cambiarEstadoTareaTechLeap } from '../data/tareasTechLeapStore';
 import { useHistorialReciente } from '../data/historialStore';
@@ -75,7 +76,8 @@ export default function TechLeapDashboardPage() {
   const candidatos = useCandidatosTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
-  const documentos = useDocumentosFormalizacionPendientes();
+  const { documentosFormalizacion } = usePermisosSensiblesTechLeap();
+  const documentos = useDocumentosFormalizacionPendientes(documentosFormalizacion);
   const tareas = useTareasTechLeap();
   const actividadReciente = useHistorialReciente(ACTIVIDAD_MAX);
 

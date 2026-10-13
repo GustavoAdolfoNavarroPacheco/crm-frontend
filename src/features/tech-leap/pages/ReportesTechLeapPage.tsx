@@ -10,9 +10,7 @@ import { FilaDetalleMetrica } from '@/components/shared/metricas/PanelLateralMet
 import { FILTRO_TODOS } from '@/components/shared/metricas/FiltrosMetricas';
 import { RANGO_VACIO, dentroDeRango, fmtCOP, fmtDias, fmtPct, pct, plural, rangoAnterior, variacion } from '@/components/shared/metricas/formatos';
 import { useData } from '@/contexts/DataContext';
-import { useAuth } from '@/contexts/AuthContext';
 import { getLocationDisplayName } from '@/data/colombiaDivipola';
-import { puedeVerValoresComercialesTechLeap, puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
 import {
   ETAPAS_OPORTUNIDAD_TECH_LEAP, DIAS_SIN_MOVIMIENTO_TECH_LEAP, MODALIDADES_VINCULACION, calcularMetricasTechLeap,
 } from '../data/oportunidadesData';
@@ -36,10 +34,10 @@ import {
 } from '../data/reportesTechLeapCalculos';
 import { useFiltrosReportesTechLeap } from '../hooks/useFiltrosReportesTechLeap';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
-import { usePermisosEscrituraTechLeap } from '../hooks/usePermisosEscrituraTechLeap';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { FiltrosReportesTechLeap } from '../components/reportes/FiltrosReportesTechLeap';
 import { DescargasReportesTechLeap } from '../components/reportes/DescargasReportesTechLeap';
-import { conjuntosExportablesReportes } from '../components/reportes/conjuntosExportablesReportes';
+import { conjuntosExportablesReportes, type OpcionesExportacionTechLeap } from '../components/reportes/conjuntosExportablesReportes';
 import { PanelDesgloseEquipo, PanelFacturacionClientes, PanelTiemposCiclo } from '../components/reportes/PanelesLateralesReportes';
 
 type DetalleLateral = 'tiempos' | 'facturacion' | 'equipo';
@@ -55,23 +53,23 @@ type DetalleLateral = 'tiempos' | 'facturacion' | 'equipo';
  * quien puede ver valores.
  */
 export default function ReportesTechLeapPage() {
+  // Dinero (valor ganado, valores del pipeline, columnas de valor en CSV/PDF) solo con permiso — §4.3.
+  const permisos = usePermisosSensiblesTechLeap();
+  const { valoresComerciales: puedeVerValores, valoresVinculacion: puedeVerValoresVinculacion } = permisos;
+
   const oportunidades = useOportunidadesTechLeap();
   const vacantes = useVacantesTechLeap();
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
   const candidatos = useCandidatosTechLeap();
-  const facturas = useFacturasTechLeap();
-  const recaudos = useRecaudosTechLeap();
-  const documentosEnRevision = useDocumentosFormalizacionEnRevision();
+  // Facturas, recaudos y documentos de formalización se leen solo con su permiso: sin él no se suscribe.
+  const facturas = useFacturasTechLeap(puedeVerValoresVinculacion);
+  const recaudos = useRecaudosTechLeap(puedeVerValoresVinculacion);
+  const documentosEnRevision = useDocumentosFormalizacionEnRevision(permisos.documentosFormalizacion);
   const fechasCubrimiento = useFechasVacanteCubierta();
   const tiempoRespuestaEmpresaPorOportunidad = useTiempoRespuestaEmpresaPorOportunidad();
   const { empresas, ciudades } = useData();
-  const { roles } = useAuth();
-  const { funcion: miFuncion } = usePermisosEscrituraTechLeap();
   const nombreResponsable = useNombreResponsable();
-  // Dinero (valor ganado, valores del pipeline, columnas de valor en CSV/PDF) solo con permiso — §4.3.
-  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
-  const puedeVerValoresVinculacion = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
 
   const filtros = useFiltrosReportesTechLeap();
   const { periodo } = filtros;
@@ -141,8 +139,14 @@ export default function ReportesTechLeapPage() {
   const pendientes = useMemo(() => pendientesPorFuncion({ oportunidades, vacantes, documentosEnRevision, facturas }), [oportunidades, vacantes, documentosEnRevision, facturas]);
   const totalPendientes = pendientes.reduce((a, p) => a + p.pendientes, 0);
 
+  const opcionesExportacion: OpcionesExportacionTechLeap = {
+    puedeVerValores,
+    puedeVerValoresVinculacion,
+    puedeVerSalario: permisos.salarioVacante,
+    puedeVerDatosPersonales: permisos.datosPersonalesCandidato,
+  };
   const conjuntos = conjuntosExportablesReportes({
-    f, empresas, candidatos, facturas, recaudos, periodo, hayFiltros: filtros.hayFiltros, puedeVerValores, puedeVerValoresVinculacion,
+    f, empresas, candidatos, facturas, recaudos, periodo, hayFiltros: filtros.hayFiltros, opciones: opcionesExportacion,
     nombreDe: nombreResponsable, ciudadDe: ciudadLabel,
   });
 

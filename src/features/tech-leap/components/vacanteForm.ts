@@ -65,8 +65,9 @@ export function formDeVacante(v: Vacante): FormVacante {
   };
 }
 
-/** Lo que se escribe en Firestore al guardar. `null` (no `undefined`) borra un dato ya guardado. */
-export function parcheVacante(form: FormVacante): Partial<Vacante> {
+/** Lo que se escribe en Firestore al guardar. `null` (no `undefined`) borra un dato ya guardado. El salario solo se
+ * incluye si la persona puede verlo: sin ese permiso el guardado no lo envía y no lo toca. */
+export function parcheVacante(form: FormVacante, puedeVerSalario: boolean): Partial<Vacante> {
   return {
     titulo: form.titulo.trim(),
     estado: form.estado,
@@ -75,7 +76,7 @@ export function parcheVacante(form: FormVacante): Partial<Vacante> {
     observaciones: form.observaciones.trim() || null,
     modalidadTrabajo: form.modalidadTrabajo,
     tipoVinculacion: form.tipoVinculacion,
-    salarioPresupuesto: form.salarioPresupuesto || null,
+    ...(puedeVerSalario ? { salarioPresupuesto: form.salarioPresupuesto || null } : {}),
     fechaEsperadaInicio: form.fechaEsperadaInicio.trim(),
     duracionEstimada: form.duracionEstimada.trim() || null,
     perfilRequerido: form.perfilRequerido.trim(),

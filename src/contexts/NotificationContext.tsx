@@ -22,6 +22,7 @@ import { usePostulacionesTechLeap } from '@/features/tech-leap/data/postulacione
 import { useDocumentosFormalizacionPendientes } from '@/features/tech-leap/data/documentosFormalizacionStore';
 import { calcularAlertasTechLeap } from '@/features/tech-leap/data/alertasTechLeapData';
 import { useFacturasTechLeap } from '@/features/tech-leap/data/facturasTechLeapStore';
+import { usePermisosSensiblesTechLeap } from '@/features/tech-leap/hooks/usePermisosSensiblesTechLeap';
 import { toast, type AccionToast } from '@/lib/toast';
 import { centroNotificaciones } from '@/lib/centroNotificacionesStore';
 import { rutaDeNotificacion } from '@/lib/notificacionEstilos';
@@ -87,13 +88,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   // Leap según firestore.rules — sin este chequeo, cualquier otro usuario abriría igual estos
   // listeners y Firestore le devolvería "permission-denied" en cada uno.
   const canSeeTechLeap = isAuthorized && (roles.includes('tech-leap') || hasFullAccess(roles));
+  // Facturas y documentos de formalización solo se leen con su permiso (G-01): sin él, la colección se omite.
+  const permisosSensiblesTechLeap = usePermisosSensiblesTechLeap();
   const oportunidadesTechLeap = useOportunidadesTechLeap(canSeeTechLeap);
   const vacantesTechLeap = useVacantesTechLeap(canSeeTechLeap);
   const vinculacionesTechLeap = useVinculacionesTechLeap(canSeeTechLeap);
   const tareasTechLeap = useTareasTechLeap(canSeeTechLeap);
   const postulacionesTechLeap = usePostulacionesTechLeap(canSeeTechLeap);
-  const facturasTechLeap = useFacturasTechLeap(canSeeTechLeap);
-  const documentosPendientesTechLeap = useDocumentosFormalizacionPendientes(canSeeTechLeap);
+  const facturasTechLeap = useFacturasTechLeap(canSeeTechLeap && permisosSensiblesTechLeap.valoresVinculacion);
+  const documentosPendientesTechLeap = useDocumentosFormalizacionPendientes(canSeeTechLeap && permisosSensiblesTechLeap.documentosFormalizacion);
 
   useEffect(() => {
     if (!isAuthorized) {

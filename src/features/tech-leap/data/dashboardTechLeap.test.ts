@@ -28,7 +28,7 @@ describe('construirAtencionTechLeap', () => {
 
   it('agenda: hoy antes que mañana y por hora; ignora pasadas y lejanas', () => {
     const post = (id: string, fechaEntrevista: string, horaEntrevista?: string): Postulacion => ({
-      id, candidatoId: 'c', candidatoNombre: id, candidatoDocumento: '1', vacanteId: 'v', vacanteTitulo: 'React', empresaNombre: 'Acme',
+      id, candidatoId: 'c', candidatoNombre: id, vacanteId: 'v', vacanteTitulo: 'React', empresaNombre: 'Acme',
       estado: 'En entrevista', fechaPostulacion: '', historialEstados: [], createdAt: '', fechaEntrevista, horaEntrevista,
     });
     const items = construirAtencionTechLeap({

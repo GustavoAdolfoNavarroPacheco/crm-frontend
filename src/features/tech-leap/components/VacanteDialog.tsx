@@ -30,6 +30,7 @@ import { ActividadesTareasPanel } from './ActividadesTareasPanel';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { AvisoSoloLectura } from '../components/AvisoSoloLectura';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 import { EMPTY_FORM, FormVacante, PestanaVacante, PESTANAS, VALIDACION_EDICION, OPCIONES_TECNOLOGIA, OPCIONES_AREA, formDeVacante, parcheVacante } from './vacanteForm';
@@ -70,6 +71,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
   const [motivoEstado, setMotivoEstado] = useState('');
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
+  const puedeVerSalario = usePermisosSensiblesTechLeap().salarioVacante;
   const soloLectura = !permisos.vacantes;
   const [loading, setLoading] = useState(false);
   // Errores de "obligatorio" solo tras el primer intento de guardar (ver CrearOportunidadTechLeapDialog).
@@ -140,7 +142,8 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
         perfilRequerido: form.perfilRequerido.trim(),
         modalidadTrabajo: form.modalidadTrabajo,
         tipoVinculacion: form.tipoVinculacion,
-        salarioPresupuesto: form.salarioPresupuesto || undefined,
+        // Sin permiso sobre el salario no se envía: la vacante se crea sin ese dato.
+        ...(puedeVerSalario ? { salarioPresupuesto: form.salarioPresupuesto || undefined } : {}),
         fechaEsperadaInicio: form.fechaEsperadaInicio.trim(),
         duracionEstimada: form.duracionEstimada.trim() || undefined,
         cantidadVacantes: Number(form.cantidadVacantes) || 1,
@@ -175,7 +178,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
 
     setLoading(true);
     try {
-      await actualizarVacanteTechLeap(vacanteActual, parcheVacante(form), responsable, motivoEstado, { omitirRequisitos: omitir });
+      await actualizarVacanteTechLeap(vacanteActual, parcheVacante(form, puedeVerSalario), responsable, motivoEstado, { omitirRequisitos: omitir });
       toast.success('Cambios guardados');
       setEditando(false);
       setIntentado(false);
@@ -502,7 +505,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
       </SeccionFormulario>
       <SeccionFormulario titulo="Condiciones">
         <FilaFormulario>{fModalidad}{fVinculacion}</FilaFormulario>
-        <FilaFormulario columnas={3}>{fSalario}{fInicio}{fDuracion}</FilaFormulario>
+        <FilaFormulario columnas={puedeVerSalario ? 3 : 2}>{puedeVerSalario && fSalario}{fInicio}{fDuracion}</FilaFormulario>
       </SeccionFormulario>
       <SeccionFormulario titulo="Requisitos del perfil" descripcion={DESCRIPCION_REQUISITOS}>
         {fAreas}
@@ -596,7 +599,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
           <>
             {fModalidad}
             {fVinculacion}
-            {fSalario}
+            {puedeVerSalario && fSalario}
             <FilaFormulario>{fInicio}{fDuracion}</FilaFormulario>
           </>
         ) : (
@@ -607,7 +610,7 @@ export function VacanteDialog({ open, onOpenChange, vacante, oportunidadFija }: 
               datos={[
                 { etiqueta: 'Modalidad', valor: vacanteActual.modalidadTrabajo },
                 { etiqueta: 'Vinculación', valor: vacanteActual.tipoVinculacion },
-                { etiqueta: 'Salario / presupuesto', valor: vacanteActual.salarioPresupuesto ? formatMonedaCop(vacanteActual.salarioPresupuesto) : '', completo: true },
+                ...(puedeVerSalario ? [{ etiqueta: 'Salario / presupuesto', valor: vacanteActual.salarioPresupuesto ? formatMonedaCop(vacanteActual.salarioPresupuesto) : '', completo: true }] : []),
                 { etiqueta: 'Inicio esperado', valor: vacanteActual.fechaEsperadaInicio },
                 { etiqueta: 'Duración', valor: vacanteActual.duracionEstimada },
               ]}

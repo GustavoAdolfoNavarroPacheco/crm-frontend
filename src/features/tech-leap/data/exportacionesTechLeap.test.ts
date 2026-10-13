@@ -34,10 +34,63 @@ describe('valores solo con permiso', () => {
   });
 });
 
+describe('condiciones de vinculación solo con permiso', () => {
+  const vinc = {
+    candidatoNombre: 'Ana', empresaNombre: 'Acme', vacanteTitulo: 'Dev', modalidad: 'Staffing', estado: 'Vinculado',
+    valorAcordado: 3_000_000, periodicidadFacturacion: 'Mensual', fechaInicioFacturacion: '2026-10-01', fechaFin: '2027-10-01', createdAt: '2026-09-01',
+  } as Vinculacion;
+
+  it('sin permiso no sale periodicidad ni fecha de inicio de facturación, y nunca el documento', () => {
+    const sin = tablaVinculaciones([vinc], false);
+    expect(sin.encabezados).not.toContain('Periodicidad de facturación');
+    expect(sin.encabezados).not.toContain('Fecha Inicio Facturación');
+    expect(sin.encabezados).not.toContain('Documento');
+    expect(sin.filas[0]).not.toContain('Mensual');
+    expect(sin.filas[0]).not.toContain('2026-10-01');
+    expect(sin.filas[0]).toHaveLength(sin.encabezados.length);
+  });
+
+  it('con permiso salen las tres condiciones económicas, sin documento', () => {
+    const con = tablaVinculaciones([vinc], true);
+    expect(con.encabezados).toEqual(expect.arrayContaining(['Valor Acordado (COP)', 'Periodicidad de facturación', 'Fecha Inicio Facturación']));
+    expect(con.encabezados).not.toContain('Documento');
+    expect(con.filas[0]).toEqual(expect.arrayContaining([3_000_000, 'Mensual', '2026-10-01']));
+    expect(con.filas[0]).toHaveLength(con.encabezados.length);
+  });
+});
+
+describe('datos personales de candidatos solo con permiso', () => {
+  const c = {
+    id: 'c1', nombreCompleto: 'Ana', documento: '1020304050', email: 'ana@ejemplo.com', telefono: '3001112233',
+    habilidadesTecnicas: 'React', experiencia: '2 años', disponibilidad: 'Inmediata', resultadosEvaluacion: 'Aprobó la prueba',
+    observaciones: 'Muy buena entrevista', createdAt: '2026-09-01',
+  } as Candidato;
+
+  it('sin permiso no sale ningún dato personal ni su columna', () => {
+    const sin = tablaCandidatos([c], new Map(), false);
+    for (const columna of ['Documento', 'Correo', 'Teléfono', 'Resultados de evaluación', 'Observaciones']) {
+      expect(sin.encabezados).not.toContain(columna);
+    }
+    expect(sin.encabezados).toContain('Nombre');
+    expect(JSON.stringify(sin)).not.toContain('1020304050');
+    expect(JSON.stringify(sin)).not.toContain('ana@ejemplo.com');
+    expect(JSON.stringify(sin)).not.toContain('3001112233');
+    expect(JSON.stringify(sin)).not.toContain('Aprobó la prueba');
+    expect(JSON.stringify(sin)).not.toContain('Muy buena entrevista');
+    expect(sin.filas[0]).toHaveLength(sin.encabezados.length);
+  });
+
+  it('con permiso sale cada dato personal en su columna', () => {
+    const con = tablaCandidatos([c], new Map(), true);
+    expect(con.filas[0]).toEqual(expect.arrayContaining(['1020304050', 'ana@ejemplo.com', '3001112233', 'Aprobó la prueba', 'Muy buena entrevista']));
+    expect(con.filas[0]).toHaveLength(con.encabezados.length);
+  });
+});
+
 describe('otras tablas', () => {
   it('candidatos: incluye las postulaciones resumidas', () => {
     const c = { id: 'c1', nombreCompleto: 'Ana', documento: '1', habilidadesTecnicas: 'React', experiencia: '', disponibilidad: 'Inmediata', createdAt: '2026-09-01' } as Candidato;
-    const t = tablaCandidatos([c], new Map([['c1', 'Dev · Acme (En entrevista)']]));
+    const t = tablaCandidatos([c], new Map([['c1', 'Dev · Acme (En entrevista)']]), true);
     expect(t.filas[0]).toContain('Dev · Acme (En entrevista)');
     expect(t.filas[0]).toHaveLength(t.encabezados.length);
   });
@@ -63,15 +116,17 @@ describe('otras tablas', () => {
 });
 
 describe('procesos de selección', () => {
-  it('una fila por postulación, con la entrevista y la última novedad', () => {
+  it('una fila por postulación, con la entrevista y la última novedad, y sin documento', () => {
     const p = {
-      candidatoNombre: 'Ana', candidatoDocumento: '1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista', fechaPostulacion: '2026-09-01T10:00:00.000Z',
+      candidatoNombre: 'Ana', candidatoDocumento: '1020304050', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista', fechaPostulacion: '2026-09-01T10:00:00.000Z',
       fechaEntrevista: '2026-09-30', horaEntrevista: '14:30', historialEstados: [{ id: 'e', estado: 'En entrevista', fecha: '2026-09-20T10:00:00.000Z', responsable: 'x', motivo: 'Pasó la validación' }],
     } as unknown as Postulacion;
     const t = tablaPostulaciones([p]);
+    expect(t.encabezados).not.toContain('Documento');
+    expect(JSON.stringify(t)).not.toContain('1020304050');
     expect(t.filas[0]).toHaveLength(t.encabezados.length);
-    expect(t.filas[0][6]).toBe('2026-09-30 14:30');
-    expect(String(t.filas[0][7])).toContain('Pasó la validación');
+    expect(t.filas[0][5]).toBe('2026-09-30 14:30');
+    expect(String(t.filas[0][6])).toContain('Pasó la validación');
   });
 });
 

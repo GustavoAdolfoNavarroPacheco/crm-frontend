@@ -1,19 +1,17 @@
 import { useMemo, useState } from 'react';
 import { UserCheck, Building2 } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { useAuth } from '@/contexts/AuthContext';
-import { useData } from '@/contexts/DataContext';
-import { puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
 import { ColumnConfig } from '@/types';
 import { Vinculacion, ESTADOS_VINCULACION, ESTADO_VINCULACION_STYLES } from '../data/vinculacionesData';
 import { useVinculacionesTechLeapConEstado } from '../data/vinculacionesStore';
 import { useVacantesTechLeapConEstado } from '../data/vacantesStore';
 import { formatMonedaCop } from '../data/oportunidadesData';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
-import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
-import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
 import { VinculacionDetalleDialog } from '../components/VinculacionDetalleDialog';
 import { ResumenVinculaciones } from '../components/ResumenesTechLeap';
 import { resumirVinculaciones } from '../data/resumenesTechLeap';
@@ -26,12 +24,9 @@ export default function VinculacionesTechLeapPage() {
   const { datos: vinculaciones, cargando: cargandoVinculaciones } = useVinculacionesTechLeapConEstado();
   const { datos: vacantes, cargando: cargandoVacantes } = useVacantesTechLeapConEstado();
   const nombreResponsable = useNombreResponsable();
-  const { currentUser, roles } = useAuth();
-  const { allowedUsers } = useData();
-  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === (currentUser?.email || '').toLowerCase())?.funcionTechLeap;
-  // Dinero de la vinculación: solo Comercial, Líderes, Financiera, Administrativa/Jurídica y acceso total.
-  const puedeVerValoresVinculacion = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
-  const preferencias = usePreferenciasTabla('vinculaciones', ['fechaInicioFacturacion', 'valorAcordado']);
+  // Dinero y fecha de inicio de facturación de la vinculación: solo con permiso de valores de vinculación.
+  const { valoresVinculacion: puedeVerValoresVinculacion } = usePermisosSensiblesTechLeap();
+  const preferencias = usePreferenciasTabla('tech-leap:tabla:vinculaciones', ['fechaInicioFacturacion', 'valorAcordado']);
   // La vinculación no guarda responsable: es el de la vacante de la que nace.
   const responsablePorVacante = useMemo(() => new Map(vacantes.map((v) => [v.id, v.responsable])), [vacantes]);
 
@@ -61,12 +56,7 @@ export default function VinculacionesTechLeapPage() {
       key: 'candidatoNombre',
       header: 'Candidato',
       headerLabel: 'Candidato',
-      render: (value: string, row) => (
-        <div>
-          <p className="font-semibold text-foreground">{value}</p>
-          <p className="text-xs text-muted-foreground">Doc. {row.candidatoDocumento}</p>
-        </div>
-      ),
+      render: (value: string) => <p className="font-semibold text-foreground">{value}</p>,
     },
     {
       key: 'empresaNombre',
@@ -103,15 +93,15 @@ export default function VinculacionesTechLeapPage() {
       className: 'whitespace-nowrap',
       render: (_value, row) => nombreResponsable(responsablePorVacante.get(row.vacanteId)),
     },
-    {
-      key: 'fechaInicioFacturacion',
-      header: 'Inicio de facturación',
-      headerLabel: 'Inicio de facturación',
-      className: 'whitespace-nowrap',
-      render: (value: string | undefined, row) => (row.modalidad === 'Staffing' && value ? value : '—'),
-    },
     ...(puedeVerValoresVinculacion
       ? [{
+        key: 'fechaInicioFacturacion',
+        header: 'Inicio de facturación',
+        headerLabel: 'Inicio de facturación',
+        className: 'whitespace-nowrap',
+        render: (value: string | undefined, row: Vinculacion) => (row.modalidad === 'Staffing' && value ? value : '—'),
+      },
+      {
         key: 'valorAcordado',
         header: 'Valor acordado',
         headerLabel: 'Valor acordado',

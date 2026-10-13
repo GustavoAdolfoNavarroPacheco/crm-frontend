@@ -31,6 +31,7 @@ import {
 } from '../data/oportunidadesData';
 import { crearOportunidadTechLeap } from '../data/oportunidadesStore';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 
 interface CrearOportunidadTechLeapDialogProps {
   open: boolean;
@@ -40,6 +41,7 @@ interface CrearOportunidadTechLeapDialogProps {
 export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOportunidadTechLeapDialogProps) {
   const { empresas } = useData();
   const { currentUser } = useAuth();
+  const puedeVerValores = usePermisosSensiblesTechLeap().valoresComerciales;
   const [loading, setLoading] = useState(false);
   const [nombre, setNombre] = useState('');
   const [empresaId, setEmpresaId] = useState('');
@@ -119,7 +121,8 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
         responsable,
         canalProspeccion: canalProspeccion || undefined,
         modalidad,
-        valorEstimado: Number(valorEstimado) || 0,
+        // Sin permiso sobre el valor estimado no se envía: la oportunidad se crea sin ese dato.
+        ...(puedeVerValores ? { valorEstimado: Number(valorEstimado) || 0 } : {}),
         cantidadPerfilesEstimada: cantidadPerfilesEstimada ? Number(cantidadPerfilesEstimada) : undefined,
         etapa,
         fechaEstimadaCierre: fechaEstimadaCierre.trim() || '',
@@ -246,7 +249,7 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
             </Select>
           </CampoFormulario>
         </FilaFormulario>
-        <FilaFormulario columnas={3}>
+        <FilaFormulario columnas={puedeVerValores ? 3 : 2}>
           <CampoFormulario id="op-perfiles" label="Perfiles estimados">
             <Input
               id="op-perfiles"
@@ -259,15 +262,17 @@ export function CrearOportunidadTechLeapDialog({ open, onOpenChange }: CrearOpor
               className={cn(CONTROL, 'tabular-nums')}
             />
           </CampoFormulario>
-          <CampoFormulario id="op-valor" label="Valor estimado (COP)">
-            <CurrencyInput
-              id="op-valor"
-              value={valorEstimado}
-              onChange={setValorEstimado}
-              max={NUMERIC_LIMITS.montoMaximo}
-              className={cn(CONTROL, 'font-medium tabular-nums')}
-            />
-          </CampoFormulario>
+          {puedeVerValores && (
+            <CampoFormulario id="op-valor" label="Valor estimado (COP)">
+              <CurrencyInput
+                id="op-valor"
+                value={valorEstimado}
+                onChange={setValorEstimado}
+                max={NUMERIC_LIMITS.montoMaximo}
+                className={cn(CONTROL, 'font-medium tabular-nums')}
+              />
+            </CampoFormulario>
+          )}
           <CampoFormulario id="op-cierre" label="Cierre estimado" error={errores.fecha}>
             <Input
               id="op-cierre"

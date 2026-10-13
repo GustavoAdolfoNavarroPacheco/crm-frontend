@@ -55,7 +55,7 @@ export function columnasOportunidadesTechLeap(
       key: 'valorEstimado',
       header: 'Valor Estimado',
       type: 'number',
-      render: (value) => (puedeVerValores ? formatMonedaCop(value) : '•••••'),
+      render: (value: number | undefined) => (puedeVerValores ? (value === undefined ? '—' : formatMonedaCop(value)) : '•••••'),
     },
     {
       key: 'etapa',

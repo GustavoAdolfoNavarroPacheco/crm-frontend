@@ -8,7 +8,7 @@
 // fechas `FechaEntrada` para aceptar tanto Date (navegador) como Timestamp (servidor).
 
 import {
-  comoFecha, cuandoTexto, diasEntre, fechaSoloDiaALocal, formatearFechaLarga, horaLegible, isoDate, marcaId, marcaInstante,
+  comoFecha, cuandoTexto, diasEntre, fechaSoloDiaALocal, horaLegible, isoDate, marcaId, marcaInstante,
   type FechaEntrada,
 } from './fechas';
 import { AREA_APROBADORA_POR_TIPO, type FuncionTechLeap } from './permisos';
@@ -112,7 +112,9 @@ export interface VinculacionAlerta {
   historialEstados?: { id?: string; fecha?: FechaEntrada }[];
 }
 
-/** Inicio de facturación de una vinculación en los próximos días: a todo el equipo. */
+/** Inicio de facturación de una vinculación en los próximos días: a todo el equipo. El aviso NO revela la fecha de
+ * inicio (ni en el mensaje ni en el id, que también es visible a todos): solo cuánto falta. Ningún id de alerta lleva
+ * una fecha, porque el id se vería igual y una fecha ahí se deduce. */
 export function alertasInicioVinculacionTechLeap(vinculaciones: VinculacionAlerta[], hoy: Date): AlertaTechLeap[] {
   const alertas: AlertaTechLeap[] = [];
   vinculaciones.forEach((v) => {
@@ -121,9 +123,9 @@ export function alertasInicioVinculacionTechLeap(vinculaciones: VinculacionAlert
     const dias = diasEntre(hoy, inicio);
     if (dias < 0 || dias > DIAS_ALERTA_INICIO_VINCULACION) return;
     alertas.push({
-      id: `tl_vinc_inicio_${v.id}_${isoDate(inicio)}`,
+      id: `tl_vinc_inicio_${v.id}`,
       tipo: 'tech_leap_vinculacion_inicio_proximo',
-      mensaje: `Inicia ${cuandoTexto(dias)} la vinculación de ${v.candidatoNombre} con ${v.empresaNombre} (${formatearFechaLarga(inicio)})`,
+      mensaje: `Inicia ${cuandoTexto(dias)} la vinculación de ${v.candidatoNombre} con ${v.empresaNombre}`,
       visibilidad: 'todos',
       accion: VER('/tech-leap/vinculaciones'),
     });
@@ -355,7 +357,7 @@ export function alertasFacturasTechLeap(
     const oportunidad = oportunidades.find((o) => o.id === vinculacion?.oportunidadId);
     const vencida = dias < 0;
     destinatarios(...financieros, oportunidad?.responsable).forEach((dest) => alertas.push({
-      id: `tl_factura_${vencida ? 'vencida' : 'proxima'}_${f.id}_${f.fechaVencimiento}_${marcaId(dest)}`,
+      id: `tl_factura_${vencida ? 'vencida' : 'proxima'}_${f.id}_${marcaId(dest)}`,
       tipo: 'tech_leap_factura_proxima',
       mensaje: vencida
         ? `La factura de ${f.candidatoNombre} con ${f.empresaNombre} está vencida (venció hace ${-dias} ${-dias === 1 ? 'día' : 'días'}) y sigue sin pagarse`
@@ -383,7 +385,7 @@ export function alertasFinVinculacionTechLeap(
     if (dias < 0 || dias > DIAS_ALERTA_FIN_VINCULACION) return;
     const oportunidad = oportunidades.find((o) => o.id === v.oportunidadId);
     destinatarios(oportunidad?.responsable, ...fijos).forEach((dest) => alertas.push({
-      id: `tl_vinc_fin_${v.id}_${v.fechaFin}_${marcaId(dest)}`,
+      id: `tl_vinc_fin_${v.id}_${marcaId(dest)}`,
       tipo: 'tech_leap_vinculacion_fin_proximo',
       mensaje: `La vinculación de ${v.candidatoNombre} con ${v.empresaNombre} termina ${cuandoTexto(dias)}`,
       visibilidad: dest,

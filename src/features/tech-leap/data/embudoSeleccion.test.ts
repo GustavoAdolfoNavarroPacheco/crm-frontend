@@ -5,7 +5,6 @@ const post = (id: string, estado: EstadoPostulacion, historial: EstadoPostulacio
   id,
   candidatoId: id,
   candidatoNombre: id,
-  candidatoDocumento: '1',
   vacanteId: 'v1',
   vacanteTitulo: 'React',
   empresaNombre: 'Acme',

@@ -103,6 +103,9 @@ const MAX_OPERACIONES_BATCH = 500;
 export type OperacionLote =
     | { tipo: 'crear'; coleccion: string; data: Record<string, unknown>; id?: string }
     | { tipo: 'actualizar'; coleccion: string; id: string; data: Record<string, unknown> }
+    /** Escribe `data` combinándolo con el documento: si existe, solo cambian los campos enviados; si no, lo crea.
+     * A diferencia de 'crear' no añade `createdAt` ni borra los campos que no se envían. */
+    | { tipo: 'fusionar'; coleccion: string; id: string; data: Record<string, unknown> }
     /** Suma `cantidad` al campo numérico en el servidor (FieldValue increment), sin leer el valor antes. */
     | { tipo: 'incrementar'; coleccion: string; id: string; campo: string; cantidad: number }
     | { tipo: 'eliminar'; coleccion: string; id: string };
@@ -125,6 +128,8 @@ export const escribirLote = async (operaciones: OperacionLote[]): Promise<string
                 ids.push(ref.id);
             } else if (op.tipo === 'actualizar') {
                 batch.update(doc(db, op.coleccion, op.id), paraActualizar(op.data));
+            } else if (op.tipo === 'fusionar') {
+                batch.set(doc(db, op.coleccion, op.id), paraEscribir(op.data), { merge: true });
             } else if (op.tipo === 'incrementar') {
                 // No pasa por paraActualizar: sanitizar reconstruiría el FieldValue `increment` como un objeto vacío.
                 batch.update(doc(db, op.coleccion, op.id), { [op.campo]: increment(op.cantidad) });

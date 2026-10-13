@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap, alertasFacturasTechLeap,
-  alertasFinVinculacionTechLeap, horaLegible,
+  alertasFinVinculacionTechLeap, alertasInicioVinculacionTechLeap, horaLegible,
 } from './alertasTechLeapData';
 import { OportunidadTechLeap } from './oportunidadesData';
 import { FacturaTechLeap } from './facturasTechLeapData';
@@ -16,7 +16,6 @@ const postulacion = (over: Partial<Postulacion>): Postulacion => ({
   id: 'p1',
   candidatoId: 'c1',
   candidatoNombre: 'Ana Ruiz',
-  candidatoDocumento: '123',
   vacanteId: 'v1',
   vacanteTitulo: 'Desarrolladora React',
   empresaNombre: 'Acme',
@@ -209,5 +208,53 @@ describe('alertasFinVinculacionTechLeap', () => {
     expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-28', estado: 'Finalizado' }], [], usuarios, HOY)).toHaveLength(0);
     expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-12-31' }], [], usuarios, HOY)).toHaveLength(0);
     expect(alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-20' }], [], usuarios, HOY)).toHaveLength(0);
+  });
+});
+
+describe('alertasInicioVinculacionTechLeap', () => {
+  const conInicio = (fechaInicioFacturacion: string) => ({ ...vinculacionBase, fechaInicioFacturacion }) as Vinculacion;
+
+  it('avisa a todo el equipo cuando falta poco, sin revelar la fecha de inicio ni en el mensaje ni en el id', () => {
+    const [alerta] = alertasInicioVinculacionTechLeap([conInicio('2026-09-28')], HOY);
+    expect(alerta.visibilidad).toBe('todos');
+    expect(alerta.mensaje).toBe('Inicia en 4 días la vinculación de Ana Ruiz con Acme');
+    expect(alerta.id).toBe('tl_vinc_inicio_vc1');
+    expect(alerta.id).not.toContain('2026-09-28');
+  });
+
+  it('dispara por días: fuera de los 5 días o ya iniciada no avisa', () => {
+    expect(alertasInicioVinculacionTechLeap([conInicio('2026-10-30')], HOY)).toHaveLength(0);
+    expect(alertasInicioVinculacionTechLeap([conInicio('2026-09-20')], HOY)).toHaveLength(0);
+    expect(alertasInicioVinculacionTechLeap([vinculacionBase as Vinculacion], HOY)).toHaveLength(0);
+  });
+
+  it('el id es estable y no cambia con la fecha: se avisa una sola vez por vinculación', () => {
+    const [primero] = alertasInicioVinculacionTechLeap([conInicio('2026-09-28')], HOY);
+    const [repetido] = alertasInicioVinculacionTechLeap([conInicio('2026-09-28')], HOY);
+    const [movido] = alertasInicioVinculacionTechLeap([conInicio('2026-09-29')], HOY);
+    expect(repetido.id).toBe(primero.id);
+    expect(movido.id).toBe(primero.id);
+  });
+});
+
+describe('ids de alertas sin fechas (son visibles a todos)', () => {
+  it('el aviso de fin de vinculación no lleva la fecha de fin en el id', () => {
+    const alertas = alertasFinVinculacionTechLeap([{ ...vinculacionBase, fechaFin: '2026-09-28' }], [oportunidad({})], usuarios, HOY);
+    expect(alertas.length).toBeGreaterThan(0);
+    alertas.forEach((a) => {
+      expect(a.id.startsWith('tl_vinc_fin_vc1_')).toBe(true);
+      expect(a.id).not.toContain('2026-09-28');
+    });
+  });
+
+  it('el aviso de factura no lleva la fecha de vencimiento en el id, ni vencida ni próxima', () => {
+    const proxima = alertasFacturasTechLeap([factura({ fechaVencimiento: '2026-09-26' })], [vinculacionBase], [oportunidad({})], usuarios, HOY);
+    const vencida = alertasFacturasTechLeap([factura({ fechaVencimiento: '2026-09-20' })], [vinculacionBase], [oportunidad({})], usuarios, HOY);
+    expect(proxima[0].id.startsWith('tl_factura_proxima_f1_')).toBe(true);
+    expect(vencida[0].id.startsWith('tl_factura_vencida_f1_')).toBe(true);
+    [...proxima, ...vencida].forEach((a) => {
+      expect(a.id).not.toContain('2026-09-26');
+      expect(a.id).not.toContain('2026-09-20');
+    });
   });
 });

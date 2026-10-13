@@ -68,14 +68,14 @@ export interface Vinculacion {
   postulacionId: string;
   candidatoId: string;
   candidatoNombre: string;
-  candidatoDocumento: string;
   modalidad: ModalidadVinculacion;
   estado: EstadoVinculacion;
   /** Se completa cuando la empresa no tenía un Cliente asociado y se crea uno al llegar a
    * "Listo para vinculación" (o si ya existía, se referencia directamente). */
   clienteId?: string;
-  /** Solo aplica cuando `modalidad === 'Staffing'` (la única con facturación propia de
-   * Campuslands — ver §2.2 de la especificación). */
+  /** Condiciones económicas: viven en `tech_leap_vinculaciones_valores` (ver coleccionesSensibles.ts) y solo llegan al
+   * store si el usuario puede ver valores de vinculación. Solo aplican cuando `modalidad === 'Staffing'` (la única con
+   * facturación propia de Campuslands — ver §2.2 de la especificación). */
   valorAcordado?: number;
   fechaInicioFacturacion?: string;
   periodicidadFacturacion?: PeriodicidadFacturacion;

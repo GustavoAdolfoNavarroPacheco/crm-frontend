@@ -334,6 +334,21 @@ export function puedeVerValoresVinculacionTechLeap(roles: RoleSlug[], funcion: F
   return reglasTL.puedeVerValoresVinculacionTechLeap(roles, funcion);
 }
 
+/** Salario o presupuesto de una vacante (ver reglas/permisos.ts). */
+export function puedeVerSalarioVacanteTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  return reglasTL.puedeVerSalarioVacanteTechLeap(roles, funcion);
+}
+
+/** Datos personales de un candidato: documento, correo, teléfono, hoja de vida, soportes… (ver reglas/permisos.ts). */
+export function puedeVerDatosPersonalesCandidatoTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  return reglasTL.puedeVerDatosPersonalesCandidatoTechLeap(roles, funcion);
+}
+
+/** Documentos de formalización y sus archivos (ver reglas/permisos.ts). */
+export function puedeVerDocumentosFormalizacionTechLeap(roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
+  return reglasTL.puedeVerDocumentosFormalizacionTechLeap(roles, funcion);
+}
+
 export function puedeEscribirTechLeap(area: AreaEscrituraTechLeap, roles: RoleSlug[], funcion: FuncionTechLeap | undefined): boolean {
   return reglasTL.puedeEscribirTechLeap(area, roles, funcion);
 }

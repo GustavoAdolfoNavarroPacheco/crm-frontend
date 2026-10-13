@@ -13,24 +13,28 @@ import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 
 const COLLECTION = 'tech_leap_facturas';
 
+const SIN_FACTURAS: FacturaTechLeap[] = [];
+
 /** Todas las Facturas del módulo — usado por Reportes para el panel "Pendientes por Función"
  * (§13.3 de la verificación de requerimientos): Financiera necesita ver el total pendiente en
- * cualquier estado que no sea "Pagado", no solo la de una Vinculación puntual. */
+ * cualquier estado que no sea "Pagado", no solo la de una Vinculación puntual.
+ * `habilitada`: la colección solo la leen quienes ven valores de vinculación; con `false` no se suscribe. */
 /** Igual que `useFacturasTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
-export function useFacturasTechLeapConEstado(enabled = true) {
-  return useColeccionFirestore<FacturaTechLeap>(COLLECTION, 'createdAt', enabled);
+export function useFacturasTechLeapConEstado(habilitada: boolean) {
+  const { datos, cargando } = useColeccionFirestore<FacturaTechLeap>(COLLECTION, 'createdAt', habilitada);
+  return { datos: habilitada ? datos : SIN_FACTURAS, cargando };
 }
 
-export function useFacturasTechLeap(enabled = true): FacturaTechLeap[] {
-  return useFacturasTechLeapConEstado(enabled).datos;
+export function useFacturasTechLeap(habilitada: boolean): FacturaTechLeap[] {
+  return useFacturasTechLeapConEstado(habilitada).datos;
 }
 
 /** Una Vinculación Staffing tiene, como mucho, una Factura — ver idempotencia más abajo. */
-export function useFacturaPorVinculacion(vinculacionId: string | undefined): FacturaTechLeap | null {
+export function useFacturaPorVinculacion(vinculacionId: string | undefined, habilitada: boolean): FacturaTechLeap | null {
   const [factura, setFactura] = useState<FacturaTechLeap | null>(null);
 
   useEffect(() => {
-    if (!vinculacionId) {
+    if (!vinculacionId || !habilitada) {
       setFactura(null);
       return;
     }
@@ -38,7 +42,7 @@ export function useFacturaPorVinculacion(vinculacionId: string | undefined): Fac
     return onSnapshot(q, (snapshot) => {
       setFactura(snapshot.empty ? null : convertDoc<FacturaTechLeap>(snapshot.docs[0]));
     });
-  }, [vinculacionId]);
+  }, [vinculacionId, habilitada]);
 
   return factura;
 }

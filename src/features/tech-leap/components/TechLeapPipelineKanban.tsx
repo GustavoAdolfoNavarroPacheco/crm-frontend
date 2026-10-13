@@ -109,7 +109,7 @@ function OportunidadCard({
       <p className="mt-0.5 truncate text-xs text-muted-foreground" title={`${op.empresaNombre} · ${op.contactoNombre}`}>{op.empresaNombre}</p>
 
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="truncate tabular-nums text-foreground/80">{puedeVerValores ? formatMonedaCop(op.valorEstimado) : '•••••'}</span>
+        <span className="truncate tabular-nums text-foreground/80">{puedeVerValores ? (op.valorEstimado === undefined ? '—' : formatMonedaCop(op.valorEstimado)) : '•••••'}</span>
         <span className="shrink-0 tabular-nums">{op.fechaEstimadaCierre || 'Sin fecha'}</span>
       </div>
     </div>
@@ -198,7 +198,7 @@ export function TechLeapPipelineKanban({ oportunidades, onSelectOportunidad, onC
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
               <DollarSign className="h-3 w-3 shrink-0 text-primary" />
-              {puedeVerValores ? formatMonedaCop(activeOportunidad.valorEstimado) : '•••••'}
+              {puedeVerValores ? (activeOportunidad.valorEstimado === undefined ? '—' : formatMonedaCop(activeOportunidad.valorEstimado)) : '•••••'}
             </div>
           </div>
         )}

@@ -162,8 +162,8 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
             </Select>
           )}
         </CampoFormulario>
-        <CampoFormulario id="op-valor" label="Valor estimado (COP)">
-          {puedeVerValores ? (
+        {puedeVerValores && (
+          <CampoFormulario id="op-valor" label="Valor estimado (COP)">
             <CurrencyInput
               id="op-valor"
               value={form.valorEstimado}
@@ -171,10 +171,8 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
               disabled={estaCerrada}
               className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
             />
-          ) : (
-            <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="Solo Comercial y Líderes ven los valores">•••••</p>
-          )}
-        </CampoFormulario>
+          </CampoFormulario>
+        )}
       </SeccionFormulario>
     </>
   );

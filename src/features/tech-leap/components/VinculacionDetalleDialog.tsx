@@ -18,9 +18,10 @@ import { fechaLegible } from '@/lib/fechaLegible';
 import { TEXT_LIMITS, dateInputMaxYearsFromNow } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { puedeEliminarTechLeap, puedeVerValoresVinculacionTechLeap } from '@/lib/permissions';
+import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { ClienteDialog } from '@/features/clientes/components/ClienteDialog';
 import { DIAS_ALERTA_FIN_VINCULACION } from '../data/alertasTechLeapData';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import {
   Vinculacion,
   EstadoVinculacion,
@@ -68,8 +69,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const responsable = currentUser?.email || 'Sistema';
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
   const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
-  // Valor acordado y facturación: todas las funciones menos Operativo (Financiera los necesita).
-  const puedeVerValores = puedeVerValoresVinculacionTechLeap(roles, miFuncion);
+  // Valor acordado, periodicidad e inicio de facturación: Comercial, Líderes, Financiera y Administrativa/Jurídica.
+  const puedeVerValores = usePermisosSensiblesTechLeap().valoresVinculacion;
   const nombreDe = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre?.trim() || correo;
 
   // Al guardar el diálogo sigue abierto: se lee la vinculación en vivo para mostrar lo recién guardado.
@@ -176,7 +177,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         observaciones: form.observaciones.trim() || undefined,
         fechaFin: form.fechaFin || undefined,
         clienteId: clienteDeLaEmpresa?.id ?? actual.clienteId,
-        ...(esStaffing
+        // Las condiciones económicas solo se envían a quien puede verlas: viven en un documento de valores aparte.
+        ...(esStaffing && puedeVerValores
           ? {
               valorAcordado: Number(form.valorAcordado) || 0,
               fechaInicioFacturacion: form.fechaInicioFacturacion || undefined,
@@ -276,17 +278,13 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   const fValor = (
     <CampoFormulario id="vin-valor" label="Valor acordado (COP)">
-      {puedeVerValores ? (
-        <CurrencyInput
-          id="vin-valor"
-          value={form.valorAcordado}
-          onChange={(val) => setForm((f) => ({ ...f, valorAcordado: val }))}
-          disabled={estaCerrada}
-          className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
-        />
-      ) : (
-        <p className="flex h-10 items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-semibold text-muted-foreground" title="No tienes acceso a los valores de vinculación">•••••</p>
-      )}
+      <CurrencyInput
+        id="vin-valor"
+        value={form.valorAcordado}
+        onChange={(val) => setForm((f) => ({ ...f, valorAcordado: val }))}
+        disabled={estaCerrada}
+        className={cn(CONTROL, 'font-semibold tabular-nums disabled:opacity-70')}
+      />
     </CampoFormulario>
   );
 
@@ -370,7 +368,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
           </>
         )}
       </SeccionFormulario>
-      {esStaffing && (
+      {esStaffing && puedeVerValores && (
         <SeccionFormulario
           titulo="Facturación (Staffing)"
           descripcion={estaCerrada
@@ -387,7 +385,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
               apilado
               columnas={2}
               datos={[
-                { etiqueta: 'Valor acordado', valor: puedeVerValores ? (guardado.valorAcordado ? formatMonedaCop(guardado.valorAcordado) : null) : '•••••', completo: true },
+                { etiqueta: 'Valor acordado', valor: guardado.valorAcordado ? formatMonedaCop(guardado.valorAcordado) : null, completo: true },
                 { etiqueta: 'Inicio de facturación', valor: guardado.fechaInicioFacturacion ? fechaLegible(guardado.fechaInicioFacturacion) : null },
                 { etiqueta: 'Periodicidad', valor: guardado.periodicidad },
               ]}
@@ -400,7 +398,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   const pestanas: PestanaDialogo<PestanaVinculacion>[] = [
     { clave: 'detalles', etiqueta: 'Detalles' },
-    { clave: 'facturacion', etiqueta: 'Facturación', visible: esStaffing },
+    { clave: 'facturacion', etiqueta: 'Facturación', visible: esStaffing && puedeVerValores },
     { clave: 'actividades', etiqueta: 'Actividades' },
     { clave: 'documentos', etiqueta: 'Documentos' },
     { clave: 'historial', etiqueta: 'Historial', contador: actual.historialEstados?.length || 0 },
@@ -415,14 +413,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         </>
       )}
 
-      {tab === 'facturacion' && esStaffing && (
-        puedeVerValores ? (
-          <FacturacionVinculacionPanel vinculacion={actual} soloLectura={!permisos.facturacion} avisoSoloLectura={textoSoloLectura('la facturación', permisos.funcion)} />
-        ) : (
-          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-            La facturación y los pagos de esta vinculación solo los ven Comercial, Líderes, Administrativa/Jurídica y Financiera.
-          </p>
-        )
+      {tab === 'facturacion' && esStaffing && puedeVerValores && (
+        <FacturacionVinculacionPanel vinculacion={actual} soloLectura={!permisos.facturacion} avisoSoloLectura={textoSoloLectura('la facturación', permisos.funcion)} />
       )}
 
       {tab === 'actividades' && <ActividadesTareasPanel entidadTipo="Vinculacion" entidadId={actual.id} entidadNombre={actual.candidatoNombre} />}

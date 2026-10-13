@@ -74,7 +74,6 @@ export interface Postulacion {
   candidatoId: string;
   /** Desnormalizado desde Candidato, para no depender de un join al listar/filtrar. */
   candidatoNombre: string;
-  candidatoDocumento: string;
   vacanteId: string;
   /** Desnormalizado desde Vacante/Empresa, para no depender de un join al listar/filtrar. */
   vacanteTitulo: string;

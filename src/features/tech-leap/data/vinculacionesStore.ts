@@ -1,6 +1,8 @@
 // Store respaldado por Firestore (colección 'tech_leap_vinculaciones') — mismo patrón que el
-// resto de Tech Leap (oportunidadesStore.ts, postulacionesStore.ts).
-import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
+// resto de Tech Leap (oportunidadesStore.ts, postulacionesStore.ts). Las condiciones económicas viven en su documento
+// de valores (tech_leap_vinculaciones_valores, ver coleccionesSensibles.ts).
+import { useMemo } from 'react';
+import { escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { aplicarRequisitos, requisitosVinculacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { cargarDocumentosDeEntidad } from './documentosFormalizacionStore';
@@ -8,13 +10,32 @@ import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
 import { crearFacturaDesdeVinculacionTechLeap, eliminarFacturaDeVinculacion } from './facturasTechLeapStore';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
+import { useValoresSensibles } from './valoresSensiblesStore';
+import { combinarValores, sinCampos, separarCampos } from './valoresSensibles';
+import { CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS, CAMPOS_VALORES_VINCULACION, COLECCION_VALORES_VINCULACION } from './coleccionesSensibles';
 
 const COLLECTION = 'tech_leap_vinculaciones';
+
+/** Operación que guarda las condiciones económicas en su documento de valores. Sin campos definidos no hay operación
+ * (ver oportunidadesStore.ts): sin permiso no llegan y un `fusionar` vacío no se escribe. */
+function operacionValores(id: string, sensible: Record<string, unknown>): OperacionLote[] {
+  const campos = Object.fromEntries(Object.entries(sensible).filter(([, valor]) => valor !== undefined));
+  return Object.keys(campos).length > 0 ? [{ tipo: 'fusionar', coleccion: COLECCION_VALORES_VINCULACION, id, data: campos }] : [];
+}
 
 /** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
 /** Igual que `useVinculacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
 export function useVinculacionesTechLeapConEstado(enabled = true) {
-  return useColeccionFirestore<Vinculacion>(COLLECTION, 'createdAt', enabled);
+  const { valoresVinculacion } = usePermisosSensiblesTechLeap();
+  const { datos, cargando } = useColeccionFirestore<Vinculacion>(COLLECTION, 'createdAt', enabled);
+  const valores = useValoresSensibles(COLECCION_VALORES_VINCULACION, enabled && valoresVinculacion);
+  // El campo legado con el documento del candidato (ver coleccionesSensibles.ts) se descarta: nunca llega a la pantalla.
+  const combinadas = useMemo(
+    () => combinarValores(datos, valores, CAMPOS_VALORES_VINCULACION).map((v) => sinCampos(v, [CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS])),
+    [datos, valores],
+  );
+  return { datos: combinadas, cargando };
 }
 
 export function useVinculacionesTechLeap(enabled = true): Vinculacion[] {
@@ -30,7 +51,7 @@ export async function crearVinculacionTechLeap(
   responsable: string,
 ): Promise<string> {
   const now = new Date().toISOString();
-  const nueva: Omit<Vinculacion, 'id'> = {
+  const completa: Omit<Vinculacion, 'id'> = {
     ...data,
     estado: 'Pendiente de documentos',
     historialEstados: [
@@ -38,17 +59,24 @@ export async function crearVinculacionTechLeap(
     ],
     createdAt: now,
   };
-  const ref = await addItem(COLLECTION, nueva);
-  return ref.id;
+  const { principal, sensible } = separarCampos(completa, CAMPOS_VALORES_VINCULACION);
+  const id = nuevoIdDocumento(COLLECTION);
+  await escribirLote([{ tipo: 'crear', coleccion: COLLECTION, id, data: principal }, ...operacionValores(id, sensible)]);
+  return id;
 }
 
+/** Guarda los cambios en un solo lote: las condiciones económicas van a su documento de valores y el resto al principal. */
 export async function actualizarVinculacionTechLeap(id: string, updates: Partial<Vinculacion>): Promise<void> {
-  await updateItem(COLLECTION, id, { ...updates, updatedAt: new Date().toISOString() });
+  const { principal, sensible } = separarCampos(updates, CAMPOS_VALORES_VINCULACION);
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id, data: { ...principal, updatedAt: new Date().toISOString() } },
+    ...operacionValores(id, sensible),
+  ]);
 }
 
-/** Cambia el estado y, opcionalmente, actualiza otros campos en la MISMA escritura
- * (`extraUpdates`) — para que guardar un formulario que además cambió de estado sea una sola
- * llamada a Firestore en vez de dos round-trips separados. */
+/** Cambia el estado y, opcionalmente, actualiza otros campos en el MISMO lote (`extraUpdates`) — para que guardar un
+ * formulario que además cambió de estado sea una sola escritura atómica. Las condiciones económicas de `extraUpdates`
+ * van a su documento de valores; el estado, al principal. */
 export async function cambiarEstadoVinculacionTechLeap(
   vinculacion: Vinculacion,
   nuevoEstado: EstadoVinculacion,
@@ -69,12 +97,16 @@ export async function cambiarEstadoVinculacionTechLeap(
   );
   const now = new Date().toISOString();
   const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivoHistorial?.trim() || undefined };
-  await updateItem(COLLECTION, vinculacion.id, {
-    ...extraUpdates,
-    estado: nuevoEstado,
-    historialEstados: [evento, ...(vinculacion.historialEstados || [])],
-    updatedAt: now,
-  });
+  const { principal, sensible } = separarCampos({ ...extraUpdates }, CAMPOS_VALORES_VINCULACION);
+  await escribirLote([
+    {
+      tipo: 'actualizar',
+      coleccion: COLLECTION,
+      id: vinculacion.id,
+      data: { ...principal, estado: nuevoEstado, historialEstados: [evento, ...(vinculacion.historialEstados || [])], updatedAt: now },
+    },
+    ...operacionValores(vinculacion.id, sensible),
+  ]);
 
   // Cambio de estado relevante (§10 de la especificación) — solo los dos desenlaces que
   // cierran o formalizan el proceso, no cada paso intermedio de validación/documentos.
@@ -101,25 +133,32 @@ export async function cambiarEstadoVinculacionTechLeap(
   }
 }
 
+/** Borra la vinculación, su factura (y los recaudos de esta) y las condiciones económicas de su documento de valores. */
 export async function eliminarVinculacionTechLeap(id: string): Promise<void> {
   await eliminarFacturaDeVinculacion(id);
-  await deleteItem(COLLECTION, id);
+  await escribirLote([
+    { tipo: 'eliminar', coleccion: COLLECTION, id },
+    { tipo: 'eliminar', coleccion: COLECCION_VALORES_VINCULACION, id },
+  ]);
 }
 
-/** `incluirValores`: la columna "Valor Acordado" solo para quien puede ver valores de vinculación
- * (puedeVerValoresVinculacionTechLeap). */
+/** `incluirValores`: las columnas de condiciones económicas (valor, periodicidad y fecha de inicio de facturación) solo
+ * van para quien puede ver valores de vinculación (puedeVerValoresVinculacionTechLeap). El documento del candidato no se
+ * exporta: es un dato personal. */
 export function exportarVinculacionesTechLeapCSV(vinculaciones: Vinculacion[], incluirValores: boolean) {
-  const headers = ['Candidato', 'Documento', 'Empresa', 'Vacante', 'Modalidad', 'Estado', ...(incluirValores ? ['Valor Acordado (COP)'] : []), 'Fecha Inicio Facturación', 'Creado'];
+  const headers = [
+    'Candidato', 'Empresa', 'Vacante', 'Modalidad', 'Estado',
+    ...(incluirValores ? ['Valor Acordado (COP)', 'Periodicidad Facturación', 'Fecha Inicio Facturación'] : []),
+    'Creado',
+  ];
 
   const rows = vinculaciones.map((v) => [
     csvSafe(v.candidatoNombre),
-    csvSafe(v.candidatoDocumento),
     csvSafe(v.empresaNombre),
     csvSafe(v.vacanteTitulo),
     csvSafe(v.modalidad),
     csvSafe(v.estado),
-    ...(incluirValores ? [csvSafe(v.valorAcordado ?? '')] : []),
-    csvSafe(v.fechaInicioFacturacion || ''),
+    ...(incluirValores ? [csvSafe(v.valorAcordado ?? ''), csvSafe(v.periodicidadFacturacion || ''), csvSafe(v.fechaInicioFacturacion || '')] : []),
     csvSafe(new Date(v.createdAt).toLocaleDateString('es-CO')),
   ]);
 

@@ -23,7 +23,7 @@ initializeApp();
 const db = getFirestore();
 
 // Fuente única de las reglas de Tech Leap (ver cabecera). No redefinir reglas aquí.
-const { calcularAlertasTechLeap, comoFecha } = require('./reglasTechLeap.generado');
+const { calcularAlertasTechLeap, comoFecha, puedeVerDatosPersonalesCandidatoTechLeap } = require('./reglasTechLeap.generado');
 
 /** Idempotente por id determinístico — a diferencia de crearNotificacionConId() en
  * frontend/src/services/notificationService.ts (que confía en que el cliente ya trae la
@@ -40,27 +40,42 @@ async function crearNotificacionSiNoExiste(id, data) {
   await ref.set({ ...data, leidoPor: [], createdAt: Timestamp.now() });
 }
 
+/** Campos de una vinculación que viven en su documento hermano de valores (ver coleccionesSensibles.ts). */
+const CAMPOS_VALORES_VINCULACION = ['valorAcordado', 'periodicidadFacturacion', 'fechaInicioFacturacion'];
+
+/** Superpone los valores de la vinculación, si los tiene, sobre su documento principal. Sin valores queda lo que tenga el principal. */
+function conValoresVinculacion(vinculacion, valores) {
+  if (!valores) return vinculacion;
+  const superpuesta = { ...vinculacion };
+  for (const campo of CAMPOS_VALORES_VINCULACION) {
+    if (valores[campo] !== undefined) superpuesta[campo] = valores[campo];
+  }
+  return superpuesta;
+}
+
 exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
   const hoy = new Date();
   const conId = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const [tareas, oportunidades, vacantes, postulaciones, vinculaciones, facturas, documentos, usuariosSnap] = await Promise.all([
+  const [tareas, oportunidades, vacantes, postulaciones, vinculaciones, valoresVinculacion, facturas, documentos, usuariosSnap] = await Promise.all([
     db.collection('tech_leap_tareas').get(),
     db.collection('tech_leap_oportunidades').get(),
     db.collection('tech_leap_vacantes').get(),
     db.collection('tech_leap_postulaciones').get(),
     db.collection('tech_leap_vinculaciones').get(),
+    db.collection('tech_leap_vinculaciones_valores').get(),
     db.collection('tech_leap_facturas').get(),
     db.collection('tech_leap_documentos_formalizacion').where('estado', 'in', ['En revisión', 'Pendiente de firma']).get(),
     db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get(),
   ]);
   const usuarios = usuariosSnap.docs.map((d) => ({ email: d.data().email || d.id, funcionTechLeap: d.data().funcionTechLeap }));
+  const valoresPorVinculacion = new Map(valoresVinculacion.docs.map((d) => [d.id, d.data()]));
 
   const alertas = calcularAlertasTechLeap({
     tareas: conId(tareas),
     oportunidades: conId(oportunidades),
     vacantes: conId(vacantes),
     postulaciones: conId(postulaciones),
-    vinculaciones: conId(vinculaciones),
+    vinculaciones: conId(vinculaciones).map((v) => conValoresVinculacion(v, valoresPorVinculacion.get(v.id))),
     facturas: conId(facturas),
     documentos: conId(documentos),
     usuarios,
@@ -504,15 +519,16 @@ async function procesarMensaje(mensaje, inicio) {
       const sesionId = `wa_${soloDigitos(desde)}`;
       // Igual que al escribir otro mensaje, las propuestas sin responder vencen al elegir una ficha.
       await obtenerHistorial(sesionId);
-      const ficha = await obtenerFichaCandidato(fila[1]);
+      const ficha = await obtenerFichaCandidato(fila[1], permisosLista);
       if (ficha) {
-        // Quedan el nombre y el documento, pero no el correo ni el teléfono. Sin el documento, el modelo vuelve a buscar por
-        // nombre cuando la persona pide algo sobre este candidato («elimínalo»), y eso es lo que provocó el bucle.
-        const identificado = `${ficha.nombre || 'un candidato'} (documento ${ficha.documento || 'sin documento'})`;
-        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'usuario', texto: `Me refiero a ${identificado}.` });
-        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'asistente', texto: `Mostré la ficha de ${identificado}.` });
+        // Solo queda el nombre: el documento, el correo y el teléfono no se guardan en la conversación (contrato §0.6). El
+        // modelo sigue al candidato por su nombre cuando la persona pide algo sobre él («elimínalo»).
+        const nombre = ficha.nombre || 'un candidato';
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'usuario', texto: `Me refiero a ${nombre}.` });
+        await guardarMensaje({ sesionId, canal: 'whatsapp', usuarioEmail: permisosLista.email, rol: 'asistente', texto: `Mostré la ficha de ${nombre}.` });
       }
-      const textoFicha = ficha ? fichaCandidatoWhatsApp(ficha) : 'No encontré ese candidato. Puede que ya no esté registrado.';
+      const verDatosPersonales = puedeVerDatosPersonalesCandidatoTechLeap(permisosLista.roles, permisosLista.funcion);
+      const textoFicha = ficha ? fichaCandidatoWhatsApp(ficha, { verDatosPersonales }) : 'No encontré ese candidato. Puede que ya no esté registrado.';
       await enviarWhatsApp(desde, textoFicha, token, phoneId);
       pendiente = null;
       return;

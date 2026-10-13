@@ -216,6 +216,8 @@ interface CandidatosSugeridosProps {
   candidatos: Candidato[];
   /** Ciudad de la empresa de la vacante (código DANE), para comparar con la del candidato. */
   ciudadVacante?: string;
+  /** Sin datos personales el documento no se ve ni se busca por él. */
+  verDatosPersonales: boolean;
   puedePostular: boolean;
   textoSinPermiso: string;
   /** Id del candidato que se está postulando ahora mismo. */
@@ -227,7 +229,7 @@ interface CandidatosSugeridosProps {
  * Candidatos del banco de talento ordenados del que mejor encaja con la vacante al que menos
  * (ver matchingCandidatos.ts), con el desglose de por qué y un botón para postularlos.
  */
-export function CandidatosSugeridos({ vacante, candidatos, ciudadVacante, puedePostular, textoSinPermiso, postulandoId, onPostular }: CandidatosSugeridosProps) {
+export function CandidatosSugeridos({ vacante, candidatos, ciudadVacante, verDatosPersonales, puedePostular, textoSinPermiso, postulandoId, onPostular }: CandidatosSugeridosProps) {
   const [busqueda, setBusqueda] = useState('');
   const [limite, setLimite] = useState(LOTE);
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
@@ -244,9 +246,10 @@ export function CandidatosSugeridos({ vacante, candidatos, ciudadVacante, puedeP
     return conPosicion.filter(({ item }) => {
       // Se busca entre TODAS las tecnologías del candidato, no solo las que pide esta vacante.
       const tecnologias = perfilDeCandidato(item.candidato).tecnologias.map(nombreTec).join(' ');
-      return normalizarTexto(`${item.candidato.nombreCompleto} ${item.candidato.documento} ${tecnologias}`).includes(q);
+      const documento = verDatosPersonales ? item.candidato.documento : '';
+      return normalizarTexto(`${item.candidato.nombreCompleto} ${documento} ${tecnologias}`).includes(q);
     });
-  }, [clasificados, busqueda]);
+  }, [clasificados, busqueda, verDatosPersonales]);
 
   const visibles = filtrados.slice(0, limite);
 
@@ -284,7 +287,7 @@ export function CandidatosSugeridos({ vacante, candidatos, ciudadVacante, puedeP
           type="search"
           value={busqueda}
           onChange={(e) => { setBusqueda(e.target.value); setLimite(LOTE); }}
-          placeholder="Buscar por nombre, documento o tecnología…"
+          placeholder={verDatosPersonales ? 'Buscar por nombre, documento o tecnología…' : 'Buscar por nombre o tecnología…'}
           aria-label="Buscar candidato sugerido"
           maxLength={TEXT_LIMITS.busqueda}
           className="h-9 bg-card pl-9 text-sm"

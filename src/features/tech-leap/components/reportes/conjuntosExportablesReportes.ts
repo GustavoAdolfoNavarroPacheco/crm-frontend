@@ -20,6 +20,18 @@ export interface ConjuntoExportable {
   armar: () => Promise<TablaExportable>;
 }
 
+/** Datos sensibles que puede ver quien exporta (usePermisosSensiblesTechLeap). Cada conjunto los incluye solo si están permitidos. */
+export interface OpcionesExportacionTechLeap {
+  /** Valor estimado de las oportunidades. */
+  puedeVerValores: boolean;
+  /** Condiciones económicas de las vinculaciones y el conjunto de facturación. */
+  puedeVerValoresVinculacion: boolean;
+  /** Salario o presupuesto de las vacantes. */
+  puedeVerSalario: boolean;
+  /** Documento, correo, teléfono, resultados y observaciones de los candidatos. */
+  puedeVerDatosPersonales: boolean;
+}
+
 interface Entrada {
   f: DatosFiltrados;
   empresas: Empresa[];
@@ -28,16 +40,15 @@ interface Entrada {
   recaudos: RecaudoTechLeap[];
   periodo: RangoFechas;
   hayFiltros: boolean;
-  puedeVerValores: boolean;
-  puedeVerValoresVinculacion: boolean;
+  opciones: OpcionesExportacionTechLeap;
   nombreDe: (correo: string) => string;
   ciudadDe: (codigoCiudad: string) => string;
 }
 
-/** Conjuntos que se pueden descargar (Excel o CSV). Todos parten de lo filtrado en pantalla; los que
- * llevan dinero lo incluyen solo con permiso (mismas reglas que las tarjetas y tablas). */
+/** Conjuntos que se pueden descargar (Excel o CSV). Todos parten de lo filtrado en pantalla; los datos sensibles
+ * entran solo si las opciones de quien exporta los permiten (mismas reglas que las tarjetas y tablas). */
 export function conjuntosExportablesReportes(e: Entrada): ConjuntoExportable[] {
-  const { f } = e;
+  const { f, opciones } = e;
   const idsVinculacion = new Set(f.vinculaciones.map((v) => v.id));
   const facturasFiltradas = e.facturas.filter((fa) => idsVinculacion.has(fa.vinculacionId));
 
@@ -63,11 +74,11 @@ export function conjuntosExportablesReportes(e: Entrada): ConjuntoExportable[] {
 
   return [
     { clave: 'empresas', nombre: 'Empresas', icono: Building2, cantidad: resumenesEmpresa.length, armar: async () => tablaEmpresas(resumenesEmpresa) },
-    { clave: 'oportunidades', nombre: 'Oportunidades', icono: Handshake, cantidad: f.oportunidades.length, armar: async () => tablaOportunidades(f.oportunidades, e.puedeVerValores) },
-    { clave: 'vacantes', nombre: 'Vacantes', icono: UserSearch, cantidad: f.vacantes.length, armar: async () => tablaVacantes(f.vacantes, e.puedeVerValoresVinculacion) },
-    { clave: 'candidatos', nombre: 'Candidatos', icono: IdCard, cantidad: candidatosAExportar.length, armar: async () => tablaCandidatos(candidatosAExportar, postulacionesPorCandidato) },
+    { clave: 'oportunidades', nombre: 'Oportunidades', icono: Handshake, cantidad: f.oportunidades.length, armar: async () => tablaOportunidades(f.oportunidades, opciones.puedeVerValores) },
+    { clave: 'vacantes', nombre: 'Vacantes', icono: UserSearch, cantidad: f.vacantes.length, armar: async () => tablaVacantes(f.vacantes, opciones.puedeVerSalario) },
+    { clave: 'candidatos', nombre: 'Candidatos', icono: IdCard, cantidad: candidatosAExportar.length, armar: async () => tablaCandidatos(candidatosAExportar, postulacionesPorCandidato, opciones.puedeVerDatosPersonales) },
     { clave: 'postulaciones', nombre: 'Procesos de selección', icono: ClipboardList, cantidad: f.postulaciones.length, armar: async () => tablaPostulaciones(f.postulaciones) },
-    { clave: 'vinculaciones', nombre: 'Vinculaciones', icono: UserCheck, cantidad: f.vinculaciones.length, armar: async () => tablaVinculaciones(f.vinculaciones, e.puedeVerValoresVinculacion) },
+    { clave: 'vinculaciones', nombre: 'Vinculaciones', icono: UserCheck, cantidad: f.vinculaciones.length, armar: async () => tablaVinculaciones(f.vinculaciones, opciones.puedeVerValoresVinculacion) },
     {
       clave: 'actividades', nombre: 'Actividades', icono: MessagesSquare, cantidad: -1,
       armar: async () => {
@@ -76,7 +87,7 @@ export function conjuntosExportablesReportes(e: Entrada): ConjuntoExportable[] {
         return tablaActividades(todas.filter((a) => dentroDeRango(a.createdAt.toISOString(), e.periodo) && (!e.hayFiltros || ids.has(a.entidadId))), e.nombreDe);
       },
     },
-    ...(e.puedeVerValoresVinculacion
+    ...(opciones.puedeVerValoresVinculacion
       ? [{ clave: 'facturacion', nombre: 'Facturación', icono: Wallet, cantidad: facturasFiltradas.length, armar: async () => tablaFacturacion(facturasFiltradas, e.recaudos) }]
       : []),
   ];

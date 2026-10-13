@@ -24,6 +24,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var reglas_exports = {};
 __export(reglas_exports, {
   AREA_APROBADORA_POR_TIPO: () => AREA_APROBADORA_POR_TIPO,
+  CAMPOS_DATOS_PERSONALES_CANDIDATO: () => CAMPOS_DATOS_PERSONALES_CANDIDATO,
   DIAS_ALERTA_DOCUMENTO_PENDIENTE: () => DIAS_ALERTA_DOCUMENTO_PENDIENTE,
   DIAS_ALERTA_ENTREVISTA: () => DIAS_ALERTA_ENTREVISTA,
   DIAS_ALERTA_FACTURA_VENCIMIENTO: () => DIAS_ALERTA_FACTURA_VENCIMIENTO,
@@ -58,10 +59,14 @@ __export(reglas_exports, {
   marcaId: () => marcaId,
   marcaInstante: () => marcaInstante,
   motivoConExcepcion: () => motivoConExcepcion,
+  normalizarDocumentoCandidato: () => normalizarDocumentoCandidato,
   puedeAprobarDocumentoTechLeap: () => puedeAprobarDocumentoTechLeap,
   puedeEliminarTechLeap: () => puedeEliminarTechLeap,
   puedeEscribirTechLeap: () => puedeEscribirTechLeap,
   puedeOmitirRequisitosTechLeap: () => puedeOmitirRequisitosTechLeap,
+  puedeVerDatosPersonalesCandidatoTechLeap: () => puedeVerDatosPersonalesCandidatoTechLeap,
+  puedeVerDocumentosFormalizacionTechLeap: () => puedeVerDocumentosFormalizacionTechLeap,
+  puedeVerSalarioVacanteTechLeap: () => puedeVerSalarioVacanteTechLeap,
   puedeVerValoresComercialesTechLeap: () => puedeVerValoresComercialesTechLeap,
   puedeVerValoresVinculacionTechLeap: () => puedeVerValoresVinculacionTechLeap,
   requisitosOportunidad: () => requisitosOportunidad,
@@ -156,6 +161,15 @@ function puedeVerValoresComercialesTechLeap(roles, funcion) {
 function puedeVerValoresVinculacionTechLeap(roles, funcion) {
   return tieneAccesoTotal(roles) || funcion === "Comercial" || funcion === "L\xEDderes" || funcion === "Financiera" || funcion === "Administrativa/Jur\xEDdica";
 }
+function puedeVerSalarioVacanteTechLeap(roles, funcion) {
+  return puedeVerValoresVinculacionTechLeap(roles, funcion);
+}
+function puedeVerDatosPersonalesCandidatoTechLeap(roles, funcion) {
+  return tieneAccesoTotal(roles) || funcion === "Operativo" || funcion === "L\xEDderes";
+}
+function puedeVerDocumentosFormalizacionTechLeap(roles, funcion) {
+  return tieneAccesoTotal(roles) || funcion === "Comercial" || funcion === "Administrativa/Jur\xEDdica" || funcion === "L\xEDderes";
+}
 
 // src/features/tech-leap/reglas/requisitos.ts
 function requisitosOportunidad(op, etapaNueva) {
@@ -245,9 +259,9 @@ function alertasInicioVinculacionTechLeap(vinculaciones, hoy) {
     const dias = diasEntre(hoy, inicio);
     if (dias < 0 || dias > DIAS_ALERTA_INICIO_VINCULACION) return;
     alertas.push({
-      id: `tl_vinc_inicio_${v.id}_${isoDate(inicio)}`,
+      id: `tl_vinc_inicio_${v.id}`,
       tipo: "tech_leap_vinculacion_inicio_proximo",
-      mensaje: `Inicia ${cuandoTexto(dias)} la vinculaci\xF3n de ${v.candidatoNombre} con ${v.empresaNombre} (${formatearFechaLarga(inicio)})`,
+      mensaje: `Inicia ${cuandoTexto(dias)} la vinculaci\xF3n de ${v.candidatoNombre} con ${v.empresaNombre}`,
       visibilidad: "todos",
       accion: VER("/tech-leap/vinculaciones")
     });
@@ -387,7 +401,7 @@ function alertasFacturasTechLeap(facturas, vinculaciones, oportunidades, usuario
     const oportunidad = oportunidades.find((o) => o.id === vinculacion?.oportunidadId);
     const vencida = dias < 0;
     destinatarios(...financieros, oportunidad?.responsable).forEach((dest) => alertas.push({
-      id: `tl_factura_${vencida ? "vencida" : "proxima"}_${f.id}_${f.fechaVencimiento}_${marcaId(dest)}`,
+      id: `tl_factura_${vencida ? "vencida" : "proxima"}_${f.id}_${marcaId(dest)}`,
       tipo: "tech_leap_factura_proxima",
       mensaje: vencida ? `La factura de ${f.candidatoNombre} con ${f.empresaNombre} est\xE1 vencida (venci\xF3 hace ${-dias} ${-dias === 1 ? "d\xEDa" : "d\xEDas"}) y sigue sin pagarse` : `La factura de ${f.candidatoNombre} con ${f.empresaNombre} vence ${cuandoTexto(dias)}`,
       visibilidad: dest,
@@ -405,7 +419,7 @@ function alertasFinVinculacionTechLeap(vinculaciones, oportunidades, usuarios, h
     if (dias < 0 || dias > DIAS_ALERTA_FIN_VINCULACION) return;
     const oportunidad = oportunidades.find((o) => o.id === v.oportunidadId);
     destinatarios(oportunidad?.responsable, ...fijos).forEach((dest) => alertas.push({
-      id: `tl_vinc_fin_${v.id}_${v.fechaFin}_${marcaId(dest)}`,
+      id: `tl_vinc_fin_${v.id}_${marcaId(dest)}`,
       tipo: "tech_leap_vinculacion_fin_proximo",
       mensaje: `La vinculaci\xF3n de ${v.candidatoNombre} con ${v.empresaNombre} termina ${cuandoTexto(dias)}`,
       visibilidad: dest,
@@ -426,9 +440,25 @@ function calcularAlertasTechLeap(d, hoy) {
     ...alertasFinVinculacionTechLeap(d.vinculaciones, d.oportunidades, conFuncion, hoy)
   ];
 }
+
+// src/features/tech-leap/reglas/candidatos.ts
+function normalizarDocumentoCandidato(documento) {
+  return documento.replace(/\s+/g, "").trim();
+}
+var CAMPOS_DATOS_PERSONALES_CANDIDATO = [
+  "documento",
+  "email",
+  "telefono",
+  "hojaVidaUrl",
+  "hojaVidaNombre",
+  "soportes",
+  "resultadosEvaluacion",
+  "observaciones"
+];
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   AREA_APROBADORA_POR_TIPO,
+  CAMPOS_DATOS_PERSONALES_CANDIDATO,
   DIAS_ALERTA_DOCUMENTO_PENDIENTE,
   DIAS_ALERTA_ENTREVISTA,
   DIAS_ALERTA_FACTURA_VENCIMIENTO,
@@ -463,10 +493,14 @@ function calcularAlertasTechLeap(d, hoy) {
   marcaId,
   marcaInstante,
   motivoConExcepcion,
+  normalizarDocumentoCandidato,
   puedeAprobarDocumentoTechLeap,
   puedeEliminarTechLeap,
   puedeEscribirTechLeap,
   puedeOmitirRequisitosTechLeap,
+  puedeVerDatosPersonalesCandidatoTechLeap,
+  puedeVerDocumentosFormalizacionTechLeap,
+  puedeVerSalarioVacanteTechLeap,
   puedeVerValoresComercialesTechLeap,
   puedeVerValoresVinculacionTechLeap,
   requisitosOportunidad,

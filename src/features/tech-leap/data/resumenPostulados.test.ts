@@ -5,7 +5,6 @@ const post = (vacanteId: string, candidatoNombre: string, estado: Postulacion['e
   id: `${vacanteId}-${candidatoNombre}`,
   candidatoId: candidatoNombre,
   candidatoNombre,
-  candidatoDocumento: '1',
   vacanteId,
   vacanteTitulo: 'React',
   empresaNombre: 'Acme',

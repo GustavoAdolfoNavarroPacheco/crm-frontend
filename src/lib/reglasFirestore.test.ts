@@ -163,3 +163,63 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
     expect(escrituras.filter((l) => l.includes('canManageUsers()'))).toHaveLength(2);
   });
 });
+
+describe('firestore.rules — datos sensibles de Tech Leap (G-01)', () => {
+  /** Bloque `match /coleccion/{docId} { ... }` completo (hasta su llave de cierre a la misma indentación). */
+  const bloqueMatch = (coleccion: string) => {
+    const m = reglas.match(new RegExp(`match /${coleccion}/\\{docId\\} \\{([\\s\\S]*?)\\n {4}\\}`));
+    if (!m) throw new Error(`No se encontró match /${coleccion}/{docId} en firestore.rules`);
+    return m[1];
+  };
+
+  it('los helpers de lectura sensible existen con su nombre exacto y exigen acceso a Tech Leap', () => {
+    for (const nombre of [
+      'puedeVerValoresComercialesRules', 'puedeVerSalarioVacanteRules', 'puedeVerValoresVinculacionRules',
+      'puedeVerDatosPersonalesCandidatoRules', 'puedeVerDocumentosFormalizacionRules',
+    ]) {
+      expect(cuerpoDeFuncion(nombre)).toContain('hasTechLeapAccess()');
+    }
+  });
+
+  it('valores, salario, datos personales y cédulas no se leen con el permiso genérico de Tech Leap', () => {
+    for (const coleccion of [
+      'tech_leap_oportunidades_valores', 'tech_leap_vacantes_salario', 'tech_leap_vinculaciones_valores',
+      'tech_leap_candidatos_datos', 'tech_leap_candidatos_cedulas', 'tech_leap_facturas', 'tech_leap_recaudos',
+      'tech_leap_documentos_formalizacion',
+    ]) {
+      expect(bloqueMatch(coleccion), coleccion).not.toMatch(/allow read(, create)?: if hasTechLeapAccess\(\);/);
+    }
+  });
+
+  it('cada colección sensible lee con su helper', () => {
+    expect(bloqueMatch('tech_leap_oportunidades_valores')).toContain('allow read: if puedeVerValoresComercialesRules();');
+    expect(bloqueMatch('tech_leap_vacantes_salario')).toContain('allow read: if puedeVerSalarioVacanteRules();');
+    expect(bloqueMatch('tech_leap_vinculaciones_valores')).toContain('allow read: if puedeVerValoresVinculacionRules();');
+    expect(bloqueMatch('tech_leap_candidatos_datos')).toContain('allow read: if puedeVerDatosPersonalesCandidatoRules();');
+    expect(bloqueMatch('tech_leap_candidatos_cedulas')).toContain('allow read: if puedeVerDatosPersonalesCandidatoRules();');
+    expect(bloqueMatch('tech_leap_facturas')).toContain('allow read: if puedeVerValoresVinculacionRules();');
+    expect(bloqueMatch('tech_leap_recaudos')).toContain('allow read: if puedeVerValoresVinculacionRules();');
+  });
+
+  it('documentos de formalización: lectura y creación restringidas; el alta nace en Borrador y el tipo no cambia (G-03/G-07 pendientes)', () => {
+    const b = bloqueMatch('tech_leap_documentos_formalizacion');
+    expect(b).toContain('allow read: if puedeVerDocumentosFormalizacionRules();');
+    expect(b).toContain("allow create: if puedeVerDocumentosFormalizacionRules() && request.resource.data.estado == 'Borrador';");
+    expect(b).toContain('allow delete: if hasTechLeapAccess();');
+    expect(b).toContain('allow update: if hasTechLeapAccess()');
+    expect(b).toContain('request.resource.data.tipo == resource.data.tipo');
+  });
+
+  it('el índice de cédulas solo se crea: nunca se actualiza y su alta exige únicamente candidatoId', () => {
+    const b = bloqueMatch('tech_leap_candidatos_cedulas');
+    expect(b).toContain('allow update: if false;');
+    expect(b).toContain("request.resource.data.keys().hasOnly(['candidatoId'])");
+  });
+
+  it('el escape de privilegio de allowed_users está cerrado: nadie cambia su propia función, solo se asignan funciones del área y «Líderes» solo la asigna un Líder o acceso total', () => {
+    expect(reglas).toMatch(
+      /allow update: if request\.auth != null && requesterRoles\(\)\.hasAny\(\['tech-leap'\]\) && isTechLeapUsuariosAdmin\(\)\s*&& esCambioSoloFuncionTechLeap\(\)\s*&& requesterEmail\(\) != email\s*&& funcionTechLeapAsignable\(.*\)\s*&& puedeAsignarFuncionTechLeap\(/,
+    );
+    expect(cuerpoDeFuncion('puedeAsignarFuncionTechLeap')).toContain("funcion != 'Líderes' || requesterFuncionTechLeap() == 'Líderes' || hasFullAccess()");
+  });
+});

@@ -31,6 +31,7 @@ import {
   cambiarEstadoDocumentoFormalizacion,
   eliminarDocumentoFormalizacion,
 } from '../data/documentosFormalizacionStore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 
 interface DocumentosFormalizacionPanelProps {
   entidadTipo: EntidadDocumentoFormalizacion;
@@ -64,7 +65,9 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   const { allowedUsers } = useData();
   const { ejecutar } = useGoogleWorkspaceAction();
   const responsable = currentUser?.email || 'Sistema';
-  const documentos = useDocumentosFormalizacion(entidadId);
+  // Quien redacta o aprueba documentos de formalización (Comercial, Administrativa/Jurídica, Líderes). Sin permiso no se suscribe.
+  const puedeVer = usePermisosSensiblesTechLeap().documentosFormalizacion;
+  const documentos = useDocumentosFormalizacion(entidadId, puedeVer);
   // Función asignada a quien está logueado (§9.1/§9.2) — determina qué tipos de documento
   // puede aprobar/rechazar. Ver puedeAprobarDocumentoTechLeap() en lib/permissions.ts.
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
@@ -174,6 +177,14 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
     setArchivo(null);
     if (nuevoFileInputRef.current) nuevoFileInputRef.current.value = '';
   };
+
+  if (!puedeVer) {
+    return (
+      <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+        Solo quien redacta o aprueba documentos de formalización los ve.
+      </p>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">

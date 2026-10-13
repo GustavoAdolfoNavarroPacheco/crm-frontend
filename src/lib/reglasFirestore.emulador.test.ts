@@ -29,6 +29,7 @@ const USUARIOS: Record<string, Record<string, unknown>> = {
   tlJur: { roles: ['tech-leap'], funcionTechLeap: 'Administrativa/Jurídica' },
   tlLider: { roles: ['tech-leap'], funcionTechLeap: 'Líderes' },
   tlAdmin: { roles: ['tech-leap'], funcionTechLeap: 'Operativo', adminUsuariosTechLeap: true },
+  tlLiderAdmin: { roles: ['tech-leap'], funcionTechLeap: 'Líderes', adminUsuariosTechLeap: true },
 };
 
 /** Los ids de `allowed_users` son el correo EN MINÚSCULAS (las reglas lo normalizan con `.lower()`). */
@@ -130,13 +131,32 @@ describe('allowed_users — gestión de usuarios', () => {
 
   it('administrador de Usuarios de Tech Leap: solo función/celular de alguien que ya es de Tech Leap', async () => {
     const db = como('tlAdmin');
-    await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Comercial' }));
     await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { celular: '3001234567' }));
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { roles: ['ceo'] }));
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes', isCotizador: true }));
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('ia')), { funcionTechLeap: 'Líderes' }));
     // Un compañero de Tech Leap SIN la marca de administrador no puede.
     await assertFails(updateDoc(doc(como('tlCom'), 'allowed_users', correo('tlOp')), { funcionTechLeap: 'Líderes' }));
+  });
+
+  it('administrador de Tech Leap: nadie cambia su propia función, y solo asigna funciones del área (o quita la función)', async () => {
+    const db = como('tlAdmin');
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlAdmin')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlAdmin')), { celular: '3001234567' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Gerencia' }));
+    await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: null }));
+  });
+
+  it('administrador de Tech Leap: no asigna la función Líderes salvo que él sea Líder o tenga acceso total', async () => {
+    // Un administrador que no es Líder no puede asignarla a nadie.
+    await assertFails(updateDoc(doc(como('tlAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(updateDoc(doc(como('tlAdmin'), 'allowed_users', correo('tlSin')), { funcionTechLeap: 'Líderes' }));
+    // Quien ya es Líder y administra Tech Leap sí puede asignarla (y quitarla).
+    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: null }));
+    // Acceso total la asigna siempre (por la rama de gestión de usuarios).
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
   });
 });
 
@@ -366,15 +386,31 @@ describe('Tech Leap — permisos por función', () => {
     }
   });
 
-  it('una Oportunidad cerrada (Ganada/Perdida) no deja cambiar valor ni modalidad, pero sí otros campos y la etapa', async () => {
-    await sembrar('tech_leap_oportunidades/g', { etapa: 'Ganada', valorEstimado: 100, modalidad: 'Staffing', nota: 'a' });
+  it('una Oportunidad cerrada (Ganada/Perdida) no deja cambiar la modalidad, pero sí otros campos y la etapa', async () => {
+    await sembrar('tech_leap_oportunidades/g', { etapa: 'Ganada', modalidad: 'Staffing', nota: 'a' });
     const ref = () => doc(como('tlCom'), 'tech_leap_oportunidades', 'g');
-    await assertFails(updateDoc(ref(), { valorEstimado: 999 }));
     await assertFails(updateDoc(ref(), { modalidad: 'SENA' }));
     await assertSucceeds(updateDoc(ref(), { nota: 'b' }));
     await assertSucceeds(updateDoc(ref(), { etapa: 'En negociación' }));
-    await sembrar('tech_leap_oportunidades/a', { etapa: 'Identificada', valorEstimado: 100, modalidad: 'Staffing' });
-    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_oportunidades', 'a'), { valorEstimado: 999 }));
+    await sembrar('tech_leap_oportunidades/a', { etapa: 'Identificada', modalidad: 'Staffing' });
+    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_oportunidades', 'a'), { modalidad: 'SENA' }));
+  });
+
+  it('el valor estimado vive en su documento de valores: el principal no lo lleva, y una oportunidad cerrada no deja cambiarlo', async () => {
+    await sembrar('tech_leap_oportunidades/a', { etapa: 'Identificada', modalidad: 'Staffing' });
+    await sembrar('tech_leap_oportunidades_valores/a', { valorEstimado: 100 });
+    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_oportunidades_valores', 'a'), { valorEstimado: 999 }));
+    await assertFails(updateDoc(doc(como('tlCom'), 'tech_leap_oportunidades', 'a'), { valorEstimado: 5 }));
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_oportunidades', 'n'), { etapa: 'Identificada', valorEstimado: 5 }));
+
+    await sembrar('tech_leap_oportunidades/g', { etapa: 'Ganada' });
+    await sembrar('tech_leap_oportunidades_valores/g', { valorEstimado: 100 });
+    const ganada = () => doc(como('tlCom'), 'tech_leap_oportunidades_valores', 'g');
+    await assertFails(updateDoc(ganada(), { valorEstimado: 999 }));
+    await assertSucceeds(updateDoc(ganada(), { valorEstimado: 100 })); // mismo valor: no es un cambio
+    await sembrar('tech_leap_oportunidades/p', { etapa: 'Perdida' });
+    await sembrar('tech_leap_oportunidades_valores/p', { valorEstimado: 100 });
+    await assertFails(updateDoc(doc(como('tlLider'), 'tech_leap_oportunidades_valores', 'p'), { valorEstimado: 1 }));
   });
 
   it('Vinculaciones: crean/editan Comercial, Líderes y Jurídica; una cerrada no deja cambiar sus condiciones de facturación', async () => {
@@ -384,14 +420,17 @@ describe('Tech Leap — permisos por función', () => {
     await assertFails(setDoc(doc(como('tlOp'), 'tech_leap_vinculaciones', 'v-op'), { estado: 'Pendiente de documentos' }));
     await assertFails(setDoc(doc(como('tlFin'), 'tech_leap_vinculaciones', 'v-fin'), { estado: 'Pendiente de documentos' }));
 
-    await sembrar('tech_leap_vinculaciones/cerrada', { estado: 'Vinculado', valorAcordado: 8_500_000, periodicidadFacturacion: 'Mensual', fechaInicioFacturacion: '2026-10-01', notas: 'a' });
-    const ref = () => doc(como('tlCom'), 'tech_leap_vinculaciones', 'cerrada');
-    await assertFails(updateDoc(ref(), { valorAcordado: 1 }));
-    await assertFails(updateDoc(ref(), { periodicidadFacturacion: 'Anual' }));
-    await assertFails(updateDoc(ref(), { fechaInicioFacturacion: '2026-12-01' }));
-    await assertSucceeds(updateDoc(ref(), { notas: 'b' }));
-    await sembrar('tech_leap_vinculaciones/abierta', { estado: 'Pendiente de documentos', valorAcordado: 5 });
-    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_vinculaciones', 'abierta'), { valorAcordado: 6 }));
+    await sembrar('tech_leap_vinculaciones/cerrada', { estado: 'Vinculado', notas: 'a' });
+    await sembrar('tech_leap_vinculaciones_valores/cerrada', { valorAcordado: 8_500_000, periodicidadFacturacion: 'Mensual', fechaInicioFacturacion: '2026-10-01' });
+    const valores = () => doc(como('tlCom'), 'tech_leap_vinculaciones_valores', 'cerrada');
+    await assertFails(updateDoc(valores(), { valorAcordado: 1 }));
+    await assertFails(updateDoc(valores(), { periodicidadFacturacion: 'Anual' }));
+    await assertFails(updateDoc(valores(), { fechaInicioFacturacion: '2026-12-01' }));
+    await assertSucceeds(updateDoc(valores(), { valorAcordado: 8_500_000 })); // mismo valor: no es un cambio
+    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_vinculaciones', 'cerrada'), { notas: 'b' }));
+    await sembrar('tech_leap_vinculaciones/abierta', { estado: 'Pendiente de documentos' });
+    await sembrar('tech_leap_vinculaciones_valores/abierta', { valorAcordado: 5 });
+    await assertSucceeds(updateDoc(doc(como('tlCom'), 'tech_leap_vinculaciones_valores', 'abierta'), { valorAcordado: 6 }));
   });
 
   it('Facturas: las crea quien mueve la vinculación; solo Financiera y Líderes las editan o borran', async () => {
@@ -435,6 +474,28 @@ describe('Tech Leap — permisos por función', () => {
     await assertFails(getDoc(doc(como('ia'), 'tech_leap_documentos_formalizacion', 'cot')));
   });
 
+  it('documentos de formalización: un documento nuevo nace en Borrador; no se crea ya aprobado, en revisión ni sin estado', async () => {
+    const nuevo = (id: string) => doc(como('tlCom'), 'tech_leap_documentos_formalizacion', id);
+    await assertSucceeds(setDoc(nuevo('nace-borrador'), { tipo: 'Cotización', estado: 'Borrador' }));
+    await assertFails(setDoc(nuevo('nace-aprobado'), { tipo: 'Cotización', estado: 'Aprobado' }));
+    await assertFails(setDoc(nuevo('nace-en-revision'), { tipo: 'Cotización', estado: 'En revisión' }));
+    await assertFails(setDoc(nuevo('nace-sin-estado'), { tipo: 'Cotización' }));
+    // Quien aprueba tampoco salta la aprobación en el alta: aprueba después, con un update.
+    await assertFails(setDoc(doc(como('ceo'), 'tech_leap_documentos_formalizacion', 'nace-aprobado-ceo'), { tipo: 'Cotización', estado: 'Aprobado' }));
+    await assertSucceeds(updateDoc(nuevo('nace-borrador'), { estado: 'En revisión' }));
+  });
+
+  it('documentos de formalización: el tipo no cambia después del alta, ni siquiera para quien aprueba todo', async () => {
+    await sembrar('tech_leap_documentos_formalizacion/tipo', { tipo: 'Contrato', estado: 'En revisión' });
+    const ref = (clave: string) => doc(como(clave), 'tech_leap_documentos_formalizacion', 'tipo');
+    // Eludir la aprobación cambiando el tipo a uno que quien edita sí aprueba (acceso total, aprobando en el mismo cambio).
+    await assertFails(updateDoc(ref('ceo'), { tipo: 'Cotización', estado: 'Aprobado' }));
+    // Cambiar solo el tipo tampoco, aunque no sea una aprobación.
+    await assertFails(updateDoc(ref('tlSin'), { tipo: 'Otro' }));
+    // Dejarlo igual sí es un cambio válido, y los demás campos también.
+    await assertSucceeds(updateDoc(ref('tlSin'), { tipo: 'Contrato', nombre: 'Contrato renombrado' }));
+  });
+
   it('ChatBot: cada persona lee solo su conversación y nadie escribe desde el cliente', async () => {
     await sembrar('tech_leap_chatbot_mensajes/m1', { usuarioEmail: correo('tlCom'), texto: 'hola' });
     await assertSucceeds(getDoc(doc(como('tlCom'), 'tech_leap_chatbot_mensajes', 'm1')));
@@ -449,6 +510,214 @@ describe('Tech Leap — permisos por función', () => {
       await assertSucceeds(setDoc(doc(como('ceo'), col, 'b'), { texto: 'x' }));
       await assertFails(setDoc(doc(como('ia'), col, 'c'), { texto: 'x' }));
     }
+  });
+});
+
+describe('Tech Leap — datos sensibles separados (G-01)', () => {
+  const ACCESO_TOTAL = ['ceo', 'dev', 'coord'];
+  const TECH_LEAP = ['tlSin', 'tlCom', 'tlOp', 'tlFin', 'tlJur', 'tlLider', 'tlAdmin'];
+  const OTRAS_AREAS = ['ia', 'fs', 'ti', 'hubux'];
+  // Quién puede leer o escribir cada grupo, según §2 de la especificación.
+  const COMERCIAL_LIDER = [...ACCESO_TOTAL, 'tlCom', 'tlLider'];
+  const VINCULACION = [...ACCESO_TOTAL, 'tlCom', 'tlLider', 'tlFin', 'tlJur'];
+  const OPERATIVO = [...ACCESO_TOTAL, 'tlOp', 'tlLider', 'tlAdmin'];
+  const FORMALIZACION = [...ACCESO_TOTAL, 'tlCom', 'tlLider', 'tlJur'];
+  const SOLO_LIDER_Y_TOTAL = [...ACCESO_TOTAL, 'tlLider'];
+
+  /** Quien no está en `permiten`: el resto de Tech Leap y las otras áreas. */
+  const sinPermiso = (permiten: string[]) => [...TECH_LEAP, ...OTRAS_AREAS].filter((clave) => !permiten.includes(clave));
+
+  /** Lectura de un documento: leen quienes están en `permiten`; los demás (y un forastero o un anónimo), no. */
+  async function verLectura(coleccion: string, id: string, permiten: string[]) {
+    for (const clave of permiten) await assertSucceeds(getDoc(doc(como(clave), coleccion, id)));
+    for (const clave of sinPermiso(permiten)) await assertFails(getDoc(doc(como(clave), coleccion, id)));
+    await assertFails(getDoc(doc(forastero(), coleccion, id)));
+    await assertFails(getDoc(doc(anonimo(), coleccion, id)));
+  }
+
+  /** Creación de documentos nuevos: solo quienes están en `permiten`. */
+  async function verCreacion(coleccion: string, permiten: string[], datos: Record<string, unknown>) {
+    for (const clave of permiten) await assertSucceeds(setDoc(doc(como(clave), coleccion, `nuevo-${clave}`), datos));
+    for (const clave of sinPermiso(permiten)) await assertFails(setDoc(doc(como(clave), coleccion, `nuevo-${clave}`), datos));
+  }
+
+  /** Edición de un documento existente: solo quienes están en `permiten`. */
+  async function verActualizacion(coleccion: string, id: string, permiten: string[], cambio: Record<string, unknown>) {
+    await sembrar(`${coleccion}/${id}`, { base: true });
+    for (const clave of permiten) await assertSucceeds(updateDoc(doc(como(clave), coleccion, id), cambio));
+    for (const clave of sinPermiso(permiten)) await assertFails(updateDoc(doc(como(clave), coleccion, id), cambio));
+  }
+
+  /** Borrado de documentos existentes: solo quienes están en `permiten`. */
+  async function verBorrado(coleccion: string, permiten: string[]) {
+    for (const clave of [...permiten, ...sinPermiso(permiten)]) await sembrar(`${coleccion}/b-${clave}`, { base: true });
+    for (const clave of permiten) await assertSucceeds(deleteDoc(doc(como(clave), coleccion, `b-${clave}`)));
+    for (const clave of sinPermiso(permiten)) await assertFails(deleteDoc(doc(como(clave), coleccion, `b-${clave}`)));
+  }
+
+  describe('lectura', () => {
+    it('valor estimado de la oportunidad: Comercial, Líderes y acceso total', async () => {
+      await sembrar('tech_leap_oportunidades_valores/o1', { valorEstimado: 100 });
+      await verLectura('tech_leap_oportunidades_valores', 'o1', COMERCIAL_LIDER);
+    });
+
+    it('salario de la vacante: Comercial, Líderes, Financiera, Jurídica y acceso total', async () => {
+      await sembrar('tech_leap_vacantes_salario/v1', { salarioPresupuesto: 5_000_000 });
+      await verLectura('tech_leap_vacantes_salario', 'v1', VINCULACION);
+    });
+
+    it('valores de la vinculación, facturas y recaudos: los mismos que el salario', async () => {
+      await sembrar('tech_leap_vinculaciones_valores/v1', { valorAcordado: 1 });
+      await sembrar('tech_leap_facturas/f1', { valor: 1 });
+      await sembrar('tech_leap_recaudos/r1', { valor: 1 });
+      await verLectura('tech_leap_vinculaciones_valores', 'v1', VINCULACION);
+      await verLectura('tech_leap_facturas', 'f1', VINCULACION);
+      await verLectura('tech_leap_recaudos', 'r1', VINCULACION);
+    });
+
+    it('datos personales del candidato y su índice de cédulas: Operativo, Líderes y acceso total', async () => {
+      await sembrar('tech_leap_candidatos_datos/c1', { documento: '123' });
+      await sembrar('tech_leap_candidatos_cedulas/123', { candidatoId: 'c1' });
+      await verLectura('tech_leap_candidatos_datos', 'c1', OPERATIVO);
+      await verLectura('tech_leap_candidatos_cedulas', '123', OPERATIVO);
+    });
+
+    it('documentos de formalización: Comercial, Jurídica, Líderes y acceso total', async () => {
+      await sembrar('tech_leap_documentos_formalizacion/d1', { tipo: 'Contrato', estado: 'En revisión' });
+      await verLectura('tech_leap_documentos_formalizacion', 'd1', FORMALIZACION);
+    });
+
+    it('el principal del candidato sigue visible a todo el área, sin datos personales', async () => {
+      await sembrar('tech_leap_candidatos/c1', { nombreCompleto: 'Ana' });
+      for (const clave of [...TECH_LEAP, ...ACCESO_TOTAL]) await assertSucceeds(getDoc(doc(como(clave), 'tech_leap_candidatos', 'c1')));
+    });
+  });
+
+  describe('escritura', () => {
+    it('valor estimado: Comercial y Líderes crean y editan; borrarlo, solo Líderes', async () => {
+      await verCreacion('tech_leap_oportunidades_valores', COMERCIAL_LIDER, { valorEstimado: 1 });
+      await verActualizacion('tech_leap_oportunidades_valores', 'o1', COMERCIAL_LIDER, { valorEstimado: 2 });
+      await verBorrado('tech_leap_oportunidades_valores', SOLO_LIDER_Y_TOTAL);
+    });
+
+    it('salario de la vacante: Comercial y Líderes; borrarlo, solo Líderes', async () => {
+      await verCreacion('tech_leap_vacantes_salario', COMERCIAL_LIDER, { salarioPresupuesto: 1 });
+      await verActualizacion('tech_leap_vacantes_salario', 'v1', COMERCIAL_LIDER, { salarioPresupuesto: 2 });
+      await verBorrado('tech_leap_vacantes_salario', SOLO_LIDER_Y_TOTAL);
+    });
+
+    it('valores de la vinculación: Comercial, Líderes y Jurídica; borrarlos, solo Líderes', async () => {
+      await verCreacion('tech_leap_vinculaciones_valores', [...ACCESO_TOTAL, 'tlCom', 'tlLider', 'tlJur'], { valorAcordado: 1 });
+      await verActualizacion('tech_leap_vinculaciones_valores', 'v1', [...ACCESO_TOTAL, 'tlCom', 'tlLider', 'tlJur'], { valorAcordado: 2 });
+      await verBorrado('tech_leap_vinculaciones_valores', SOLO_LIDER_Y_TOTAL);
+    });
+
+    it('datos personales del candidato: Operativo y Líderes crean y editan; borrarlos, solo Líderes', async () => {
+      await verCreacion('tech_leap_candidatos_datos', OPERATIVO, { documento: '1' });
+      await verActualizacion('tech_leap_candidatos_datos', 'c1', OPERATIVO, { telefono: '3001234567' });
+      await verBorrado('tech_leap_candidatos_datos', SOLO_LIDER_Y_TOTAL);
+    });
+
+    it('datos personales: el documento no cambia después del alta (el índice apunta a él)', async () => {
+      await sembrar('tech_leap_candidatos_datos/c-doc', { documento: '555', telefono: '1' });
+      await assertSucceeds(updateDoc(doc(como('tlOp'), 'tech_leap_candidatos_datos', 'c-doc'), { telefono: '2' }));
+      await assertFails(updateDoc(doc(como('tlOp'), 'tech_leap_candidatos_datos', 'c-doc'), { documento: '999' }));
+      await assertFails(updateDoc(doc(como('tlLider'), 'tech_leap_candidatos_datos', 'c-doc'), { documento: '999' }));
+    });
+
+    it('índice de cédulas: Operativo y Líderes lo crean; borrarlo, solo Líderes; nadie lo edita', async () => {
+      await verCreacion('tech_leap_candidatos_cedulas', OPERATIVO, { candidatoId: 'c1' });
+      await verBorrado('tech_leap_candidatos_cedulas', SOLO_LIDER_Y_TOTAL);
+      await sembrar('tech_leap_candidatos_cedulas/111', { candidatoId: 'c1' });
+      for (const clave of [...ACCESO_TOTAL, 'tlOp', 'tlLider']) {
+        await assertFails(updateDoc(doc(como(clave), 'tech_leap_candidatos_cedulas', '111'), { candidatoId: 'c2' }));
+      }
+    });
+
+    it('documentos de formalización: Comercial, Jurídica y Líderes crean; Operativo y Financiera, no', async () => {
+      await verCreacion('tech_leap_documentos_formalizacion', FORMALIZACION, { tipo: 'Otro', estado: 'Borrador' });
+    });
+  });
+
+  describe('lo que nunca va en el documento principal', () => {
+    const DATOS_PERSONALES_CANDIDATO = ['documento', 'email', 'telefono', 'hojaVidaUrl', 'hojaVidaNombre', 'soportes', 'resultadosEvaluacion', 'observaciones'];
+
+    it('un candidato nuevo con datos personales en el principal se rechaza; el principal sin ellos se acepta', async () => {
+      await assertSucceeds(setDoc(doc(como('tlOp'), 'tech_leap_candidatos', 'c-ok'), { nombreCompleto: 'Ana', experiencia: '3 años' }));
+      for (const campo of DATOS_PERSONALES_CANDIDATO) {
+        await assertFails(setDoc(doc(como('tlLider'), 'tech_leap_candidatos', `c-${campo}`), { nombreCompleto: 'Ana', [campo]: 'x' }));
+      }
+    });
+
+    it('editar un candidato no puede tocar ningún dato personal, pero sí su nombre', async () => {
+      await sembrar('tech_leap_candidatos/c1', { nombreCompleto: 'Ana' });
+      for (const campo of DATOS_PERSONALES_CANDIDATO) {
+        await assertFails(updateDoc(doc(como('tlOp'), 'tech_leap_candidatos', 'c1'), { [campo]: 'x' }));
+      }
+      await assertSucceeds(updateDoc(doc(como('tlOp'), 'tech_leap_candidatos', 'c1'), { nombreCompleto: 'Ana B' }));
+    });
+
+    it('un candidato antiguo que aún lleva el documento se puede editar en otros campos (la migración lo limpia después)', async () => {
+      await sembrar('tech_leap_candidatos/legado', { nombreCompleto: 'Luis', documento: '1' });
+      await assertSucceeds(updateDoc(doc(como('tlOp'), 'tech_leap_candidatos', 'legado'), { nombreCompleto: 'Luis M' }));
+    });
+
+    it('la oportunidad y la vacante no guardan el valor ni el salario', async () => {
+      await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_oportunidades', 'o-nueva'), { etapa: 'Identificada', valorEstimado: 5 }));
+      await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_vacantes', 'v-nueva'), { titulo: 'X', salarioPresupuesto: 5 }));
+      await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_vacantes', 'v-nula'), { titulo: 'X', salarioPresupuesto: null }));
+      await sembrar('tech_leap_oportunidades/o1', { etapa: 'Identificada' });
+      await sembrar('tech_leap_vacantes/v1', { titulo: 'X' });
+      await assertFails(updateDoc(doc(como('ceo'), 'tech_leap_oportunidades', 'o1'), { valorEstimado: 5 }));
+      await assertFails(updateDoc(doc(como('tlLider'), 'tech_leap_vacantes', 'v1'), { salarioPresupuesto: 5 }));
+    });
+
+    it('la vinculación no guarda condiciones de facturación ni el documento del candidato', async () => {
+      const sensibles = ['valorAcordado', 'periodicidadFacturacion', 'fechaInicioFacturacion', 'candidatoDocumento'];
+      for (const campo of sensibles) {
+        await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_vinculaciones', `n-${campo}`), { estado: 'Pendiente de documentos', [campo]: 'x' }));
+      }
+      await sembrar('tech_leap_vinculaciones/v1', { estado: 'Pendiente de documentos' });
+      for (const campo of sensibles) {
+        await assertFails(updateDoc(doc(como('tlLider'), 'tech_leap_vinculaciones', 'v1'), { [campo]: 'x' }));
+      }
+    });
+
+    it('la postulación no guarda el documento del candidato', async () => {
+      await assertSucceeds(setDoc(doc(como('tlOp'), 'tech_leap_postulaciones', 'p1'), { candidatoId: 'c1', estado: 'En entrevista' }));
+      await assertFails(setDoc(doc(como('tlOp'), 'tech_leap_postulaciones', 'p2'), { candidatoId: 'c1', candidatoDocumento: '123' }));
+      await sembrar('tech_leap_postulaciones/p3', { candidatoId: 'c1', estado: 'Nueva' });
+      await assertFails(updateDoc(doc(como('tlLider'), 'tech_leap_postulaciones', 'p3'), { candidatoDocumento: '123' }));
+      await assertSucceeds(updateDoc(doc(como('tlLider'), 'tech_leap_postulaciones', 'p3'), { estado: 'Contratada' }));
+    });
+  });
+
+  describe('índice de cédulas y valores de un documento cerrado', () => {
+    it('un documento repetido falla al crearse (de forma atómica) y nunca se sobreescribe', async () => {
+      await assertSucceeds(setDoc(doc(como('tlOp'), 'tech_leap_candidatos_cedulas', '123456'), { candidatoId: 'c1' }));
+      await assertFails(setDoc(doc(como('tlLider'), 'tech_leap_candidatos_cedulas', '123456'), { candidatoId: 'c2' }));
+      await assertFails(updateDoc(doc(como('ceo'), 'tech_leap_candidatos_cedulas', '123456'), { candidatoId: 'c2' }));
+      await assertFails(setDoc(doc(como('tlOp'), 'tech_leap_candidatos_cedulas', '999'), { candidatoId: 'c3', documento: '999' }));
+    });
+
+    it('el alta usa set con merge (como el lote del cliente): crea el índice nuevo y no pisa uno existente', async () => {
+      await assertSucceeds(setDoc(doc(como('tlOp'), 'tech_leap_candidatos_cedulas', '777'), { candidatoId: 'c7' }, { merge: true }));
+      await assertFails(setDoc(doc(como('tlLider'), 'tech_leap_candidatos_cedulas', '777'), { candidatoId: 'c8' }, { merge: true }));
+    });
+
+    it('la vinculación Vinculado o Finalizado bloquea sus condiciones de facturación en el documento de valores', async () => {
+      for (const estado of ['Vinculado', 'Finalizado']) {
+        await sembrar(`tech_leap_vinculaciones/${estado}`, { estado });
+        await sembrar(`tech_leap_vinculaciones_valores/${estado}`, { valorAcordado: 1 });
+        await assertFails(updateDoc(doc(como('tlCom'), 'tech_leap_vinculaciones_valores', estado), { valorAcordado: 2 }));
+      }
+    });
+
+    it('la oportunidad Perdida también bloquea el valor de su documento de valores', async () => {
+      await sembrar('tech_leap_oportunidades/p', { etapa: 'Perdida' });
+      await sembrar('tech_leap_oportunidades_valores/p', { valorEstimado: 100 });
+      await assertFails(updateDoc(doc(como('tlCom'), 'tech_leap_oportunidades_valores', 'p'), { valorEstimado: 1 }));
+    });
   });
 });
 

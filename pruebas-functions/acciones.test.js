@@ -17,7 +17,7 @@ beforeEach(() => env.limpiarTodo());
 
 describe('prepararAccion — eliminar', () => {
   test('solo Líderes o acceso total pueden proponer una eliminación', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana', documento: '123' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '123' });
     for (const p of [COMERCIAL, OPERATIVO, SIN_FUNCION]) {
       const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
       assert.match(r.error, /solo la función Líderes/);
@@ -29,7 +29,7 @@ describe('prepararAccion — eliminar', () => {
   });
 
   test('la propuesta es peligrosa, cuenta lo que se borra y avisa de lo que NO se borra', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Pérez', documento: '123' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '123' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
     env.poner('tech_leap_postulaciones', 'p2', { candidatoId: 'c1' });
     env.poner('tech_leap_postulaciones', 'p3', { candidatoId: 'otro' });
@@ -37,12 +37,21 @@ describe('prepararAccion — eliminar', () => {
     const { accion } = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
     assert.equal(accion.peligrosa, true);
     assert.equal(accion.estado, 'pendiente');
-    assert.match(accion.resumen, /Ana Pérez \(doc\. 123\) y sus 2 postulación/);
+    assert.match(accion.resumen, /Ana Pérez y sus 2 postulación/);
     assert.match(accion.resumen, /1 vinculación\(es\) que NO se borran/);
   });
 
+  test('el resumen de la propuesta nunca lleva el documento del candidato, ni siquiera para quien puede verlo', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '1020304' });
+    for (const p of [LIDER, CEO]) {
+      const { accion } = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
+      assert.doesNotMatch(accion.resumen, /1020304/);
+      assert.doesNotMatch(accion.resumen, /doc\./);
+    }
+  });
+
   test('no escribe nada al proponer', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana', documento: '1' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '1' });
     await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
     assert.ok(env.leer('tech_leap_candidatos', 'c1'));
     assert.equal(env.todos('tech_leap_historial').length, 0);
@@ -92,13 +101,22 @@ describe('prepararAccion — cambios de etapa y estado', () => {
     assert.match(lider.accion.resumen, /avanzará como excepción de Líderes/);
   });
 
-  test('pasar a Ganada con todos los requisitos no necesita excepción', async () => {
+  test('pasar a Ganada con todos los requisitos no necesita excepción (el valor estimado se lee de su documento de valores)', async () => {
     env.poner('tech_leap_oportunidades', 'o1', {
-      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', valorEstimado: 5000, contactoNombre: 'Luis', contactoEmail: 'l@acme.co',
+      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', contactoNombre: 'Luis', contactoEmail: 'l@acme.co',
     });
+    env.poner('tech_leap_oportunidades_valores', 'o1', { valorEstimado: 5000 });
     const r = await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Ganada', motivo: 'Cerrada con el cliente' }, COMERCIAL);
     assert.equal(r.ok, true);
     assert.equal(r.accion.omitir, undefined);
+  });
+
+  test('los requisitos leen los valores: sin valor estimado en su documento de valores, Ganada no se propone', async () => {
+    env.poner('tech_leap_oportunidades', 'o1', {
+      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', contactoNombre: 'Luis', contactoEmail: 'l@acme.co',
+    });
+    const r = await prepararAccion({ tipo: 'cambiar_etapa_oportunidad', id: 'o1', estado_nuevo: 'Ganada', motivo: 'Cerrada con el cliente' }, COMERCIAL);
+    assert.match(r.error, /falta registrar un valor estimado mayor a cero/);
   });
 
   test('vacante: «Cubierta» exige un candidato seleccionado o vinculado', async () => {
@@ -179,9 +197,10 @@ describe('prepararAccion — tareas', () => {
 });
 
 describe('ejecutarAccion — eliminar', () => {
-  test('eliminar candidato: borra sus postulaciones y su hoja de vida de Storage, pero NO sus vinculaciones', async () => {
-    env.poner('tech_leap_candidatos', 'c1', {
+  test('eliminar candidato: borra sus postulaciones y los archivos de su hoja de vida y soportes (leídos de sus datos), pero NO sus vinculaciones', async () => {
+    env.sembrarCandidato('c1', {
       nombreCompleto: 'Ana',
+      documento: '123',
       hojaVidaUrl: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/cv%2Fana.pdf?alt=media',
       soportes: [{ url: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/soportes%2Fprueba.pdf?alt=media' }],
     });
@@ -199,6 +218,24 @@ describe('ejecutarAccion — eliminar', () => {
       { bucket: 'mi-bucket', ruta: 'cv/ana.pdf' },
       { bucket: 'mi-bucket', ruta: 'soportes/prueba.pdf' },
     ]);
+  });
+
+  test('eliminar candidato: el índice de cédulas, sus datos personales y el principal se borran en el MISMO lote', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '1 020 304' });
+
+    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+
+    const lote = env.lotes.find((rutas) => rutas.includes('tech_leap_candidatos/c1'));
+    assert.deepEqual(lote.slice().sort(), ['tech_leap_candidatos/c1', 'tech_leap_candidatos_cedulas/1020304', 'tech_leap_candidatos_datos/c1'].sort());
+    assert.equal(env.leer('tech_leap_candidatos_cedulas', '1020304'), undefined, 'la cédula queda libre para un alta nueva');
+    assert.equal(env.leer('tech_leap_candidatos_datos', 'c1'), undefined);
+  });
+
+  test('eliminar candidato: sin datos personales (documento) no borra nada, porque no se podría limpiar el índice de cédulas', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
+    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email), /faltan los datos personales/);
+    assert.ok(env.leer('tech_leap_candidatos', 'c1'));
+    assert.equal(env.lotes.length, 0);
   });
 
   test('los permisos se vuelven a comprobar al ejecutar: si ya no es Líder, no borra', async () => {
@@ -221,6 +258,39 @@ describe('ejecutarAccion — eliminar', () => {
       assert.equal(env.leer(col, id), undefined);
     }
   });
+
+  test('oportunidad, vacante y vinculación: su documento de valores se borra en el MISMO lote que el principal', async () => {
+    for (const [tipo, principal, valores, id] of [
+      ['eliminar_oportunidad', 'tech_leap_oportunidades', 'tech_leap_oportunidades_valores', 'o1'],
+      ['eliminar_vacante', 'tech_leap_vacantes', 'tech_leap_vacantes_salario', 'va1'],
+      ['eliminar_vinculacion', 'tech_leap_vinculaciones', 'tech_leap_vinculaciones_valores', 'vi1'],
+    ]) {
+      env.poner(principal, id, { nombre: 'Registro' });
+      env.poner(valores, id, { valorEstimado: 1 });
+      await ejecutarAccion({ tipo, id }, LIDER, LIDER.email);
+      assert.deepEqual(env.lotes.at(-1).slice().sort(), [`${principal}/${id}`, `${valores}/${id}`].sort(), tipo);
+      assert.equal(env.leer(valores, id), undefined, `${tipo}: no puede quedar un valor huérfano`);
+    }
+  });
+
+  test('eliminar candidato: el índice de cédulas solo se borra si todavía apunta a ese candidato', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '555' });
+    env.poner('tech_leap_candidatos_cedulas', '555', { candidatoId: 'otro' });
+    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+    const lote = env.lotes.find((rutas) => rutas.includes('tech_leap_candidatos/c1'));
+    assert.deepEqual(lote.slice().sort(), ['tech_leap_candidatos/c1', 'tech_leap_candidatos_datos/c1'].sort());
+    assert.deepEqual(env.leer('tech_leap_candidatos_cedulas', '555'), { candidatoId: 'otro' }, 'la cédula es de otro candidato y no se toca');
+  });
+
+  test('eliminar candidato: si el documento queda vacío al normalizarlo, no hace ningún efecto (ni postulaciones ni Storage)', async () => {
+    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
+    env.poner('tech_leap_candidatos_datos', 'c1', { documento: ' \n ', hojaVidaUrl: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/cv%2Fana.pdf?alt=media' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
+    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email), /faltan los datos personales/);
+    assert.ok(env.leer('tech_leap_postulaciones', 'p1'), 'la postulación sigue');
+    assert.equal(env.lotes.length, 0);
+    assert.equal(env.archivosBorrados.length, 0, 'la hoja de vida sigue en Storage');
+  });
 });
 
 describe('ejecutarAccion — oportunidad', () => {
@@ -241,8 +311,9 @@ describe('ejecutarAccion — oportunidad', () => {
 
   test('Ganada y Perdida guardan la fecha de cierre; Perdida guarda el motivo; y notifican', async () => {
     env.poner('tech_leap_oportunidades', 'o1', {
-      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', valorEstimado: 10, contactoNombre: 'L', contactoEmail: 'l@a.co',
+      nombre: 'Op', empresaNombre: 'Acme', etapa: 'En negociación', modalidad: 'Staffing', contactoNombre: 'L', contactoEmail: 'l@a.co',
     });
+    env.poner('tech_leap_oportunidades_valores', 'o1', { valorEstimado: 10 });
     await ejecutarAccion(accion({ anterior: 'En negociación', nuevo: 'Ganada' }), COMERCIAL, COMERCIAL.email);
     let op = env.leer('tech_leap_oportunidades', 'o1');
     assert.ok(op.fechaCierreReal);
@@ -316,6 +387,16 @@ describe('ejecutarAccion — vacante, postulación, vinculación y tarea', () =>
     const p2 = env.leer('tech_leap_postulaciones', 'p2');
     assert.equal(p2.fechaEntrevista, '2026-10-12');
     assert.equal(p2.horaEntrevista, '09:30');
+  });
+
+  test('vinculación «Vinculado»: el valor acordado y la facturación se exigen desde su documento de valores', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', modalidad: 'Staffing', estado: 'Listo para vinculación' });
+    env.poner('tech_leap_documentos_formalizacion', 'd1', { entidadId: 'v1', estado: 'Firmado' });
+    const accion = { tipo: 'cambiar_estado_vinculacion', id: 'v1', anterior: 'Listo para vinculación', nuevo: 'Vinculado', motivo: 'Contrato firmado' };
+    await assert.rejects(() => ejecutarAccion(accion, COMERCIAL, COMERCIAL.email), /registrar el valor acordado/);
+    env.poner('tech_leap_vinculaciones_valores', 'v1', { valorAcordado: 8500000, periodicidadFacturacion: 'Mensual', fechaInicioFacturacion: '2026-11-01' });
+    await ejecutarAccion(accion, COMERCIAL, COMERCIAL.email);
+    assert.equal(env.leer('tech_leap_vinculaciones', 'v1').estado, 'Vinculado');
   });
 
   test('vinculación: Finalizado notifica; otros estados no', async () => {

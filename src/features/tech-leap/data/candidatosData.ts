@@ -21,12 +21,11 @@ export interface SoporteCandidato {
 
 import type { Jornada, ModalidadDisponible, MovilidadId } from './matchingCatalogos';
 
-export interface Candidato {
+/** Documento principal del candidato (`tech_leap_candidatos/{id}`): lo lee todo el área de Tech Leap. Sin datos
+ * personales: esos viven en `DatosPersonalesCandidato`. */
+export interface CandidatoBase {
   id: string;
   nombreCompleto: string;
-  documento: string;
-  email?: string;
-  telefono?: string;
   experiencia: string;
   habilidadesTecnicas: string;
   disponibilidad: string;
@@ -46,12 +45,23 @@ export interface Candidato {
   ciudad?: string;
   /** Fecha (AAAA-MM-DD) en que entró a la etapa electiva: de aquí sale el tiempo de espera, que desempata. */
   fechaIngresoEtapaElectiva?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/** Datos personales del candidato (`tech_leap_candidatos_datos/{id}`, mismo id): solo Operativo, Líderes y acceso total. */
+export interface DatosPersonalesCandidato {
+  /** Documento de identidad normalizado (sin espacios). Es también la clave del índice `tech_leap_candidatos_cedulas`. */
+  documento: string;
+  email?: string;
+  telefono?: string;
   hojaVidaUrl?: string;
   hojaVidaNombre?: string;
   resultadosEvaluacion?: string;
   /** Archivos adjuntos: resultados de pruebas, soportes de entrevistas, identificación… */
   soportes?: SoporteCandidato[];
   observaciones?: string;
-  createdAt: string;
-  updatedAt?: string;
 }
+
+/** Candidato tal como lo ve la persona: los datos personales solo aparecen si tiene permiso para verlos. */
+export type Candidato = CandidatoBase & Partial<DatosPersonalesCandidato>;

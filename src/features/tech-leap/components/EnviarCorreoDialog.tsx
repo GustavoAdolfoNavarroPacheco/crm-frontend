@@ -11,6 +11,7 @@ import { EntidadActividadTechLeap } from '../data/actividadesData';
 import { registrarActividadTechLeap } from '../data/actividadesStore';
 import { enviarCorreoGmail } from '@/services/googleWorkspaceService';
 import { useGoogleWorkspaceAction } from '../hooks/useGoogleWorkspaceAction';
+import { comentarioBitacoraCorreo } from './correoBitacora';
 
 interface EnviarCorreoDialogProps {
   open: boolean;
@@ -59,7 +60,7 @@ export function EnviarCorreoDialog({ open, onOpenChange, entidadTipo, entidadId,
         entidadId,
         entidadNombre,
         canal: 'Correo',
-        comentario: `Correo enviado a ${destinatario} — Asunto: "${asunto.trim()}".`,
+        comentario: comentarioBitacoraCorreo(entidadTipo, destinatario, asunto),
         responsable,
       });
 

@@ -20,7 +20,7 @@ export function useFormularioOportunidad(oportunidad: OportunidadTechLeap | null
 
   useEffect(() => {
     if (!oportunidad) return;
-    setValorEstimado(oportunidad.valorEstimado);
+    setValorEstimado(oportunidad.valorEstimado ?? 0);
     setEtapa(oportunidad.etapa);
     setMotivoCambio('');
     setIntentadoMotivo(false);

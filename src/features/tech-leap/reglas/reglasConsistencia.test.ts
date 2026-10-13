@@ -8,8 +8,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { empaquetar, SALIDA } from '../../../../scripts/generar-reglas-funciones.mjs';
-import { AREA_APROBADORA_POR_TIPO, FUNCIONES_ESCRITURA_TECH_LEAP, type FuncionTechLeap } from './permisos';
+import {
+  AREA_APROBADORA_POR_TIPO, FUNCIONES_ESCRITURA_TECH_LEAP, FUNCIONES_TECH_LEAP, puedeVerDatosPersonalesCandidatoTechLeap,
+  puedeVerDocumentosFormalizacionTechLeap, puedeVerSalarioVacanteTechLeap, puedeVerValoresComercialesTechLeap,
+  puedeVerValoresVinculacionTechLeap, type FuncionTechLeap,
+} from './permisos';
+import { CAMPOS_DATOS_PERSONALES_CANDIDATO } from './candidatos';
 import * as alertas from './alertas';
+import {
+  CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS, CAMPOS_DATOS_CANDIDATO, CAMPOS_SALARIO_VACANTE, CAMPOS_VALORES_OPORTUNIDAD,
+  CAMPOS_VALORES_VINCULACION, COLECCION_CEDULAS_CANDIDATO, COLECCION_DATOS_CANDIDATO, COLECCION_SALARIO_VACANTE,
+  COLECCION_VALORES_OPORTUNIDAD, COLECCION_VALORES_VINCULACION,
+} from '../data/coleccionesSensibles';
 import { ETAPAS_OPORTUNIDAD_ACTIVAS, DIAS_SIN_MOVIMIENTO_TECH_LEAP } from '../data/oportunidadesData';
 import { ESTADOS_VACANTE_ACTIVOS } from '../data/vacantesData';
 import { ESTADOS_POSTULACION_CON_AGENDA } from '../data/postulacionesData';
@@ -19,10 +29,31 @@ const RAIZ = process.cwd();
 const reglasFirestore = readFileSync(resolve(RAIZ, 'firestore.rules'), 'utf8');
 
 /** Listas de `puedeEscribirTechLeapEn([...])` de cada operación dentro de un `match /coleccion/{docId}`. */
-function funcionesEnReglas(coleccion: string): Record<string, string[]> {
+/** Bloque `match /coleccion/{docId} { ... }` completo. */
+function bloqueDe(coleccion: string): string {
   const inicio = reglasFirestore.indexOf(`match /${coleccion}/{docId}`);
   expect(inicio, `firestore.rules no tiene match para ${coleccion}`).toBeGreaterThan(-1);
-  const bloque = reglasFirestore.slice(inicio, reglasFirestore.indexOf('\n    }', inicio));
+  return reglasFirestore.slice(inicio, reglasFirestore.indexOf('\n    }', inicio));
+}
+
+/** Textos entre comillas de la lista que sigue a `patron` (p. ej. `affectedKeys().hasAny([...])`) dentro de `bloque`. */
+function listaTras(bloque: string, patron: string): string[] {
+  const m = bloque.match(new RegExp(`${patron}\\(\\[([^\\]]*)\\]\\)`));
+  if (!m) throw new Error(`No hay ${patron}([...]) en el bloque`);
+  return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
+}
+
+/** Funciones de `esFuncionTechLeapEn([...])` dentro de un helper de firestore.rules (`function nombre() { ... }`). */
+function funcionesDeHelper(nombre: string): string[] {
+  const m = reglasFirestore.match(new RegExp(`function ${nombre}\\(\\) \\{([\\s\\S]*?)\\n    \\}`));
+  if (!m) throw new Error(`No se encontró la función ${nombre}() en firestore.rules`);
+  const lista = m[1].match(/esFuncionTechLeapEn\(\[([^\]]*)\]\)/);
+  if (!lista) throw new Error(`${nombre}() no usa esFuncionTechLeapEn([...])`);
+  return [...lista[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
+}
+
+function funcionesEnReglas(coleccion: string): Record<string, string[]> {
+  const bloque = bloqueDe(coleccion);
   const resultado: Record<string, string[]> = {};
   for (const m of bloque.matchAll(/allow ([a-z, ]+): if puedeEscribirTechLeapEn\(\[([^\]]*)\]\)/g)) {
     const funciones = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
@@ -102,5 +133,59 @@ describe('Alertas: mismo id con fechas del navegador (Date) o del servidor (Time
 
   it('tareas sin responsable se ignoran en lugar de fallar', () => {
     expect(alertas.alertasTareasTechLeap([{ id: 't', titulo: 'T', estado: 'Pendiente', fechaVencimiento: '2026-10-01' }], hoy)).toEqual([]);
+  });
+});
+
+describe('Datos sensibles de Tech Leap (G-01): reglas, constantes y permisos coinciden', () => {
+  it('el principal del candidato bloquea exactamente los campos de CAMPOS_DATOS_PERSONALES_CANDIDATO', () => {
+    const esperado = [...CAMPOS_DATOS_PERSONALES_CANDIDATO].sort();
+    const principal = bloqueDe('tech_leap_candidatos');
+    expect(listaTras(principal, 'keys\\(\\)\\.hasAny')).toEqual(esperado);
+    expect(listaTras(principal, 'affectedKeys\\(\\)\\.hasAny')).toEqual(esperado);
+    expect([...CAMPOS_DATOS_CANDIDATO].sort()).toEqual(esperado);
+  });
+
+  it('cada valor sensible sale del principal y su documento hermano es el único que lo escribe', () => {
+    expect(listaTras(bloqueDe('tech_leap_oportunidades'), 'affectedKeys\\(\\)\\.hasAny')).toEqual([...CAMPOS_VALORES_OPORTUNIDAD].sort());
+    expect(listaTras(bloqueDe('tech_leap_oportunidades_valores'), 'affectedKeys\\(\\)\\.hasAny')).toEqual([...CAMPOS_VALORES_OPORTUNIDAD].sort());
+    expect(listaTras(bloqueDe('tech_leap_vacantes'), 'affectedKeys\\(\\)\\.hasAny')).toEqual([...CAMPOS_SALARIO_VACANTE].sort());
+    const vinculaciones = [...CAMPOS_VALORES_VINCULACION, CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS].sort();
+    expect(listaTras(bloqueDe('tech_leap_vinculaciones'), 'keys\\(\\)\\.hasAny')).toEqual(vinculaciones);
+    expect(listaTras(bloqueDe('tech_leap_vinculaciones'), 'affectedKeys\\(\\)\\.hasAny')).toEqual(vinculaciones);
+    expect(listaTras(bloqueDe('tech_leap_vinculaciones_valores'), 'affectedKeys\\(\\)\\.hasAny')).toEqual([...CAMPOS_VALORES_VINCULACION].sort());
+  });
+
+  it('las colecciones sensibles tienen su propio match, con el nombre de coleccionesSensibles.ts', () => {
+    for (const coleccion of [
+      COLECCION_VALORES_OPORTUNIDAD, COLECCION_SALARIO_VACANTE, COLECCION_VALORES_VINCULACION,
+      COLECCION_DATOS_CANDIDATO, COLECCION_CEDULAS_CANDIDATO,
+    ]) {
+      expect(reglasFirestore).toContain(`match /${coleccion}/{docId}`);
+    }
+  });
+
+  it('la postulación no escribe el documento del candidato (campo legado)', () => {
+    const postulaciones = bloqueDe('tech_leap_postulaciones');
+    expect(listaTras(postulaciones, 'affectedKeys\\(\\)\\.hasAny')).toEqual([CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS]);
+    expect(postulaciones).toContain(`'${CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS}' in request.resource.data`);
+  });
+
+  it('quien administra Tech Leap solo asigna funciones de FUNCIONES_TECH_LEAP (o quita la función)', () => {
+    const m = reglasFirestore.match(/function funcionTechLeapAsignable\(funcion\) \{\s*return funcion == null \|\| funcion in \[([^\]]*)\];/);
+    if (!m) throw new Error('No se encontró funcionTechLeapAsignable en firestore.rules');
+    expect([...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort()).toEqual([...FUNCIONES_TECH_LEAP].sort());
+  });
+
+  it('cada helper de lectura sensible de las reglas da acceso a las mismas funciones que puedeVer*TechLeap', () => {
+    const casos: [string, (funcion: string) => boolean][] = [
+      ['puedeVerValoresComercialesRules', (f) => puedeVerValoresComercialesTechLeap([], f)],
+      ['puedeVerSalarioVacanteRules', (f) => puedeVerSalarioVacanteTechLeap([], f)],
+      ['puedeVerValoresVinculacionRules', (f) => puedeVerValoresVinculacionTechLeap([], f)],
+      ['puedeVerDatosPersonalesCandidatoRules', (f) => puedeVerDatosPersonalesCandidatoTechLeap([], f)],
+      ['puedeVerDocumentosFormalizacionRules', (f) => puedeVerDocumentosFormalizacionTechLeap([], f)],
+    ];
+    for (const [nombre, puede] of casos) {
+      expect(FUNCIONES_TECH_LEAP.filter((f) => puede(f)).sort(), nombre).toEqual(funcionesDeHelper(nombre));
+    }
   });
 });

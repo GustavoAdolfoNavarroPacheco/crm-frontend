@@ -1,4 +1,5 @@
-import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { useMemo } from 'react';
+import { escribirLote, nuevoIdDocumento, updateItem, type OperacionLote } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
 import { crearTareaTechLeap } from './tareasTechLeapStore';
@@ -7,12 +8,24 @@ import { aplicarRequisitos, requisitosOportunidad, type OpcionesCambioEtapa } fr
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
+  NuevaOportunidadTechLeap,
   CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP,
   generarChecklistInicialTechLeap,
 } from './oportunidadesData';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
+import { useValoresSensibles } from './valoresSensiblesStore';
+import { combinarValores, separarCampos } from './valoresSensibles';
+import { CAMPOS_VALORES_OPORTUNIDAD, COLECCION_VALORES_OPORTUNIDAD } from './coleccionesSensibles';
 
 const COLLECTION = 'tech_leap_oportunidades';
+
+/** Operación que guarda los campos sensibles en su documento de valores. Sin campos definidos no hay operación: sin permiso
+ * no llegan, y un `fusionar` vacío intentaría escribir un documento de valores que las reglas no permiten. */
+function operacionValores(id: string, sensible: Record<string, unknown>): OperacionLote[] {
+  const campos = Object.fromEntries(Object.entries(sensible).filter(([, valor]) => valor !== undefined));
+  return Object.keys(campos).length > 0 ? [{ tipo: 'fusionar', coleccion: COLECCION_VALORES_OPORTUNIDAD, id, data: campos }] : [];
+}
 
 /** Plazo por defecto de las tareas creadas automáticamente al entrar a una etapa (§6.1 de la
  * verificación de requerimientos: "creación de tareas según la etapa"). Como cualquier otra
@@ -65,20 +78,21 @@ async function crearTareasAutomaticasPorEtapa(
  * igual un listener que firestore.rules le niega, llenando la consola de errores de permisos. */
 /** Igual que `useOportunidadesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
 export function useOportunidadesTechLeapConEstado(enabled = true) {
-  return useColeccionFirestore<OportunidadTechLeap>(COLLECTION, 'createdAt', enabled);
+  const { valoresComerciales } = usePermisosSensiblesTechLeap();
+  const { datos, cargando } = useColeccionFirestore<OportunidadTechLeap>(COLLECTION, 'createdAt', enabled);
+  const valores = useValoresSensibles(COLECCION_VALORES_OPORTUNIDAD, enabled && valoresComerciales);
+  const combinadas = useMemo(() => combinarValores(datos, valores, CAMPOS_VALORES_OPORTUNIDAD), [datos, valores]);
+  return { datos: combinadas, cargando };
 }
 
 export function useOportunidadesTechLeap(enabled = true): OportunidadTechLeap[] {
   return useOportunidadesTechLeapConEstado(enabled).datos;
 }
 
-export async function crearOportunidadTechLeap(
-  data: Omit<OportunidadTechLeap, 'id' | 'checklist' | 'bitacora' | 'createdAt'>,
-  responsable: string,
-): Promise<string> {
+export async function crearOportunidadTechLeap(data: NuevaOportunidadTechLeap, responsable: string): Promise<string> {
   const fechaCierreReal = data.etapa === 'Ganada' || data.etapa === 'Perdida' ? new Date().toISOString() : data.fechaCierreReal;
 
-  const nueva: Omit<OportunidadTechLeap, 'id'> = {
+  const completa: Omit<OportunidadTechLeap, 'id'> = {
     ...data,
     fechaCierreReal,
     checklist: generarChecklistInicialTechLeap(),
@@ -93,19 +107,24 @@ export async function crearOportunidadTechLeap(
     createdAt: new Date().toISOString(),
   };
 
-  // addItem() devuelve el DocumentReference completo (addDoc de Firestore), no el id como
-  // string — hay que extraerlo. (El mismo patrón en crmOportunidadesStore.ts de IA Academy
-  // tiene este mismo bug de tipos; no se toca aquí por estar fuera de alcance de este cambio.)
-  const ref = await addItem(COLLECTION, nueva);
+  const { principal, sensible } = separarCampos(completa, CAMPOS_VALORES_OPORTUNIDAD);
+  const id = nuevoIdDocumento(COLLECTION);
+  await escribirLote([{ tipo: 'crear', coleccion: COLLECTION, id, data: principal }, ...operacionValores(id, sensible)]);
   await registrarEventoHistorial({
-    entidadTipo: 'Oportunidad', entidadId: ref.id, accion: 'Creación', responsable, valorNuevo: data.nombre,
+    entidadTipo: 'Oportunidad', entidadId: id, accion: 'Creación', responsable, valorNuevo: data.nombre,
   });
-  await crearTareasAutomaticasPorEtapa({ id: ref.id, nombre: data.nombre, responsable: data.responsable }, data.etapa, responsable);
-  return ref.id;
+  await crearTareasAutomaticasPorEtapa({ id, nombre: data.nombre, responsable: data.responsable }, data.etapa, responsable);
+  return id;
 }
 
+/** Guarda los cambios en un solo lote: los campos sensibles (`valorEstimado`) van a su documento de valores, el resto al
+ * principal. Quien no puede ver valores comerciales no debe incluir `valorEstimado` en `updates`. */
 export async function actualizarOportunidadTechLeap(id: string, updates: Partial<OportunidadTechLeap>): Promise<void> {
-  await updateItem(COLLECTION, id, { ...updates, updatedAt: new Date().toISOString() });
+  const { principal, sensible } = separarCampos(updates, CAMPOS_VALORES_OPORTUNIDAD);
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id, data: { ...principal, updatedAt: new Date().toISOString() } },
+    ...operacionValores(id, sensible),
+  ]);
 }
 
 export async function cambiarEtapaOportunidadTechLeap(
@@ -187,7 +206,10 @@ export async function agregarNotaBitacoraTechLeap(
 }
 
 export async function eliminarOportunidadTechLeap(id: string): Promise<void> {
-  await deleteItem(COLLECTION, id);
+  await escribirLote([
+    { tipo: 'eliminar', coleccion: COLLECTION, id },
+    { tipo: 'eliminar', coleccion: COLECCION_VALORES_OPORTUNIDAD, id },
+  ]);
 }
 
 /** `incluirValores`: la columna "Valor (COP)" solo va para quien puede ver valores comerciales

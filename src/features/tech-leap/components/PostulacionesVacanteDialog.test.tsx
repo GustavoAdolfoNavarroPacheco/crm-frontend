@@ -31,7 +31,6 @@ const postulacion = (over: Partial<Postulacion>): Postulacion => ({
   id: 'p1',
   candidatoId: 'c1',
   candidatoNombre: 'Ana Ruiz',
-  candidatoDocumento: '123',
   vacanteId: 'v1',
   vacanteTitulo: 'Desarrolladora React',
   empresaNombre: 'Acme',

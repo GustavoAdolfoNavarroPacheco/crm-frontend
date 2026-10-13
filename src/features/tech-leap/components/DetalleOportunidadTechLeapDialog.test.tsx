@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { actualizar, agregarNota, cambiarEtapa, usuario, datos, permisos } = vi.hoisted(() => ({
+const { actualizar, agregarNota, cambiarEtapa, usuario, datos, permisos, sensibles } = vi.hoisted(() => ({
   // Referencias estables: los hooks del formulario se reinician cuando cambia el objeto de la oportunidad.
   usuario: { currentUser: { email: 'ana@fullservices.co' }, roles: ['ceo'] },
   datos: { allowedUsers: [{ id: 'u1', email: 'ana@fullservices.co', nombre: 'Ana Gómez', roles: ['tech-leap'] }] },
   permisos: { oportunidades: true, vacantes: true, funcion: undefined },
+  sensibles: { valoresComerciales: true, valoresVinculacion: true, salarioVacante: true, datosPersonalesCandidato: true, documentosFormalizacion: true },
   actualizar: vi.fn().mockResolvedValue(undefined),
   agregarNota: vi.fn().mockResolvedValue(undefined),
   cambiarEtapa: vi.fn().mockResolvedValue(undefined),
@@ -17,9 +18,9 @@ vi.mock('@/contexts/DataContext', () => ({ useData: () => datos }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/lib/permissions', async (importarOriginal) => ({
   ...(await importarOriginal<typeof import('@/lib/permissions')>()),
-  puedeVerValoresComercialesTechLeap: () => true,
   puedeOmitirRequisitosTechLeap: () => false,
 }));
+vi.mock('../hooks/usePermisosSensiblesTechLeap', () => ({ usePermisosSensiblesTechLeap: () => sensibles }));
 vi.mock('../data/oportunidadesStore', () => ({
   actualizarOportunidadTechLeap: actualizar,
   cambiarEtapaOportunidadTechLeap: cambiarEtapa,
@@ -46,7 +47,23 @@ const oportunidad = {
 } as OportunidadTechLeap;
 
 describe('DetalleOportunidadTechLeapDialog (información en dos columnas)', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); sensibles.valoresComerciales = true; });
+
+  it('sin valores comerciales no muestra el valor estimado y no lo envía al guardar', async () => {
+    sensibles.valoresComerciales = false;
+    const user = userEvent.setup();
+    render(<DetalleOportunidadTechLeapDialog open onOpenChange={() => {}} oportunidad={{ ...oportunidad, valorEstimado: undefined }} />);
+
+    expect(screen.queryByLabelText('Valor estimado (COP)')).toBeNull();
+    expect(screen.queryByText(/Valor estimado:/)).toBeNull();
+
+    await user.type(screen.getByLabelText('Observaciones y requerimientos'), ' y propuesta');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
+    expect(actualizar.mock.calls[0][1]).toMatchObject({ observaciones: 'Primer contacto y propuesta', modalidad: 'Staffing' });
+    expect(actualizar.mock.calls[0][1]).not.toHaveProperty('valorEstimado');
+  });
 
   it('muestra la oportunidad en el encabezado y reparte la información en seguimiento, notas, interlocutor y condiciones', () => {
     render(<DetalleOportunidadTechLeapDialog open onOpenChange={() => {}} oportunidad={oportunidad} />);

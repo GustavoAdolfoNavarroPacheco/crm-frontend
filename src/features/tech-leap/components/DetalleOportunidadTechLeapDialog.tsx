@@ -31,7 +31,7 @@ import { Vacante } from '../data/vacantesData';
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { VacanteDialog } from './VacanteDialog';
-import { puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { useFormularioOportunidad } from '../hooks/useFormularioOportunidad';
 import { requisitosOportunidad, RequisitosPendientesError } from '../data/requisitosEtapaTechLeap';
@@ -47,12 +47,11 @@ interface DetalleOportunidadTechLeapDialogProps {
 }
 
 export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadTechLeapDialogProps) {
-  const { currentUser, roles } = useAuth();
+  const { currentUser } = useAuth();
   const { allowedUsers } = useData();
   const responsable = currentUser?.email || 'Sistema';
   const asignables = useUsuariosAsignablesTechLeap();
-  const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
-  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
+  const puedeVerValores = usePermisosSensiblesTechLeap().valoresComerciales;
   // Mismo criterio que firestore.rules (oportunidadEstaCerrada): una vez Ganada/Perdida, el
   // valor estimado y la modalidad quedan bloqueados — la etapa en sí se puede seguir revirtiendo.
   const estaCerrada = oportunidad?.etapa === 'Ganada' || oportunidad?.etapa === 'Perdida';
@@ -94,7 +93,9 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
     }
     // Requisitos para avanzar de etapa, comprobados ANTES de guardar nada, con los valores que
     // se están editando en el formulario (no con los guardados).
-    const oportunidadEditada = { ...oportunidad, valorEstimado: Number(form.valorEstimado) || 0, modalidad: form.modalidad };
+    // Sin permiso sobre el valor estimado no se incluye: ni en la actualización ni en el objeto que va a la etapa.
+    const valorEditado = puedeVerValores ? { valorEstimado: Number(form.valorEstimado) || 0 } : {};
+    const oportunidadEditada = { ...oportunidad, ...valorEditado, modalidad: form.modalidad };
     if (!omitir && form.etapa !== oportunidad.etapa) {
       const faltantes = requisitosOportunidad(oportunidadEditada, form.etapa);
       if (faltantes.length > 0) {
@@ -106,7 +107,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
       setIsSaving(true);
       const nuevoEstadoTechLeap = form.nuevoEstadoTechLeap;
       await actualizarOportunidadTechLeap(oportunidad.id, {
-        valorEstimado: Number(form.valorEstimado) || 0,
+        ...valorEditado,
         modalidad: form.modalidad,
         estadoTechLeap: nuevoEstadoTechLeap,
         observaciones: form.observaciones.trim(),
@@ -213,10 +214,12 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
           empresa={oportunidad.empresaNombre}
         >
           <span>{oportunidad.modalidad}</span>
-          <span className="font-medium tabular-nums text-foreground" title="Valor estimado">
-            <span className="sr-only">Valor estimado: </span>
-            {puedeVerValores ? formatMonedaCop(oportunidad.valorEstimado) : '•••••'}
-          </span>
+          {puedeVerValores && (
+            <span className="font-medium tabular-nums text-foreground" title="Valor estimado">
+              <span className="sr-only">Valor estimado: </span>
+              {formatMonedaCop(oportunidad.valorEstimado ?? 0)}
+            </span>
+          )}
         </MetaEncabezado>
       }
       tamano="lg"

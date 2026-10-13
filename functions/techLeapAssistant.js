@@ -27,6 +27,8 @@ const MAX_MENSAJES_HISTORIAL = 20;
 const reglas = require('./reglasTechLeap.generado');
 const puedeVerValoresComerciales = (roles, funcion) => reglas.puedeVerValoresComercialesTechLeap(roles, funcion);
 const puedeVerValoresVinculacion = (roles, funcion) => reglas.puedeVerValoresVinculacionTechLeap(roles, funcion);
+// Documento, correo, teléfono, observaciones y resultados de un candidato viven en tech_leap_candidatos_datos.
+const puedeVerDatosPersonales = (permisos) => reglas.puedeVerDatosPersonalesCandidatoTechLeap(permisos.roles, permisos.funcion);
 
 // --- Utilidades ---
 
@@ -93,11 +95,32 @@ function hoyISO() {
 const ETAPAS_ACTIVAS = ['Identificada', 'Requerimiento levantado', 'En gestión', 'Perfiles enviados', 'En entrevistas', 'En negociación'];
 const ESTADOS_VACANTE_ACTIVOS = ['Abierta', 'En búsqueda de perfiles', 'Perfiles presentados', 'En evaluación por la empresa'];
 
+const REDACTADO = '••• (sin permiso para ver este valor)';
+
 /** Formatea un monto en COP como el resto del CRM, o lo redacta si el permiso no lo permite. */
 function formatearValor(monto, permitido) {
-  if (!permitido) return '••• (sin permiso para ver este valor)';
+  if (!permitido) return REDACTADO;
   if (monto === undefined || monto === null) return null;
   return `$${Number(monto).toLocaleString('es-CO')}`;
+}
+
+/** Un dato sensible sin permiso se redacta sin leer su valor; con permiso se devuelve tal cual (o null). */
+function redactar(valor, permitido) {
+  if (!permitido) return REDACTADO;
+  return valor ?? null;
+}
+
+/** Valor de un campo que vive en el documento hermano de valores; si ese documento no existe (datos anteriores a la separación),
+ * el que quede en el principal. */
+function valorDe(item, valores, campo) {
+  const hermano = valores.get(item.id);
+  return hermano && hermano[campo] !== undefined ? hermano[campo] : item[campo];
+}
+
+/** Documentos de valores de una colección por id. Solo se leen si quien pregunta puede verlos. */
+async function valoresPorId(coleccion) {
+  const snap = await db().collection(coleccion).get();
+  return new Map(snap.docs.map((d) => [d.id, d.data()]));
 }
 
 // --- Definición de herramientas (formato function-calling estilo OpenAI/DeepSeek) ---
@@ -205,10 +228,10 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_candidatos',
-      description: 'Busca candidatos por CUALQUIER dato suyo: nombre, número de documento, correo, teléfono, habilidades, experiencia o disponibilidad. Devuelve su ficha y también en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Úsala también para preguntas del tipo "¿existe alguien con este correo/teléfono?".',
+      description: 'Busca candidatos por nombre, habilidades, experiencia o disponibilidad. La búsqueda por número de documento, correo o teléfono solo está disponible para quien tiene permiso de datos personales; sin ese permiso no se buscan esos datos. Devuelve su ficha y también en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Para preguntas del tipo "¿existe alguien con este correo/teléfono?" solo sirve con ese permiso: sin él, dilo y no afirmes que nadie existe con ese dato.',
       parameters: {
         type: 'object',
-        properties: { texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, documento, correo, teléfono o una habilidad. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
+        properties: { texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, una habilidad o, solo con permiso de datos personales, documento, correo o teléfono. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
         required: [],
       },
     },
@@ -314,6 +337,7 @@ async function herramientaBuscarEmpresas({ texto }) {
 async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, responsable, contacto }, permisos) {
   const snap = await db().collection('tech_leap_oportunidades').get();
   const verValores = puedeVerValoresComerciales(permisos.roles, permisos.funcion);
+  const valores = verValores ? await valoresPorId('tech_leap_oportunidades_valores') : new Map();
   const lista = conId(snap)
     .filter((o) => contiene(o.empresaNombre, empresa) && contiene(o.etapa, etapa) && contiene(o.modalidad, modalidad) && contiene(o.responsable, responsable)
       && (!contacto || [o.contactoNombre, o.contactoEmail, o.contactoTelefono].some((c) => contiene(c, contacto))))
@@ -323,7 +347,7 @@ async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, respo
       empresa: o.empresaNombre,
       etapa: o.etapa,
       modalidad: o.modalidad,
-      valorEstimado: formatearValor(o.valorEstimado, verValores),
+      valorEstimado: formatearValor(valorDe(o, valores, 'valorEstimado'), verValores),
       responsable: o.responsable,
       contacto: o.contactoNombre,
       contactoCorreo: o.contactoEmail || null,
@@ -352,18 +376,22 @@ async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable 
   return limitar(lista, { por_estado: (v) => v.estado, por_tipo_vinculacion: (v) => v.tipoVinculacion, por_responsable: (v) => v.responsable });
 }
 
-/** Ficha de un candidato con sus postulaciones y vinculaciones. La usan la búsqueda y la ficha de WhatsApp. */
-function fichaDeCandidato(c, postulaciones, vinculaciones) {
+/** Ficha de un candidato con sus postulaciones y vinculaciones. `datos` es su documento de datos personales: solo se incluyen
+ * sus campos si `verDatos`. La usan la búsqueda y la ficha de WhatsApp. */
+function fichaDeCandidato(c, postulaciones, vinculaciones, datos, verDatos) {
   return {
     id: c.id,
     nombre: c.nombreCompleto,
-    documento: c.documento,
-    correo: c.email || null,
-    telefono: c.telefono || null,
     experiencia: c.experiencia,
     habilidadesTecnicas: c.habilidadesTecnicas,
     disponibilidad: c.disponibilidad,
-    observaciones: c.observaciones || null,
+    ...(verDatos ? {
+      documento: datos.documento ?? null,
+      correo: datos.email || null,
+      telefono: datos.telefono || null,
+      observaciones: datos.observaciones || null,
+      resultados: datos.resultadosEvaluacion ?? null,
+    } : {}),
     registradoEl: c.createdAt ? comoFechaISO(c.createdAt) : null,
     postulaciones: postulaciones
       .filter((p) => p.candidatoId === c.id)
@@ -374,35 +402,44 @@ function fichaDeCandidato(c, postulaciones, vinculaciones) {
   };
 }
 
-/** Todos los candidatos que coinciden con la búsqueda, sin el tope de la herramienta. La lista de WhatsApp los usa. */
-async function buscarCandidatosCoincidentes({ texto, nombre } = {}) {
+/** Todos los candidatos que coinciden con la búsqueda, sin el tope de la herramienta. La lista de WhatsApp los usa.
+ * Documento, correo y teléfono solo se leen y se buscan si quien pregunta puede verlos. */
+async function buscarCandidatosCoincidentes({ texto, nombre } = {}, permisos) {
   const buscado = texto || nombre;
-  const [snap, postSnap, vincSnap] = await Promise.all([
+  const verDatos = puedeVerDatosPersonales(permisos);
+  const [snap, postSnap, vincSnap, datosSnap] = await Promise.all([
     db().collection('tech_leap_candidatos').get(),
     db().collection('tech_leap_postulaciones').get(),
     db().collection('tech_leap_vinculaciones').get(),
+    verDatos ? db().collection('tech_leap_candidatos_datos').get() : null,
   ]);
   const postulaciones = conId(postSnap);
   const vinculaciones = conId(vincSnap);
+  const datosPorId = new Map(datosSnap ? datosSnap.docs.map((d) => [d.id, d.data()]) : []);
   return conId(snap)
-    .filter((c) => !buscado || [c.nombreCompleto, c.documento, c.email, c.telefono, c.habilidadesTecnicas, c.experiencia, c.disponibilidad]
+    .map((c) => ({ c, datos: datosPorId.get(c.id) || {} }))
+    .filter(({ c, datos }) => !buscado || [c.nombreCompleto, c.habilidadesTecnicas, c.experiencia, c.disponibilidad,
+      ...(verDatos ? [datos.documento, datos.email, datos.telefono] : [])]
       .some((campo) => contiene(campo, buscado)))
-    .map((c) => fichaDeCandidato(c, postulaciones, vinculaciones));
+    .map(({ c, datos }) => fichaDeCandidato(c, postulaciones, vinculaciones, datos, verDatos));
 }
 
-async function herramientaBuscarCandidatos(args) {
-  return limitar(await buscarCandidatosCoincidentes(args), { por_disponibilidad: (c) => c.disponibilidad });
+async function herramientaBuscarCandidatos(args, permisos) {
+  return limitar(await buscarCandidatosCoincidentes(args, permisos), { por_disponibilidad: (c) => c.disponibilidad });
 }
 
 /** Ficha completa de un candidato por su id. Se pide al elegir una fila de la lista de WhatsApp, sin pasar por el modelo. */
-async function obtenerFichaCandidato(id) {
+async function obtenerFichaCandidato(id, permisos) {
   const doc = await db().collection('tech_leap_candidatos').doc(id).get();
   if (!doc.exists) return null;
-  const [postSnap, vincSnap] = await Promise.all([
+  const verDatos = puedeVerDatosPersonales(permisos);
+  const [postSnap, vincSnap, datosDoc] = await Promise.all([
     db().collection('tech_leap_postulaciones').get(),
     db().collection('tech_leap_vinculaciones').get(),
+    verDatos ? db().collection('tech_leap_candidatos_datos').doc(id).get() : null,
   ]);
-  return fichaDeCandidato({ id: doc.id, ...doc.data() }, conId(postSnap), conId(vincSnap));
+  const datos = datosDoc ? (datosDoc.data() || {}) : {};
+  return fichaDeCandidato({ id: doc.id, ...doc.data() }, conId(postSnap), conId(vincSnap), datos, verDatos);
 }
 
 async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
@@ -424,18 +461,23 @@ async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
 async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, permisos) {
   const snap = await db().collection('tech_leap_vinculaciones').get();
   const verValores = puedeVerValoresVinculacion(permisos.roles, permisos.funcion);
+  const valores = verValores ? await valoresPorId('tech_leap_vinculaciones_valores') : new Map();
   const lista = conId(snap)
     .filter((v) => contiene(v.empresaNombre, empresa) && contiene(v.candidatoNombre, candidato) && contiene(v.estado, estado))
-    .map((v) => ({
-      id: v.id,
-      candidato: v.candidatoNombre,
-      empresa: v.empresaNombre,
-      vacante: v.vacanteTitulo,
-      modalidad: v.modalidad,
-      estado: v.estado,
-      valorAcordado: v.modalidad === 'Staffing' ? formatearValor(v.valorAcordado, verValores) : null,
-      fechaInicioFacturacion: v.modalidad === 'Staffing' ? v.fechaInicioFacturacion : null,
-    }));
+    .map((v) => {
+      const staffing = v.modalidad === 'Staffing';
+      return {
+        id: v.id,
+        candidato: v.candidatoNombre,
+        empresa: v.empresaNombre,
+        vacante: v.vacanteTitulo,
+        modalidad: v.modalidad,
+        estado: v.estado,
+        valorAcordado: staffing ? formatearValor(valorDe(v, valores, 'valorAcordado'), verValores) : null,
+        periodicidadFacturacion: staffing ? redactar(valorDe(v, valores, 'periodicidadFacturacion'), verValores) : null,
+        fechaInicioFacturacion: staffing ? redactar(valorDe(v, valores, 'fechaInicioFacturacion'), verValores) : null,
+      };
+    });
   return limitar(lista, { por_estado: (v) => v.estado, por_modalidad: (v) => v.modalidad });
 }
 
@@ -489,7 +531,7 @@ async function ejecutarHerramienta(nombre, args, permisos) {
     case 'buscar_empresas': return herramientaBuscarEmpresas(args);
     case 'buscar_oportunidades': return herramientaBuscarOportunidades(args, permisos);
     case 'buscar_vacantes': return herramientaBuscarVacantes(args);
-    case 'buscar_candidatos': return herramientaBuscarCandidatos(args);
+    case 'buscar_candidatos': return herramientaBuscarCandidatos(args, permisos);
     case 'buscar_postulaciones': return herramientaBuscarPostulaciones(args);
     case 'buscar_vinculaciones': return herramientaBuscarVinculaciones(args, permisos);
     case 'buscar_tareas': return herramientaBuscarTareas(args);
@@ -500,7 +542,7 @@ async function ejecutarHerramienta(nombre, args, permisos) {
 const PROMPT_BASE = `Eres el asistente interno del área Tech Leap (Empleabilidad) del CRM de Campuslands.
 
 REGLAS ESTRICTAS:
-1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos (busca por cualquier dato: nombre, documento, correo, teléfono, habilidades), buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
+1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos (busca por nombre y habilidades; documento, correo y teléfono solo con permiso de datos personales), buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
 2. Si una herramienta no devuelve resultados, dilo explícitamente ("No encontré ninguna oportunidad con ese nombre") — no completes con suposiciones.
 3. Si la pregunta no tiene que ver con el área Tech Leap (empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas del área), responde amablemente que solo puedes ayudar con información de Tech Leap.
 4. Cuando un valor comercial aparezca como "••• (sin permiso para ver este valor)", respétalo tal cual — nunca lo estimes ni preguntes a otra herramienta para evitarlo: quien pregunta no tiene permiso para verlo.
@@ -514,7 +556,7 @@ REGLAS ESTRICTAS:
 
 /** Regla 12, para ambos canales: una vez identificado un candidato (por ejemplo, al elegirlo de la lista de WhatsApp), se sigue con él. */
 const REGLA_CONTINUIDAD = `
-12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre y su documento aparecen en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE documento en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA vuelvas a buscar por nombre ni le preguntes de nuevo cuál es: eso la obliga a repetirse y puede llevarte a una lista equivocada.`;
+12. CONTINUIDAD: si en la conversación ya quedó identificado un candidato (su nombre aparece en mensajes anteriores, por ejemplo después de elegirlo de una lista), usa ESE nombre completo en las herramientas para lo que pida la persona ("elimínalo", "procede", "¿y sus postulaciones?"). NUNCA le preguntes de nuevo cuál es: eso la obliga a repetirse. Si ese nombre coincide con más de un candidato, dilo y pide un dato más antes de proponer nada.`;
 
 /** Reglas 13 a 15, para ambos canales: razonar a dónde va el mensaje, saber qué se puede y qué no (con los permisos reales de
  * quien escribe) e interpretar la intención. */
@@ -527,7 +569,7 @@ const reglasRazonamiento = (permisos) => `
 14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas; cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear ni editar fichas (candidatos, empresas, vacantes, oportunidades), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
 Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
 ${resumenPermisos(permisos)}
-15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
+15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Si la persona busca por documento, correo o teléfono y sus permisos reales (arriba) no incluyen ver datos personales, esa búsqueda no los cubre: díselo ("con tus permisos no puedo buscar por ese dato") en vez de afirmar que nadie existe con él. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */
@@ -635,6 +677,7 @@ function resumenPermisos(permisos) {
     '- Crear tareas: sí.',
     `- Avanzar como excepción sin cumplir requisitos: ${si(reglas.puedeOmitirRequisitosTechLeap(permisos.roles, permisos.funcion))}.`,
     `- Ver valores comerciales: ${si(puedeVerValoresComerciales(permisos.roles, permisos.funcion))}; ver valores de vinculaciones: ${si(puedeVerValoresVinculacion(permisos.roles, permisos.funcion))}.`,
+    `- Ver datos personales de candidatos (documento, correo, teléfono, observaciones): ${si(puedeVerDatosPersonales(permisos))}. Sin ese permiso, buscar_candidatos solo busca por nombre, habilidades, experiencia o disponibilidad.`,
   ].join('\n');
 }
 
@@ -670,7 +713,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
     // La lista se decide con esta cifra: con menos de dos coincidencias no hay lista, ni de una fila ni de ninguna.
     let todos;
     try {
-      todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args);
+      todos = await buscarCandidatosCoincidentes(busquedaCandidatos.args, permisos);
     } catch (err) {
       // Si esta segunda lectura falla, la respuesta ya formateada llega igual, sin lista: no se pierde por una lectura.
       console.error('[asistente-techleap] no se pudo armar la lista de candidatos', err);

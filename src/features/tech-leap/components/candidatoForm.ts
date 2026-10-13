@@ -34,7 +34,8 @@ export function formDeCandidato(c: Candidato): FormCandidato {
   const aniosIniciales = c.experienciaAnios ?? inferirAnios(c.experiencia);
   return {
     nombreCompleto: c.nombreCompleto,
-    documento: c.documento,
+    // Sin datos personales el documento no llega a la pantalla: el formulario queda vacío.
+    documento: c.documento ?? '',
     email: c.email ?? '',
     telefono: c.telefono ?? '',
     experiencia: c.experiencia,
@@ -50,6 +51,41 @@ export function formDeCandidato(c: Candidato): FormCandidato {
     movilidad: c.movilidad ?? '',
     ciudad: c.ciudad ?? '',
     fechaIngresoEtapaElectiva: c.fechaIngresoEtapaElectiva || (c.createdAt ?? '').slice(0, 10),
+  };
+}
+
+/** Lo que se escribe al guardar un candidato, sin el documento (solo se fija al crear). Los datos personales solo se
+ * incluyen si la persona puede verlos: sin ese permiso el guardado no los envía y no los toca. */
+export type ParcheCandidato = Omit<Candidato, 'id' | 'createdAt' | 'updatedAt' | 'documento'>;
+
+export function parcheCandidato(
+  form: FormCandidato,
+  { verDatosPersonales, hojaVidaUrl, hojaVidaNombre }: { verDatosPersonales: boolean; hojaVidaUrl?: string; hojaVidaNombre?: string },
+): ParcheCandidato {
+  const principal: ParcheCandidato = {
+    nombreCompleto: form.nombreCompleto.trim(),
+    experiencia: form.experiencia.trim(),
+    habilidadesTecnicas: form.habilidadesTecnicas.trim(),
+    disponibilidad: form.disponibilidad.trim(),
+    areasTecnicas: form.areasTecnicas,
+    tecnologias: form.tecnologias,
+    // null (no undefined) para poder borrar un dato ya guardado: Firestore descarta los undefined al actualizar.
+    experienciaAnios: form.experienciaAnios === '' ? null : Number(form.experienciaAnios),
+    modalidadesTrabajo: form.modalidadesTrabajo,
+    jornadas: form.jornadas,
+    movilidad: form.movilidad || null,
+    ciudad: form.ciudad,
+    fechaIngresoEtapaElectiva: form.fechaIngresoEtapaElectiva,
+  };
+  if (!verDatosPersonales) return principal;
+  return {
+    ...principal,
+    email: form.email.trim() || undefined,
+    telefono: form.telefono.trim() || undefined,
+    hojaVidaUrl,
+    hojaVidaNombre,
+    resultadosEvaluacion: form.resultadosEvaluacion.trim() || undefined,
+    observaciones: form.observaciones.trim() || undefined,
   };
 }
 

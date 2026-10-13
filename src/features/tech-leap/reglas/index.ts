@@ -7,3 +7,4 @@ export * from './fechas';
 export * from './permisos';
 export * from './requisitos';
 export * from './alertas';
+export * from './candidatos';

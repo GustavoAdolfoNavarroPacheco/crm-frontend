@@ -31,8 +31,8 @@ describe('herramientas de consulta', () => {
     ['Identificada', 'En gestión', 'Ganada'].forEach((etapa, i) => env.poner('tech_leap_oportunidades', `o${i}`, { etapa, modalidad: 'Staffing' }));
     env.poner('tech_leap_vacantes', 'va1', { estado: 'Abierta' });
     env.poner('tech_leap_vacantes', 'va2', { estado: 'Cubierta' });
-    env.poner('tech_leap_candidatos', 'c1', {});
-    env.poner('tech_leap_candidatos', 'c2', {});
+    env.sembrarCandidato('c1', {});
+    env.sembrarCandidato('c2', {});
     env.poner('tech_leap_tareas', 't1', { estado: 'Pendiente', fechaVencimiento: '2000-01-01' });
     env.poner('tech_leap_tareas', 't2', { estado: 'Pendiente', fechaVencimiento: '2999-01-01' });
     env.poner('tech_leap_tareas', 't3', { estado: 'Completada', fechaVencimiento: '2000-01-01' });
@@ -49,7 +49,8 @@ describe('herramientas de consulta', () => {
   });
 
   test('los valores de oportunidades se redactan para quien no tiene permiso (Admin SDK ignora las reglas)', async () => {
-    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada', valorEstimado: 1500000 });
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op', empresaNombre: 'Acme', etapa: 'Identificada' });
+    env.poner('tech_leap_oportunidades_valores', 'o1', { valorEstimado: 1500000 });
     const visto = async (p) => (await ejecutarHerramienta('buscar_oportunidades', {}, p)).mostrados[0].valorEstimado;
     assert.equal(await visto(OPERATIVO), REDACTADO);
     assert.equal(await visto(FINANCIERA), REDACTADO);
@@ -59,14 +60,26 @@ describe('herramientas de consulta', () => {
     }
   });
 
-  test('los valores de vinculación: solo Staffing y solo con permiso (Financiera sí, Operativo no)', async () => {
-    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', modalidad: 'Staffing', valorAcordado: 8500000, fechaInicioFacturacion: '2026-10-01' });
-    env.poner('tech_leap_vinculaciones', 'v2', { candidatoNombre: 'Luis', empresaNombre: 'Acme', modalidad: 'Aprendiz SENA', valorAcordado: 99 });
+  test('los valores de vinculación viven en su documento de valores: solo Staffing y solo con permiso (Financiera sí, Operativo no)', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', modalidad: 'Staffing' });
+    env.poner('tech_leap_vinculaciones_valores', 'v1', { valorAcordado: 8500000, periodicidadFacturacion: 'Mensual', fechaInicioFacturacion: '2026-10-01' });
+    env.poner('tech_leap_vinculaciones', 'v2', { candidatoNombre: 'Luis', empresaNombre: 'Acme', modalidad: 'Aprendiz SENA' });
+    env.poner('tech_leap_vinculaciones_valores', 'v2', { valorAcordado: 99 });
     const fila = async (p, nombre) => (await ejecutarHerramienta('buscar_vinculaciones', {}, p)).mostrados.find((v) => v.candidato === nombre);
-    assert.equal((await fila(OPERATIVO, 'Ana')).valorAcordado, REDACTADO);
+    const enOperativo = await fila(OPERATIVO, 'Ana');
+    assert.equal(enOperativo.valorAcordado, REDACTADO);
+    assert.equal(enOperativo.periodicidadFacturacion, REDACTADO);
+    assert.equal(enOperativo.fechaInicioFacturacion, REDACTADO, 'la fecha de inicio también es sensible');
     assert.ok(esMonto((await fila(FINANCIERA, 'Ana')).valorAcordado, '8500000'));
+    assert.equal((await fila(FINANCIERA, 'Ana')).fechaInicioFacturacion, '2026-10-01');
     assert.equal((await fila(FINANCIERA, 'Luis')).valorAcordado, null);
     assert.equal((await fila(FINANCIERA, 'Luis')).fechaInicioFacturacion, null);
+  });
+
+  test('sin documento de valores, la vinculación conserva lo que tenga en el principal (datos anteriores a la separación)', async () => {
+    env.poner('tech_leap_vinculaciones', 'v3', { candidatoNombre: 'Eva', empresaNombre: 'Acme', modalidad: 'Staffing', valorAcordado: 7000000 });
+    const eva = (await ejecutarHerramienta('buscar_vinculaciones', {}, FINANCIERA)).mostrados.find((v) => v.candidato === 'Eva');
+    assert.ok(esMonto(eva.valorAcordado, '7000000'));
   });
 
   test('las búsquedas ignoran tildes y mayúsculas', async () => {
@@ -87,16 +100,34 @@ describe('herramientas de consulta', () => {
     assert.match(r.aviso, /NO cuentes las filas mostradas/);
   });
 
-  test('buscar candidatos por correo incluye sus postulaciones y vinculaciones', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Pérez', documento: '123', email: 'ana@x.co', telefono: '300' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis', documento: '456', email: 'luis@x.co' });
+  test('buscar candidatos por correo incluye sus postulaciones y vinculaciones (con permiso de datos personales)', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '123', email: 'ana@x.co', telefono: '300', resultadosEvaluacion: [{ prueba: 'SQL' }] });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis', documento: '456', email: 'luis@x.co' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista' });
     env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'Vinculado' });
-    const r = await ejecutarHerramienta('buscar_candidatos', { texto: 'ANA@x.co' }, COMERCIAL);
+    const r = await ejecutarHerramienta('buscar_candidatos', { texto: 'ANA@x.co' }, LIDER);
     assert.equal(r.total, 1);
     assert.equal(r.mostrados[0].nombre, 'Ana Pérez');
+    assert.equal(r.mostrados[0].documento, '123');
+    assert.equal(r.mostrados[0].correo, 'ana@x.co');
+    assert.deepEqual(r.mostrados[0].resultados, [{ prueba: 'SQL' }]);
     assert.deepEqual(r.mostrados[0].postulaciones, [{ vacante: 'Dev', empresa: 'Acme', estado: 'En entrevista' }]);
     assert.deepEqual(r.mostrados[0].vinculaciones, [{ empresa: 'Acme', vacante: 'Dev', estado: 'Vinculado' }]);
+  });
+
+  test('sin permiso de datos personales, buscar candidatos no busca por documento, correo ni teléfono, y la ficha no los trae', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '123', email: 'ana@x.co', telefono: '3001234567', observaciones: 'Muy buena', resultadosEvaluacion: [{ prueba: 'SQL' }] });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista' });
+    for (const texto of ['123', 'ana@x.co', '3001234567']) {
+      assert.equal((await ejecutarHerramienta('buscar_candidatos', { texto }, COMERCIAL)).total, 0, `«${texto}» no debe encontrar a nadie sin permiso`);
+    }
+    const r = await ejecutarHerramienta('buscar_candidatos', { texto: 'Pérez' }, COMERCIAL);
+    assert.equal(r.total, 1);
+    const ficha = r.mostrados[0];
+    assert.equal(ficha.nombre, 'Ana Pérez');
+    for (const campo of ['documento', 'correo', 'telefono', 'observaciones', 'resultados']) assert.equal(campo in ficha, false, `«${campo}» no se envía sin permiso`);
+    assert.deepEqual(ficha.postulaciones, [{ vacante: 'Dev', empresa: 'Acme', estado: 'En entrevista' }]);
+    assert.doesNotMatch(JSON.stringify(r), /ana@x\.co|3001234567|123/);
   });
 
   test('buscar tareas: filtra por responsable, fecha exacta y «vence hasta», y cuenta las vencidas', async () => {
@@ -282,15 +313,31 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(r.accion, null);
   });
 
-  test('en WhatsApp el prompt incluye la regla de continuidad: no volver a buscar por nombre a un candidato ya identificado', async () => {
+  test('en WhatsApp el prompt incluye la regla de continuidad: seguir con el candidato ya identificado por su nombre, sin preguntárselo otra vez', async () => {
     dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
     await preguntar({ canal: 'whatsapp' });
-    assert.match(llamadas[0].body.messages[0].content, /CONTINUIDAD/);
+    const prompt = llamadas[0].body.messages[0].content;
+    assert.match(prompt, /CONTINUIDAD/);
+    assert.match(prompt, /usa ESE nombre completo/);
+    assert.doesNotMatch(prompt, /usa ESE documento/);
+  });
+
+  test('buscar_candidatos dice que documento, correo y teléfono requieren permiso de datos personales, y el prompt dice qué responder sin él', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('ok'));
+    await preguntar({ canal: 'web', permisos: COMERCIAL });
+    const buscar = llamadas[0].body.tools.find((h) => h.function.name === 'buscar_candidatos').function;
+    assert.match(buscar.description, /solo está disponible para quien tiene permiso de datos personales/);
+    assert.match(buscar.description, /sin él, dilo y no afirmes que nadie existe con ese dato/);
+    assert.doesNotMatch(buscar.description, /cualquier dato/);
+    const prompt = llamadas[0].body.messages[0].content;
+    assert.match(prompt, /documento, correo y teléfono solo con permiso de datos personales/);
+    assert.match(prompt, /con tus permisos no puedo buscar por ese dato/);
+    assert.match(prompt, /Ver datos personales de candidatos \(documento, correo, teléfono, observaciones\): no\./, 'la función sin permiso figura como «no»');
   });
 
   test('una pregunta sobre el asistente, dicha como sea, la resuelve el modelo con no_requiere_datos: no hay atajos por frase ni se arma lista', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('no_requiere_datos', {}), texto('No puedo crear fichas; eso se hace desde el CRM.'));
     const r = await preguntar({ canal: 'whatsapp', pregunta: '¿Podría indicarme si dentro de sus capacidades técnicas se contempla generar perfiles de candidatos?' });
     assert.equal(llamadas.length, 2, 'el modelo decide: se le consulta');
@@ -358,7 +405,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('una búsqueda con texto sin resultados le indica al modelo que repita sin texto, en WhatsApp y en la web', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
     dirigir(herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'), herramienta('buscar_candidatos', { texto: 'disponible' }), texto('ok'));
     await preguntar({ canal: 'whatsapp' });
     await preguntar({ canal: 'web' });
@@ -366,16 +413,16 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('el cuerpo de la lista conserva la interpretación del modelo si no nombra a nadie ni trae datos de contacto', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('buscar_candidatos', {}), texto('📌 Hay 2 candidatos registrados en total.'));
     const r = await preguntar({ canal: 'whatsapp', pregunta: 'consulta los candidatos disponibles' });
     assert.equal(r.lista.cuerpo, '📌 Hay 2 candidatos registrados en total.\n\nElige uno para ver su ficha.');
   });
 
   test('si el texto del modelo nombra a un candidato (aunque sea solo su nombre de pila), el cuerpo vuelve a ser el fijo', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('buscar_candidatos', {}), texto('📌 Hay 2 candidatos; el primero es Ruiz.'));
     const r = await preguntar({ canal: 'whatsapp' });
     assert.equal(r.lista.cuerpo, 'Encontré 2 candidatos. Elige uno para ver su ficha.');
@@ -389,7 +436,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('argumentos de buscar_candidatos que no son JSON se rechazan también en la web: nunca se busca sin filtro', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
     dirigir(herramienta('buscar_candidatos', '{"texto": "Node'), texto('Necesito el criterio.'));
     await preguntar({ canal: 'web' });
     assert.match(JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).error, /Falta el criterio de búsqueda/);
@@ -449,8 +496,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('en WhatsApp, si la búsqueda de candidatos trae varios, la respuesta viene con la lista para elegir', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
     const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes son los candidatos?' });
     assert.equal(r.accion, null);
@@ -460,7 +507,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('en WhatsApp la lista trae TODOS los candidatos coincidentes (no solo los 15 que muestra la herramienta) y el texto no los repite', async () => {
-    for (let i = 1; i <= 20; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
+    for (let i = 1; i <= 20; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
     dirigir(
       herramienta('buscar_candidatos', { texto: 'Candidato Prueba' }),
       texto('📌 Encontré 20 candidatos.\n\n• Candidato Prueba 01 — Node.js\n• Candidato Prueba 02 — Node.js\n\n¿Quieres filtrar?'),
@@ -472,7 +519,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('en WhatsApp la lista trae todos los candidatos aunque sean más de 80: ninguno queda fuera de la lista', async () => {
-    for (let i = 1; i <= 85; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Masivo ${String(i).padStart(2, '0')}`, documento: `8100${i}` });
+    for (let i = 1; i <= 85; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato Masivo ${String(i).padStart(2, '0')}`, documento: `8100${i}` });
     dirigir(
       herramienta('buscar_candidatos', { texto: 'Candidato Masivo' }),
       texto('📌 Encontré 85 candidatos.'),
@@ -484,7 +531,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('si los argumentos de buscar_candidatos no son JSON, no se busca sin filtro: nunca sale una lista con toda la base', async () => {
-    for (let i = 1; i <= 20; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
+    for (let i = 1; i <= 20; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato Prueba ${String(i).padStart(2, '0')}`, documento: `9100${i}` });
     dirigir(
       herramienta('buscar_candidatos', '{"texto": "Node'),
       texto('No pude consultarlo.'),
@@ -497,8 +544,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('si un candidato desaparece entre la búsqueda y el cierre, no sale una lista de uno: la lista se decide con la cifra nueva', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     const enviarDeepSeek = globalThis.fetch;
     // Tras la búsqueda del turno y antes del cierre de la respuesta, alguien borra a Luis.
     globalThis.fetch = async (url, init) => {
@@ -513,8 +560,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('si no queda ningún candidato al cerrar, tampoco hay lista: Meta no admite una lista sin filas', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     const enviarDeepSeek = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
       if (llamadas.length === 1) {
@@ -530,8 +577,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('en WhatsApp el modelo no recibe los nombres de varios candidatos (los muestra la lista); en la web sí los recibe', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
     const r = await preguntar({ canal: 'whatsapp', pregunta: '¿quiénes son los candidatos?' });
     const enviado = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content);
@@ -546,8 +593,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('el cuerpo de la lista (que se guarda) no lleva correo, teléfono ni cédula, aunque el modelo los escriba', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '1020304050', email: 'ana@x.co', telefono: '3001234567' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '51234567', email: 'luis@x.co', telefono: '3109876543' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '1020304050', email: 'ana@x.co', telefono: '3001234567' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '51234567', email: 'luis@x.co', telefono: '3109876543' });
     dirigir(
       herramienta('buscar_candidatos', {}),
       texto('📌 Encontré 2 candidatos.\n• Ana Ruiz — ana@x.co — 3001234567\n• CC 51234567 — Luis Paz\n• Luis Paz (luis@x.co, 3109876543)\n• Luis — Express\n¿Quieres filtrar?'),
@@ -559,23 +606,31 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   test('con un solo candidato, o en la web, no hay lista', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
     dirigir(herramienta('buscar_candidatos', { texto: 'Ana' }), texto('Ana Ruiz.'));
     assert.equal((await preguntar({ canal: 'whatsapp' })).lista, null);
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     dirigir(herramienta('buscar_candidatos', {}), texto('Hay 2.'));
     assert.equal((await preguntar({ canal: 'web' })).lista, null);
   });
 
   test('obtenerFichaCandidato arma la ficha con sus postulaciones y vinculaciones; un id que no existe da null', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Soporte TI', empresaNombre: 'Acme', estado: 'Entrevista' });
     env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1', empresaNombre: 'Acme', vacanteTitulo: 'Soporte TI', estado: 'Vinculado' });
-    const ficha = await obtenerFichaCandidato('c1');
+    const ficha = await obtenerFichaCandidato('c1', LIDER);
     assert.equal(ficha.nombre, 'Ana Ruiz');
     assert.equal(ficha.correo, 'ana@x.co');
     assert.deepEqual(ficha.postulaciones, [{ vacante: 'Soporte TI', empresa: 'Acme', estado: 'Entrevista' }]);
     assert.deepEqual(ficha.vinculaciones, [{ empresa: 'Acme', vacante: 'Soporte TI', estado: 'Vinculado' }]);
-    assert.equal(await obtenerFichaCandidato('no-existe'), null);
+    assert.equal(await obtenerFichaCandidato('no-existe', LIDER), null);
+  });
+
+  test('obtenerFichaCandidato sin permiso de datos personales no trae documento ni correo', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+    const ficha = await obtenerFichaCandidato('c1', COMERCIAL);
+    assert.equal(ficha.nombre, 'Ana Ruiz');
+    assert.equal('documento' in ficha, false);
+    assert.equal('correo' in ficha, false);
   });
 });

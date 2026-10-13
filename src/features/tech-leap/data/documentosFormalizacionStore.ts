@@ -25,11 +25,12 @@ export async function cargarDocumentosDeEntidad(entidadId: string): Promise<Docu
   return snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d));
 }
 
-export function useDocumentosFormalizacion(entidadId: string | undefined): DocumentoFormalizacion[] {
+/** Los documentos de formalización solo los leen quienes tienen el permiso (`habilitada`): con `false` no se suscribe. */
+export function useDocumentosFormalizacion(entidadId: string | undefined, habilitada: boolean): DocumentoFormalizacion[] {
   const [items, setItems] = useState<DocumentoFormalizacion[]>([]);
 
   useEffect(() => {
-    if (!entidadId) {
+    if (!entidadId || !habilitada) {
       setItems([]);
       return;
     }
@@ -39,7 +40,7 @@ export function useDocumentosFormalizacion(entidadId: string | undefined): Docum
       lista.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       setItems(lista);
     });
-  }, [entidadId]);
+  }, [entidadId, habilitada]);
 
   return items;
 }
@@ -49,33 +50,40 @@ export function useDocumentosFormalizacion(entidadId: string | undefined): Docum
  * requerimientos): necesita ver cuántos documentos esperan aprobación por cada función, no los
  * de una sola Oportunidad/Vinculación. Filtra por estado en la propia consulta a Firestore (un
  * único `where`, no necesita índice compuesto) en vez de traer TODA la colección. */
-export function useDocumentosFormalizacionEnRevision(): DocumentoFormalizacion[] {
+export function useDocumentosFormalizacionEnRevision(habilitada: boolean): DocumentoFormalizacion[] {
   const [items, setItems] = useState<DocumentoFormalizacion[]>([]);
 
   useEffect(() => {
+    if (!habilitada) {
+      setItems([]);
+      return;
+    }
     const q = query(collection(db, COLLECTION), where('estado', '==', 'En revisión'));
     return onSnapshot(q, (snap) => {
       setItems(snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d)));
     });
-  }, []);
+  }, [habilitada]);
 
   return items;
 }
 
 /** Documentos que esperan una acción de otra persona ("En revisión" o "Pendiente de firma"), de
  * todas las entidades — alimenta las alertas de documentos pendientes (NotificationContext). */
-export function useDocumentosFormalizacionPendientes(enabled = true): DocumentoFormalizacion[] {
+export function useDocumentosFormalizacionPendientes(habilitada: boolean): DocumentoFormalizacion[] {
   const [items, setItems] = useState<DocumentoFormalizacion[]>([]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!habilitada) {
+      setItems([]);
+      return;
+    }
     const q = query(collection(db, COLLECTION), where('estado', 'in', ['En revisión', 'Pendiente de firma']));
     return onSnapshot(
       q,
       (snap) => setItems(snap.docs.map((d) => convertDoc<DocumentoFormalizacion>(d))),
       (err) => console.error('Error escuchando documentos pendientes de Tech Leap:', err),
     );
-  }, [enabled]);
+  }, [habilitada]);
 
   return items;
 }

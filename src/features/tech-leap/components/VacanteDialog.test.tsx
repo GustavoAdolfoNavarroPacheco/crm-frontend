@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { crear, actualizar, toastError, usuario, datos, permisos, oportunidades } = vi.hoisted(() => ({
+const { crear, actualizar, toastError, usuario, datos, permisos, oportunidades, sensibles } = vi.hoisted(() => ({
   // Referencias estables: el diálogo reinicia su estado cuando cambia `currentUser` u `oportunidadFija`.
   usuario: { currentUser: { email: 'ana@fullservices.co' } },
   datos: { allowedUsers: [{ id: 'u1', email: 'ana@fullservices.co', nombre: 'Ana', roles: ['tech-leap'] }] },
   permisos: { vacantes: true, funcion: undefined },
+  sensibles: { valoresComerciales: true, valoresVinculacion: true, salarioVacante: true, datosPersonalesCandidato: true, documentosFormalizacion: true },
   oportunidades: [] as unknown[],
   crear: vi.fn().mockResolvedValue('v-nueva'),
   actualizar: vi.fn().mockResolvedValue(undefined),
@@ -24,6 +25,7 @@ vi.mock('../hooks/usePermisosEscrituraTechLeap', () => ({
   usePermisosEscrituraTechLeap: () => permisos,
   textoSoloLectura: () => 'Solo lectura',
 }));
+vi.mock('../hooks/usePermisosSensiblesTechLeap', () => ({ usePermisosSensiblesTechLeap: () => sensibles }));
 
 import { VacanteDialog } from './VacanteDialog';
 import type { OportunidadTechLeap } from '../data/oportunidadesData';
@@ -32,7 +34,20 @@ import type { Vacante } from '../data/vacantesData';
 const oportunidadFija = { id: 'o1', nombre: 'Staffing Q4', empresaId: 'e1', empresaNombre: 'Acme', modalidad: 'Staffing', etapa: 'Ganada' } as OportunidadTechLeap;
 
 describe('VacanteDialog (nueva vacante desde una oportunidad)', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); sensibles.salarioVacante = true; });
+
+  it('sin permiso sobre el salario no lo pide y la vacante se crea sin ese dato', async () => {
+    sensibles.salarioVacante = false;
+    const user = userEvent.setup();
+    render(<VacanteDialog open onOpenChange={() => {}} oportunidadFija={oportunidadFija} />);
+
+    expect(screen.queryByLabelText(/Salario \/ presupuesto/)).toBeNull();
+    await user.type(screen.getByLabelText(/Título de la vacante/), 'Dev React');
+    await user.click(screen.getByRole('button', { name: /Crear vacante|Guardar/ }));
+
+    await waitFor(() => expect(crear).toHaveBeenCalledTimes(1));
+    expect(crear.mock.calls[0][0]).not.toHaveProperty('salarioPresupuesto');
+  });
 
   it('muestra la oportunidad de origen fija y no deja guardar sin título', async () => {
     const user = userEvent.setup();

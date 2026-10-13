@@ -111,6 +111,17 @@ async function obtener(coleccion, id, etiqueta) {
   return { snap, data: snap.data() };
 }
 
+/** Datos del registro más su documento de valores (admin). Las reglas de requisitos los necesitan y el principal ya no los guarda. */
+async function conValores(coleccionValores, id, datos) {
+  const valores = (await db().collection(coleccionValores).doc(String(id)).get()).data() || {};
+  return { ...datos, ...valores };
+}
+
+/** Datos personales de un candidato (documento, correo, teléfono, hoja de vida, soportes…), leídos con admin. */
+async function datosDeCandidato(id) {
+  return (await db().collection('tech_leap_candidatos_datos').doc(String(id)).get()).data() || {};
+}
+
 // ----------------------------------------------------------------------------------------
 // Eliminación en masa de tareas vencidas (WhatsApp y web, con doble confirmación)
 // ----------------------------------------------------------------------------------------
@@ -251,9 +262,10 @@ async function prepararAccion(p, permisos) {
     const posts = await db().collection('tech_leap_postulaciones').where('candidatoId', '==', r.snap.id).get();
     const vincs = await db().collection('tech_leap_vinculaciones').where('candidatoId', '==', r.snap.id).get();
     const nota = vincs.size > 0 ? ` Ojo: tiene ${vincs.size} vinculación(es) que NO se borran.` : '';
+    // El resumen va al chat: nunca lleva el documento, ni siquiera para quien puede verlo (contrato §0.6).
     return propuesta({
       id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar al candidato ${r.data.nombreCompleto} (doc. ${r.data.documento}) y sus ${posts.size} postulación(es).${nota}`,
+      resumen: `Eliminar al candidato ${r.data.nombreCompleto} y sus ${posts.size} postulación(es).${nota}`,
       exito: `Listo, eliminé al candidato ${r.data.nombreCompleto} y sus postulaciones.`,
     });
   }
@@ -298,7 +310,8 @@ async function prepararAccion(p, permisos) {
     if (!motivoOk) return { error: 'Falta el motivo del cambio (es obligatorio). Pídeselo al usuario antes de continuar.' };
     const r = await obtener('tech_leap_oportunidades', p.id, 'una oportunidad'); if (r.error) return r;
     if (r.data.etapa === p.estado_nuevo) return { error: `La oportunidad ya está en "${p.estado_nuevo}".` };
-    const req = resolverRequisitos(faltantesOportunidad(r.data, p.estado_nuevo), permisos); if (req.error) return req;
+    const op = await conValores('tech_leap_oportunidades_valores', r.snap.id, r.data);
+    const req = resolverRequisitos(faltantesOportunidad(op, p.estado_nuevo), permisos); if (req.error) return req;
     return propuesta({
       id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.etapa, motivo: String(p.motivo).trim(), omitir: req.omitir,
       resumen: `Mover la oportunidad "${r.data.nombre}" (${r.data.empresaNombre}) de "${r.data.etapa}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
@@ -351,7 +364,8 @@ async function prepararAccion(p, permisos) {
     // Desde el chat solo se usan estados que no piden documentos aprobados, pero se mantiene la
     // comprobación por si esa lista cambia (mismo criterio que la pantalla).
     const docsVinc = (await db().collection('tech_leap_documentos_formalizacion').where('entidadId', '==', r.snap.id).get()).docs.map((d) => d.data());
-    const req = resolverRequisitos(faltantesVinculacion(r.data, p.estado_nuevo, docsVinc), permisos); if (req.error) return req;
+    const vinc = await conValores('tech_leap_vinculaciones_valores', r.snap.id, r.data);
+    const req = resolverRequisitos(faltantesVinculacion(vinc, p.estado_nuevo, docsVinc), permisos); if (req.error) return req;
     return propuesta({
       id: r.snap.id, peligrosa: false, nuevo: p.estado_nuevo, anterior: r.data.estado, motivo: String(p.motivo).trim(), omitir: req.omitir,
       resumen: `Cambiar la vinculación de ${r.data.candidatoNombre} con ${r.data.empresaNombre} de "${r.data.estado}" a "${p.estado_nuevo}". Motivo: ${String(p.motivo).trim()}${req.nota || ''}`,
@@ -472,23 +486,42 @@ async function ejecutarAccion(accion, permisos, actor) {
   if (tipo === 'eliminar_candidato') {
     mismaPermisologia(true);
     const r = await obtener('tech_leap_candidatos', id, 'el candidato'); if (r.error) throw new Error('El candidato ya no existe.');
+    const datos = await datosDeCandidato(id);
+    // La cédula normalizada es la clave del índice: si no queda nada tras normalizarla, no hay nada que limpiar, así que
+    // no se borra nada. Se comprueba antes de cualquier efecto.
+    const cedula = reglas.normalizarDocumentoCandidato(String(datos.documento || ''));
+    if (!cedula) throw new Error('No se puede eliminar: faltan los datos personales del candidato.');
+    // El índice solo se borra si todavía apunta a este candidato (la cédula pudo quedar asignada a otro). Se lee antes del lote.
+    const refIndice = db().collection('tech_leap_candidatos_cedulas').doc(cedula);
+    const indice = await refIndice.get();
+    const apuntaAEste = indice.exists && (indice.data() || {}).candidatoId === String(id);
     const posts = await db().collection('tech_leap_postulaciones').where('candidatoId', '==', id).get();
     for (let i = 0; i < posts.docs.length; i += 400) {
       const batch = db().batch();
       posts.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
       await batch.commit();
     }
-    await borrarHojaDeVida(r.data.hojaVidaUrl);
-    await Promise.all((r.data.soportes || []).map((x) => borrarHojaDeVida(x.url)));
-    await r.snap.ref.delete();
+    await borrarHojaDeVida(datos.hojaVidaUrl);
+    await Promise.all((datos.soportes || []).map((x) => borrarHojaDeVida(x.url)));
+    // Índice de cédulas (si es suyo), datos personales y principal: en el mismo lote, para que no quede ninguno a medias.
+    const lote = db().batch();
+    if (apuntaAEste) lote.delete(refIndice);
+    lote.delete(db().collection('tech_leap_candidatos_datos').doc(String(id)));
+    lote.delete(r.snap.ref);
+    await lote.commit();
     return;
   }
 
   if (tipo === 'eliminar_oportunidad' || tipo === 'eliminar_vacante' || tipo === 'eliminar_vinculacion') {
     mismaPermisologia(true);
     const coleccion = { eliminar_oportunidad: 'tech_leap_oportunidades', eliminar_vacante: 'tech_leap_vacantes', eliminar_vinculacion: 'tech_leap_vinculaciones' }[tipo];
+    // Su documento de valores (lo económico) va en el mismo lote que el principal: no queda ningún valor huérfano.
+    const valores = { eliminar_oportunidad: 'tech_leap_oportunidades_valores', eliminar_vacante: 'tech_leap_vacantes_salario', eliminar_vinculacion: 'tech_leap_vinculaciones_valores' }[tipo];
     const r = await obtener(coleccion, id, 'el registro'); if (r.error) throw new Error('El registro ya no existe.');
-    await r.snap.ref.delete();
+    const lote = db().batch();
+    lote.delete(r.snap.ref);
+    lote.delete(db().collection(valores).doc(String(id)));
+    await lote.commit();
     return;
   }
 
@@ -497,7 +530,7 @@ async function ejecutarAccion(accion, permisos, actor) {
     const r = await obtener('tech_leap_oportunidades', id, 'la oportunidad'); if (r.error) throw new Error('La oportunidad ya no existe.');
     const op = r.data;
     exigirSinCambios(op.etapa, accion.anterior, 'La oportunidad');
-    const motivoFinal = confirmarRequisitos(faltantesOportunidad(op, accion.nuevo), accion, permisos);
+    const motivoFinal = confirmarRequisitos(faltantesOportunidad(await conValores('tech_leap_oportunidades_valores', id, op), accion.nuevo), accion, permisos);
     const updates = { etapa: accion.nuevo, updatedAt: ahoraIso() };
     if (accion.nuevo === 'Ganada') updates.fechaCierreReal = ahoraIso();
     if (accion.nuevo === 'Perdida') { updates.fechaCierreReal = ahoraIso(); updates.motivoPerdida = accion.motivo; }
@@ -573,7 +606,7 @@ async function ejecutarAccion(accion, permisos, actor) {
     const v = r.data;
     exigirSinCambios(v.estado, accion.anterior, 'La vinculación');
     const docsV = (await db().collection('tech_leap_documentos_formalizacion').where('entidadId', '==', id).get()).docs.map((d) => d.data());
-    const motivoFinal = confirmarRequisitos(faltantesVinculacion(v, accion.nuevo, docsV), accion, permisos);
+    const motivoFinal = confirmarRequisitos(faltantesVinculacion(await conValores('tech_leap_vinculaciones_valores', id, v), accion.nuevo, docsV), accion, permisos);
     const ahora = ahoraIso();
     const evento = limpiar({ id: `evt_${Date.now()}`, estado: accion.nuevo, fecha: ahora, responsable: actor, motivo: motivoFinal });
     await r.snap.ref.update({ estado: accion.nuevo, historialEstados: [evento, ...(v.historialEstados || [])], updatedAt: ahora });

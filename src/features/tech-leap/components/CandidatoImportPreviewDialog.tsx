@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { FileSpreadsheet, Loader2, CheckCircle2, CopyX, CircleAlert } from 'lucide-react';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 
 export type CandidatoImportRowStatus = 'ok' | 'duplicate' | 'invalid';
 
@@ -48,6 +49,8 @@ const STATUS_BADGE: Record<CandidatoImportRowStatus, { label: string; className:
 };
 
 export function CandidatoImportPreviewDialog({ open, fileName, rows, importing, onCancel, onConfirm }: CandidatoImportPreviewDialogProps) {
+  // Documento, correo y teléfono son datos personales: sin permiso no se muestran en la vista previa.
+  const verDatos = usePermisosSensiblesTechLeap().datosPersonalesCandidato;
   const okCount = rows.filter(r => r.status === 'ok').length;
   const duplicateCount = rows.filter(r => r.status === 'duplicate').length;
   const invalidCount = rows.filter(r => r.status === 'invalid').length;
@@ -90,9 +93,9 @@ export function CandidatoImportPreviewDialog({ open, fileName, rows, importing, 
               <TableRow>
                 <TableHead className="w-12">Fila</TableHead>
                 <TableHead>Candidato</TableHead>
-                <TableHead className="whitespace-nowrap">Documento</TableHead>
-                <TableHead>Correo</TableHead>
-                <TableHead className="whitespace-nowrap">Teléfono</TableHead>
+                {verDatos && <TableHead className="whitespace-nowrap">Documento</TableHead>}
+                {verDatos && <TableHead>Correo</TableHead>}
+                {verDatos && <TableHead className="whitespace-nowrap">Teléfono</TableHead>}
                 <TableHead>Disponibilidad</TableHead>
                 <TableHead className="min-w-[280px]">Resultado</TableHead>
               </TableRow>
@@ -105,9 +108,9 @@ export function CandidatoImportPreviewDialog({ open, fileName, rows, importing, 
                   <TableRow key={row.rowNum} className={row.status !== 'ok' ? 'opacity-70' : undefined}>
                     <TableCell className="text-muted-foreground tabular-nums">{row.rowNum}</TableCell>
                     <TableCell className="font-medium">{row.nombreCompleto || '—'}</TableCell>
-                    <TableCell className="tabular-nums whitespace-nowrap">{row.documento || '—'}</TableCell>
-                    <TableCell>{row.email || '—'}</TableCell>
-                    <TableCell className="whitespace-nowrap">{row.telefono || '—'}</TableCell>
+                    {verDatos && <TableCell className="tabular-nums whitespace-nowrap">{row.documento || '—'}</TableCell>}
+                    {verDatos && <TableCell>{row.email || '—'}</TableCell>}
+                    {verDatos && <TableCell className="whitespace-nowrap">{row.telefono || '—'}</TableCell>}
                     <TableCell>{row.disponibilidad || '—'}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">

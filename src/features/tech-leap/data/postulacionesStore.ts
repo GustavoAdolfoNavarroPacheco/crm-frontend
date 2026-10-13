@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
@@ -5,6 +6,8 @@ import { aplicarRequisitos, requisitosPostulacion, type OpcionesCambioEtapa } fr
 import { crearNotificacion } from '@/services/notificationService';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION_CON_AGENDA } from './postulacionesData';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
+import { CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS } from './coleccionesSensibles';
+import { sinCampos } from './valoresSensibles';
 
 /** Fecha y hora de la entrevista o prueba técnica. */
 export interface AgendaPostulacion {
@@ -14,9 +17,12 @@ export interface AgendaPostulacion {
 
 const COLLECTION = 'tech_leap_postulaciones';
 
-/** Igual que `usePostulacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
+/** Igual que `usePostulacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto.
+ * El campo legado con el documento del candidato (ver coleccionesSensibles.ts) se descarta aquí: nunca llega a la pantalla. */
 export function usePostulacionesTechLeapConEstado(enabled = true) {
-  return useColeccionFirestore<Postulacion>(COLLECTION, 'createdAt', enabled);
+  const { datos, cargando } = useColeccionFirestore<Postulacion>(COLLECTION, 'createdAt', enabled);
+  const sinLegado = useMemo(() => datos.map((p) => sinCampos(p, [CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS])), [datos]);
+  return { datos: sinLegado, cargando };
 }
 
 export function usePostulacionesTechLeap(enabled = true): Postulacion[] {
@@ -89,10 +95,11 @@ export async function actualizarAgendaPostulacionTechLeap(postulacion: Postulaci
   await updateItem(COLLECTION, postulacion.id, { ...agendaAFirestore(agenda), updatedAt: new Date().toISOString() });
 }
 
-/** Postulaciones de una vacante, leídas una vez — para comprobar los requisitos de «Cubierta». */
+/** Postulaciones de una vacante, leídas una vez — para comprobar los requisitos de «Cubierta». Sin el campo legado del
+ * documento del candidato (ver usePostulacionesTechLeapConEstado). */
 export async function cargarPostulacionesDeVacante(vacanteId: string): Promise<Postulacion[]> {
   const snap = await getDocs(query(collection(db, COLLECTION), where('vacanteId', '==', vacanteId)));
-  return snap.docs.map((d) => convertDoc<Postulacion>(d));
+  return snap.docs.map((d) => sinCampos(convertDoc<Postulacion>(d), [CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS]));
 }
 
 export async function eliminarPostulacionTechLeap(id: string): Promise<void> {

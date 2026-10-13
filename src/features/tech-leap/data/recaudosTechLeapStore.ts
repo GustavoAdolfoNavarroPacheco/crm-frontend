@@ -10,11 +10,12 @@ import { RecaudoTechLeap } from './recaudosTechLeapData';
 
 const COLLECTION = 'tech_leap_recaudos';
 
-export function useRecaudosPorFactura(facturaId: string | undefined): RecaudoTechLeap[] {
+/** Recaudos de una factura. Lectura restringida a quien ve valores de vinculación: con `habilitada` en `false` no se suscribe. */
+export function useRecaudosPorFactura(facturaId: string | undefined, habilitada: boolean): RecaudoTechLeap[] {
   const [recaudos, setRecaudos] = useState<RecaudoTechLeap[]>([]);
 
   useEffect(() => {
-    if (!facturaId) {
+    if (!facturaId || !habilitada) {
       setRecaudos([]);
       return;
     }
@@ -24,22 +25,25 @@ export function useRecaudosPorFactura(facturaId: string | undefined): RecaudoTec
       items.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
       setRecaudos(items);
     });
-  }, [facturaId]);
+  }, [facturaId, habilitada]);
 
   return recaudos;
 }
 
+const SIN_RECAUDOS: RecaudoTechLeap[] = [];
+
 /** Todos los recaudos del módulo — para los indicadores de Reportes (ingresos por modalidad,
- * facturación por cobrar). `enabled` evita abrir el listener a quien no tiene acceso al área. */
-export function useRecaudosTechLeap(enabled = true): RecaudoTechLeap[] {
+ * facturación por cobrar). `habilitada`: la colección solo la leen quienes ven valores de vinculación; con `false` no se
+ * abre el listener. */
+export function useRecaudosTechLeap(habilitada: boolean): RecaudoTechLeap[] {
   const [recaudos, setRecaudos] = useState<RecaudoTechLeap[]>([]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!habilitada) return;
     return onSnapshot(collection(db, COLLECTION), (snapshot) => setRecaudos(snapshot.docs.map((d) => convertDoc<RecaudoTechLeap>(d))));
-  }, [enabled]);
+  }, [habilitada]);
 
-  return recaudos;
+  return habilitada ? recaudos : SIN_RECAUDOS;
 }
 
 export async function registrarRecaudoTechLeap(data: Omit<RecaudoTechLeap, 'id' | 'createdAt'>): Promise<string> {

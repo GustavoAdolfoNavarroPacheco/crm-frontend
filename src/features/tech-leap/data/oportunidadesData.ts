@@ -86,7 +86,9 @@ export interface OportunidadTechLeap {
   responsable: string;
   canalProspeccion?: CanalProspeccionTechLeap;
   modalidad: ModalidadVinculacion;
-  valorEstimado: number;
+  /** Sensible: vive en `tech_leap_oportunidades_valores` (ver coleccionesSensibles.ts). Solo llega al store si el
+   * usuario puede ver valores comerciales. */
+  valorEstimado?: number;
   /** Estimación aproximada de perfiles a cubrir, dada en el levantamiento inicial — el desglose
    * formal por Vacante llega en el siguiente incremento del módulo. */
   cantidadPerfilesEstimada?: number;
@@ -219,6 +221,9 @@ export function generarChecklistInicialTechLeap(): ChecklistItemTechLeap[] {
   });
   return items;
 }
+
+/** Datos para crear una oportunidad. `checklist`, `bitacora` y `createdAt` los genera `crearOportunidadTechLeap`. */
+export type NuevaOportunidadTechLeap = Omit<OportunidadTechLeap, 'id' | 'checklist' | 'bitacora' | 'createdAt'>;
 
 export interface MetricasTechLeap {
   totalPipelineActivo: number;

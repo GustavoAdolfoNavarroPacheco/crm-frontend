@@ -39,26 +39,37 @@ describe('parcheVacante', () => {
   const base = { ...EMPTY_FORM, titulo: '  Título  ', responsable: 'a@x.com', fechaEsperadaInicio: ' 2026-12-01 ', perfilRequerido: ' perfil ' };
 
   it('recorta los textos y convierte los vacíos en `null` (así se borran de Firestore, no se ignoran)', () => {
-    const p = parcheVacante({ ...base, observaciones: '   ', duracionEstimada: '', salarioPresupuesto: 0, jornada: '' });
+    const p = parcheVacante({ ...base, observaciones: '   ', duracionEstimada: '', salarioPresupuesto: 0, jornada: '' }, true);
     expect(p).toMatchObject({ titulo: 'Título', fechaEsperadaInicio: '2026-12-01', perfilRequerido: 'perfil', observaciones: null, duracionEstimada: null, salarioPresupuesto: null, jornada: null });
   });
 
   it('conserva los valores con contenido', () => {
-    const p = parcheVacante({ ...base, observaciones: ' nota ', duracionEstimada: ' 6 meses ', salarioPresupuesto: 5000000, jornada: 'completa' as never });
+    const p = parcheVacante({ ...base, observaciones: ' nota ', duracionEstimada: ' 6 meses ', salarioPresupuesto: 5000000, jornada: 'completa' as never }, true);
     expect(p).toMatchObject({ observaciones: 'nota', duracionEstimada: '6 meses', salarioPresupuesto: 5000000, jornada: 'completa' });
   });
 
   it('la cantidad nunca baja de 1 y los años vacíos son `null` (0 años sí es un valor)', () => {
-    expect(parcheVacante({ ...base, cantidadVacantes: 0 }).cantidadVacantes).toBe(1);
-    expect(parcheVacante({ ...base, cantidadVacantes: 4 }).cantidadVacantes).toBe(4);
-    expect(parcheVacante({ ...base, experienciaMinimaAnios: '' }).experienciaMinimaAnios).toBeNull();
-    expect(parcheVacante({ ...base, experienciaMinimaAnios: '0' }).experienciaMinimaAnios).toBe(0);
-    expect(parcheVacante({ ...base, experienciaMinimaAnios: '4' }).experienciaMinimaAnios).toBe(4);
+    expect(parcheVacante({ ...base, cantidadVacantes: 0 }, true).cantidadVacantes).toBe(1);
+    expect(parcheVacante({ ...base, cantidadVacantes: 4 }, true).cantidadVacantes).toBe(4);
+    expect(parcheVacante({ ...base, experienciaMinimaAnios: '' }, true).experienciaMinimaAnios).toBeNull();
+    expect(parcheVacante({ ...base, experienciaMinimaAnios: '0' }, true).experienciaMinimaAnios).toBe(0);
+    expect(parcheVacante({ ...base, experienciaMinimaAnios: '4' }, true).experienciaMinimaAnios).toBe(4);
+  });
+
+  it('sin permiso sobre el salario no lo envía, así el guardado no lo toca', () => {
+    const sinPermiso = parcheVacante({ ...base, salarioPresupuesto: 5000000 }, false);
+    expect(sinPermiso).not.toHaveProperty('salarioPresupuesto');
+    expect(sinPermiso).toMatchObject({ titulo: 'Título', responsable: 'a@x.com' });
+  });
+
+  it('con permiso sobre el salario lo envía, y 0 lo borra (null)', () => {
+    expect(parcheVacante({ ...base, salarioPresupuesto: 5000000 }, true)).toMatchObject({ salarioPresupuesto: 5000000 });
+    expect(parcheVacante({ ...base, salarioPresupuesto: 0 }, true)).toMatchObject({ salarioPresupuesto: null });
   });
 
   it('ida y vuelta: abrir y guardar sin cambios no altera los datos de la vacante', () => {
     const v = vacante({ observaciones: 'nota', duracionEstimada: '6 meses', salarioPresupuesto: 4000000, tecnologiasRequeridas: ['react'], experienciaMinimaAnios: 2 });
-    const p = parcheVacante(formDeVacante(v));
+    const p = parcheVacante(formDeVacante(v), true);
     expect(p).toMatchObject({ titulo: v.titulo, estado: v.estado, responsable: v.responsable, cantidadVacantes: 2, observaciones: 'nota', duracionEstimada: '6 meses', salarioPresupuesto: 4000000, tecnologiasRequeridas: ['react'], experienciaMinimaAnios: 2 });
   });
 });

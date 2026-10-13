@@ -92,6 +92,30 @@ describe('alertasTechLeap (programada)', () => {
     await fn.alertasTechLeap();
     assert.equal(env.todos('notificaciones').length, 0);
   });
+
+  const enDias = (dias) => {
+    const f = new Date();
+    f.setDate(f.getDate() + dias);
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+  };
+  const avisosDeInicio = () => env.todos('notificaciones').filter((n) => n.tipo === 'tech_leap_vinculacion_inicio_proximo');
+
+  test('el aviso de inicio de vinculación sigue generándose: la fecha de inicio se lee de su documento de valores', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana Ruiz', empresaNombre: 'Acme', modalidad: 'Staffing' });
+    env.poner('tech_leap_vinculaciones_valores', 'v1', { fechaInicioFacturacion: enDias(2), valorAcordado: 8500000 });
+    await fn.alertasTechLeap();
+    const avisos = avisosDeInicio();
+    assert.equal(avisos.length, 1);
+    assert.equal(avisos[0].mensaje, 'Inicia en 2 días la vinculación de Ana Ruiz con Acme');
+    assert.equal(avisos[0].visibilidad, 'todos');
+  });
+
+  test('sin fecha de inicio en su documento de valores no hay aviso de inicio, aunque haya valor acordado', async () => {
+    env.poner('tech_leap_vinculaciones', 'v1', { candidatoNombre: 'Ana Ruiz', empresaNombre: 'Acme', modalidad: 'Staffing' });
+    env.poner('tech_leap_vinculaciones_valores', 'v1', { valorAcordado: 8500000 });
+    await fn.alertasTechLeap();
+    assert.equal(avisosDeInicio().length, 0);
+  });
 });
 
 describe('techLeapChatbotEnviarMensaje (web)', () => {
@@ -236,7 +260,7 @@ describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
   });
 
   test('si la ejecución falla (p. ej. ya sin permiso), queda «error» con el motivo y no se pierde el registro', async () => {
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana' });
     env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta({ tipo: 'eliminar_candidato', id: 'c1', peligrosa: true }));
     const r = await resolver(CORREO, 'm1', 'confirmar'); // Comercial no puede eliminar
     assert.equal(r.estado, 'error');
@@ -382,8 +406,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('varios candidatos: la respuesta llega como lista interactiva para elegir, con un id «cand:» por candidato', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     red.respuestasIA.push(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos. Elige uno:'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
     const envio = red.whatsapp.at(-1).body;
@@ -396,8 +420,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('si Meta rechaza la lista, la persona recibe la misma respuesta en texto (nunca se queda sin respuesta)', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     red.rechazarInteractivos = true;
     red.respuestasIA.push(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
@@ -413,7 +437,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('con más candidatos que filas: la primera página muestra 8 y «Ver más» trae el resto, dentro de la misma lista', async () => {
     registrarCelular();
-    for (let i = 1; i <= 14; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8100${i}` });
+    for (let i = 1; i <= 14; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8100${i}` });
     red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 14 candidatos.'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
     const primera = red.whatsapp.at(-1).body.interactive;
@@ -437,7 +461,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('una lista solo la puede pedir la conversación que la recibió: otra persona con su token recibe el aviso', async () => {
     registrarCelular();
-    for (let i = 1; i <= 10; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8200${i}` });
+    for (let i = 1; i <= 10; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8200${i}` });
     sembrarUsuario('otra@campuslands.test', { celular: '573009999999', roles: ['tech-leap'] });
     red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 10.'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
@@ -448,8 +472,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('si la conexión con Meta se corta al enviar la lista, también se manda el respaldo en texto', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     red.fallarInteractivos = true;
     red.respuestasIA.push(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
     const r = await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
@@ -472,8 +496,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
   });
 
   test('elegir una fila de la lista responde con la ficha del candidato, sin consultar a DeepSeek, y la guarda en la conversación', async () => {
-    registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+    registrarCelular({ funcionTechLeap: 'Operativo' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Soporte TI', empresaNombre: 'Acme', estado: 'Entrevista' });
     const cuerpo = { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'interactive', interactive: { list_reply: { id: 'cand:c1', title: 'Ana Ruiz' } } }] } }] }] };
     const r = await llamar({ cuerpo });
@@ -484,22 +508,36 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.match(envio.text.body, /👤 \*Ana Ruiz\*/);
     assert.match(envio.text.body, /• Soporte TI — Acme: Entrevista/);
     const mensajes = env.todos('tech_leap_chatbot_mensajes');
-    // Queda el nombre y el documento (sin ellos el modelo vuelve a buscar por nombre), pero no el correo ni el teléfono.
-    assert.ok(mensajes.some((m) => m.rol === 'usuario' && m.texto === 'Me refiero a Ana Ruiz (documento 111).'));
-    assert.ok(mensajes.some((m) => m.rol === 'asistente' && m.texto === 'Mostré la ficha de Ana Ruiz (documento 111).'));
-    assert.ok(mensajes.every((m) => !/ana@x\.co/.test(m.texto)), 'el correo no se guarda en la conversación');
+    // Queda solo el nombre: ni el documento, ni el correo, ni el teléfono se guardan en la conversación.
+    assert.ok(mensajes.some((m) => m.rol === 'usuario' && m.texto === 'Me refiero a Ana Ruiz.'));
+    assert.ok(mensajes.some((m) => m.rol === 'asistente' && m.texto === 'Mostré la ficha de Ana Ruiz.'));
+    assert.ok(mensajes.every((m) => !/111|ana@x\.co/.test(m.texto)), 'ni el documento ni el correo se guardan en la conversación');
   });
 
-  test('tras elegir un candidato, la siguiente petición llega al modelo con su documento (así no vuelve a buscar por nombre)', async () => {
-    registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
+  test('tras elegir un candidato, la siguiente petición llega al modelo con su nombre, sin documento ni correo', async () => {
+    registrarCelular({ funcionTechLeap: 'Operativo' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co' });
     const seleccion = { entry: [{ changes: [{ value: { messages: [{ from: '573001234567', type: 'interactive', interactive: { list_reply: { id: 'cand:c1', title: 'Ana Ruiz' } } }] } }] }] };
     await llamar({ cuerpo: seleccion });
     red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Listo'));
     await llamar({ cuerpo: mensajeTexto('elimínalo') });
     const contextoModelo = red.deepseek[0].messages.map((m) => m.content).join('\n');
-    assert.match(contextoModelo, /Me refiero a Ana Ruiz \(documento 111\)\./);
+    assert.match(contextoModelo, /Me refiero a Ana Ruiz\./);
+    assert.doesNotMatch(contextoModelo, /documento 111/);
     assert.doesNotMatch(contextoModelo, /ana@x\.co/);
+  });
+
+  test('sin permiso de datos personales (Comercial), la ficha por WhatsApp no trae documento, correo ni teléfono, y la conversación guarda solo el nombre', async () => {
+    registrarCelular();
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111', email: 'ana@x.co', telefono: '3001234567' });
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', vacanteTitulo: 'Soporte TI', empresaNombre: 'Acme', estado: 'Entrevista' });
+    await llamar({ cuerpo: filaElegida('cand:c1') });
+    const envio = red.whatsapp.at(-1).body.text.body;
+    assert.match(envio, /👤 \*Ana Ruiz\*/);
+    assert.doesNotMatch(envio, /111|ana@x\.co|3001234567|Documento|Correo|Teléfono/);
+    const mensajes = env.todos('tech_leap_chatbot_mensajes').map((m) => m.texto);
+    assert.ok(mensajes.includes('Me refiero a Ana Ruiz.'));
+    assert.ok(mensajes.every((t) => !/111|ana@x\.co|3001234567/.test(t)));
   });
 
   test('elegir un candidato que ya no existe avisa en vez de quedarse callado', async () => {
@@ -632,7 +670,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('una lista vencida ya no se pagina: quien la pide recibe el aviso', async () => {
     registrarCelular();
-    for (let i = 1; i <= 10; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8300${i}` });
+    for (let i = 1; i <= 10; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8300${i}` });
     red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 10.'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
     const token = red.whatsapp.at(-1).body.interactive.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos').id.split(':')[1];
@@ -643,7 +681,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('si Meta rechaza la página pedida, el respaldo en texto trae los candidatos de esa página, no los de la primera', async () => {
     registrarCelular();
-    for (let i = 1; i <= 14; i += 1) env.poner('tech_leap_candidatos', `c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8400${i}` });
+    for (let i = 1; i <= 14; i += 1) env.sembrarCandidato(`c${i}`, { nombreCompleto: `Candidato ${String(i).padStart(2, '0')} Prueba`, documento: `8400${i}` });
     red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Candidato' }), texto('Encontré 14 candidatos.'));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
     const token = red.whatsapp.at(-1).body.interactive.action.sections[0].rows.find((f) => f.title === 'Ver más candidatos').id.split(':')[1];
@@ -658,8 +696,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('un candidato sin nombre o una postulación sin vacante no impiden la lista (Firestore no admite campos undefined)', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { documento: '111', habilidadesTecnicas: 'Node' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222', habilidadesTecnicas: 'Node' });
+    env.sembrarCandidato('c1', { documento: '111', habilidadesTecnicas: 'Node' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222', habilidadesTecnicas: 'Node' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', estado: 'Activa' });
     red.respuestasIA.push(herramienta('buscar_candidatos', { texto: 'Node' }), texto('Encontré 2 candidatos.'));
     await llamar({ cuerpo: mensajeTexto('busca node') });
@@ -671,10 +709,10 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('con dos búsquedas en el mismo turno, la lista corresponde a la última que pidió el modelo, aunque otra termine después', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '901', habilidadesTecnicas: 'React' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Ana Paz', documento: '902', habilidadesTecnicas: 'React' });
-    env.poner('tech_leap_candidatos', 'c3', { nombreCompleto: 'Luis Mora', documento: '903', habilidadesTecnicas: 'Node' });
-    env.poner('tech_leap_candidatos', 'c4', { nombreCompleto: 'Luis Paz', documento: '904', habilidadesTecnicas: 'Node' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '901', habilidadesTecnicas: 'React' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Ana Paz', documento: '902', habilidadesTecnicas: 'React' });
+    env.sembrarCandidato('c3', { nombreCompleto: 'Luis Mora', documento: '903', habilidadesTecnicas: 'Node' });
+    env.sembrarCandidato('c4', { nombreCompleto: 'Luis Paz', documento: '904', habilidadesTecnicas: 'Node' });
     red.respuestasIA.push({
       choices: [{
         message: {
@@ -695,8 +733,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
   test('si la segunda lectura de candidatos falla al armar la lista, la respuesta llega igual, sin lista', async () => {
     registrarCelular();
     mock.method(console, 'error', () => {});
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     red.respuestasIA.push(herramienta('buscar_candidatos', {}), { ...texto('Encontré 2 candidatos con ese criterio.'), __antes: () => env.fallos.lecturas.add('tech_leap_candidatos') });
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });
     const envio = red.whatsapp.at(-1).body;
@@ -834,8 +872,8 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('si la respuesta es larga y Meta rechaza la lista, los candidatos van completos en el respaldo', async () => {
     registrarCelular();
-    env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
-    env.poner('tech_leap_candidatos', 'c2', { nombreCompleto: 'Luis Paz', documento: '222' });
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', documento: '111' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', documento: '222' });
     red.rechazarInteractivos = true;
     red.respuestasIA.push(herramienta('buscar_candidatos', {}), texto(`Encontré 2 candidatos. ${'Detalle. '.repeat(600)}`));
     await llamar({ cuerpo: mensajeTexto('muéstrame los candidatos') });

@@ -29,6 +29,7 @@ import { fechaSoloDiaALocal } from '../data/fechaUtils';
 import { usePostulacionesTechLeap, crearPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap, actualizarAgendaPostulacionTechLeap } from '../data/postulacionesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
 import { useVinculacionesTechLeap, crearVinculacionTechLeap } from '../data/vinculacionesStore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
@@ -55,6 +56,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const { currentUser } = useAuth();
   const { allowedUsers, empresas } = useData();
   const candidatos = useCandidatosTechLeap();
+  const verDatosPersonales = usePermisosSensiblesTechLeap().datosPersonalesCandidato;
   const postulaciones = usePostulacionesTechLeap();
   const vinculaciones = useVinculacionesTechLeap();
 
@@ -100,7 +102,6 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
       await crearPostulacionTechLeap({
         candidatoId: candidato.id,
         candidatoNombre: candidato.nombreCompleto,
-        candidatoDocumento: candidato.documento,
         vacanteId: vacante.id,
         vacanteTitulo: vacante.titulo,
         empresaNombre: vacante.empresaNombre,
@@ -165,7 +166,6 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
           postulacionId: postulacion.id,
           candidatoId: postulacion.candidatoId,
           candidatoNombre: postulacion.candidatoNombre,
-          candidatoDocumento: postulacion.candidatoDocumento,
           modalidad: vacante.tipoVinculacion,
         },
         currentUser?.email || 'Sistema',
@@ -239,6 +239,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
             <CandidatosSugeridos
               vacante={vacante}
               candidatos={candidatosDisponibles}
+              verDatosPersonales={verDatosPersonales}
               ciudadVacante={(empresas ?? []).find((e) => e.id === vacante.empresaId)?.ciudad}
               puedePostular={permisos.postulaciones}
               textoSinPermiso={textoSoloLectura('postulaciones', permisos.funcion)}
@@ -284,8 +285,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                           className="mt-0.5 truncate text-xs text-muted-foreground"
                           title={ultimo?.motivo && ultimo.motivo !== 'Postulación creada' ? `“${ultimo.motivo}” — ${nombreDe(ultimo.responsable)}` : undefined}
                         >
-                          Doc. {p.candidatoDocumento}
-                          {ultimo && ` · ${haceCuanto(ultimo.fecha) === 'hoy' ? 'movido hoy' : `movido ${haceCuanto(ultimo.fecha)}`}`}
+                          {ultimo && (haceCuanto(ultimo.fecha) === 'hoy' ? 'movido hoy' : `movido ${haceCuanto(ultimo.fecha)}`)}
                         </p>
                         {conCita && (
                           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-primary">

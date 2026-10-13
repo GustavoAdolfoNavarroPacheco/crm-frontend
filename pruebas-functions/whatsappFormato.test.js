@@ -92,7 +92,7 @@ describe('fichaCandidatoWhatsApp', () => {
       observaciones: null,
       postulaciones: [{ vacante: 'Test · Soporte TI #33', empresa: 'Test Company', estado: 'Vinculado' }],
       vinculaciones: [{ empresa: 'Test Company', vacante: 'Test · Soporte TI #33', estado: 'Vinculado' }],
-    });
+    }, { verDatosPersonales: true });
     assert.match(texto, /^👤 \*Gustavo Acosta \(prueba\)\*/);
     assert.match(texto, /🪪 Documento: 910000032/);
     assert.match(texto, /📌 \*Postulaciones\*\n• Test · Soporte TI #33 — Test Company: Vinculado/);
@@ -106,8 +106,23 @@ describe('fichaCandidatoWhatsApp', () => {
     assert.match(texto, /Sin vinculaciones/);
   });
 
+  test('sin verDatosPersonales no muestra documento, correo, teléfono ni observaciones; con permiso sí', () => {
+    const candidato = {
+      nombre: 'Ana Ruiz', documento: '1020304050', correo: 'ana@x.co', telefono: '3001234567', observaciones: 'Muy buena en pruebas',
+      experiencia: '2 años en soporte', postulaciones: [], vinculaciones: [],
+    };
+    const sinPermiso = fichaCandidatoWhatsApp(candidato);
+    assert.doesNotMatch(sinPermiso, /1020304050|ana@x\.co|3001234567|Muy buena|Documento|Correo|Teléfono|Observaciones/);
+    assert.match(sinPermiso, /👤 \*Ana Ruiz\*\n🧠 Experiencia: 2 años en soporte/);
+    const conPermiso = fichaCandidatoWhatsApp(candidato, { verDatosPersonales: true });
+    assert.match(conPermiso, /🪪 Documento: 1020304050/);
+    assert.match(conPermiso, /✉️ Correo: ana@x\.co/);
+    assert.match(conPermiso, /📱 Teléfono: 3001234567/);
+    assert.match(conPermiso, /📝 Observaciones: Muy buena en pruebas/);
+  });
+
   test('nunca supera el límite de texto de WhatsApp', () => {
-    const texto = fichaCandidatoWhatsApp({ nombre: 'Ana', observaciones: 'x'.repeat(10000), postulaciones: [] });
+    const texto = fichaCandidatoWhatsApp({ nombre: 'Ana', observaciones: 'x'.repeat(10000), postulaciones: [] }, { verDatosPersonales: true });
     assert.ok(texto.length <= LIMITES.TEXTO);
   });
 
@@ -117,7 +132,7 @@ describe('fichaCandidatoWhatsApp', () => {
       observaciones: 'lorem ipsum '.repeat(400),
       postulaciones: [{ vacante: 'Soporte TI', empresa: 'Acme', estado: 'Entrevista' }],
       vinculaciones: [{ empresa: 'Acme', vacante: 'Soporte TI', estado: 'Vinculado' }],
-    });
+    }, { verDatosPersonales: true });
     assert.match(texto, /📌 \*Postulaciones\*\n• Soporte TI — Acme: Entrevista/);
     assert.match(texto, /🤝 \*Vinculaciones\*\n• Acme — Soporte TI: Vinculado/);
     assert.ok(texto.indexOf('Observaciones') > texto.indexOf('Vinculaciones'), 'las observaciones van al final');

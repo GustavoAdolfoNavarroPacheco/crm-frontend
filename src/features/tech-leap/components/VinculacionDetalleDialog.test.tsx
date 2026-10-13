@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const { actualizar, cambiarEstado, toastError, usuario, datos, permisos, cliente } = vi.hoisted(() => ({
+const { actualizar, cambiarEstado, toastError, usuario, datos, permisos, cliente, sensibles } = vi.hoisted(() => ({
   // Referencias estables: el diálogo reinicia su estado cuando cambian estos objetos.
   usuario: { currentUser: { email: 'ana@fullservices.co' }, roles: ['ceo'] },
   cliente: { current: { id: 'cl1', nombre: 'Acme SAS' } as { id: string; nombre: string } | undefined },
@@ -14,6 +14,7 @@ const { actualizar, cambiarEstado, toastError, usuario, datos, permisos, cliente
   actualizar: vi.fn().mockResolvedValue(undefined),
   cambiarEstado: vi.fn().mockResolvedValue(undefined),
   toastError: vi.fn(),
+  sensibles: { valoresComerciales: true, valoresVinculacion: true, salarioVacante: true, datosPersonalesCandidato: true, documentosFormalizacion: true },
 }));
 datos.getClientesByEmpresa = () => (cliente.current ? [cliente.current] : []);
 
@@ -22,9 +23,9 @@ vi.mock('@/contexts/DataContext', () => ({ useData: () => datos }));
 vi.mock('@/lib/toast', () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock('@/lib/permissions', () => ({
   puedeEliminarTechLeap: () => false,
-  puedeVerValoresVinculacionTechLeap: () => true,
   puedeOmitirRequisitosTechLeap: () => false,
 }));
+vi.mock('../hooks/usePermisosSensiblesTechLeap', () => ({ usePermisosSensiblesTechLeap: () => sensibles }));
 vi.mock('../data/vinculacionesStore', () => ({
   actualizarVinculacionTechLeap: actualizar,
   cambiarEstadoVinculacionTechLeap: cambiarEstado,
@@ -42,7 +43,7 @@ import type { Vinculacion } from '../data/vinculacionesData';
 
 const vinculacion = {
   id: 'vi1', empresaId: 'e1', empresaNombre: 'Acme', oportunidadId: 'o1', vacanteId: 'v1', vacanteTitulo: 'Dev React', postulacionId: 'p1',
-  candidatoId: 'c1', candidatoNombre: 'Ana Ruiz', candidatoDocumento: '123', modalidad: 'Staffing', estado: 'En validación',
+  candidatoId: 'c1', candidatoNombre: 'Ana Ruiz', modalidad: 'Staffing', estado: 'En validación',
   valorAcordado: 4500000, fechaInicioFacturacion: '2026-11-01', periodicidadFacturacion: 'Mensual', fechaFin: '2027-05-01', observaciones: 'Contrato a 6 meses',
   historialEstados: [{ id: 'h1', estado: 'En validación', fecha: '2026-09-01T10:00:00.000Z', responsable: 'ana@fullservices.co', motivo: 'Documentos completos' }],
   createdAt: '2026-09-01T00:00:00.000Z',
@@ -52,7 +53,31 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     permisos.vinculaciones = true;
+    sensibles.valoresVinculacion = true;
     cliente.current = { id: 'cl1', nombre: 'Acme SAS' };
+  });
+
+  it('sin valores de vinculación no muestra la facturación y no envía las condiciones económicas al guardar', async () => {
+    sensibles.valoresVinculacion = false;
+    const user = userEvent.setup();
+    render(<VinculacionDetalleDialog open onOpenChange={() => {}} vinculacion={vinculacion} />);
+
+    expect(screen.queryByRole('tab', { name: 'Facturación' })).toBeNull();
+    expect(screen.queryByText('Facturación (Staffing)')).toBeNull();
+    expect(screen.queryByText(/Valor acordado/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Editar/ }));
+    const notas = screen.getByLabelText('Observaciones');
+    await user.clear(notas);
+    await user.type(notas, 'Revisión');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
+    const cambios = actualizar.mock.calls[0][1];
+    expect(cambios).toMatchObject({ observaciones: 'Revisión', fechaFin: '2027-05-01' });
+    for (const clave of ['valorAcordado', 'fechaInicioFacturacion', 'periodicidadFacturacion']) {
+      expect(cambios).not.toHaveProperty(clave);
+    }
   });
 
   it('abre en lectura con el encabezado de la vinculación y los datos en «Detalles»', () => {

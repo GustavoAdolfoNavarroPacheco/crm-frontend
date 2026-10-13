@@ -47,13 +47,20 @@ export function tablaOportunidades(ops: OportunidadTechLeap[], incluirValores: b
   };
 }
 
+/** `incluirValores`: valor, periodicidad y fecha de inicio de facturación son condiciones económicas (solo con permiso). El
+ * documento del candidato no sale aquí: vive en sus datos personales. */
 export function tablaVinculaciones(vinculaciones: Vinculacion[], incluirValores: boolean): TablaExportable {
   return {
     nombre: 'vinculaciones_tech_leap',
-    encabezados: ['Candidato', 'Documento', 'Empresa', 'Vacante', 'Modalidad', 'Estado', ...(incluirValores ? ['Valor Acordado (COP)'] : []), 'Fecha Inicio Facturación', 'Fecha Fin Prevista', 'Creado'],
+    encabezados: [
+      'Candidato', 'Empresa', 'Vacante', 'Modalidad', 'Estado',
+      ...(incluirValores ? ['Valor Acordado (COP)', 'Periodicidad de facturación', 'Fecha Inicio Facturación'] : []),
+      'Fecha Fin Prevista', 'Creado',
+    ],
     filas: vinculaciones.map((v) => [
-      v.candidatoNombre, v.candidatoDocumento, v.empresaNombre, v.vacanteTitulo, v.modalidad, v.estado,
-      ...(incluirValores ? [v.valorAcordado ?? ''] : []), v.fechaInicioFacturacion || '', v.fechaFin || '', fechaCorta(v.createdAt),
+      v.candidatoNombre, v.empresaNombre, v.vacanteTitulo, v.modalidad, v.estado,
+      ...(incluirValores ? [v.valorAcordado ?? '', v.periodicidadFacturacion ?? '', v.fechaInicioFacturacion || ''] : []),
+      v.fechaFin || '', fechaCorta(v.createdAt),
     ]),
   };
 }
@@ -73,27 +80,31 @@ export function tablaVacantes(vacantes: Vacante[], incluirSalario: boolean): Tab
   };
 }
 
-/** Datos personales: se exportan a quien tiene acceso al área (mismo alcance que la lista en pantalla). */
-export function tablaCandidatos(candidatos: Candidato[], postulacionesPorCandidato: Map<string, string>): TablaExportable {
+/** `incluirDatosPersonales`: documento, correo, teléfono, resultados y observaciones solo con permiso (mismo alcance que la ficha). */
+export function tablaCandidatos(candidatos: Candidato[], postulacionesPorCandidato: Map<string, string>, incluirDatosPersonales: boolean): TablaExportable {
   return {
     nombre: 'candidatos_tech_leap',
-    encabezados: ['Nombre', 'Documento', 'Correo', 'Teléfono', 'Habilidades técnicas', 'Experiencia', 'Disponibilidad', 'Postulaciones', 'Resultados de evaluación', 'Observaciones', 'Registrado'],
+    encabezados: [
+      'Nombre', ...(incluirDatosPersonales ? ['Documento', 'Correo', 'Teléfono'] : []), 'Habilidades técnicas', 'Experiencia', 'Disponibilidad', 'Postulaciones',
+      ...(incluirDatosPersonales ? ['Resultados de evaluación', 'Observaciones'] : []), 'Registrado',
+    ],
     filas: candidatos.map((c) => [
-      c.nombreCompleto, c.documento, c.email || '', c.telefono || '', c.habilidadesTecnicas, c.experiencia, c.disponibilidad,
-      postulacionesPorCandidato.get(c.id) || '', c.resultadosEvaluacion || '', c.observaciones || '', fechaCorta(c.createdAt),
+      c.nombreCompleto, ...(incluirDatosPersonales ? [c.documento ?? '', c.email || '', c.telefono || ''] : []), c.habilidadesTecnicas, c.experiencia, c.disponibilidad,
+      postulacionesPorCandidato.get(c.id) || '', ...(incluirDatosPersonales ? [c.resultadosEvaluacion || '', c.observaciones || ''] : []), fechaCorta(c.createdAt),
     ]),
   };
 }
 
-/** Procesos de selección: una fila por postulación (candidato + vacante), con su última novedad. */
+/** Procesos de selección: una fila por postulación (candidato + vacante), con su última novedad. Sin documento: ese dato
+ * vive en los datos personales del candidato. */
 export function tablaPostulaciones(postulaciones: Postulacion[]): TablaExportable {
   return {
     nombre: 'procesos_seleccion_tech_leap',
-    encabezados: ['Candidato', 'Documento', 'Vacante', 'Empresa', 'Estado', 'Fecha de postulación', 'Entrevista / prueba', 'Última novedad'],
+    encabezados: ['Candidato', 'Vacante', 'Empresa', 'Estado', 'Fecha de postulación', 'Entrevista / prueba', 'Última novedad'],
     filas: postulaciones.map((p) => {
       const ultimo = p.historialEstados?.[0];
       return [
-        p.candidatoNombre, p.candidatoDocumento, p.vacanteTitulo, p.empresaNombre, p.estado, fechaCorta(p.fechaPostulacion),
+        p.candidatoNombre, p.vacanteTitulo, p.empresaNombre, p.estado, fechaCorta(p.fechaPostulacion),
         p.fechaEntrevista ? `${p.fechaEntrevista}${p.horaEntrevista ? ` ${p.horaEntrevista}` : ''}` : '',
         ultimo ? `${fechaCorta(ultimo.fecha)}${ultimo.motivo ? ` — ${ultimo.motivo}` : ''}` : '',
       ];

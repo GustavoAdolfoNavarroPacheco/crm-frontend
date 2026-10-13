@@ -17,12 +17,13 @@ import { ResumenVacantes } from '../components/ResumenesTechLeap';
 import { resumirVacantes } from '../data/resumenesTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
-import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { EtiquetaEstado } from '../components/pagina/EtiquetaEstado';
 import { TablaTechLeap } from '../components/pagina/TablaTechLeap';
 import { BuscadorTechLeap, CampoFiltroTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
-import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
 
 /** Fila de la tabla: la vacante más el número de postulados, para que esa columna se pueda
  * ordenar y filtrar como cualquier otra. */
@@ -76,8 +77,9 @@ function CeldaPostulados({ resumen, onAbrir }: { resumen: ResumenPostulados | un
 
 export default function VacantesTechLeapPage() {
   const permisos = usePermisosEscrituraTechLeap();
+  const sensibles = usePermisosSensiblesTechLeap();
   const nombreResponsable = useNombreResponsable();
-  const preferencias = usePreferenciasTabla('vacantes', ['duracionEstimada']);
+  const preferencias = usePreferenciasTabla('tech-leap:tabla:vacantes', ['duracionEstimada']);
   const { datos: vacantes, cargando: cargandoVacantes } = useVacantesTechLeapConEstado();
   const { datos: postulaciones, cargando: cargandoPostulaciones } = usePostulacionesTechLeapConEstado();
   const { currentUser, roles } = useAuth();
@@ -181,13 +183,15 @@ export default function VacantesTechLeapPage() {
       headerLabel: 'Cantidad',
       type: 'number',
     },
-    {
-      key: 'salarioPresupuesto',
-      header: 'Presupuesto',
-      headerLabel: 'Presupuesto',
-      type: 'number',
-      render: (value: number) => value ? formatMonedaCop(value) : '—',
-    },
+    ...(sensibles.salarioVacante
+      ? [{
+        key: 'salarioPresupuesto',
+        header: 'Presupuesto',
+        headerLabel: 'Presupuesto',
+        type: 'number' as const,
+        render: (value: number) => value ? formatMonedaCop(value) : '—',
+      }]
+      : []),
     {
       key: 'estado',
       header: 'Estado',

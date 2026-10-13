@@ -1,7 +1,7 @@
 import { TablaTechLeap } from './pagina/TablaTechLeap';
 import { columnasOportunidadesTechLeap } from './columnasOportunidadesTechLeap';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
-import type { PreferenciasTablaControl } from '../hooks/usePreferenciasTabla';
+import type { PreferenciasTablaControl } from '@/hooks/usePreferenciasTabla';
 import {
   OportunidadTechLeap,
 } from '../data/oportunidadesData';

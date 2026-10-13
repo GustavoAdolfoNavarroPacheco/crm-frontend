@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { puedeEliminarTechLeap, puedeVerValoresComercialesTechLeap } from '@/lib/permissions';
+import { puedeEliminarTechLeap } from '@/lib/permissions';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -26,9 +26,10 @@ import { MotivoCambioEstadoDialog } from '../components/MotivoCambioEstadoDialog
 import { DetalleOportunidadTechLeapDialog } from '../components/DetalleOportunidadTechLeapDialog';
 import { useRequisitosPendientes } from '../hooks/useRequisitosPendientes';
 import { usePermisosEscrituraTechLeap, textoSoloLectura } from '../hooks/usePermisosEscrituraTechLeap';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
-import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
-import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
 import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { EsqueletoKanban } from '@/components/shared/esqueleto/Esqueletos';
@@ -42,7 +43,7 @@ export default function OportunidadesTechLeapPage() {
   const responsable = currentUser?.email || 'Sistema';
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
   const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
-  const puedeVerValores = puedeVerValoresComercialesTechLeap(roles, miFuncion);
+  const { valoresComerciales: puedeVerValores } = usePermisosSensiblesTechLeap();
 
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
   const [busqueda, setBusqueda] = useState('');
@@ -97,7 +98,7 @@ export default function OportunidadesTechLeapPage() {
   const [cambioPendiente, setCambioPendiente] = useState<{ oportunidadId: string; etapa: EtapaOportunidadTechLeap } | null>(null);
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
-  const preferencias = usePreferenciasTabla('oportunidades', ['canalProspeccion']);
+  const preferencias = usePreferenciasTabla('tech-leap:tabla:oportunidades', ['canalProspeccion']);
   const nombreResponsable = useNombreResponsable();
   const oportunidadPendiente = cambioPendiente ? oportunidades.find((o) => o.id === cambioPendiente.oportunidadId) : undefined;
 

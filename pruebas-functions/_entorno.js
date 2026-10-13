@@ -26,6 +26,9 @@ function instalarStub(especificador, exportaciones) {
 
 const BORRAR = { __borrar: true };
 
+/** Campos personales de un candidato: viven en `tech_leap_candidatos_datos`, nunca en el principal (ver reglas/candidatos.ts). */
+const CAMPOS_DATOS_PERSONALES_CANDIDATO = ['documento', 'email', 'telefono', 'hojaVidaUrl', 'hojaVidaNombre', 'soportes', 'resultadosEvaluacion', 'observaciones'];
+
 class Timestamp {
   constructor(ms) { this.ms = ms; }
   static now() { return new Timestamp(Date.now()); }
@@ -40,6 +43,8 @@ const FieldValue = { delete: () => BORRAR };
 /** Fallos a propósito para las pruebas: `lecturas` son colecciones cuya lectura falla; `retraso` hace que una lectura
  * tarde (`{ coleccion, ms }`, una sola vez), para forzar el orden en que terminan las búsquedas. */
 const fallos = { lecturas: new Set(), escrituras: new Set(), retraso: null };
+/** Cada lote confirmado (`batch().commit()`), como lista de rutas de documentos. */
+const lotes = [];
 const fallarEscritura = (coleccion) => { if (fallos.escrituras.has(coleccion)) throw Object.assign(new Error('Firestore no disponible'), { code: 14 }); };
 
 /** Firestore rechaza `undefined` en cualquier campo, igual que el Admin SDK (salvo ignoreUndefinedProperties, que el proyecto no usa). */
@@ -152,9 +157,16 @@ function crearBd() {
         return refDe(coleccion, id);
       },
     }),
+    /** Lote: las operaciones se aplican juntas al confirmar, y cada confirmación queda registrada en `lotes` (rutas de los documentos). */
     batch() {
       const pendientes = [];
-      return { delete: (ref) => pendientes.push(ref), commit: async () => { for (const r of pendientes) await r.delete(); } };
+      return {
+        delete: (ref) => { pendientes.push(ref); },
+        commit: async () => {
+          lotes.push(pendientes.map((r) => r.path));
+          for (const r of pendientes) await r.delete();
+        },
+      };
     },
     /** Transacción: las escrituras se aplican al terminar `fn`, como en Firestore. Se ejecutan de una en una:
      * es el resultado práctico del reintento optimista de Firestore (la segunda ve lo que dejó la primera). */
@@ -179,6 +191,20 @@ function crearBd() {
     bd,
     /** Siembra un documento (con id explícito). */
     poner(coleccion, id, datos) { docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    /** Siembra un candidato como lo deja el modelo de G-01: el principal sin datos personales, los datos personales en
+     * `tech_leap_candidatos_datos` (mismo id) y el índice por cédula normalizada en `tech_leap_candidatos_cedulas`. */
+    sembrarCandidato(id, datos) {
+      const principal = {};
+      const personales = {};
+      for (const [clave, valor] of Object.entries(datos)) {
+        (CAMPOS_DATOS_PERSONALES_CANDIDATO.includes(clave) ? personales : principal)[clave] = valor;
+      }
+      docs.set(`tech_leap_candidatos/${id}`, clonar(principal));
+      docs.set(`tech_leap_candidatos_datos/${id}`, clonar(personales));
+      if (personales.documento) {
+        docs.set(`tech_leap_candidatos_cedulas/${String(personales.documento).replace(/\s+/g, '')}`, { candidatoId: id });
+      }
+    },
     /** Datos actuales de un documento, o undefined. */
     leer(coleccion, id) { const d = docs.get(`${coleccion}/${id}`); return d === undefined ? undefined : clonar(d); },
     /** Todos los documentos de una colección como `{ id, ...datos }`. */
@@ -252,4 +278,27 @@ function cargar(archivo) {
   return require(path.join(FUNCIONES, archivo));
 }
 
-module.exports = { ...almacen, Timestamp, HttpsError, archivosBorrados, secretos, logs, colaTareas, fallos, cargar, limpiarTodo() { almacen.limpiar(); archivosBorrados.length = 0; logs.length = 0; colaTareas.encoladas.length = 0; colaTareas.ids.clear(); colaTareas.fallar = false; fallos.lecturas.clear(); fallos.escrituras.clear(); fallos.retraso = null; } };
+module.exports = {
+  ...almacen,
+  Timestamp,
+  HttpsError,
+  archivosBorrados,
+  secretos,
+  logs,
+  lotes,
+  colaTareas,
+  fallos,
+  cargar,
+  limpiarTodo() {
+    almacen.limpiar();
+    archivosBorrados.length = 0;
+    logs.length = 0;
+    lotes.length = 0;
+    colaTareas.encoladas.length = 0;
+    colaTareas.ids.clear();
+    colaTareas.fallar = false;
+    fallos.lecturas.clear();
+    fallos.escrituras.clear();
+    fallos.retraso = null;
+  },
+};

@@ -107,13 +107,18 @@ function textoVinculacion(v) {
   return `${limpiarTexto(v.empresa) || 'empresa sin nombre'} — ${limpiarTexto(v.vacante) || 'vacante sin nombre'}: ${limpiarTexto(v.estado) || 'sin estado'}`;
 }
 
+/** Campos de datos personales de la ficha: solo se muestran con `verDatosPersonales`. */
+const CAMPOS_PERSONALES_FICHA = ['documento', 'correo', 'telefono'];
+
 /**
  * Ficha de un candidato (la misma forma que devuelve la herramienta buscar_candidatos). Las observaciones van al final y
- * acotadas, para que nunca desplacen las postulaciones ni las vinculaciones.
+ * acotadas, para que nunca desplacen las postulaciones ni las vinculaciones. Sin `verDatosPersonales` (por omisión) no se
+ * muestran documento, correo, teléfono ni observaciones.
  */
-function fichaCandidatoWhatsApp(c) {
+function fichaCandidatoWhatsApp(c, { verDatosPersonales = false } = {}) {
   const lineas = [`👤 *${limpiarTexto(c.nombre) || 'Candidato sin nombre'}*`];
   for (const [icono, etiqueta, campo] of LINEAS_FICHA) {
+    if (!verDatosPersonales && CAMPOS_PERSONALES_FICHA.includes(campo)) continue;
     const valor = limpiarTexto(c[campo]);
     if (valor) lineas.push(`${icono} ${etiqueta}: ${valor}`);
   }
@@ -125,7 +130,7 @@ function fichaCandidatoWhatsApp(c) {
   lineas.push(...(c.vinculaciones && c.vinculaciones.length
     ? c.vinculaciones.map((v) => `• ${textoVinculacion(v)}`)
     : ['Sin vinculaciones']));
-  const observaciones = recortar(limpiarTexto(c.observaciones), LIMITES.OBSERVACIONES_FICHA);
+  const observaciones = verDatosPersonales ? recortar(limpiarTexto(c.observaciones), LIMITES.OBSERVACIONES_FICHA) : '';
   if (observaciones) lineas.push('', `📝 Observaciones: ${observaciones}`);
   return recortar(lineas.join('\n'), LIMITES.TEXTO);
 }

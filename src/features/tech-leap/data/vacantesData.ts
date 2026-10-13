@@ -58,7 +58,8 @@ export interface Vacante {
   /** Experiencia mínima en años (0 a 5, donde 5 es «5 o más»). */
   experienciaMinimaAnios?: number | null;
   jornada?: Jornada | null;
-  /** `null` borra un dato ya guardado: Firestore descarta los `undefined` al actualizar. */
+  /** Sensible: vive en `tech_leap_vacantes_salario` (ver coleccionesSensibles.ts). Solo llega al store si el usuario puede
+   * ver salarios. `null` borra un dato ya guardado: Firestore descarta los `undefined` al actualizar. */
   salarioPresupuesto?: number | null;
   fechaEsperadaInicio: string;
   duracionEstimada?: string | null;

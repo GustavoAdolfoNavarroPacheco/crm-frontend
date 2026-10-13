@@ -21,7 +21,7 @@ const candidatos = [
   cand({ id: 'bueno', nombreCompleto: 'Berta Bueno', documento: '30', tecnologias: ['react'], experienciaAnios: 2 }),
 ];
 
-const props = { vacante, candidatos, puedePostular: true, textoSinPermiso: 'Solo lectura', postulandoId: null, onPostular: vi.fn() };
+const props = { vacante, candidatos, verDatosPersonales: true, puedePostular: true, textoSinPermiso: 'Solo lectura', postulandoId: null, onPostular: vi.fn() };
 
 describe('CandidatosSugeridos', () => {
   it('lista a los candidatos del que mejor encaja al que menos', () => {
@@ -64,6 +64,22 @@ describe('CandidatosSugeridos', () => {
     render(<CandidatosSugeridos {...props} />);
     await user.type(screen.getByRole('searchbox', { name: /buscar candidato/i }), 'JAVA');
     expect(screen.getByText('Flora Flojo')).toBeInTheDocument();
+    expect(screen.queryByText('Pedro Perfecto')).toBeNull();
+  });
+
+  it('con datos personales busca también por documento', async () => {
+    const user = userEvent.setup();
+    render(<CandidatosSugeridos {...props} />);
+    await user.type(screen.getByRole('searchbox', { name: /buscar candidato/i }), '20');
+    expect(screen.getByText('Pedro Perfecto')).toBeInTheDocument();
+  });
+
+  it('sin datos personales no busca por documento y no lo menciona en el buscador', async () => {
+    const user = userEvent.setup();
+    render(<CandidatosSugeridos {...props} verDatosPersonales={false} />);
+    const buscador = screen.getByRole('searchbox', { name: /buscar candidato/i });
+    expect(buscador).toHaveAttribute('placeholder', 'Buscar por nombre o tecnología…');
+    await user.type(buscador, '20');
     expect(screen.queryByText('Pedro Perfecto')).toBeNull();
   });
 

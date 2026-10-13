@@ -157,7 +157,7 @@ export function TechLeapPipelineResultados({
                         >
                           <td className="max-w-[320px] truncate border-r border-border/70 px-4 py-2 text-foreground">{o.nombre}</td>
                           <td className="max-w-[200px] truncate border-r border-border/70 px-3 py-2 text-muted-foreground">{o.empresaNombre}</td>
-                          {puedeVerValores && <td className="whitespace-nowrap border-r border-border/70 px-3 py-2 text-right tabular-nums text-foreground">{formatMonedaCop(o.valorEstimado)}</td>}
+                          {puedeVerValores && <td className="whitespace-nowrap border-r border-border/70 px-3 py-2 text-right tabular-nums text-foreground">{o.valorEstimado === undefined ? '—' : formatMonedaCop(o.valorEstimado)}</td>}
                           <td className="border-r border-border/70 px-3 py-2 text-right tabular-nums text-muted-foreground">{o.cantidadPerfilesEstimada || '—'}</td>
                           <td className="whitespace-nowrap border-r border-border/70 px-3 py-2 tabular-nums text-muted-foreground">{o.fechaEstimadaCierre || '—'}</td>
                           <td className="px-2 py-1 text-right">

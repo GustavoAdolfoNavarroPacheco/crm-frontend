@@ -4,12 +4,24 @@ import { toast } from '@/lib/toast';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
+import { columnasVisibles } from '@/lib/preferenciasTabla';
+import { cn } from '@/lib/utils';
+import type { ColumnConfig } from '@/types';
 import { useData } from '@/contexts/DataContext';
 import { FUNCIONES_TECH_LEAP, FuncionTechLeap } from '@/lib/permissions';
 
 /** Deja solo dígitos, igual que soloDigitos() en functions/index.js — el celular se guarda y se
  * compara siempre sin "+", espacios ni guiones. */
 const soloDigitos = (valor: string) => valor.replace(/\D/g, '');
+
+/** Columnas de la tabla (para el botón «Vista»): «Usuario» identifica la fila y no se oculta. */
+const COLUMNAS_VISTA_USUARIOS: ColumnConfig<unknown>[] = [
+  { key: 'usuario', header: 'Usuario' },
+  { key: 'funcion', header: 'Función en Tech Leap' },
+  { key: 'celular', header: 'Celular (WhatsApp)' },
+];
 
 /** Apartado de Usuarios exclusivo de Tech Leap (§9.1 de la especificación) — mismo patrón que
  * Usuarios de IA Academy: visible solo para los admins del área (por correo, no por rol) más
@@ -22,6 +34,7 @@ const soloDigitos = (valor: string) => valor.replace(/\D/g, '');
  * revocar o cambiar roles sigue siendo exclusivo de Configuración > Usuarios. */
 export default function TechLeapUsuariosPage() {
   const { allowedUsers, updateAllowedUser } = useData();
+  const vista = usePreferenciasTabla('tech-leap:tabla:usuarios');
   const [busqueda, setBusqueda] = useState('');
   const [guardandoId, setGuardandoId] = useState<string | null>(null);
   // Edición local del celular antes de guardar (en blur/Enter) — un onChange que escribiera a
@@ -68,6 +81,12 @@ export default function TechLeapUsuariosPage() {
     }
   };
 
+  // Vista elegida: qué columnas se dibujan y cuánto relleno llevan las filas.
+  const columnasQueSeVen = columnasVisibles(COLUMNAS_VISTA_USUARIOS, vista.ocultas);
+  const seVe = (clave: string) => columnasQueSeVen.some((c) => c.key === clave);
+  const cabecera = vista.densidad === 'compacta' ? 'h-9' : '';
+  const celda = vista.densidad === 'compacta' ? 'py-2' : '';
+
   return (
     <div className="flex flex-col gap-4">
       <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
@@ -75,14 +94,17 @@ export default function TechLeapUsuariosPage() {
         Administración
       </span>
 
-      <div className="relative w-full max-w-xs">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar por nombre o correo..."
-          className="pl-9 bg-card"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre o correo..."
+            className="pl-9 bg-card"
+          />
+        </div>
+        <MenuVistaTabla columnas={COLUMNAS_VISTA_USUARIOS} preferencias={vista} />
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
@@ -90,26 +112,27 @@ export default function TechLeapUsuariosPage() {
           <Table>
             <TableHeader className="bg-popover/80">
               <TableRow>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Usuario</TableHead>
-                <TableHead className="w-[220px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">Función en Tech Leap</TableHead>
-                <TableHead className="w-[200px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">Celular (WhatsApp)</TableHead>
+                <TableHead className={cn('text-xs font-semibold uppercase tracking-wide text-muted-foreground', cabecera)}>Usuario</TableHead>
+                {seVe('funcion') && <TableHead className={cn('w-[220px] text-xs font-semibold uppercase tracking-wide text-muted-foreground', cabecera)}>Función en Tech Leap</TableHead>}
+                {seVe('celular') && <TableHead className={cn('w-[200px] text-xs font-semibold uppercase tracking-wide text-muted-foreground', cabecera)}>Celular (WhatsApp)</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtrados.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={columnasQueSeVen.length} className="py-10 text-center text-sm text-muted-foreground">
                     No se encontraron personas con acceso a Tech Leap.
                   </TableCell>
                 </TableRow>
               )}
               {filtrados.map((u) => (
                 <TableRow key={u.id}>
-                  <TableCell>
+                  <TableCell className={celda}>
                     <p className="text-sm font-semibold text-foreground">{u.nombre || u.email}</p>
                     <p className="text-xs text-muted-foreground">{u.email}</p>
                   </TableCell>
-                  <TableCell>
+                  {seVe('funcion') && (
+                  <TableCell className={celda}>
                     <Select
                       value={u.funcionTechLeap ?? 'none'}
                       onValueChange={(v) => handleCambiarFuncion(u.id, v as FuncionTechLeap | 'none')}
@@ -122,7 +145,9 @@ export default function TechLeapUsuariosPage() {
                       </SelectContent>
                     </Select>
                   </TableCell>
-                  <TableCell>
+                  )}
+                  {seVe('celular') && (
+                  <TableCell className={celda}>
                     <div className="relative">
                       <MessageCircle className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -137,6 +162,7 @@ export default function TechLeapUsuariosPage() {
                       />
                     </div>
                   </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

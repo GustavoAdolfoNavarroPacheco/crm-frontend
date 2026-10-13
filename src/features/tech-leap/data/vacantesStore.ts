@@ -1,16 +1,32 @@
-import { addItem, updateItem, deleteItem } from '@/services/firebaseService';
+import { useMemo } from 'react';
+import { escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
 import { aplicarRequisitos, requisitosVacante, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { cargarPostulacionesDeVacante } from './postulacionesStore';
 import { registrarEventoHistorial } from './historialStore';
 import { Vacante } from './vacantesData';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
+import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
+import { useValoresSensibles } from './valoresSensiblesStore';
+import { combinarValores, separarCampos } from './valoresSensibles';
+import { CAMPOS_SALARIO_VACANTE, COLECCION_SALARIO_VACANTE } from './coleccionesSensibles';
 
 const COLLECTION = 'tech_leap_vacantes';
+
+/** Operación que guarda el salario en su documento de valores. Sin campos definidos no hay operación (ver
+ * oportunidadesStore.ts): sin permiso no llegan y un `fusionar` vacío no se escribe. */
+function operacionSalario(id: string, sensible: Record<string, unknown>): OperacionLote[] {
+  const campos = Object.fromEntries(Object.entries(sensible).filter(([, valor]) => valor !== undefined));
+  return Object.keys(campos).length > 0 ? [{ tipo: 'fusionar', coleccion: COLECCION_SALARIO_VACANTE, id, data: campos }] : [];
+}
 
 /** `enabled` (default true): ver la misma nota en oportunidadesStore.ts. */
 /** Igual que `useVacantesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto. */
 export function useVacantesTechLeapConEstado(enabled = true) {
-  return useColeccionFirestore<Vacante>(COLLECTION, 'createdAt', enabled);
+  const { salarioVacante } = usePermisosSensiblesTechLeap();
+  const { datos, cargando } = useColeccionFirestore<Vacante>(COLLECTION, 'createdAt', enabled);
+  const salarios = useValoresSensibles(COLECCION_SALARIO_VACANTE, enabled && salarioVacante);
+  const combinadas = useMemo(() => combinarValores(datos, salarios, CAMPOS_SALARIO_VACANTE), [datos, salarios]);
+  return { datos: combinadas, cargando };
 }
 
 export function useVacantesTechLeap(enabled = true): Vacante[] {
@@ -18,13 +34,12 @@ export function useVacantesTechLeap(enabled = true): Vacante[] {
 }
 
 export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt'>, responsable: string): Promise<string> {
-  const nueva: Omit<Vacante, 'id'> = { ...data, createdAt: new Date().toISOString() };
-  // addItem() devuelve el DocumentReference completo (addDoc de Firestore), no el id como
-  // string — hay que extraerlo explícitamente (ver el mismo bug ya corregido en
-  // crmOportunidadesStore.ts de IA Academy).
-  const ref = await addItem(COLLECTION, nueva);
-  await registrarEventoHistorial({ entidadTipo: 'Vacante', entidadId: ref.id, accion: 'Creación', responsable, valorNuevo: data.titulo });
-  return ref.id;
+  const completa: Omit<Vacante, 'id'> = { ...data, createdAt: new Date().toISOString() };
+  const { principal, sensible } = separarCampos(completa, CAMPOS_SALARIO_VACANTE);
+  const id = nuevoIdDocumento(COLLECTION);
+  await escribirLote([{ tipo: 'crear', coleccion: COLLECTION, id, data: principal }, ...operacionSalario(id, sensible)]);
+  await registrarEventoHistorial({ entidadTipo: 'Vacante', entidadId: id, accion: 'Creación', responsable, valorNuevo: data.titulo });
+  return id;
 }
 
 /** Recibe la Vacante previa (no solo su id) para poder registrar en el historial el valor
@@ -38,7 +53,11 @@ export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Parti
     opciones,
     motivo,
   );
-  await updateItem(COLLECTION, vacante.id, { ...updates, updatedAt: new Date().toISOString() });
+  const { principal, sensible } = separarCampos(updates, CAMPOS_SALARIO_VACANTE);
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id: vacante.id, data: { ...principal, updatedAt: new Date().toISOString() } },
+    ...operacionSalario(vacante.id, sensible),
+  ]);
   if (updates.estado && updates.estado !== vacante.estado) {
     await registrarEventoHistorial({
       entidadTipo: 'Vacante',
@@ -54,5 +73,8 @@ export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Parti
 }
 
 export async function eliminarVacanteTechLeap(id: string): Promise<void> {
-  await deleteItem(COLLECTION, id);
+  await escribirLote([
+    { tipo: 'eliminar', coleccion: COLLECTION, id },
+    { tipo: 'eliminar', coleccion: COLECCION_SALARIO_VACANTE, id },
+  ]);
 }
