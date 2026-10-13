@@ -1,6 +1,6 @@
 import { TablaTechLeap } from './pagina/TablaTechLeap';
 import { columnasTareasTechLeap } from './columnasTareasTechLeap';
-import type { PreferenciasTablaControl } from '../hooks/usePreferenciasTabla';
+import type { PreferenciasTablaControl } from '@/hooks/usePreferenciasTabla';
 import {
   TareaTechLeap,
 } from '../data/tareasTechLeapData';

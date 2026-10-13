@@ -25,8 +25,8 @@ import { KanbanColumn } from '../components/tareas/TableroTareas';
 import { TareasTechLeapTable } from '../components/TareasTechLeapTable';
 import { columnasTareasTechLeap } from '../components/columnasTareasTechLeap';
 import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
-import { MenuVistaTabla } from '../components/pagina/MenuVistaTabla';
-import { usePreferenciasTabla } from '../hooks/usePreferenciasTabla';
+import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
+import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { Switch } from '@/components/ui/switch';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
@@ -40,7 +40,7 @@ export default function TareasTechLeapPage() {
 
   const [vista, setVista] = useState<VistaTareas>('kanban');
 
-  const preferencias = usePreferenciasTabla('tareas');
+  const preferencias = usePreferenciasTabla('tech-leap:tabla:tareas');
   const [responsableFiltro, setResponsableFiltro] = useState<string>(TODOS);
   const [prioridadFiltro, setPrioridadFiltro] = useState<'todas' | PrioridadTareaTechLeap>('todas');
   const [soloVencidas, setSoloVencidas] = useState(false);
