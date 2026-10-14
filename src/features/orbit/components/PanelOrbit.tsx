@@ -105,18 +105,21 @@ export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
   };
 
   return (
-    <section aria-label={`Ajustes de ${guardadas.nombreAgente || nombreOriginal}`} className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-xl shadow-primary/10">
-      <header className="flex items-center gap-3">
-        <AuraAsistente activa={false} tamano="sm" />
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold leading-tight text-foreground">{guardadas.nombreAgente || nombreOriginal}</h2>
-          <p className="text-xs text-muted-foreground">Ajustes</p>
+    <section aria-label={`Ajustes de ${guardadas.nombreAgente || nombreOriginal}`} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
+      {/* Misma cabecera que la de la conversación (relleno, ícono y dos líneas de texto), para que su línea quede a la misma altura y llegue de borde a borde. */}
+      <header className="shrink-0 border-b border-border px-5 py-4">
+        <div className="flex items-center gap-3.5">
+          <AuraAsistente activa={false} />
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold leading-tight text-foreground">{guardadas.nombreAgente || nombreOriginal}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Ajustes</p>
+          </div>
         </div>
       </header>
 
       {editando ? (
         <form
-          className="space-y-4 border-t border-border pt-4"
+          className="space-y-4 p-5"
           noValidate
           onSubmit={(e) => { e.preventDefault(); void guardar(); }}
         >
@@ -167,7 +170,7 @@ export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
           </div>
         </form>
       ) : (
-        <div className="space-y-4 border-t border-border pt-4">
+        <div className="space-y-4 p-5">
           <dl className="space-y-3.5">
             <Dato etiqueta="Número de WhatsApp">
               {perfil.tieneCelular ? (
