@@ -28,9 +28,10 @@ interface UserPermission {
     adminUsuariosTechLeap?: boolean;
     /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
     funcionTechLeap?: FuncionTechLeap;
-    /** Celular de WhatsApp (solo dígitos con código de país, ej. "573001234567") — habilita a
-     * esta persona a preguntarle al ChatBot del área por WhatsApp. Ver TechLeapUsuariosPage.tsx
-     * y techLeapChatbotWebhook en functions/index.js, que lo busca por este campo. */
+    /** Celular de WhatsApp (solo dígitos con código de país, ej. "573001234567") — habilita a esta persona
+     * a hablar con Orbit (el ChatBot de cada área), también por WhatsApp. Lo registra la propia persona desde
+     * su Orbit (orbitRegistrarCelular en functions/asistenteAreas/); nadie lo edita por otra, y firestore.rules
+     * lo cierra incluso para quien gestiona usuarios. techLeapChatbotWebhook lo busca por este campo. */
     celular?: string;
     createdAt?: Date;
     /** URL de Storage de la foto de perfil, subida por el propio usuario desde /perfil. */

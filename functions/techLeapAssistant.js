@@ -14,6 +14,7 @@
 const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion, textoMasivoWeb } = require('./techLeapAcciones');
 const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
+const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./asistenteAreas/personalidad');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -617,9 +618,10 @@ function esSaludo(texto) {
   return SALUDO.test(String(texto || ''));
 }
 
-function respuestaSaludo(permisos) {
-  const primerNombre = permisos && permisos.nombre ? ` ${String(permisos.nombre).split(' ')[0]}` : '';
-  return `Hola${primerNombre}, soy el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
+/** `prefs` son las preferencias de Orbit de la persona (nombre del agente, apodo y tono); sin ellas, el nombre por defecto y su nombre registrado. */
+function respuestaSaludo(permisos, prefs) {
+  const persona = nombreParaDirigirse(prefs, permisos && permisos.nombre);
+  return `Hola${persona ? ` ${persona}` : ''}, soy ${nombreDelAgente(prefs, 'Tech Leap')}, el asistente de Tech Leap. Puedo consultar candidatos, vacantes, oportunidades, empresas, vinculaciones y tareas. ¿Qué necesitas?`;
 }
 
 // Ambos canales. Con la primera llamada obligada a usar una herramienta, el modelo tomaba por búsqueda cualquier pregunta que
@@ -686,8 +688,8 @@ function resumenPermisos(permisos) {
  * herramientas (hasta MAX_TURNOS_HERRAMIENTAS veces) y devuelve el texto final de la respuesta.
  * @param {{pregunta: string, historial: Array<{rol: string, texto: string}>, permisos: {roles: string[], funcion?: string}, apiKey: string}} params
  */
-async function responderPregunta({ pregunta, historial, permisos, apiKey, canal }) {
-  if (esSaludo(pregunta)) return { texto: respuestaSaludo(permisos), accion: null, lista: null };
+async function responderPregunta({ pregunta, historial, permisos, apiKey, canal, prefs }) {
+  if (esSaludo(pregunta)) return { texto: respuestaSaludo(permisos, prefs), accion: null, lista: null };
 
   // Las acciones se confirman con un botón: en la web (Confirmar/Cancelar bajo el mensaje) y en
   // WhatsApp (botones de respuesta rápida). Ambos canales usan la misma propuesta y la misma
@@ -739,7 +741,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal 
   };
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + bloquePersonalidad({ nombreArea: 'Tech Leap', prefs, nombreRegistrado: permisos.nombre }) + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       content: m.texto,

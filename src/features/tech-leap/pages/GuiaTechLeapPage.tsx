@@ -98,14 +98,15 @@ const APARTADOS_GUIA: GuiaApartado[] = [
   },
   {
     codigo: 'TL·08',
-    titulo: 'ChatBot',
+    titulo: 'Orbit',
     url: '/tech-leap/chatbot',
     icon: MessageSquare,
     etiqueta: 'Asistente',
-    resumen: 'Asistente del área disponible en la web y por WhatsApp para consultar y pedir cambios.',
+    resumen: 'Orbit Tech Leap, el asistente del área, disponible en la web y por WhatsApp para consultar y pedir cambios.',
     puntos: [
       { icon: MousePointerClick, texto: 'Propone cambios en el área y solo los ejecuta cuando tú los confirmas.' },
-      { icon: Users, texto: 'Por WhatsApp responde a quien tenga su celular registrado en Usuarios de Tech Leap.' },
+      { icon: Users, texto: 'Por WhatsApp responde a quien registró su propio celular en Orbit: cada persona registra y edita solo el suyo.' },
+      { icon: MousePointerClick, texto: 'Puedes elegir cómo te llama, su tono (directo, amigable, profesional o argumentativo) y su nombre.' },
     ],
   },
 ];

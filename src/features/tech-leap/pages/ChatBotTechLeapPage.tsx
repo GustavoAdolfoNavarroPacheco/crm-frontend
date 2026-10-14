@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Settings2, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,6 +16,10 @@ import { BurbujaEscribiendo, BurbujaMensaje } from '../components/chatbot/Burbuj
 import { DURACION_SALIDA_MS, MAX_ESCALONADOS, PASO_SALIDA_MS } from '../components/chatbot/constantesChat';
 import { EstadoVacio } from '../components/chatbot/EstadoVacio';
 import { SeparadorDia } from '../components/chatbot/SeparadorDia';
+import { ContenedorOrbit } from '@/features/orbit/components/ContenedorOrbit';
+import { RegistroCelularOrbit } from '@/features/orbit/components/RegistroCelularOrbit';
+import { nombreAgentePorDefecto } from '@/features/orbit/data/orbitData';
+import { usePerfilOrbit } from '@/features/orbit/data/orbitStore';
 
 /** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
  * lo confirma — sin esto, el mensaje solo aparecería tras el viaje completo (Cloud Function +
@@ -38,6 +42,10 @@ export default function ChatBotTechLeapPage() {
   const { currentUser } = useAuth();
   const email = currentUser?.email?.toLowerCase();
   const mensajes = useMensajesChatbotTechLeap(email);
+  const perfil = usePerfilOrbit('tech-leap', email);
+  const nombreAgente = perfil.preferencias.nombreAgente || nombreAgentePorDefecto('tech-leap');
+  // Sin número de WhatsApp registrado no se puede enviar: en su lugar sale el registro. Mientras llegan los datos no se muestra nada (sin parpadeo).
+  const sinNumero = !perfil.cargando && !perfil.tieneCelular;
 
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -95,7 +103,7 @@ export default function ChatBotTechLeapPage() {
 
   const handleEnviar = async (preguntaDirecta?: string) => {
     const pregunta = (preguntaDirecta ?? texto).trim();
-    if (!pregunta || enviando) return;
+    if (!pregunta || enviando || !perfil.tieneCelular) return;
     setTexto('');
     setPendiente({ texto: pregunta, creadoEn: Date.now(), idsAntes: new Set(mensajes.map((m) => m.id)) });
     setEnviando(true);
@@ -177,10 +185,12 @@ export default function ChatBotTechLeapPage() {
   }, [mensajes]);
 
   const vacio = mensajes.length === 0 && !pendienteVisible;
-  const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando;
+  const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando && perfil.tieneCelular;
 
   return (
-    <div className="relative flex h-[calc(100vh-5.5rem)] md:h-[calc(100vh-6.5rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
+    <ContenedorOrbit area="tech-leap" perfil={perfil}>
+      {(abrirAjustes) => (
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
       {/* Encabezado: fondo con resplandor suave y el "aura" del asistente */}
       <header className="relative shrink-0 overflow-hidden border-b border-border px-5 py-4">
         <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
@@ -188,7 +198,7 @@ export default function ChatBotTechLeapPage() {
         <div className="relative flex items-center gap-3.5">
           <AuraAsistente activa={enviando || borrando} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold leading-tight text-foreground">Asistente Tech Leap</h2>
+            <h2 className="text-base font-semibold leading-tight text-foreground">{nombreAgente}</h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60 motion-reduce:animate-none" />
@@ -197,6 +207,17 @@ export default function ChatBotTechLeapPage() {
               {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos del área…' : 'En línea · responde solo con datos reales del área'}
             </p>
           </div>
+          {/* Los ajustes van al lado de la conversación en pantallas grandes; en las pequeñas se abren desde aquí. */}
+          <button
+            type="button"
+            onClick={abrirAjustes}
+            aria-label="Ajustes de Orbit"
+            title="Ajustes de Orbit"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 active:scale-95 motion-reduce:transition-none lg:hidden"
+          >
+            <Settings2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Ajustes</span>
+          </button>
           <button
             type="button"
             onClick={() => setConfirmarBorrado(true)}
@@ -219,8 +240,10 @@ export default function ChatBotTechLeapPage() {
           className="h-full overflow-y-auto overscroll-contain px-4 py-5 md:px-6 bg-[radial-gradient(hsl(var(--border)/0.55)_1px,transparent_1px)] bg-size-[18px_18px]"
         >
           <div ref={contenidoRef} className="flex min-h-full flex-col">
-          {vacio ? (
-            <EstadoVacio onElegir={(p) => handleEnviar(p)} />
+          {vacio && sinNumero ? (
+            <div className="flex flex-1 items-center justify-center py-6"><RegistroCelularOrbit nombreAgente={nombreAgente} /></div>
+          ) : vacio ? (
+            <EstadoVacio nombreAgente={nombreAgente} onElegir={(p) => handleEnviar(p)} />
           ) : (
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
               {grupos.map((grupo) => (
@@ -253,7 +276,15 @@ export default function ChatBotTechLeapPage() {
         </button>
       </div>
 
-      {/* Composer flotante */}
+      {/* Sin número de WhatsApp registrado no se puede escribir: con conversación, el registro ocupa el lugar del cuadro de mensaje; sin ella,
+          ya está en el centro. */}
+      {sinNumero ? (
+        !vacio && (
+          <div className="shrink-0 border-t border-border bg-card/80 px-4 py-3 backdrop-blur-sm md:px-6">
+            <RegistroCelularOrbit nombreAgente={nombreAgente} variante="compacta" />
+          </div>
+        )
+      ) : (
       <div className="shrink-0 border-t border-border bg-card/80 px-4 pb-3 pt-3 backdrop-blur-sm md:px-6">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-2 pl-4 shadow-lg shadow-primary/5 transition-all duration-200 focus-within:border-primary/50 focus-within:shadow-xl focus-within:shadow-primary/15 focus-within:ring-4 focus-within:ring-primary/10 motion-reduce:transition-none">
@@ -287,6 +318,7 @@ export default function ChatBotTechLeapPage() {
           </p>
         </div>
       </div>
+      )}
 
       <ConfirmDialog
         open={confirmarBorrado}
@@ -298,5 +330,7 @@ export default function ChatBotTechLeapPage() {
         onConfirm={() => { void handleBorrar(); }}
       />
     </div>
+      )}
+    </ContenedorOrbit>
   );
 }

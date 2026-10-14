@@ -18,6 +18,7 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { responderPregunta, obtenerFichaCandidato } = require('./techLeapAssistant');
 const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosPaginada, listaTareasEliminacion } = require('./whatsappFormato');
 const { ejecutarAccion, prepararConfirmacionFinal, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
+const { tieneCelularRegistrado, MENSAJE_SIN_CELULAR, obtenerPreferencias } = require('./asistenteAreas/perfil');
 
 initializeApp();
 const db = getFirestore();
@@ -95,7 +96,7 @@ const CHATBOT_COLLECTION = 'tech_leap_chatbot_mensajes';
 const CHATBOT_MAX_HISTORIAL = 20;
 const CHATBOT_MAX_PREGUNTA = 1000;
 // Lo que recibe un celular que no está registrado, sin importar si escribe texto o toca un botón o una lista.
-const MENSAJE_NO_AUTORIZADO = 'Este número no está autorizado para consultar al asistente de Tech Leap. Pide que te registren el celular en Usuarios > Tech Leap.';
+const MENSAJE_NO_AUTORIZADO = 'Este número no está autorizado para consultar a Orbit Tech Leap. Entra al CRM, abre Orbit en Tech Leap y registra tu número ahí.';
 
 // Secretos (Secret Manager de Firebase — nunca van en .env ni en firebase.json, ver
 // `firebase functions:secrets:set` en el README del apartado). Se declaran una sola vez y se
@@ -105,6 +106,15 @@ const WHATSAPP_ACCESS_TOKEN = defineSecret('WHATSAPP_ACCESS_TOKEN');
 const WHATSAPP_PHONE_NUMBER_ID = defineSecret('WHATSAPP_PHONE_NUMBER_ID');
 const WHATSAPP_APP_SECRET = defineSecret('WHATSAPP_APP_SECRET');
 const WHATSAPP_VERIFY_TOKEN = defineSecret('WHATSAPP_VERIFY_TOKEN');
+
+// Asistente por áreas (FullService, IA Academy y Hubux): un mismo núcleo, con herramientas y datos aislados por área. Ver
+// asistenteAreas/. Reutiliza el secreto de DeepSeek de arriba; no toca nada de Tech Leap.
+const { asistenteAreaEnviarMensaje, asistenteAreaBorrarConversacion, orbitRegistrarCelular, orbitGuardarPreferencias } = require('./asistenteAreas/funciones').crearFunciones({ DEEPSEEK_API_KEY });
+exports.asistenteAreaEnviarMensaje = asistenteAreaEnviarMensaje;
+exports.asistenteAreaBorrarConversacion = asistenteAreaBorrarConversacion;
+// Número de WhatsApp y preferencias de Orbit: las usan las cuatro áreas, también Tech Leap.
+exports.orbitRegistrarCelular = orbitRegistrarCelular;
+exports.orbitGuardarPreferencias = orbitGuardarPreferencias;
 
 function soloDigitos(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -120,7 +130,7 @@ async function resolverPermisosTechLeap(email) {
   const roles = Array.isArray(data.roles) ? data.roles : [];
   const tieneAcceso = roles.includes('tech-leap') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
   if (!tieneAcceso) return null;
-  return { email: data.email || email.toLowerCase(), nombre: data.nombre, roles, funcion: data.funcionTechLeap };
+  return { email: data.email || email.toLowerCase(), nombre: data.nombre, celular: data.celular, roles, funcion: data.funcionTechLeap };
 }
 
 /** Igual que resolverPermisosTechLeap, pero busca por celular (WhatsApp) en vez de por correo —
@@ -174,9 +184,15 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
   let accion = null;
   let lista = null;
   try {
+    // Preferencias de Orbit (nombre del agente, apodo y tono): son estilo; si no se pueden leer, se responde con el estándar.
+    const prefs = await obtenerPreferencias('tech-leap', permisos.email).catch((err) => {
+      logger.warn('No se pudieron leer las preferencias de Orbit', err);
+      return null;
+    });
     ({ texto: respuesta, accion, lista } = await responderPregunta({
       pregunta,
       canal,
+      prefs,
       historial,
       permisos: { email: permisos.email, nombre: permisos.nombre, roles: permisos.roles, funcion: permisos.funcion },
       apiKey: DEEPSEEK_API_KEY.value(),
@@ -203,6 +219,9 @@ exports.techLeapChatbotEnviarMensaje = onCall({ secrets: [DEEPSEEK_API_KEY], cor
 
   const permisos = await resolverPermisosTechLeap(email);
   if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
+  // Sin número de WhatsApp registrado no se responde (se registra en la misma pantalla de Orbit). Solo aplica a la web: por WhatsApp
+  // la persona ya se identifica con su número.
+  if (!tieneCelularRegistrado(permisos.celular)) throw new HttpsError('failed-precondition', MENSAJE_SIN_CELULAR);
 
   const { respuesta } = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
   return { respuesta };

@@ -56,6 +56,10 @@ const TareasTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/p
 const PrivacyPage = lazyConReintento(() => import("@/features/legal/pages/LegalPages").then((m) => ({ default: m.PrivacyPage })));
 const DataDeletionPage = lazyConReintento(() => import("@/features/legal/pages/LegalPages").then((m) => ({ default: m.DataDeletionPage })));
 const ChatBotTechLeapPage = lazyConReintento(() => import("@/features/tech-leap/pages/ChatBotTechLeapPage"));
+// Asistente de IA de FullService, IA Academy y Hubux: una sola pantalla parametrizada por área (ver features/asistente-areas).
+const AsistenteFullServicePage = lazyConReintento(() => import("@/features/asistente-areas/pages/AsistentesPorArea").then((m) => ({ default: m.AsistenteFullServicePage })));
+const AsistenteIaAcademyPage = lazyConReintento(() => import("@/features/asistente-areas/pages/AsistentesPorArea").then((m) => ({ default: m.AsistenteIaAcademyPage })));
+const AsistenteHubuxPage = lazyConReintento(() => import("@/features/asistente-areas/pages/AsistentesPorArea").then((m) => ({ default: m.AsistenteHubuxPage })));
 const TechLeapUsuariosPage = lazyConReintento(() => import("@/features/tech-leap/pages/TechLeapUsuariosPage"));
 const GuiaHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/GuiaHubuxPage"));
 const DashboardHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/DashboardHubuxPage"));
@@ -181,6 +185,8 @@ const App = () => {
                         <Route path="/fullservice/facturacion" element={<RequireModuleAccess module="facturacion"><FacturacionPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/cartera" element={<RequireModuleAccess module="cartera"><CarteraPage /></RequireModuleAccess>} />
                         <Route path="/fullservice/cartera/:empresaId" element={<RequireModuleAccess module="cartera"><CarteraEmpresaDetallePage /></RequireModuleAccess>} />
+                        {/* Asistente de IA de FullService (distinto del ChatBot anterior de abajo). */}
+                        <Route path="/fullservice/asistente" element={<RequireModuleAccess module="chatbot-fullservice"><AsistenteFullServicePage /></RequireModuleAccess>} />
                         {/* ChatBot de FullService: sin funcionar por ahora, así que no se muestra (su dirección lleva al Dashboard). El módulo se
                             conserva completo; ver features/chatbot/habilitado.ts. */}
                         <Route
@@ -204,6 +210,7 @@ const App = () => {
                         {/* Guía es el único apartado de IA Academy que no viene del alcance original — se
                             agregó para la ronda de demos a otras áreas (mismo patrón que Hubux). */}
                         <Route path="/ia-academy/guia" element={<RequireModuleAccess module="guia-ia-academy"><GuiaIaAcademyPage /></RequireModuleAccess>} />
+                        <Route path="/ia-academy/asistente" element={<RequireModuleAccess module="chatbot-ia-academy"><AsistenteIaAcademyPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy" element={<RequireModuleAccess module="dashboard-ia-academy"><IaAcademyDashboardPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/formaciones" element={<RequireModuleAccess module="formaciones-ia-academy"><FormacionesPage /></RequireModuleAccess>} />
                         <Route path="/ia-academy/formaciones/nueva" element={<RequireModuleAccess module="formaciones-ia-academy"><NuevaFormacionPage /></RequireModuleAccess>} />
@@ -251,6 +258,7 @@ const App = () => {
                         <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/reportes" element={<RequireModuleAccess module="reportes-hubux"><ReportesHubuxPage /></RequireModuleAccess>} />
+                        <Route path="/hubux/asistente" element={<RequireModuleAccess module="chatbot-hubux"><AsistenteHubuxPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />
                         {/* Direcciones anteriores de los catálogos que se trasladaron a FullService. */}

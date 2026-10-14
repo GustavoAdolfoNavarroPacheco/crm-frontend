@@ -50,13 +50,14 @@ export function PrivacyPage() {
       <Seccion titulo="Quién puede usarlo">
         <p>
           El asistente es de uso exclusivo del equipo de Campuslands. Solo responde a personas con acceso al área Tech Leap y
-          a números de celular registrados previamente por un administrador. No está abierto al público.
+          a números de celular que cada persona registró previamente, por sí misma, en su cuenta del CRM. No está abierto al público.
         </p>
       </Seccion>
       <Seccion titulo="Qué datos tratamos">
         <ul className="list-disc space-y-1 pl-5">
           <li>Número de WhatsApp y correo corporativo de la persona que escribe, para verificar que tiene acceso.</li>
           <li>El texto de las preguntas y respuestas de la conversación, para dar continuidad al diálogo.</li>
+          <li>Tus preferencias del asistente (cómo quieres que te llame, el tono y el nombre del agente), para personalizar sus respuestas.</li>
           <li>Datos del área Tech Leap que el asistente consulta para responder: empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones y tareas.</li>
         </ul>
       </Seccion>
@@ -106,7 +107,7 @@ export function DataDeletionPage() {
       </Seccion>
       <Seccion titulo="Qué se elimina">
         <p>
-          El historial de mensajes del asistente asociado a tu número o correo, y el celular registrado en tu perfil de usuario de Tech Leap.
+          El historial de mensajes del asistente asociado a tu número o correo, y el celular y las preferencias (cómo quieres que te llame, tono y nombre del agente) que registraste en tu cuenta del CRM.
           Los registros de negocio del CRM (empresas, oportunidades, candidatos, etc.) no dependen de la conversación y se rigen por su propia política de conservación.
         </p>
       </Seccion>

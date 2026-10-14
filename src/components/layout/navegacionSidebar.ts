@@ -25,6 +25,8 @@ const iaAcademyHerramientasItem: NavItem = { key: 'herramientas-ia', title: 'Her
 const iaAcademyCalendarioItem: NavItem = { key: 'calendario-ia-academy', title: 'Calendario', url: '/ia-academy/calendario', icon: CalendarDays };
 const iaAcademyEstudiantesItem: NavItem = { key: 'estudiantes-ia-academy', title: 'Estudiantes', url: '/ia-academy/estudiantes', icon: Contact };
 const iaAcademySolicitudesItem: NavItem = { key: 'solicitudes-ia-academy', title: 'Solicitudes', url: '/ia-academy/solicitudes', icon: MessageCircle };
+// Orbit IA Academy (features/asistente-areas): el asistente de IA del área, que solo consulta sus datos.
+const iaAcademyChatbotItem: NavItem = { key: 'chatbot-ia-academy', title: 'Orbit | Chatbot', url: '/ia-academy/asistente', icon: MessageSquare };
 export const iaAcademyPermisosItem = { key: 'config-permisos', title: 'Permisos', url: '/ia-academy/permisos' };
 const iaAcademyUsuariosItem: NavItem = { key: 'usuarios-ia-academy', title: 'Usuarios', url: '/ia-academy/usuarios', icon: UserCog };
 
@@ -46,7 +48,7 @@ const techLeapCandidatosItem: NavItem = { key: 'candidatos-tech-leap', title: 'C
 const techLeapVinculacionesItem: NavItem = { key: 'vinculaciones-tech-leap', title: 'Vinculaciones', url: '/tech-leap/vinculaciones', icon: UserCheck };
 const techLeapReportesItem: NavItem = { key: 'reportes-tech-leap', title: 'Reportes', url: '/tech-leap/reportes', icon: BarChart3 };
 const techLeapTareasItem: NavItem = { key: 'tareas-tech-leap', title: 'Tareas', url: '/tech-leap/tareas', icon: ListChecks };
-const techLeapChatbotItem: NavItem = { key: 'chatbot-tech-leap', title: 'ChatBot', url: '/tech-leap/chatbot', icon: MessageSquare };
+const techLeapChatbotItem: NavItem = { key: 'chatbot-tech-leap', title: 'Orbit | Chatbot', url: '/tech-leap/chatbot', icon: MessageSquare };
 const techLeapUsuariosItem: NavItem = { key: 'usuarios-tech-leap', title: 'Usuarios', url: '/tech-leap/usuarios', icon: UserCog };
 const techLeapAdminItems: NavItem[] = [techLeapGuiaItem, techLeapDashboardItem, techLeapOportunidadesItem, techLeapVacantesItem, techLeapCandidatosItem, techLeapVinculacionesItem, techLeapTareasItem, techLeapReportesItem, techLeapChatbotItem];
 // Set completo para quien SUPERVISA el área (DEV/CEO/Coordinador de Operaciones) — a diferencia
@@ -69,7 +71,9 @@ const hubuxAgendamientoItem: NavItem = { key: 'agendamiento-hubux', title: 'Agen
 // backend): esta es propia de Hubux, vista sobre hubux_oportunidades — ver FacturacionHubuxPage.tsx.
 const hubuxFacturacionItem: NavItem = { key: 'facturacion-hubux', title: 'Facturación', url: '/hubux/facturacion', icon: Receipt };
 const hubuxReportesItem: NavItem = { key: 'reportes-hubux', title: 'Reportes', url: '/hubux/reportes', icon: BarChart3 };
-const hubuxAdminItems: NavItem[] = [hubuxGuiaItem, hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem];
+// Orbit Hubux (features/asistente-areas): el asistente de IA del área, que solo consulta sus datos.
+const hubuxChatbotItem: NavItem = { key: 'chatbot-hubux', title: 'Orbit | Chatbot', url: '/hubux/asistente', icon: MessageSquare };
+const hubuxAdminItems: NavItem[] = [hubuxGuiaItem, hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem, hubuxChatbotItem];
 // Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
 // de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
 export const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];
@@ -86,6 +90,7 @@ export const iaAcademyAdminItems = [
   iaAcademyEstudiantesItem,
   iaAcademySolicitudesItem,
   iaAcademyOportunidadesItem,
+  iaAcademyChatbotItem,
   iaAcademyHerramientasItem,
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
@@ -103,6 +108,7 @@ export const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
     iaAcademyEstudiantesItem,
     iaAcademySolicitudesItem,
     iaAcademyOportunidadesItem,
+    iaAcademyChatbotItem,
     iaAcademyHerramientasItem,
   ],
   'tech-leap': techLeapAdminItems,
@@ -127,6 +133,9 @@ export const fullServiceMainItems: NavItem[] = [
   { key: 'facturacion', title: 'Facturación', url: '/fullservice/facturacion', icon: Receipt },
   { key: 'cartera', title: 'Cartera', url: '/fullservice/cartera', icon: Wallet },
   { key: 'proyeccion', title: 'Proyección', url: '/fullservice/proyeccion', icon: BarChart3 },
+  // Orbit FullService (features/asistente-areas): el asistente de IA del área, que solo consulta sus datos. Es distinto del ChatBot
+  // anterior de abajo (API externa, deshabilitado), que conserva su propio módulo `chatbot`.
+  { key: 'chatbot-fullservice', title: 'Orbit | Chatbot', url: '/fullservice/asistente', icon: MessageSquare },
   ...(CHATBOT_FULLSERVICE_HABILITADO ? [chatbotFullServiceItem] : []),
 ];
 

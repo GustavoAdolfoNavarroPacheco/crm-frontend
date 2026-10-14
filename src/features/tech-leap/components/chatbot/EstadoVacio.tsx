@@ -4,7 +4,7 @@ import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP } from '../../data/chatbotTechLea
 /** Ícono de cada pregunta sugerida, en el mismo orden que PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP. */
 const ICONOS_SUGERENCIAS: LucideIcon[] = [TrendingUp, UserSearch, CalendarClock, ListChecks];
 
-export function EstadoVacio({ onElegir }: { onElegir: (pregunta: string) => void }) {
+export function EstadoVacio({ nombreAgente, onElegir }: { nombreAgente: string; onElegir: (pregunta: string) => void }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-7 py-6 text-center">
       <div className="flex flex-col items-center gap-4 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none">
@@ -17,7 +17,7 @@ export function EstadoVacio({ onElegir }: { onElegir: (pregunta: string) => void
         <div>
           <h3 className="text-lg font-semibold text-foreground">¿Qué quieres saber de Tech Leap?</h3>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-            Consulto tus empresas, oportunidades, vacantes, candidatos y tareas. Si algo no está registrado, te lo digo — no invento datos.
+            Soy {nombreAgente}: consulto tus empresas, oportunidades, vacantes, candidatos y tareas. Si algo no está registrado, te lo digo — no invento datos.
           </p>
         </div>
       </div>

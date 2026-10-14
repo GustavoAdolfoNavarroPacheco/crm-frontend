@@ -91,6 +91,7 @@ function crearBd() {
     path: `${coleccion}/${id}`,
     coleccion,
     async get() {
+      if (fallos.lecturas.has(coleccion)) throw Object.assign(new Error('Firestore no disponible'), { code: 14 });
       const datos = docs.get(`${coleccion}/${id}`);
       return { id, exists: datos !== undefined, data: () => (datos === undefined ? undefined : clonar(datos)), ref: refDe(coleccion, id) };
     },
@@ -176,6 +177,8 @@ function crearBd() {
         const tx = {
           get: (ref) => ref.get(),
           update: (ref, cambios) => escrituras.push(() => ref.update(cambios)),
+          set: (ref, datos) => escrituras.push(() => ref.set(datos)),
+          delete: (ref) => escrituras.push(() => ref.delete()),
         };
         const resultado = await fn(tx);
         for (const aplicar of escrituras) await aplicar();

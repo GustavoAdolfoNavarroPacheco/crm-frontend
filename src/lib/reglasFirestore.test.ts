@@ -146,12 +146,13 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
   });
 
   it('ninguna vía de autoservicio puede escribir las marcas: solo se tocan campos de una lista cerrada', () => {
-    // Un administrador de Tech Leap solo puede cambiar `funcionTechLeap`/`celular`; el autoservicio, `nombre`/`fotoUrl`.
+    // Un administrador de Tech Leap solo puede cambiar `funcionTechLeap`; el autoservicio, `nombre`/`fotoUrl`.
     // Si alguien agregara una marca a estas listas, un administrador podría nombrar a otros (o a sí mismo).
     for (const funcion of ['esCambioSoloFuncionTechLeap', 'esCambioSoloPerfilPropio']) {
       expect(cuerpoDeFuncion(funcion)).not.toMatch(/adminUsuarios/);
     }
-    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).toMatch(/hasOnly\(\['funcionTechLeap', 'celular'\]\)/);
+    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).toMatch(/hasOnly\(\['funcionTechLeap'\]\)/);
+    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).not.toMatch(/celular/);
     expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).toMatch(/hasOnly\(\['nombre', 'fotoUrl'\]\)/);
   });
 
@@ -221,5 +222,66 @@ describe('firestore.rules — datos sensibles de Tech Leap (G-01)', () => {
       /allow update: if request\.auth != null && requesterRoles\(\)\.hasAny\(\['tech-leap'\]\) && isTechLeapUsuariosAdmin\(\)\s*&& esCambioSoloFuncionTechLeap\(\)\s*&& requesterEmail\(\) != email\s*&& funcionTechLeapAsignable\(.*\)\s*&& puedeAsignarFuncionTechLeap\(/,
     );
     expect(cuerpoDeFuncion('puedeAsignarFuncionTechLeap')).toContain("funcion != 'Líderes' || requesterFuncionTechLeap() == 'Líderes' || hasFullAccess()");
+  });
+});
+
+describe('firestore.rules — número de WhatsApp y preferencias de Orbit', () => {
+  const bloque = (coleccion: string) => {
+    const m = reglas.match(new RegExp(`match /${coleccion}/\\{docId\\} \\{([\\s\\S]*?)\\n {4}\\}`));
+    if (!m) throw new Error(`No se encontró match /${coleccion}/{docId} en firestore.rules`);
+    return m[1];
+  };
+
+  it('el celular es personal: quien gestiona usuarios no lo crea ni lo cambia desde el cliente', () => {
+    expect(cuerpoDeFuncion('cambiaCelular')).toContain("affectedKeys().hasAny(['celular'])");
+    const bloqueUsuarios = reglas.slice(reglas.indexOf('match /allowed_users/{email}'), reglas.indexOf('// --- Datos de negocio ---'));
+    // `create` de quien gestiona usuarios no admite el campo; su `update` cierra el cambio de celular.
+    expect(bloqueUsuarios).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !\('celular' in request\.resource\.data\);/);
+    expect(bloqueUsuarios).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !selfLosingUserManagement\(email\)\s*&& !cambiaCelular\(\);/);
+  });
+
+  it('ninguna vía de edición de usuarios abre el celular: ni el administrador de Tech Leap ni el autoservicio', () => {
+    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).not.toMatch(/celular/);
+    expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).not.toMatch(/celular/);
+  });
+
+  it('las preferencias de Orbit solo se leen (las propias) y nunca se escriben desde el cliente', () => {
+    const b = bloque('chatbot_preferencias');
+    expect(b).toContain('allow read: if request.auth != null && resource.data.usuarioEmail == requesterEmail();');
+    expect(b).not.toMatch(/allow (write|create|update|delete)/);
+  });
+});
+
+describe('firestore.rules — asistente por áreas (FullService, IA Academy y Hubux)', () => {
+  const bloque = (coleccion: string) => {
+    const m = reglas.match(new RegExp(`match /${coleccion}/\\{docId\\} \\{([\\s\\S]*?)\\n {4}\\}`));
+    if (!m) throw new Error(`No se encontró match /${coleccion}/{docId} en firestore.rules`);
+    return m[1];
+  };
+
+  it('cada área solo se lee con el acceso de SU área, y el correo del mensaje debe ser el de quien lo lee', () => {
+    const cuerpo = cuerpoDeFuncion('hasAsistenteAreaAccess');
+    expect(cuerpo).toContain("area == 'fullservice' && hasFullServiceAccess()");
+    expect(cuerpo).toContain("area == 'ia-academy' && hasIaAcademyAccess()");
+    expect(cuerpo).toContain("area == 'hubux' && hasHubuxAccess()");
+    expect(bloque('chatbot_areas_mensajes')).toContain('allow read: if hasAsistenteAreaAccess(resource.data.area) && resource.data.usuarioEmail == requesterEmail();');
+  });
+
+  it('el cliente nunca escribe: solo hay `allow read` en las conversaciones y no hay regla para los bloqueos del servidor', () => {
+    expect(bloque('chatbot_areas_mensajes')).not.toMatch(/allow (write|create|update|delete)/);
+    expect(reglas).not.toMatch(/match \/chatbot_areas_bloqueos/);
+    // Tampoco la cuela la regla genérica de colecciones: no está en ninguna de sus listas.
+    expect(reglas.split('\n').filter((linea) => !linea.trim().startsWith('//') && linea.includes('chatbot_areas_bloqueos'))).toEqual([]);
+  });
+
+  it('las áreas de las reglas son exactamente las del servidor (functions/asistenteAreas/areas): si se agrega una, se agrega en los dos lados', () => {
+    const dirAreas = join(RAIZ, 'functions', 'asistenteAreas', 'areas');
+    const idsServidor = readdirSync(dirAreas)
+      .filter((nombre) => nombre.endsWith('.js'))
+      .map((nombre) => /const ID = '([^']+)'/.exec(readFileSync(join(dirAreas, nombre), 'utf-8'))?.[1])
+      .sort();
+    const idsReglas = [...cuerpoDeFuncion('hasAsistenteAreaAccess').matchAll(/area == '([^']+)'/g)].map((m) => m[1]).sort();
+    expect(idsServidor).toEqual(['fullservice', 'hubux', 'ia-academy']);
+    expect(idsReglas).toEqual(idsServidor);
   });
 });

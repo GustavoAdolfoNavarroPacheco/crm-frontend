@@ -11,10 +11,7 @@ import { cn } from '@/lib/utils';
 import type { ColumnConfig } from '@/types';
 import { useData } from '@/contexts/DataContext';
 import { FUNCIONES_TECH_LEAP, FuncionTechLeap } from '@/lib/permissions';
-
-/** Deja solo dígitos, igual que soloDigitos() en functions/index.js — el celular se guarda y se
- * compara siempre sin "+", espacios ni guiones. */
-const soloDigitos = (valor: string) => valor.replace(/\D/g, '');
+import { formatearCelular, tieneCelularRegistrado } from '@/features/orbit/data/celular';
 
 /** Columnas de la tabla (para el botón «Vista»): «Usuario» identifica la fila y no se oculta. */
 const COLUMNAS_VISTA_USUARIOS: ColumnConfig<unknown>[] = [
@@ -31,16 +28,14 @@ const COLUMNAS_VISTA_USUARIOS: ColumnConfig<unknown>[] = [
  * (determina qué documentos puede aprobar cada quien, ver documentosFormalizacionData.ts), no
  * un dato informativo. Firestore rules autoriza este único campo, y solo sobre personas que ya
  * tengan el rol 'tech-leap' — ver `esCambioSoloFuncionTechLeap` en firestore.rules. Crear,
- * revocar o cambiar roles sigue siendo exclusivo de Configuración > Usuarios. */
+ * revocar o cambiar roles sigue siendo exclusivo de Configuración > Usuarios.
+ * El celular (WhatsApp) se ve aquí pero NO se edita: lo registra cada persona en su Orbit y nadie
+ * cambia el de otra (ver orbitRegistrarCelular en functions/asistenteAreas/). */
 export default function TechLeapUsuariosPage() {
   const { allowedUsers, updateAllowedUser } = useData();
   const vista = usePreferenciasTabla('tech-leap:tabla:usuarios');
   const [busqueda, setBusqueda] = useState('');
   const [guardandoId, setGuardandoId] = useState<string | null>(null);
-  // Edición local del celular antes de guardar (en blur/Enter) — un onChange que escribiera a
-  // Firestore en cada tecla saturaría al usuario de repaints y de escrituras. Se inicializa
-  // perezosamente desde `u.celular` la primera vez que se toca cada fila.
-  const [celularEditado, setCelularEditado] = useState<Record<string, string>>({});
 
   const usuariosTechLeap = useMemo(
     () => allowedUsers.filter((u) => u.roles.includes('tech-leap')),
@@ -61,21 +56,6 @@ export default function TechLeapUsuariosPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo actualizar la función', { description: message });
-    } finally {
-      setGuardandoId(null);
-    }
-  };
-
-  const handleGuardarCelular = async (u: (typeof usuariosTechLeap)[number]) => {
-    const valor = soloDigitos(celularEditado[u.id] ?? u.celular ?? '');
-    if (valor === (u.celular || '')) return; // Sin cambios reales — evita una escritura de más.
-    setGuardandoId(u.id);
-    try {
-      await updateAllowedUser(u.id, { celular: valor || null });
-      toast.success('Celular actualizado');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
-      toast.error('No se pudo actualizar el celular', { description: message });
     } finally {
       setGuardandoId(null);
     }
@@ -148,19 +128,10 @@ export default function TechLeapUsuariosPage() {
                   )}
                   {seVe('celular') && (
                   <TableCell className={celda}>
-                    <div className="relative">
-                      <MessageCircle className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={celularEditado[u.id] ?? u.celular ?? ''}
-                        onChange={(e) => setCelularEditado((prev) => ({ ...prev, [u.id]: soloDigitos(e.target.value) }))}
-                        onBlur={() => handleGuardarCelular(u)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                        placeholder="573001234567"
-                        disabled={guardandoId === u.id}
-                        className="h-8 pl-8 text-xs tabular-nums"
-                        inputMode="numeric"
-                      />
-                    </div>
+                    {/* Solo lectura: el número es personal y lo registra cada quien en su Orbit. */}
+                    {tieneCelularRegistrado(u.celular)
+                      ? <span className="flex items-center gap-1.5 text-xs tabular-nums text-foreground"><MessageCircle className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />{formatearCelular(u.celular)}</span>
+                      : <span className="text-xs text-muted-foreground">Sin registrar</span>}
                   </TableCell>
                   )}
                 </TableRow>
@@ -172,7 +143,7 @@ export default function TechLeapUsuariosPage() {
 
       <p className="text-xs text-muted-foreground">
         La función determina qué documentos de formalización (cotizaciones, contratos, acuerdos) puede aprobar o rechazar cada persona dentro del área.
-        El celular (con indicativo de país, sin "+" ni espacios — ej. 573001234567) habilita a esa persona a preguntarle al ChatBot del área por WhatsApp.
+        El celular lo registra cada persona en su propio Orbit (el ChatBot de cada área); aquí solo se ve. Es lo que le permite hablar con Orbit por WhatsApp, y nadie puede editar el número de otra persona.
       </p>
     </div>
   );

@@ -13,7 +13,7 @@ const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undef
 const hace = (minutos) => Date.now() - minutos * 60_000;
 
 const sembrarUsuario = (email = CORREO, extra = {}) =>
-  env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', ...extra });
+  env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', celular: '573119990000', ...extra });
 
 /** Último código HTTP que devolvió el webhook a Meta (lo rellena `llamar`). Sirve para comprobar que el 200 sale ANTES de consultar a DeepSeek. */
 const estadoHttp = { codigo: null };
@@ -153,7 +153,7 @@ describe('techLeapChatbotEnviarMensaje (web)', () => {
   test('un saludo suelto se contesta al instante, igual que en WhatsApp: sin consultar al modelo, y queda guardado en la conversación', async () => {
     sembrarUsuario();
     const r = await enviar(CORREO, 'Buenos días');
-    assert.match(r.respuesta, /^Hola Ana, soy el asistente de Tech Leap/);
+    assert.match(r.respuesta, /^Hola Ana, soy Orbit Tech Leap, el asistente de Tech Leap/);
     assert.equal(red.deepseek.length, 0);
     assert.deepEqual(env.todos('tech_leap_chatbot_mensajes').map((m) => m.rol).sort(), ['asistente', 'usuario']);
   });
@@ -368,7 +368,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal(r.codigo, 200);
     assert.equal(red.deepseek.length, 0);
     assert.equal(red.whatsapp.length, 1);
-    assert.match(red.whatsapp[0].body.text.body, /no está autorizado para consultar al asistente/);
+    assert.match(red.whatsapp[0].body.text.body, /no está autorizado para consultar a Orbit Tech Leap/);
     assert.equal(red.whatsapp[0].body.to, '573001234567');
     assert.equal(red.whatsapp[0].headers.Authorization, `Bearer ${env.secretos.WHATSAPP_ACCESS_TOKEN}`);
     assert.match(red.whatsapp[0].url, /\/555000111\/messages$/);
@@ -393,7 +393,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal(r.codigo, 200);
     assert.equal(red.deepseek.length, 0);
     assert.equal(red.whatsapp.length, 1);
-    assert.match(red.whatsapp[0].body.text.body, /soy el asistente de Tech Leap/);
+    assert.match(red.whatsapp[0].body.text.body, /soy Orbit Tech Leap, el asistente de Tech Leap/);
   });
 
   test('el 200 a Meta sale ANTES de consultar a DeepSeek (si no, Meta reintenta y el trabajo puede cortarse)', async () => {

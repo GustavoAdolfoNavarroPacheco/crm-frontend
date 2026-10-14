@@ -121,13 +121,14 @@ service cloud.firestore {
       return requesterFlag('adminUsuariosTechLeap');
     }
 
-    // Solo permite tocar `funcionTechLeap` y/o `celular` (ningún otro campo) y solo sobre un
-    // documento que YA tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta
-    // vía para tocar roles, isCotizador, ni asignar función/celular a alguien fuera del área.
-    // `celular` es el número de WhatsApp con el que esa persona puede escribirle al ChatBot del
-    // área (ver techLeapChatbotWebhook en functions/index.js, que lo busca por este mismo campo).
+    // Solo permite tocar `funcionTechLeap` (ningún otro campo) y solo sobre un documento que YA
+    // tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta vía para tocar
+    // roles, isCotizador, ni asignar función a alguien fuera del área.
+    // `celular` (el número de WhatsApp de Orbit) ya NO se puede tocar por aquí: lo registra cada
+    // persona en su propio Orbit, desde la Cloud Function orbitRegistrarCelular, y nadie edita el
+    // de otra. Ver también `cambiaCelular()`, que lo cierra para quien gestiona usuarios.
     function esCambioSoloFuncionTechLeap() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap', 'celular'])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
         && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
     }
 
@@ -153,6 +154,15 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'fotoUrl']);
     }
 
+    // El número de WhatsApp (`celular`) es personal: ni quien gestiona usuarios puede ponerlo ni
+    // cambiarlo desde el cliente (ni al crear a alguien ni al editarlo). Solo lo escribe la Cloud
+    // Function orbitRegistrarCelular (Admin SDK, que ignora estas reglas), con el correo del token
+    // de quien llama. Dejar el campo como estaba sí se permite: editar otros datos del usuario
+    // reenvía el documento con su `celular` sin cambios.
+    function cambiaCelular() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular']);
+    }
+
     // --- Gestión de usuarios ---
     // Lectura: quien gestiona usuarios, quien tiene solo-vista (ve la pestaña Usuarios en
     // modo lectura), o cualquiera leyendo su propio documento (para que AuthContext
@@ -168,10 +178,12 @@ service cloud.firestore {
       allow get: if canManageUsers() || hasRestrictedView() || (request.auth != null && requesterEmail() == email);
       allow list: if canManageUsers() || hasRestrictedView();
       allow create: if canManageUsers()
-        && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles));
+        && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles))
+        && !('celular' in request.resource.data);
       allow update: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
-        && !selfLosingUserManagement(email);
+        && !selfLosingUserManagement(email)
+        && !cambiaCelular();
       // Escape de privilegio cerrado (G-01): nadie cambia su propia función, y la función asignada
       // debe ser una de las del área. Sin esto, un administrador se asignaba «Comercial» o «Líderes»
       // y con ello lecturas y escrituras sensibles de Tech Leap.
@@ -537,6 +549,29 @@ service cloud.firestore {
     // debe correr en el servidor, nunca en el navegador (expondría la API key).
     match /tech_leap_chatbot_mensajes/{docId} {
       allow read: if hasTechLeapAccess() && resource.data.usuarioEmail == requesterEmail();
+    }
+
+    // Conversaciones del asistente por áreas (FullService, IA Academy y Hubux; ver
+    // features/asistente-areas y functions/asistenteAreas): mismo criterio que arriba. Cada quien
+    // solo LEE su propia conversación, y solo del área de la que tiene acceso (`area` es el campo
+    // del mensaje: un mensaje de otra área no se puede leer aunque sea suyo). Tampoco hay `write`
+    // desde el cliente: lo escribe la Cloud Function con Admin SDK. La colección de bloqueos
+    // (chatbot_areas_bloqueos, que solo usa el servidor) queda sin regla a propósito: denegada.
+    function hasAsistenteAreaAccess(area) {
+      return (area == 'fullservice' && hasFullServiceAccess())
+        || (area == 'ia-academy' && hasIaAcademyAccess())
+        || (area == 'hubux' && hasHubuxAccess());
+    }
+
+    match /chatbot_areas_mensajes/{docId} {
+      allow read: if hasAsistenteAreaAccess(resource.data.area) && resource.data.usuarioEmail == requesterEmail();
+    }
+
+    // Preferencias de Orbit (nombre del agente, apodo y tono), una por persona y por área, en las cuatro áreas (también Tech Leap).
+    // Cada quien lee solo las suyas. No hay `write` desde el cliente: las guarda orbitGuardarPreferencias (Cloud Function), que
+    // limpia el texto antes de que llegue a un prompt.
+    match /chatbot_preferencias/{docId} {
+      allow read: if request.auth != null && resource.data.usuarioEmail == requesterEmail();
     }
 
     // Usuarios de IA Academy (ia_academy_usuarios) tiene una regla aparte porque, dentro

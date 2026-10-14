@@ -309,7 +309,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   test('en WhatsApp, un saludo suelto se contesta sin llamar a DeepSeek, con el primer nombre de quien escribe', async () => {
     const r = await preguntar({ pregunta: 'hola ?', canal: 'whatsapp', permisos: { ...COMERCIAL, nombre: 'Ana Pérez' } });
     assert.equal(llamadas.length, 0);
-    assert.match(r.texto, /^Hola Ana, soy el asistente de Tech Leap\./);
+    assert.match(r.texto, /^Hola Ana, soy Orbit Tech Leap, el asistente de Tech Leap\./);
     assert.equal(r.accion, null);
   });
 
@@ -445,7 +445,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   test('un saludo suelto se contesta al instante también en la web, sin consultar al modelo', async () => {
     const r = await preguntar({ pregunta: 'hola ?', canal: 'web' });
     assert.equal(llamadas.length, 0);
-    assert.match(r.texto, /^Hola .*soy el asistente de Tech Leap/);
+    assert.match(r.texto, /^Hola .*soy Orbit Tech Leap, el asistente de Tech Leap/);
   });
 
   test('una herramienta que falla no tumba la conversación: el modelo recibe el error', async () => {

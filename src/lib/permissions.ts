@@ -115,6 +115,7 @@ export const MODULE_KEYS = [
   'proyeccion',
   'clientes',
   'chatbot',
+  'chatbot-fullservice',
   'metricas-proyectos',
   'metricas-empresas',
   'metricas-cartera',
@@ -126,6 +127,7 @@ export const MODULE_KEYS = [
   'estudiantes-ia-academy',
   'solicitudes-ia-academy',
   'oportunidades-ia-academy',
+  'chatbot-ia-academy',
   'herramientas-ia',
   'config-categorias',
   'config-comerciales',
@@ -152,6 +154,7 @@ export const MODULE_KEYS = [
   'agendamiento-hubux',
   'facturacion-hubux',
   'reportes-hubux',
+  'chatbot-hubux',
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -172,6 +175,7 @@ const FULLSERVICE_MODULES: ModuleKey[] = [
   'cartera',
   'proyeccion',
   'chatbot',
+  'chatbot-fullservice',
   'metricas-proyectos',
   'metricas-cartera',
   'metricas-comercial',
@@ -259,6 +263,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, admins: Ad
     module === 'estudiantes-ia-academy' ||
     module === 'solicitudes-ia-academy' ||
     module === 'oportunidades-ia-academy' ||
+    module === 'chatbot-ia-academy' ||
     module === 'herramientas-ia'
   ) {
     return roles.includes('ia-academy') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
@@ -282,7 +287,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, admins: Ad
   }
   // Módulos propios de Hubux (Comercial · espacios del ecosistema): mismo criterio que el bloque
   // de Tech Leap justo arriba — exclusivos del rol 'hubux' o de quien supervisa todas las áreas.
-  if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux') {
+  if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux' || module === 'chatbot-hubux') {
     return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las
