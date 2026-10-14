@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -22,11 +22,11 @@ interface BotonAccesoProps {
 }
 
 /**
- * Botón de acceso con un proveedor (Google, Microsoft) y sus animaciones:
+ * Botón de acceso con un proveedor (Google, Microsoft) y sus animaciones. Rectángulo de esquinas redondeadas, sin borde ni sombras, en azul
+ * marino con degradado (tokens `--acceso-boton*`: va dentro del panel `.acceso-claro`). Por dentro: ícono, separador fino, texto y flecha.
  *  · Entrada: sube y aparece, uno tras otro (`retrasoEntrada`).
- *  · Sin bordes: la forma la dan las sombras (una sombra suave y un filo de luz arriba en reposo).
- *  · Cursor encima: se eleva, la sombra toma el azul de marca, cruza un destello y el ícono se mueve.
- *  · Al presionar: se hunde (sombra interior).
+ *  · Cursor encima: se eleva y se aclara, la flecha avanza, cruza un destello y el ícono se mueve.
+ *  · Al presionar: se encoge un poco.
  *  · En curso: el ícono se cambia por un spinner y el texto dice que está conectando; el otro botón queda apagado.
  * Con «reducir movimiento» en el sistema no hay desplazamientos, destello ni entrada: solo el cambio de color.
  */
@@ -43,16 +43,15 @@ export function BotonAcceso({ icono, etiqueta, etiquetaCargando, cargando, desha
         disabled={deshabilitado}
         aria-busy={cargando}
         className={cn(
-          // Sin borde (la variante `secondary` no lo trae): la superficie, un paso más clara que la tarjeta, y las sombras definen el botón.
-          // Las sombras van como `shadow-[…]` (no `sombra-*`) para que el anillo de foco del teclado, que también es una sombra, se siga sumando.
-          'group relative h-12 w-full gap-2.5 overflow-hidden text-sm font-medium text-foreground',
-          'shadow-[0_1px_2px_hsl(var(--sombra)/0.5),0_6px_14px_-6px_hsl(var(--sombra)/0.6),inset_0_1px_0_hsl(var(--foreground)/0.07)]',
-          // Cambios suaves de posición, escala, sombra y color (el botón base solo anima el color).
-          'transition-[translate,scale,box-shadow,background-color,color] duration-300 ease-out',
-          // Cursor encima: elevación y resplandor del azul de marca (en la sombra, no en un borde).
-          'hover:enabled:-translate-y-0.5 hover:enabled:bg-accent hover:enabled:shadow-[0_2px_4px_hsl(var(--sombra)/0.45),0_14px_28px_-10px_hsl(var(--marca)/0.6),inset_0_1px_0_hsl(var(--foreground)/0.1)]',
-          // Al presionar: se hunde.
-          'active:enabled:translate-y-0 active:enabled:scale-[0.985] active:enabled:shadow-[inset_0_2px_6px_hsl(var(--sombra)/0.55)]',
+          // Sin borde ni sombras: el azul marino en degradado de izquierda a derecha. El texto usa el token de la raíz (claro sobre marino).
+          // El anillo de foco del teclado (`focus-visible:ring-2` del botón base) sí se conserva.
+          'group relative h-auto min-h-12 w-full justify-start gap-0 overflow-hidden rounded-xl py-2 bg-gradient-to-r from-[hsl(var(--acceso-boton))] to-[hsl(var(--acceso-boton-claro))] px-4 text-sm font-semibold text-foreground',
+          // Cambios suaves de posición, escala y brillo (el botón base solo anima el color).
+          'transition-[translate,scale,filter] duration-300 ease-out',
+          // Cursor encima: elevación y un poco más de brillo.
+          'hover:enabled:-translate-y-0.5 hover:enabled:brightness-110',
+          // Al presionar: se encoge un poco.
+          'active:enabled:translate-y-0 active:enabled:scale-[0.985]',
           // Destello: una franja inclinada que cruza el botón (keyframes `destello-acceso` en index.css).
           "after:pointer-events-none after:absolute after:inset-y-0 after:-left-2/5 after:w-2/5 after:bg-gradient-to-r after:from-transparent after:via-foreground/15 after:to-transparent after:opacity-0 after:content-['']",
           'hover:enabled:after:animate-destello-acceso',
@@ -63,8 +62,16 @@ export function BotonAcceso({ icono, etiqueta, etiquetaCargando, cargando, desha
         )}
       >
         {/* El spinner sigue girando con «reducir movimiento»: es la señal de que algo está pasando, no un adorno. */}
-        {cargando ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : icono}
-        <span>{cargando ? etiquetaCargando : etiqueta}</span>
+        <span className="flex w-8 shrink-0 items-center justify-center">
+          {cargando ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : icono}
+        </span>
+        <span aria-hidden="true" className="mx-3 h-6 w-px shrink-0 bg-foreground/25" />
+        {/* `min-w-0` y `whitespace-normal`: en pantallas estrechas el texto baja de línea en vez de empujar la flecha fuera del botón. */}
+        <span className="min-w-0 flex-1 whitespace-normal text-left leading-tight">{cargando ? etiquetaCargando : etiqueta}</span>
+        <ArrowRight
+          className="h-4 w-4 shrink-0 transition-transform duration-300 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+          aria-hidden="true"
+        />
       </Button>
     </div>
   );

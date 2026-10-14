@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { Mesh, Program, Renderer, Triangle } from 'ogl';
-import { useIsDarkMode } from '@/hooks/use-dark-mode';
 import { hslToHex, parseHslVar } from '@/lib/resolveCssColor';
 
 /** Fondo animado "Ghost Fibers" (listones de luz ondulantes) para el login — reemplaza la
@@ -11,9 +10,8 @@ import { hslToHex, parseHslVar } from '@/lib/resolveCssColor';
  *    index.css (el azul de marca, constante en todos los temas) en dos tonos: `glowColor` es el azul de marca tal cual, y
  *    `lineColor` es una variante mucho más oscura del mismo matiz (mismo H/S, L bajo), para que
  *    el efecto se sienta "azul de la página" en vez de un morado genérico de la librería.
- * 2. `lightMode` sigue el tema real de la app (`useIsDarkMode`) en vez de quedar fijo: el shader
- *    ya trae dos variantes de render (fondo oscuro con fibras brillantes / fondo claro con
- *    fibras tipo tinta) — solo había que conectarlas al modo claro/oscuro del CRM. */
+ * 2. Siempre en fondo oscuro: el login tiene una apariencia fija (Cobalto, ver src/lib/tema.ts), así que
+ *    el shader no sigue el tema de la app ni usa su variante de modo claro (fibras tipo tinta sobre blanco). */
 
 const hexToRgb = (hex: string): [number, number, number] => {
   const value = hex.trim().replace(/^#/, '');
@@ -66,7 +64,6 @@ uniform float uBlueBoost;
 uniform float uVignette;
 uniform float uGrain;
 uniform float uRotationSpeed;
-uniform float uLightMode;
 uniform vec3 uLineColor;
 uniform vec3 uGlowColor;
 
@@ -102,14 +99,13 @@ void main() {
   vec2 resolution = max(uResolution, vec2(1.0));
   vec2 uv = (2.0 * gl_FragCoord.xy - resolution) / resolution.y;
   float time = uTime * uSpeed;
-  vec3 backdrop = mix(vec3(0.070588, 0.058824, 0.090196), vec3(1.0), step(0.5, uLightMode));
+  vec3 backdrop = vec3(0.070588, 0.058824, 0.090196);
   vec3 centerTone = max(uLineColor * 0.85567 - uGlowColor * 0.06186, vec3(0.0));
   vec3 cloudTone = uLineColor * 0.19588 + uGlowColor * 0.2268;
   vec2 p = uv;
   p /= max(uScale, 0.05);
   p = rotate2d(radians(uRotation) + time * uRotationSpeed) * p;
   vec3 color = vec3(0.0);
-  float fiberField = 0.0;
 
   for (int index = 0; index < MAX_LAYERS; index++) {
     float fi = float(index) + 1.0;
@@ -124,7 +120,6 @@ void main() {
 
     float lines = abs(sin(p.x * (uLineFrequency + fi * uLineSpacing) + sin(p.y * 3.0 + time)));
     lines = pow(max(0.0, 1.0 - lines), uLineSharpness);
-    fiberField += lines / fi;
     color += uLineColor * lines / fi;
 
     float glow = exp(-uGlowFalloff * abs(sin(p.x * 3.0 + time + fi)));
@@ -142,34 +137,13 @@ void main() {
   color = 1.0 - exp(-color * uBrightness);
   color.b *= uBlueBoost;
 
-  vec3 outputColor;
-  if (uLightMode > 0.5) {
-    // Multiplicadores subidos respecto al demo original de reactbits (fibers*0.3,
-    // atmosphere*0.025/0.015, mezclas de 0.52/0.16): en modo claro el efecto quedaba casi
-    // invisible sobre blanco — "todo muy plano" (feedback real). Sube el contraste del modo
-    // claro sin tocar el modo oscuro, que ya se ve bien.
-    float edgeFade = mix(1.0 - uVignette, 1.0, vignette);
-    float fibers = pow(smoothstep(0.12, 1.05, fiberField) * edgeFade, 1.5);
-    float atmosphere = (center * 0.06 + cloud * 0.045) * edgeFade;
-    vec3 fiberInk = mix(backdrop, uLineColor, 0.66);
-    vec3 airColor = mix(backdrop, uGlowColor, 0.32);
-
-    outputColor = mix(backdrop, airColor, atmosphere);
-    outputColor = mix(outputColor, fiberInk, fibers * 0.7);
-  } else {
-    outputColor = backdrop + color;
-  }
+  vec3 outputColor = backdrop + color;
 
   float noise = (layeredGrain(gl_FragCoord.xy) - 0.5) * uGrain;
   outputColor = clamp(outputColor + noise, 0.0, 1.0);
   fragColor = vec4(outputColor, 1.0);
 }
 `;
-
-type GhostFibersContext = {
-  program: InstanceType<typeof Program>;
-  render: () => void;
-};
 
 const FALLBACK_GLOW = '#29abfb';
 const FALLBACK_LINE = '#0a1a2b';
@@ -193,8 +167,6 @@ interface GhostFibersBackgroundProps {
 
 export function GhostFibersBackground({ className }: GhostFibersBackgroundProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const contextRef = useRef<GhostFibersContext | null>(null);
-  const isDark = useIsDarkMode();
 
   useEffect(() => {
     const container = containerRef.current;
@@ -237,12 +209,15 @@ export function GhostFibersBackground({ className }: GhostFibersBackgroundProps)
         uBlueBoost: { value: 1.25 },
         uVignette: { value: 0.8 },
         uGrain: { value: 0.05 },
-        uLightMode: { value: 0 },
         uLineColor: { value: new Float32Array(hexToRgb(FALLBACK_LINE)) },
         uGlowColor: { value: new Float32Array(hexToRgb(FALLBACK_GLOW)) },
       },
     });
     const mesh = new Mesh(gl, { geometry, program });
+    // Los colores salen del token --marca, que no cambia con el tema: se fijan una vez al crear el shader.
+    const { lineColor, glowColor } = resolveGhostFibersColors();
+    setColor(program.uniforms.uLineColor, lineColor);
+    setColor(program.uniforms.uGlowColor, glowColor);
 
     let frameId = 0;
     let elapsed = 0;
@@ -310,7 +285,6 @@ export function GhostFibersBackground({ className }: GhostFibersBackgroundProps)
     document.addEventListener('visibilitychange', handleVisibility);
     reducedMotion.addEventListener('change', handleReducedMotion);
 
-    contextRef.current = { program, render };
     setSize();
     start();
 
@@ -320,25 +294,10 @@ export function GhostFibersBackground({ className }: GhostFibersBackgroundProps)
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', handleVisibility);
       reducedMotion.removeEventListener('change', handleReducedMotion);
-      contextRef.current = null;
       if (canvas.parentNode === container) container.removeChild(canvas);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
-
-  // Color y modo claro/oscuro se aplican en un efecto aparte (no recrean el contexto WebGL) —
-  // así cambiar de tema no reinicia la animación, solo actualiza los uniforms del shader ya
-  // corriendo, igual que hacía el componente original con sus props.
-  useEffect(() => {
-    const context = contextRef.current;
-    if (!context) return;
-    const { lineColor, glowColor } = resolveGhostFibersColors();
-    const uniforms = context.program.uniforms;
-    setColor(uniforms.uLineColor, lineColor);
-    setColor(uniforms.uGlowColor, glowColor);
-    uniforms.uLightMode.value = isDark ? 0 : 1;
-    context.render();
-  }, [isDark]);
 
   return (
     <div

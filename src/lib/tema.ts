@@ -35,7 +35,11 @@ const CLAVE_WEB = 'tema-web';
 
 const CONSULTA_SISTEMA_OSCURO = '(prefers-color-scheme: dark)';
 
-export const contextoTema = (pathname: string): ContextoTema => (pathname === '/login' ? 'login' : 'web');
+/** El router también muestra el login en `/login/` y `/Login`: si no se reconocen aquí, la página sale con el tema de la web (claro por
+ * defecto) y el login se ve blanco. Misma regla en el script de `index.html`. */
+const RUTA_LOGIN = /^\/login\/?$/i;
+
+export const contextoTema = (pathname: string): ContextoTema => (RUTA_LOGIN.test(pathname) ? 'login' : 'web');
 
 function leer(clave: string): string | null {
   try {

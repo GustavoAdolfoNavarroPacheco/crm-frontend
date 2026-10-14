@@ -5,6 +5,7 @@ import { guiaInicial } from "@/lib/rutaInicial";
 import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
+import { FondoAcceso } from "@/features/auth/components/FondoAcceso";
 import { BotonAcceso, ICONO_PROVEEDOR } from "@/features/auth/components/BotonAcceso";
 import { IngresoExitoso } from "@/features/auth/components/IngresoExitoso";
 import { useEsEscritorio } from "@/hooks/useEsEscritorio";
@@ -15,8 +16,10 @@ type Proveedor = "google" | "microsoft";
 /** Cada cuadro del logo de Microsoft se desplaza un poco hacia afuera con el cursor encima del botón (`group` de BotonAcceso). */
 const CUADRO_MICROSOFT = "transition-transform duration-300 ease-out motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0";
 
-/* El login tiene una apariencia FIJA (Cobalto, ver src/lib/tema.ts): no ofrece cambiar de tema. Por eso aquí se usan los tokens del
-   tema sin variantes `dark:` ni selector. */
+/* El login tiene una apariencia FIJA (ver src/lib/tema.ts): no ofrece cambiar de tema. El panel de marca (izquierda) usa los tokens del
+   tema, que en el login siempre son los de Cobalto. El panel de acceso (derecha) es siempre claro: su paleta son los tokens `--acceso-*`
+   de `.acceso-claro` (index.css), que se leen como `hsl(var(--acceso-…))` porque las utilidades `bg-background`, `text-foreground`… se
+   resuelven en la raíz y darían los colores oscuros de Cobalto. */
 const LoginPage: React.FC = () => {
     const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, accesoNoVerificado, pendingLinkEmail, roles } = useAuth();
     const [error, setError] = useState<string | null>(null);
@@ -132,7 +135,7 @@ const LoginPage: React.FC = () => {
             {/* ========================================== */}
             {/* PANEL DE MARCA (solo escritorio)           */}
             {/* ========================================== */}
-            <aside className="relative hidden overflow-hidden border-r border-border bg-sidebar lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+            <aside className="relative hidden overflow-hidden bg-sidebar lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
                 {esEscritorio && <GhostFibersBackground />}
                 {/* Velo para que el texto se lea sobre las fibras más brillantes. */}
                 <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/45 to-background/85" />
@@ -159,80 +162,97 @@ const LoginPage: React.FC = () => {
             {/* ========================================== */}
             {/* PANEL DE ACCESO                            */}
             {/* ========================================== */}
-            <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-12 sm:px-10">
-                {/* Resplandor sutil del azul de marca, arriba. */}
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--marca)/0.16),transparent)]" />
+            <main className="acceso-claro relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[hsl(var(--acceso-fondo))] px-4 py-12 sm:px-10">
+                <FondoAcceso />
 
-                <div className="relative w-full max-w-sm space-y-8">
+                {/* En escritorio solo se ve la tarjeta (el logo y el © son de móvil): sin separación para que quede centrada. */}
+                <div className="relative w-full max-w-md space-y-6 lg:space-y-0">
                     {/* Solo el ícono (sin el texto): el nombre queda para el panel de marca de escritorio. */}
                     <img src="/campuslands-icon-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-14 w-auto lg:hidden" />
 
-                    <div className="space-y-2 text-center lg:text-left">
-                        <h1 className="text-3xl font-bold tracking-tight">Inicia sesión</h1>
-                        <p className="text-balance text-sm leading-relaxed text-muted-foreground">
-                            Entra con tu cuenta corporativa para continuar.
-                        </p>
-                    </div>
+                    <div className="animate-in fade-in-0 slide-in-from-bottom-4 fill-mode-backwards rounded-3xl border border-[hsl(var(--acceso-borde)/0.6)] bg-[hsl(var(--acceso-tarjeta))] p-6 shadow-[0_28px_70px_-28px_hsl(var(--acceso-azul)/0.4)] duration-700 motion-reduce:animate-none sm:p-10">
+                        <div className="space-y-2">
+                            <h1 className="text-4xl font-bold tracking-tight text-[hsl(var(--acceso-texto))] sm:text-[2.5rem]">Inicia sesión</h1>
+                            <p className="text-balance text-sm leading-relaxed text-[hsl(var(--acceso-texto-suave))]">
+                                Entra con tu cuenta corporativa para continuar.
+                            </p>
+                        </div>
 
-                    <div className="animate-in fade-in-0 slide-in-from-bottom-4 fill-mode-backwards space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xl duration-700 motion-reduce:animate-none sm:p-8">
-                        {error && (
-                            <Alert variant={isNotice ? "default" : "destructive"} className={isNotice ? "border-border bg-muted" : ""}>
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>
-                                    {error.includes("no está autorizado")
-                                        ? "Autorización Requerida"
-                                        : pendingLinkEmail
-                                            ? "Un paso más"
-                                            : "Error"}
-                                </AlertTitle>
-                                <AlertDescription>{error}</AlertDescription>
-                            </Alert>
-                        )}
+                        <div className="mt-8 space-y-5">
+                            {error && (
+                                <Alert
+                                    variant={isNotice ? "default" : "destructive"}
+                                    className={isNotice
+                                        ? "border-[hsl(var(--acceso-borde))] bg-[hsl(var(--acceso-borde)/0.35)] text-[hsl(var(--acceso-texto))] [&>svg]:text-[hsl(var(--acceso-texto))]"
+                                        : "border-[hsl(var(--acceso-error)/0.4)] dark:border-[hsl(var(--acceso-error)/0.4)] text-[hsl(var(--acceso-error))] [&>svg]:text-[hsl(var(--acceso-error))]"}
+                                >
+                                    <AlertCircle className="h-4 w-4" />
+                                    {/* `text-inherit`: los h1-h6 de la base llevan el color claro de la raíz (Cobalto), que sobre la tarjeta blanca no se ve. */}
+                                    <AlertTitle className="text-inherit">
+                                        {error.includes("no está autorizado")
+                                            ? "Autorización Requerida"
+                                            : pendingLinkEmail
+                                                ? "Un paso más"
+                                                : "Error"}
+                                    </AlertTitle>
+                                    <AlertDescription>{error}</AlertDescription>
+                                </Alert>
+                            )}
 
-                        {/* ========================================== */}
-                        {/* BOTONES SSO / SOCIAL LOGIN                 */}
-                        {/* ========================================== */}
-                        <div className="space-y-3">
-                            <BotonAcceso
-                                icono={<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className={ICONO_PROVEEDOR} alt="" aria-hidden="true" />}
-                                etiqueta="Continuar con Google"
-                                etiquetaCargando="Conectando con Google…"
-                                cargando={proveedor === "google"}
-                                deshabilitado={isLoggingIn}
-                                onClick={handleGoogleLogin}
-                                retrasoEntrada={250}
-                            />
+                            {/* ========================================== */}
+                            {/* BOTONES SSO / SOCIAL LOGIN                 */}
+                            {/* ========================================== */}
+                            <div className="space-y-3">
+                                <BotonAcceso
+                                    icono={<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className={ICONO_PROVEEDOR} alt="" aria-hidden="true" />}
+                                    etiqueta="Continuar con Google"
+                                    etiquetaCargando="Conectando con Google…"
+                                    cargando={proveedor === "google"}
+                                    deshabilitado={isLoggingIn}
+                                    onClick={handleGoogleLogin}
+                                    retrasoEntrada={250}
+                                />
 
-                            <BotonAcceso
-                                icono={
-                                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                        <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:-translate-y-px"} fill="#F35325" d="M1 1h10v10H1z"/>
-                                        <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:-translate-y-px"} fill="#81BC06" d="M12 1h10v10H12z"/>
-                                        <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:translate-y-px"} fill="#05A6F0" d="M1 12h10v10H1z"/>
-                                        <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:translate-y-px"} fill="#FFBA08" d="M12 12h10v10H12z"/>
-                                    </svg>
-                                }
-                                etiqueta="Continuar con Microsoft"
-                                etiquetaCargando="Conectando con Microsoft…"
-                                cargando={proveedor === "microsoft"}
-                                deshabilitado={isLoggingIn}
-                                onClick={handleMicrosoftLogin}
-                                retrasoEntrada={350}
-                            />
+                                <BotonAcceso
+                                    icono={
+                                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                            <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:-translate-y-px"} fill="#F35325" d="M1 1h10v10H1z"/>
+                                            <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:-translate-y-px"} fill="#81BC06" d="M12 1h10v10H12z"/>
+                                            <path className={CUADRO_MICROSOFT + " group-hover:-translate-x-px group-hover:translate-y-px"} fill="#05A6F0" d="M1 12h10v10H1z"/>
+                                            <path className={CUADRO_MICROSOFT + " group-hover:translate-x-px group-hover:translate-y-px"} fill="#FFBA08" d="M12 12h10v10H12z"/>
+                                        </svg>
+                                    }
+                                    etiqueta="Continuar con Microsoft"
+                                    etiquetaCargando="Conectando con Microsoft…"
+                                    cargando={proveedor === "microsoft"}
+                                    deshabilitado={isLoggingIn}
+                                    onClick={handleMicrosoftLogin}
+                                    retrasoEntrada={350}
+                                />
 
-                            {/* Aviso para lectores de pantalla: el texto del botón cambia, pero no siempre se anuncia solo. */}
-                            <p role="status" className="sr-only">{proveedor ? `Conectando con ${proveedor === "google" ? "Google" : "Microsoft"}…` : ""}</p>
+                                {/* Aviso para lectores de pantalla: el texto del botón cambia, pero no siempre se anuncia solo. */}
+                                <p role="status" className="sr-only">{proveedor ? `Conectando con ${proveedor === "google" ? "Google" : "Microsoft"}…` : ""}</p>
+                            </div>
+                        </div>
+
+                        {/* Separador decorativo de la maqueta: no ofrece otra forma de acceso, así que los lectores de pantalla lo ignoran. */}
+                        <div aria-hidden="true" className="my-6 flex items-center gap-4 text-xs text-[hsl(var(--acceso-texto-suave))]">
+                            <span className="h-px flex-1 bg-[hsl(var(--acceso-borde))]" />
+                            o
+                            <span className="h-px flex-1 bg-[hsl(var(--acceso-borde))]" />
+                        </div>
+
+                        <div className="flex items-start gap-3 rounded-2xl bg-[hsl(var(--acceso-azul)/0.07)] p-4 text-xs leading-relaxed text-[hsl(var(--acceso-texto-suave))]">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--acceso-azul)/0.12)] text-[hsl(var(--acceso-azul))]">
+                                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <p>
+                                El acceso es solo para personal autorizado. Si tu cuenta no puede entrar, pide a un administrador que habilite tu correo.
+                            </p>
                         </div>
                     </div>
 
-                    <div className="flex items-start gap-3 text-xs leading-relaxed text-muted-foreground">
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        <p>
-                            El acceso es solo para personal autorizado. Si tu cuenta no puede entrar, pide a un administrador que habilite tu correo.
-                        </p>
-                    </div>
-
-                    <p className="text-center text-xs text-muted-foreground lg:hidden">© {new Date().getFullYear()} Campuslands</p>
+                    <p className="text-center text-xs text-[hsl(var(--acceso-texto-suave))] lg:hidden">© {new Date().getFullYear()} Campuslands</p>
                 </div>
             </main>
         </div>

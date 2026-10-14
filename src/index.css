@@ -798,6 +798,27 @@
   :root[data-paleta="cobalto"] .logo-marca {
     filter: brightness(0) invert(1);
   }
+
+  /* Panel de acceso CLARO fijo (lado derecho del login): claro siempre, con la web en el tema que sea. Sus colores van como
+     `hsl(var(--acceso-…))` y no como `bg-background` o `text-foreground`, porque esas utilidades se resuelven en la raíz (ver
+     ThemeAppearancePicker). El texto de los botones sigue con el token de la raíz (Cobalto: claro sobre marino). */
+  .acceso-claro {
+    --acceso-fondo: 216 40% 95%;         /* celeste muy claro: no blanco puro, para que no canse la vista */
+    --acceso-tarjeta: 0 0% 100%;         /* la tarjeta que contiene el acceso */
+    --acceso-texto: 224 62% 7%;          /* marino de Cobalto: título y texto principal */
+    --acceso-texto-suave: 220 14% 34%;   /* ≥ 6:1 sobre el fondo del panel y sobre la tarjeta */
+    --acceso-borde: 214 25% 82%;
+    --acceso-error: 0 72% 42%;           /* rojo oscuro para leer como texto sobre claro */
+    --acceso-azul: 211 85% 42%;          /* acento azul: discos y curva del fondo, sombra de la tarjeta y aviso */
+    --acceso-verde: 152 60% 38%;         /* acento verde: curva fina del fondo */
+    --acceso-boton: 219 72% 16%;         /* botones de acceso: azul marino, extremo izquierdo del degradado */
+    --acceso-boton-claro: 217 68% 26%;   /* … y extremo derecho */
+  }
+
+  /* En Cobalto los logos son blancos (para fondos oscuros); dentro del panel claro conservan el azul de marca. */
+  :root[data-paleta="cobalto"] .acceso-claro .logo-marca {
+    filter: none;
+  }
 }
 
 @layer utilities {

@@ -79,6 +79,14 @@ describe('LoginPage — diseño', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
+  it('el panel de acceso es claro fijo, con la web en el tema que sea', () => {
+    sinSesion();
+    const { container } = render(<LoginPage />);
+    const panel = container.querySelector('main');
+    expect(panel?.className).toContain('acceso-claro');
+    expect(panel?.className).toContain('bg-[hsl(var(--acceso-fondo))]');
+  });
+
   it('usa solo el texto en el panel de marca y solo el ícono en móvil, nunca el logo combinado anterior', () => {
     sinSesion();
     const { container } = render(<LoginPage />);
@@ -168,6 +176,8 @@ describe('LoginPage — diseño', () => {
     render(<LoginPage />);
     await user.click(screen.getByRole('button', { name: 'Continuar con Google' }));
     expect(await screen.findByText('Error al iniciar sesión con Google.')).toBeInTheDocument();
+    // El título de la alerta hereda el color del aviso: los h1-h6 de la base llevan el color claro de Cobalto y sobre la tarjeta blanca no se leería.
+    expect(screen.getByRole('alert').querySelector('h5')?.className).toContain('text-inherit');
     expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
   });
 });

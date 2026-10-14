@@ -32,7 +32,7 @@
         // Misma regla que src/lib/tema.ts: el login tiene una apariencia fija (cobalto) y la web es clara
         // por defecto, salvo que la persona haya elegido otro tema.
         // 'cobalto' = tema oscuro + paleta cobalto; 'auto' = el del sistema o navegador.
-        var login = location.pathname === '/login';
+        var login = /^\/login\/?$/i.test(location.pathname);
         var saved = login ? null : localStorage.getItem('tema-web');
         var pref = login ? 'cobalto' : (saved === 'light' || saved === 'dark' || saved === 'cobalto' || saved === 'auto' ? saved : 'light');
         var sistemaOscuro = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);

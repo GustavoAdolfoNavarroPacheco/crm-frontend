@@ -72,18 +72,30 @@ describe('BotonAcceso', () => {
     expect((otro.firstElementChild as HTMLElement).style.animationDelay).toBe('0ms');
   });
 
-  it('no lleva borde: la forma la dan las sombras (reposo, cursor encima y presionado)', () => {
+  it('no lleva borde ni sombras en ningún estado (reposo, cursor encima y presionado)', () => {
     dibujar();
     const clases = screen.getByRole('button').className.split(/\s+/);
-    // Ninguna clase de borde, ni en reposo ni con el cursor encima (el botón base `outline` sí trae `border border-input`).
+    // Ninguna clase de borde ni de sombra, ni en reposo ni con el cursor encima (el botón base `outline` sí trae `border border-input`).
     expect(clases.filter((c) => /(^|:)border(-|$)/.test(c))).toEqual([]);
-    // Sombras en cada estado.
-    expect(clases.some((c) => c.startsWith('shadow-['))).toBe(true);
-    expect(clases.some((c) => c.startsWith('hover:enabled:shadow-[') && c.includes('--marca'))).toBe(true);
-    expect(clases.some((c) => c.startsWith('active:enabled:shadow-[inset'))).toBe(true);
+    expect(clases.filter((c) => /(^|:)shadow(-|\[|$)/.test(c))).toEqual([]);
   });
 
-  it('tiene elevación, hundimiento al presionar y destello al pasar el cursor, solo estando habilitado', () => {
+  it('por dentro lleva el ícono a la izquierda, un separador fino, el texto y una flecha a la derecha', () => {
+    dibujar();
+    const hijos = [...screen.getByRole('button').children];
+    expect(hijos).toHaveLength(4);
+    expect(hijos[0]).toContainElement(screen.getByTestId('icono'));
+    // El separador y la flecha son adorno: no se anuncian ni cuentan para el nombre del botón.
+    expect(hijos[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(hijos[2]).toHaveTextContent('Continuar con Proveedor');
+    // El texto puede encogerse y bajar de línea: en pantallas estrechas no empuja la flecha fuera del botón.
+    expect(hijos[2].className).toContain('min-w-0');
+    expect(hijos[2].className).toContain('whitespace-normal');
+    expect(hijos[3].tagName.toLowerCase()).toBe('svg');
+    expect(hijos[3]).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('tiene elevación, encogimiento al presionar y destello al pasar el cursor, solo estando habilitado', () => {
     dibujar();
     const clases = screen.getByRole('button').className;
     for (const esperada of [

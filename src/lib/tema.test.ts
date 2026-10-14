@@ -33,6 +33,13 @@ describe('tema', () => {
     expect(contextoTema('/encuesta/abc')).toBe('web');
   });
 
+  it('reconoce el login con barra final o en mayúsculas, igual que el router (si no, sale con el tema de la web)', () => {
+    expect(contextoTema('/login/')).toBe('login');
+    expect(contextoTema('/Login')).toBe('login');
+    expect(contextoTema('/loginx')).toBe('web');
+    expect(contextoTema('/login/extra')).toBe('web');
+  });
+
   it('la web es clara por defecto y el login tiene una apariencia fija: cobalto', () => {
     expect(preferenciaDe('web')).toBe('light');
     expect(preferenciaDe('login')).toBe('cobalto');
