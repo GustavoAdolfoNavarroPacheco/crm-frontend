@@ -332,7 +332,7 @@ export default function CalendarioPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-10 items-center whitespace-nowrap rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          <span className="inline-flex h-10 items-center whitespace-nowrap rounded-md border border-emerald-400/40 bg-emerald-500/10 px-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
             {rangosSeleccionados.length} bloques de sesión
           </span>
           <button

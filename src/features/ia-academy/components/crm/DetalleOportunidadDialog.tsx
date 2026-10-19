@@ -147,7 +147,7 @@ export function DetalleOportunidadDialog({
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold',
+                  'inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-bold',
                   estiloEtapa.badge,
                 )}
               >

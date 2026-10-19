@@ -171,7 +171,7 @@ export function FaseProyeccion({ proyecto }: FaseProyeccionProps) {
                                 <label htmlFor={`mes-${mes}`} className="flex min-h-5 items-center justify-between gap-2 text-[13px] font-medium text-foreground">
                                     <span className="flex items-center gap-2 transition-colors group-focus-within:text-primary">
                                         {mes}
-                                        {esActual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
+                                        {esActual && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
                                     </span>
                                     {valor > 0 && total > 0 && (
                                         <span className="text-[11px] font-normal tabular-nums text-muted-foreground">{Math.round(peso)}%</span>

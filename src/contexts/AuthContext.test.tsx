@@ -154,7 +154,7 @@ describe('AuthProvider — sesión y permisos', () => {
       isAuthorized: true,
       roles: ['ia-academy'],
       isCotizador: true,
-      admins: { iaAcademy: true, techLeap: false },
+      admins: { iaAcademy: true, techLeap: false, fullService: false, hubux: false },
       hasRestrictedView: true,
       canModify: false,
       canManageUsers: false,
@@ -165,7 +165,7 @@ describe('AuthProvider — sesión y permisos', () => {
   it('una marca que no es exactamente `true` no hace administrador', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     iniciarSesion('ana@campuslands.com', { roles: ['tech-leap'], adminUsuariosTechLeap: 'true' });
-    expect(result.current.admins).toEqual({ iaAcademy: false, techLeap: false });
+    expect(result.current.admins).toEqual({ iaAcademy: false, techLeap: false, fullService: false, hubux: false });
   });
 
   it('documentos viejos: sin `roles`, deriva los permisos del campo `role` (texto)', () => {

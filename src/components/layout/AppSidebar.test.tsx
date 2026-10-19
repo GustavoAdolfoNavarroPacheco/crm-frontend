@@ -9,7 +9,7 @@ const sesion = vi.hoisted(() => ({
   canManageUsers: false,
   hasRestrictedView: false,
   isCotizador: false,
-  admins: { iaAcademy: false, techLeap: false },
+  admins: { iaAcademy: false, techLeap: false, fullService: false, hubux: false },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ ...sesion, logout: vi.fn(), currentUser: { email: 'prueba@campuslands.com' } }) }));
 vi.mock('@/contexts/DataContext', () => ({ useData: () => ({ allowedUsers: [] }) }));
@@ -18,13 +18,12 @@ vi.mock('@/hooks/useSmoothScroll', () => ({ useSmoothScroll: () => ({ wrapperRef
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from './AppSidebar';
 
-function entrar(roles: RoleSlug[], opciones: { ruta?: string; admins?: { iaAcademy: boolean; techLeap: boolean } } = {}) {
+function entrar(roles: RoleSlug[], opciones: { ruta?: string } = {}) {
   const supervisor = roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
   sesion.roles = roles;
   sesion.canModify = supervisor || roles.includes('fullservice');
   sesion.canManageUsers = supervisor;
   sesion.hasRestrictedView = !supervisor && roles.some((r) => r !== 'fullservice');
-  sesion.admins = opciones.admins ?? { iaAcademy: false, techLeap: false };
   return render(
     <MemoryRouter initialEntries={[opciones.ruta ?? '/']}>
       <SidebarProvider defaultOpen>
@@ -97,17 +96,15 @@ describe('AppSidebar — qué ve cada rol', () => {
     expect(screen.queryByText('Áreas')).not.toBeInTheDocument();
   });
 
-  it('«Usuarios» de Tech Leap solo aparece para su administrador (marca en allowed_users)', () => {
-    entrar(['tech-leap']);
-    expect(enlaces()).not.toContain('/tech-leap/usuarios');
-  });
-
-  it('«Usuarios» de IA Academy solo aparece para su administrador', () => {
-    const { unmount } = entrar(['ia-academy']);
-    expect(enlaces()).not.toContain('/ia-academy/usuarios');
-    unmount();
-    entrar(['ia-academy'], { admins: { iaAcademy: true, techLeap: false } });
-    expect(enlaces()).toContain('/ia-academy/usuarios');
+  it('«Usuarios» de cada área lo ve toda persona del área (liderar solo cambia si puede agregar gente), y solo el de su área', () => {
+    const areas: [RoleSlug, string][] = [['tech-leap', '/tech-leap/usuarios'], ['ia-academy', '/ia-academy/usuarios'], ['fullservice', '/fullservice/usuarios'], ['hubux', '/hubux/usuarios']];
+    for (const [rol, ruta] of areas) {
+      const { unmount } = entrar([rol]);
+      const propios = enlaces();
+      expect(propios).toContain(ruta);
+      for (const [, otra] of areas.filter(([, r]) => r !== ruta)) expect(propios).not.toContain(otra);
+      unmount();
+    }
   });
 
   it('el apartado de la ruta actual queda marcado como activo', () => {

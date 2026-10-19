@@ -41,7 +41,7 @@ export function MenuVistaTabla<T>({ columnas, preferencias, className }: MenuVis
         <Button type="button" variant="outline" className={cn(CONTROL_BARRA, 'gap-1.5 bg-card shadow-xs', className)} aria-label="Opciones de vista de la tabla">
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           Vista
-          {ocultas > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs font-medium text-primary">{ocultas} {ocultas === 1 ? 'oculta' : 'ocultas'}</span>}
+          {ocultas > 0 && <span className="rounded-md bg-primary/10 px-1.5 text-xs font-medium text-primary">{ocultas} {ocultas === 1 ? 'oculta' : 'ocultas'}</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[min(70vh,28rem)] w-60 overflow-y-auto">

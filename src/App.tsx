@@ -61,6 +61,8 @@ const AsistenteFullServicePage = lazyConReintento(() => import("@/features/asist
 const AsistenteIaAcademyPage = lazyConReintento(() => import("@/features/asistente-areas/pages/AsistentesPorArea").then((m) => ({ default: m.AsistenteIaAcademyPage })));
 const AsistenteHubuxPage = lazyConReintento(() => import("@/features/asistente-areas/pages/AsistentesPorArea").then((m) => ({ default: m.AsistenteHubuxPage })));
 const TechLeapUsuariosPage = lazyConReintento(() => import("@/features/tech-leap/pages/TechLeapUsuariosPage"));
+const UsuariosFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/UsuariosFullServicePage"));
+const UsuariosHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/UsuariosHubuxPage"));
 const GuiaHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/GuiaHubuxPage"));
 const DashboardHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/DashboardHubuxPage"));
 const OportunidadesHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/OportunidadesHubuxPage"));
@@ -196,6 +198,7 @@ const App = () => {
                             : <Navigate to="/fullservice" replace />}
                         />
                         {/* Catálogos y metas de FullService (antes en Configuración). */}
+                        <Route path="/fullservice/usuarios" element={<RequireModuleAccess module="usuarios-fullservice"><UsuariosFullServicePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/catalogos" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
                         <Route path="/fullservice/catalogos/:seccion" element={<RequireModuleAccess module="config-catalogos"><CatalogosYMetasFullServicePage /></RequireModuleAccess>} />
                         {/* Rutas anteriores de cada catálogo: ahora son pestañas de /fullservice/catalogos. */}
@@ -258,6 +261,7 @@ const App = () => {
                         <Route path="/hubux/agendamiento" element={<RequireModuleAccess module="agendamiento-hubux"><AgendamientoHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/reportes" element={<RequireModuleAccess module="reportes-hubux"><ReportesHubuxPage /></RequireModuleAccess>} />
+                        <Route path="/hubux/usuarios" element={<RequireModuleAccess module="usuarios-hubux"><UsuariosHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/asistente" element={<RequireModuleAccess module="chatbot-hubux"><AsistenteHubuxPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />

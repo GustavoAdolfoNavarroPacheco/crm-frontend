@@ -25,6 +25,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/fullservice/metricas/cartera', title: 'Métricas · Facturación' },
   { path: '/fullservice/metricas/comercial', title: 'Métricas · Comercial' },
   { path: '/fullservice/catalogos', title: 'Catálogos y metas' },
+  { path: '/fullservice/usuarios', title: 'Usuarios' },
   { path: '/fullservice', title: 'Dashboard' },
 
   { path: '/ia-academy/formaciones', title: 'Formaciones' },
@@ -56,6 +57,7 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/hubux/agendamiento', title: 'Agendamiento' },
   { path: '/hubux/facturacion', title: 'Facturación' },
   { path: '/hubux/reportes', title: 'Reportes' },
+  { path: '/hubux/usuarios', title: 'Usuarios' },
   { path: '/hubux', title: 'Dashboard' },
 
   { path: '/configuracion/sectores', title: 'Sectores' },

@@ -1,105 +1,28 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2, Loader2, Pencil, UserCog, ArrowUpDown, Download, MoreVertical, Check } from 'lucide-react';
+import { Plus, Trash2, Loader2, Pencil, UserCog, MoreVertical, Check } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useData } from '@/contexts/DataContext';
+import { useData, type UserPermission } from '@/contexts/DataContext';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
-import { PaginationBar } from '@/components/ui/pagination-bar';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
-import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
 import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
-import { columnasVisibles } from '@/lib/preferenciasTabla';
-import type { ColumnConfig } from '@/types';
-import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable } from '@/components/shared/filtros/ControlesFiltro';
-import { RoleSlug, ROLE_LABELS, ALL_ROLES, canEditUser, isCoordinadorOperacionesOnly } from '@/lib/permissions';
-
-interface UserPermission {
-    id: string;
-    email: string;
-    nombre?: string;
-    roles: RoleSlug[];
-    isCotizador: boolean;
-    adminUsuariosIaAcademy?: boolean;
-    adminUsuariosTechLeap?: boolean;
-    createdAt?: Date;
-}
-
-// Colores de badge por rol (mismo estilo que usaban antes 'dev'/'fullservice'), ciclados
-// para los roles nuevos — puramente visual, no afecta la lógica de permisos.
-const ROLE_BADGE_CLASSES: Record<RoleSlug, string> = {
-  dev: 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  ceo: 'border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-  'coordinador-operaciones': 'border-orange-400/40 bg-orange-500/10 text-orange-700 dark:text-orange-300',
-  fullservice: 'border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  'fullservice-desarrollo': 'border-indigo-400/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
-  'ia-academy': 'border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  'tech-leap': 'border-cyan-400/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
-  formacion: 'border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
-  'area-ti': 'border-blue-400/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  'area-cartera': 'border-teal-400/40 bg-teal-500/10 text-teal-700 dark:text-teal-300',
-  'area-gerencia': 'border-lime-400/40 bg-lime-500/10 text-lime-700 dark:text-lime-300',
-  hubux: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-};
-
-const EMAIL_DOMAIN = '@campuslands.com';
-
-// Convierte "Gustavo Navarro" en un usuario de correo tipo "gustavo.navarro"
-// (solo minúsculas, sin acentos ni caracteres especiales).
-function suggestEmailLocalPart(nombreCompleto: string): string {
-  return nombreCompleto
-    .normalize('NFD').replace(/[̀-ͯ]/g, '') // quita acentos
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .join('.')
-    .replace(/[^a-z0-9.]/g, '');
-}
-
-type SortOption = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
-
-
-// "john.doe@example.com" -> "John Doe"
-function getDisplayName(email: string): string {
-  const localPart = email.split('@')[0] || email;
-  return localPart
-    .split(/[.\-_]+/)
-    .filter(Boolean)
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ') || email;
-}
-
-function getUserDisplayName(user: UserPermission): string {
-  return user.nombre?.trim() || getDisplayName(user.email || user.id);
-}
-
-function getInitials(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-/** Columnas de la tabla (para el botón «Vista»): «Usuario» identifica la fila y no se oculta; «Acción» siempre se muestra y no figura aquí. */
-const COLUMNAS_VISTA_USUARIOS: ColumnConfig<unknown>[] = [
-  { key: 'usuario', header: 'Usuario' },
-  { key: 'permisos', header: 'Permisos' },
-  { key: 'asignadoPor', header: 'Asignado Por' },
-  { key: 'fechaAsignacion', header: 'Fecha Asignación' },
-];
-
-function formatAssignedDate(date?: Date): string {
-  if (!date) return '—';
-  return date.toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
-}
+import { CampoFiltro } from '@/components/shared/filtros/ControlesFiltro';
+import { AREAS_USUARIOS, MAX_LIDERES_POR_AREA, RoleSlug, ROLE_LABELS, ALL_ROLES, canEditUser, isCoordinadorOperacionesOnly } from '@/lib/permissions';
+import { BarraUsuarios } from '@/features/usuarios/components/BarraUsuarios';
+import { columnasEstandarUsuarios, columnasParaVista, columnasQueSeVen } from '@/features/usuarios/components/columnasUsuarios';
+import { TablaUsuarios } from '@/features/usuarios/components/TablaUsuarios';
+import { descargarUsuariosCsv } from '@/features/usuarios/data/exportarUsuarios';
+import { EMAIL_DOMAIN, correoPropuesto, nombreDeUsuario } from '@/features/usuarios/data/formatoUsuarios';
+import { esLiderDeArea, lideresDeArea, lugaresLibresDeLider } from '@/features/usuarios/data/lideres';
+import { ordenarUsuarios, type OrdenUsuarios } from '@/features/usuarios/data/ordenUsuarios';
+import { useAsignarLider } from '@/features/usuarios/data/useAsignarLider';
 
 // Muestra el motivo real (nuestros mensajes de permisos, o el de Firestore) en vez de un
 // "no se pudo" genérico que no dice nada — y siempre deja el detalle completo en consola.
@@ -161,8 +84,9 @@ function RolePicker({
 }
 
 export function UsuariosTab() {
-  const { allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser } = useData();
+  const { allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser, estaCargada } = useData();
   const { canManageUsers, roles: currentUserRoles } = useAuth();
+  const { asignar: asignarLider, ocupado: asignandoLider } = useAsignarLider();
 
   const [newUserNombre, setNewUserNombre] = useState('');
   const [newPermissions, setNewPermissions] = useState<{ roles: RoleSlug[], isCotizador: boolean }>({
@@ -187,16 +111,14 @@ export function UsuariosTab() {
   // Estados para la tabla de Usuarios y Roles
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
-  const [sortOption, setSortOption] = useState<SortOption>('date-desc');
+  const [sortOption, setSortOption] = useState<OrdenUsuarios>('asignacion-desc');
   const [roleFilter, setRoleFilter] = useState<Set<RoleSlug>>(new Set());
   const [cotizadorFilter, setCotizadorFilter] = useState(false);
   const [removeUserTarget, setRemoveUserTarget] = useState<string | null>(null);
-  const [userPage, setUserPage] = useState(1);
   const vista = usePreferenciasTabla('configuracion:tabla:usuarios');
-  const USERS_PER_PAGE = 10;
 
-  const newUserEmailLocal = suggestEmailLocalPart(newUserNombre);
-  const newUserEmail = newUserEmailLocal ? `${newUserEmailLocal}${EMAIL_DOMAIN}` : '';
+  const newUserEmail = correoPropuesto(newUserNombre);
+  const newUserEmailLocal = newUserEmail ? newUserEmail.slice(0, -EMAIL_DOMAIN.length) : '';
   // Dos personas con el mismo nombre generarían el mismo correo (= mismo ID de documento):
   // sin este chequeo, dar de alta a la segunda sobrescribiría en silencio el acceso de la primera.
   // Mientras se guarda, el alta en curso ya figura en `allowedUsers` (Firestore la muestra en local antes de confirmarla):
@@ -237,7 +159,7 @@ export function UsuariosTab() {
 
   const openEditInfoDialog = (user: UserPermission) => {
     setEditingInfoUser(user);
-    setEditInfoNombre(getUserDisplayName(user));
+    setEditInfoNombre(nombreDeUsuario(user));
   };
 
   const editInfoCanSave = !!editingInfoUser && !!editInfoNombre.trim();
@@ -265,12 +187,19 @@ export function UsuariosTab() {
     if (!editingUser || editingUser.roles.length === 0) return;
     setIsSavingPermissions(true);
     try {
+      // Quien deja el rol de un área que lideraba deja también de liderarla: la marca no la escribe el navegador, la limpia el servidor.
+      // Se hace ANTES de cambiar el rol, y si falla no se guarda nada: no queda una marca suelta que reviva si la persona recupera el rol.
+      const actual = allowedUsers.find((u) => u.id === editingUser.id);
+      if (actual) {
+        for (const area of AREAS_USUARIOS) {
+          if (esLiderDeArea(actual, area.id) && !editingUser.roles.includes(area.rol)) {
+            if (!(await asignarLider(actual, area.id, false))) return;
+          }
+        }
+      }
       await updateAllowedUser(editingUser.id, {
         roles: editingUser.roles,
         isCotizador: editingUser.isCotizador,
-        // La marca solo tiene sentido con el rol de su área: si se le quita el rol, se apaga también.
-        adminUsuariosIaAcademy: editingUser.roles.includes('ia-academy') && editingUser.adminUsuariosIaAcademy === true,
-        adminUsuariosTechLeap: editingUser.roles.includes('tech-leap') && editingUser.adminUsuariosTechLeap === true,
       });
       setEditingUser(null);
       toast.success("Guardado", { description: "Permisos actualizados correctamente." });
@@ -285,9 +214,8 @@ export function UsuariosTab() {
     const query = userSearch.trim().toLowerCase();
 
     return allowedUsers.filter(user => {
-      const displayName = getUserDisplayName(user);
       const matchesSearch = !query
-        || displayName.toLowerCase().includes(query)
+        || nombreDeUsuario(user).toLowerCase().includes(query)
         || (user.email || user.id).toLowerCase().includes(query);
       const matchesRole = roleFilter.size === 0 || user.roles.some(r => roleFilter.has(r));
       const matchesCotizador = !cotizadorFilter || user.isCotizador;
@@ -295,69 +223,60 @@ export function UsuariosTab() {
     });
   }, [allowedUsers, userSearch, roleFilter, cotizadorFilter]);
 
-  const sortedUsers = useMemo(() => {
-    const list = [...filteredUsers];
-    list.sort((a, b) => {
-      switch (sortOption) {
-        case 'name-asc':
-          return getUserDisplayName(a).localeCompare(getUserDisplayName(b));
-        case 'name-desc':
-          return getUserDisplayName(b).localeCompare(getUserDisplayName(a));
-        case 'date-asc':
-          return (a.createdAt?.getTime() || 0) - (b.createdAt?.getTime() || 0);
-        case 'date-desc':
-        default:
-          return (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0);
-      }
-    });
-    return list;
-  }, [filteredUsers, sortOption]);
-
-  const totalUserPages = Math.max(1, Math.ceil(sortedUsers.length / USERS_PER_PAGE));
-  const currentUserPage = Math.min(userPage, totalUserPages);
-  const userStartIndex = (currentUserPage - 1) * USERS_PER_PAGE;
-  const userEndIndex = Math.min(userStartIndex + USERS_PER_PAGE, sortedUsers.length);
-  const paginatedUsers = sortedUsers.slice(userStartIndex, userEndIndex);
-
-  // Neutraliza inyección de fórmulas CSV (=, +, -, @ al inicio de una celda) antes de exportar.
-  const csvSafe = (value: string): string => (/^[=+\-@]/.test(value) ? `'${value}` : value);
-
-  const handleExportUsersCsv = () => {
-    const header = ['Nombre', 'Correo', 'Rol', 'Acceso Cotizador', 'Fecha Asignacion'];
-    const rows = sortedUsers.map(user => [
-      csvSafe(getUserDisplayName(user)),
-      user.email || user.id,
-      user.roles.length > 0 ? user.roles.map(r => ROLE_LABELS[r]).join(' + ') : 'Sin rol',
-      user.isCotizador ? 'Si' : 'No',
-      formatAssignedDate(user.createdAt)
-    ]);
-    const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'usuarios_y_roles.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const sortedUsers = useMemo(() => ordenarUsuarios(filteredUsers, sortOption), [filteredUsers, sortOption]);
 
   // Vista elegida: qué columnas se dibujan y cuánto relleno llevan las filas.
-  const columnasQueSeVen = columnasVisibles(COLUMNAS_VISTA_USUARIOS, vista.ocultas);
-  const seVe = (clave: string) => columnasQueSeVen.some((c) => c.key === clave);
-  const cabecera = vista.densidad === 'compacta' ? 'h-9' : '';
-  const celda = vista.densidad === 'compacta' ? 'py-2' : '';
+  const todasLasColumnas = useMemo(() => columnasEstandarUsuarios(allowedUsers), [allowedUsers]);
+  const columnas = columnasQueSeVen(todasLasColumnas, vista.ocultas);
+
+  const acciones = canManageUsers
+    ? (user: UserPermission) => {
+        const canEditThisUser = canEditUser(currentUserRoles, user.roles);
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                disabled={!canEditThisUser}
+                title={canEditThisUser ? "Más acciones" : "No puedes editar al CEO"}
+                aria-label="Más acciones"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => openEditInfoDialog(user)}>
+                <UserCog className="h-3.5 w-3.5 mr-2" />
+                Editar Información
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setEditingUser(user)}>
+                <Pencil className="h-3.5 w-3.5 mr-2" />
+                Editar permisos
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleRemoveUser(user.id)}>
+                <Trash2 className="h-3.5 w-3.5 mr-2" />
+                Revocar acceso
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      }
+    : undefined;
+
+  // El liderazgo se lee de la lista en vivo, no del borrador del diálogo: lo escribe el servidor al instante, no al «Guardar cambios».
+  const personaEditada = editingUser ? allowedUsers.find((u) => u.id === editingUser.id) : undefined;
 
   return (
-      <div className="h-full flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <FiltrosDesplegable
-              activos={(userSearch.trim() ? 1 : 0) + (roleFilter.size > 0 ? 1 : 0) + (cotizadorFilter ? 1 : 0)}
-              onLimpiar={() => { setUserSearch(''); setRoleFilter(new Set()); setCotizadorFilter(false); setUserPage(1); }}
-            >
-              <CampoFiltro etiqueta="Buscar">
-                <BuscadorFiltro valor={userSearch} onChange={(v) => { setUserSearch(v); setUserPage(1); }} placeholder="Nombre o correo…" ancho="completo" />
-              </CampoFiltro>
+      <div className="h-full min-h-0 flex flex-col gap-3">
+        <BarraUsuarios
+          busqueda={userSearch}
+          onBusqueda={setUserSearch}
+          filtrosActivos={(userSearch.trim() ? 1 : 0) + (roleFilter.size > 0 ? 1 : 0) + (cotizadorFilter ? 1 : 0)}
+          onLimpiar={() => { setUserSearch(''); setRoleFilter(new Set()); setCotizadorFilter(false); }}
+          filtrosExtra={
+            <>
               <CampoFiltro etiqueta="Rol">
                 <div className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border bg-card p-2.5">
                   {ALL_ROLES.map((r) => (
@@ -370,7 +289,6 @@ export function UsuariosTab() {
                             if (checked) next.add(r); else next.delete(r);
                             return next;
                           });
-                          setUserPage(1);
                         }}
                       />
                       {ROLE_LABELS[r]}
@@ -379,160 +297,34 @@ export function UsuariosTab() {
                 </div>
               </CampoFiltro>
               <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-                <Checkbox checked={cotizadorFilter} onCheckedChange={(checked) => { setCotizadorFilter(!!checked); setUserPage(1); }} />
+                <Checkbox checked={cotizadorFilter} onCheckedChange={(checked) => setCotizadorFilter(!!checked)} />
                 Solo con acceso Cotizador
               </label>
-            </FiltrosDesplegable>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="h-10 gap-2 bg-card">
-                  <ArrowUpDown className="h-4 w-4" />
-                  Ordenar
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setSortOption('date-desc')}>Más recientes primero</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSortOption('date-asc')}>Más antiguos primero</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSortOption('name-asc')}>Nombre (A-Z)</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSortOption('name-desc')}>Nombre (Z-A)</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <MenuVistaTabla columnas={COLUMNAS_VISTA_USUARIOS} preferencias={vista} />
-            <Button variant="outline" className="h-10 gap-2 bg-card" onClick={handleExportUsersCsv}>
-              <Download className="h-4 w-4" />
-              Exportar
+            </>
+          }
+          orden={sortOption}
+          onOrden={setSortOption}
+          columnasVista={columnasParaVista(todasLasColumnas)}
+          vista={vista}
+          onExportar={() => descargarUsuariosCsv(sortedUsers, allowedUsers, 'usuarios_y_roles.csv')}
+          agregar={canManageUsers && (
+            <Button className="h-10 gap-2" onClick={() => setIsAddDialogOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Agregar Usuario
             </Button>
+          )}
+        />
 
-            {canManageUsers && (
-              <Button className="h-10 gap-2" onClick={() => setIsAddDialogOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Agregar Usuario
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1 min-h-0 flex flex-col bg-card rounded-lg border border-border overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
-            <Table>
-              <TableHeader className="sticky top-0 bg-card z-10">
-                <TableRow>
-                  <TableHead className={cabecera}>Usuario</TableHead>
-                  {seVe('permisos') && <TableHead className={cn('text-center', cabecera)}>Permisos</TableHead>}
-                  {seVe('asignadoPor') && <TableHead className={cabecera}>Asignado Por</TableHead>}
-                  {seVe('fechaAsignacion') && <TableHead className={cabecera}>Fecha Asignación</TableHead>}
-                  <TableHead className={cn('w-10 text-right', cabecera)}>Acción</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginatedUsers.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={columnasQueSeVen.length + 1} className="text-center py-10 text-sm text-muted-foreground">
-                      No se encontraron usuarios.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {paginatedUsers.map(user => {
-                  const displayName = getUserDisplayName(user);
-                  const canEditThisUser = canEditUser(currentUserRoles, user.roles);
-                  return (
-                    <TableRow key={user.id}>
-                      <TableCell className={celda}>
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0 font-bold text-xs shadow-xs overflow-hidden">
-                            {user.fotoUrl ? (
-                              <img src={user.fotoUrl} alt={displayName} className="h-full w-full object-cover" />
-                            ) : (
-                              getInitials(displayName)
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
-                            <p className="text-xs text-muted-foreground truncate">{user.email || user.id}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      {seVe('permisos') && (
-                      <TableCell className={celda}>
-                        <div className="flex flex-wrap justify-center gap-1.5">
-                          {user.roles.map(r => (
-                            <Badge key={r} variant="outline" title={ROLE_LABELS[r]} className={cn('w-28 justify-center rounded-md', ROLE_BADGE_CLASSES[r])}>
-                              <span className="min-w-0 truncate">{ROLE_LABELS[r]}</span>
-                            </Badge>
-                          ))}
-                          {user.isCotizador && (
-                            <Badge variant="outline" className="w-28 justify-center rounded-md border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                              <span className="min-w-0 truncate">Cotizador</span>
-                            </Badge>
-                          )}
-                          {user.roles.length === 0 && !user.isCotizador && (
-                            <Badge variant="outline" className="w-28 justify-center rounded-md text-muted-foreground">
-                              <span className="min-w-0 truncate">Sin permisos</span>
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      )}
-                      {seVe('asignadoPor') && <TableCell className={cn('text-sm text-muted-foreground', celda)}>Admin</TableCell>}
-                      {seVe('fechaAsignacion') && (
-                        <TableCell className={cn('text-sm text-muted-foreground whitespace-nowrap', celda)}>
-                          {formatAssignedDate(user.createdAt)}
-                        </TableCell>
-                      )}
-                      <TableCell className={cn('text-right', celda)}>
-                        {canManageUsers && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                disabled={!canEditThisUser}
-                                title={canEditThisUser ? "Más acciones" : "No puedes editar al CEO"}
-                                aria-label="Más acciones"
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openEditInfoDialog(user)}>
-                                <UserCog className="h-3.5 w-3.5 mr-2" />
-                                Editar Información
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => setEditingUser(user)}>
-                                <Pencil className="h-3.5 w-3.5 mr-2" />
-                                Editar permisos
-                              </DropdownMenuItem>
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleRemoveUser(user.id)}>
-                                <Trash2 className="h-3.5 w-3.5 mr-2" />
-                                Revocar acceso
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          <PaginationBar
-            page={currentUserPage}
-            totalPages={totalUserPages}
-            totalItems={sortedUsers.length}
-            startIndex={userStartIndex}
-            endIndex={userEndIndex}
-            onPageChange={setUserPage}
-            itemLabel="usuarios"
-            compact
-          />
-        </div>
+        <TablaUsuarios
+          usuarios={sortedUsers}
+          columnas={columnas}
+          densidad={vista.densidad}
+          acciones={acciones}
+          textoVacio="No se encontraron usuarios."
+          cargando={!estaCargada('allowed_users')}
+          reinicioPaginacion={`${userSearch}|${[...roleFilter].join(',')}|${cotizadorFilter}|${sortOption}`}
+          nombreTabla="Usuarios y roles"
+        />
 
         {/* Modal de Nuevo Usuario */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -645,7 +437,7 @@ export function UsuariosTab() {
         {/* Modal de Edición de Permisos */}
         {editingUser && (
           <Dialog open={!!editingUser} onOpenChange={(open) => !open && setEditingUser(null)}>
-            <DialogContent className="sm:max-w-[425px] min-w-0">
+            <DialogContent className="sm:max-w-[425px] min-w-0 max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Editar Permisos</DialogTitle>
                 <DialogDescription className="break-all">
@@ -672,26 +464,34 @@ export function UsuariosTab() {
                     />
                     <Label htmlFor="edit-perm-cot" className="text-xs cursor-pointer">Acceso Cotizador</Label>
                 </div>
-                {editingUser.roles.includes('ia-academy') && (
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="edit-perm-admin-ia"
-                      checked={editingUser.adminUsuariosIaAcademy === true}
-                      onCheckedChange={(checked) => setEditingUser({ ...editingUser, adminUsuariosIaAcademy: checked })}
-                    />
-                    <Label htmlFor="edit-perm-admin-ia" className="text-xs cursor-pointer">Administra «Usuarios» de IA Academy</Label>
-                  </div>
-                )}
-                {editingUser.roles.includes('tech-leap') && (
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="edit-perm-admin-tl"
-                      checked={editingUser.adminUsuariosTechLeap === true}
-                      onCheckedChange={(checked) => setEditingUser({ ...editingUser, adminUsuariosTechLeap: checked })}
-                    />
-                    <Label htmlFor="edit-perm-admin-tl" className="text-xs cursor-pointer">Administra «Usuarios» de Tech Leap</Label>
-                  </div>
-                )}
+                {/* Líder de área: puede agregar personas al «Usuarios» de su área (y solo de la suya). Cada área admite hasta MAX_LIDERES_POR_AREA.
+                    Solo aparece para el área cuyo rol la persona YA tiene guardado; el cambio se aplica al instante, no con «Guardar Cambios». */}
+                {personaEditada && AREAS_USUARIOS.filter((a) => personaEditada.roles.includes(a.rol)).map((area) => {
+                  const esLider = esLiderDeArea(personaEditada, area.id);
+                  const lideres = lideresDeArea(allowedUsers, area.id).length;
+                  const sinLugar = !esLider && lugaresLibresDeLider(allowedUsers, area.id) === 0;
+                  return (
+                    <div key={area.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                      <div className="min-w-0">
+                        <Label htmlFor={`lider-${area.id}`} className="text-sm font-medium cursor-pointer">Líder de {area.nombre}</Label>
+                        <p className="text-xs text-muted-foreground">
+                          {sinLugar
+                            ? `${area.nombre} ya tiene ${MAX_LIDERES_POR_AREA} líderes. Quita a uno para nombrar a otro.`
+                            : `Puede agregar personas a ${area.nombre}. Líderes del área: ${lideres}/${MAX_LIDERES_POR_AREA}.`}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {asignandoLider === personaEditada.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />}
+                        <Switch
+                          id={`lider-${area.id}`}
+                          checked={esLider}
+                          disabled={sinLugar || asignandoLider === personaEditada.id}
+                          onCheckedChange={(checked) => void asignarLider(personaEditada, area.id, checked)}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setEditingUser(null)}>Cancelar</Button>

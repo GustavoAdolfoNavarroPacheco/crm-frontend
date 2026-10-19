@@ -10,7 +10,7 @@ export function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
   accion: AccionChatbotTechLeap; vigente: boolean; resolviendo: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
 }) {
   const insignia = (icono: ReactNode, texto: string, clases: string) => (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none', clases)}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-medium animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none', clases)}>
       {icono}{texto}
     </span>
   );

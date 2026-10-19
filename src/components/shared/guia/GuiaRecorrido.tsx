@@ -338,7 +338,7 @@ function ArcoReversion({ reversion, total }: { reversion: NonNullable<GuiaRuta['
         )}
         strokeWidth={2.5}
       />
-      <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
+      <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-primary/40 bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
         {reversion.etiqueta}
       </span>
     </div>
@@ -355,7 +355,7 @@ function PieRecorrido({ ruta, onAbrirTablero }: { ruta: GuiaRuta; onAbrirTablero
             {ruta.salidas.map((s) => (
               <span
                 key={s.nombre}
-                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-0.5 text-xs font-medium text-foreground/80"
+                className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 py-0.5 text-xs font-medium text-foreground/80"
               >
                 <span className="h-2 w-2 rounded-full bg-muted-foreground/50" />
                 {s.nombre}

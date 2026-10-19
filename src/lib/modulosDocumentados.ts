@@ -22,6 +22,7 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'config-lineas': { area: 'FullService', nombre: 'Líneas' },
   'config-metas': { area: 'FullService', nombre: 'Metas' },
   'config-catalogos': { area: 'FullService', nombre: 'Catálogos y metas' },
+  'usuarios-fullservice': { area: 'FullService', nombre: 'Usuarios del área' },
 
   'guia-ia-academy': { area: 'IA Academy', nombre: 'Guía' },
   'dashboard-ia-academy': { area: 'IA Academy', nombre: 'Dashboard' },
@@ -53,6 +54,7 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'facturacion-hubux': { area: 'Hubux', nombre: 'Facturación' },
   'reportes-hubux': { area: 'Hubux', nombre: 'Reportes' },
   'chatbot-hubux': { area: 'Hubux', nombre: 'Orbit | Chatbot' },
+  'usuarios-hubux': { area: 'Hubux', nombre: 'Usuarios del área' },
 
   'config-shell': { area: 'Configuración', nombre: 'Configuración (entrada)' },
   'config-usuarios': { area: 'Configuración', nombre: 'Usuarios (general)' },

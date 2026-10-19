@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { ROLE_LABELS, RoleSlug, hasFullAccess } from '@/lib/permissions';
-import { NavItem, empresasItem, clientesItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
+import { AREAS_USUARIOS, ROLE_LABELS, RoleSlug, hasFullAccess } from '@/lib/permissions';
+import { NavItem, empresasItem, clientesItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
 import { SlidingIndicator, NavMenuItem } from './IndicadorSidebar';
 import { AcordeonArea } from './AcordeonAreaSidebar';
 import { useIndicatorGeometry } from './useIndicadorSidebar';
@@ -16,7 +16,7 @@ import { useIndicatorGeometry } from './useIndicadorSidebar';
 
 export function AppSidebar() {
   const { state, setOpen, isMobile, setOpenMobile } = useSidebar();
-  const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles, admins } = useAuth();
+  const { logout, currentUser, isCotizador, canModify, canManageUsers, hasRestrictedView, roles } = useAuth();
   const { allowedUsers } = useData();
   // En celular la barra va dentro de un panel (Sheet) y siempre se muestra completa: `state` (colapsada/expandida) solo describe
   // la barra de escritorio, que arranca colapsada. Sin esta salvedad, los desplegables y sus flechas quedaban ocultos en el panel.
@@ -62,7 +62,7 @@ export function AppSidebar() {
   // fullServiceCatalogoItems.
   const isConfiguracionRoute =
     location.pathname.startsWith('/configuracion') ||
-    location.pathname.startsWith('/ia-academy/usuarios') ||
+    USUARIOS_AREA_URLS.some((u) => location.pathname.startsWith(u)) ||
     (!isAdminSupervisor && FULL_SERVICE_CATALOGO_URLS.some((u) => location.pathname.startsWith(u)));
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = FULL_SERVICE_METRICAS_URLS.some((u) => location.pathname.startsWith(u));
@@ -114,7 +114,7 @@ export function AppSidebar() {
   // métricas anidadas y sus catálogos (Categorías, Comerciales, Líneas, Metas). Sin filtro de
   // Cotizador — ese rol es exclusivo de fullservice, nunca de un admin.
   const filteredFullServiceItems = isAdminSupervisor
-    ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled, ...fullServiceCatalogoItems]
+    ? [...fullServiceMainItems, ...fullServiceMetricasItemsLabeled, ...fullServiceCatalogoItems, fullServiceUsuariosItem]
     : [];
 
   // Permisos (revisión de solicitudes de trainers) es exclusivo de IA Academy y de quienes
@@ -124,12 +124,8 @@ export function AppSidebar() {
   // "&& !isAdminSupervisor" para no mostrarlo dos veces.
   const canSeePermisos = roles.includes('ia-academy') || hasFullAccess(roles);
 
-  // Usuarios de IA Academy: mismo patrón que Permisos, pero además restringido por marca —
-  // dentro del rol ia-academy solo los admins del área (adminUsuariosIaAcademy) lo ven, no los trainers.
-  const canSeeUsuariosIaAcademy = roles.includes('ia-academy') && admins.iaAcademy;
-  // Usuarios de Tech Leap: mismo patrón — dentro del rol tech-leap, solo los admins del área
-  // (adminUsuariosTechLeap) ven este apartado; el resto del equipo no.
-  const canSeeUsuariosTechLeap = roles.includes('tech-leap') && admins.techLeap;
+  // «Usuarios» de cada área: lo ve toda persona del área (los líderes además pueden agregar gente; el resto solo mira).
+  const usuariosDeAreaVisibles = new Set<string>(AREAS_USUARIOS.filter((a) => roles.includes(a.rol)).map((a) => a.modulo));
 
   // "Usuarios" (config-usuarios) es visible para quien gestiona usuarios; el resto de los
   // sub-ítems de Configuración son exclusivos de acceso total (salvo Permisos y Usuarios de
@@ -138,8 +134,7 @@ export function AppSidebar() {
     ? configuracionItems.filter((i) => {
         if (i.key === 'config-usuarios') return canManageUsers;
         if (i.key === 'config-permisos') return canSeePermisos && !isAdminSupervisor;
-        if (i.key === 'usuarios-ia-academy') return canSeeUsuariosIaAcademy && !isAdminSupervisor;
-        if (i.key === 'usuarios-tech-leap') return canSeeUsuariosTechLeap && !isAdminSupervisor;
+        if (AREAS_USUARIOS.some((a) => a.modulo === i.key)) return usuariosDeAreaVisibles.has(i.key) && !isAdminSupervisor;
         // Categorías/Comerciales/Líneas/Metas: exclusivos de la vista propia de fullservice
         // (sin supervisión admin, y sin Cotizador — igual que ya excluía a Cotizador
         // fullServiceOwnItems). Para DEV/CEO/Coordinador de Operaciones ya están en
@@ -150,8 +145,7 @@ export function AppSidebar() {
     : hasRestrictedView
       ? configuracionItems.filter(
           (i) => (i.key === 'config-permisos' && canSeePermisos)
-            || (i.key === 'usuarios-ia-academy' && canSeeUsuariosIaAcademy)
-            || (i.key === 'usuarios-tech-leap' && canSeeUsuariosTechLeap),
+            || usuariosDeAreaVisibles.has(i.key),
         )
       : [];
 

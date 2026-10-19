@@ -74,9 +74,9 @@ const hubuxReportesItem: NavItem = { key: 'reportes-hubux', title: 'Reportes', u
 // Orbit Hubux (features/asistente-areas): el asistente de IA del área, que solo consulta sus datos.
 const hubuxChatbotItem: NavItem = { key: 'chatbot-hubux', title: 'Orbit | Chatbot', url: '/hubux/asistente', icon: MessageSquare };
 const hubuxAdminItems: NavItem[] = [hubuxGuiaItem, hubuxDashboardItem, hubuxOportunidadesItem, hubuxAgendamientoItem, hubuxFacturacionItem, hubuxReportesItem, hubuxChatbotItem];
-// Hubux todavía no tiene un apartado "Usuarios" propio (rol de una sola persona) — a diferencia
-// de techLeapSupervisorItems, el set del supervisor es igual al del propio rol.
-export const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems];
+const hubuxUsuariosItem: NavItem = { key: 'usuarios-hubux', title: 'Usuarios', url: '/hubux/usuarios', icon: UserCog };
+// Igual que techLeapSupervisorItems: quien supervisa ve también «Usuarios»; el propio rol lo resuelve aparte, dentro de Configuración.
+export const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems, hubuxUsuariosItem];
 
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
@@ -173,6 +173,12 @@ export const fullServiceOwnMetricasItems: NavItem[] = [
   { key: 'metricas-comercial', title: 'Comercial', url: '/fullservice/metricas/comercial', icon: BarChart3 },
 ];
 
+/** «Usuarios» de FullService. Para quien supervisa va dentro de «FullService ▾»; el propio rol lo ve en Configuración. */
+export const fullServiceUsuariosItem: NavItem = { key: 'usuarios-fullservice', title: 'Usuarios', url: '/fullservice/usuarios', icon: UserCog };
+
+/** Rutas de los cuatro «Usuarios» de área: se tratan como parte de Configuración para quien no supervisa. */
+export const USUARIOS_AREA_URLS = [iaAcademyUsuariosItem.url, techLeapUsuariosItem.url, fullServiceUsuariosItem.url, hubuxUsuariosItem.url];
+
 export const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
 // Rutas de los catálogos de FullService, para reconocerlas como ruta de Configuración cuando
 // corresponda (ver isConfiguracionRoute) sin importar cómo se filtren luego por rol.
@@ -187,5 +193,7 @@ export const configuracionItems = [
   iaAcademyPermisosItem,
   iaAcademyUsuariosItem,
   techLeapUsuariosItem,
+  fullServiceUsuariosItem,
+  hubuxUsuariosItem,
   { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
 ];

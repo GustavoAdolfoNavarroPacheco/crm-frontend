@@ -75,21 +75,57 @@ export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
 /** Roles que pueden gestionar `allowed_users` (crear/editar/revocar usuarios). */
 export const USER_MANAGER_ROLES: RoleSlug[] = ['dev', 'ceo', 'coordinador-operaciones'];
 
-/** Quién administra el apartado "Usuarios" propio de cada área. Es la marca guardada en el documento
- * `allowed_users/{email}` de la persona (campos `adminUsuariosIaAcademy` / `adminUsuariosTechLeap`), que
- * edita quien gestiona usuarios desde Configuración › Usuarios. Es lo que las reglas de Firestore leen. */
+/** Las cuatro áreas con su propio apartado «Usuarios»: el rol que define quién es del área, la marca de líder
+ * que se guarda en `allowed_users`, su clave en `AdminsDeArea` y el módulo de la barra lateral. */
+export const AREAS_USUARIOS = [
+  { id: 'ia-academy', nombre: 'IA Academy', rol: 'ia-academy', marca: 'adminUsuariosIaAcademy', admin: 'iaAcademy', modulo: 'usuarios-ia-academy' },
+  { id: 'tech-leap', nombre: 'Tech Leap', rol: 'tech-leap', marca: 'adminUsuariosTechLeap', admin: 'techLeap', modulo: 'usuarios-tech-leap' },
+  { id: 'fullservice', nombre: 'FullService', rol: 'fullservice', marca: 'adminUsuariosFullService', admin: 'fullService', modulo: 'usuarios-fullservice' },
+  { id: 'hubux', nombre: 'Hubux', rol: 'hubux', marca: 'adminUsuariosHubux', admin: 'hubux', modulo: 'usuarios-hubux' },
+] as const satisfies readonly {
+  id: string;
+  nombre: string;
+  rol: RoleSlug;
+  marca: keyof MarcasLiderDeArea;
+  admin: keyof AdminsDeArea;
+  modulo: ModuleKey;
+}[];
+
+export type AreaUsuariosId = (typeof AREAS_USUARIOS)[number]['id'];
+
+/** Máximo de líderes que puede tener cada área. Lo hace cumplir la Cloud Function `asignarLiderArea`
+ * (las reglas de Firestore no pueden contar documentos); la misma cifra vive en `functions/usuarios/`
+ * y una prueba comprueba que no diverjan. */
+export const MAX_LIDERES_POR_AREA = 3;
+
+/** Quién lidera el apartado "Usuarios" de cada área. Es la marca guardada en el documento
+ * `allowed_users/{email}` de la persona (campos `adminUsuariosIaAcademy` / `adminUsuariosTechLeap` /
+ * `adminUsuariosFullService` / `adminUsuariosHubux`), que asignan DEV, CEO o Coordinador de Operaciones
+ * desde Configuración › Usuarios. Es lo que las reglas de Firestore leen. */
 export interface AdminsDeArea {
   iaAcademy: boolean;
   techLeap: boolean;
+  fullService: boolean;
+  hubux: boolean;
 }
 
-export const SIN_ADMINS_DE_AREA: AdminsDeArea = { iaAcademy: false, techLeap: false };
+export const SIN_ADMINS_DE_AREA: AdminsDeArea = { iaAcademy: false, techLeap: false, fullService: false, hubux: false };
 
-/** Lee las marcas de administración de un documento de `allowed_users` (cualquier valor que no sea `true` cuenta como no). */
-export function adminsDeAreaDe(data: { adminUsuariosIaAcademy?: unknown; adminUsuariosTechLeap?: unknown } | null | undefined): AdminsDeArea {
+/** Las marcas tal como se guardan en `allowed_users`. */
+export interface MarcasLiderDeArea {
+  adminUsuariosIaAcademy?: unknown;
+  adminUsuariosTechLeap?: unknown;
+  adminUsuariosFullService?: unknown;
+  adminUsuariosHubux?: unknown;
+}
+
+/** Lee las marcas de liderazgo de un documento de `allowed_users` (cualquier valor que no sea `true` cuenta como no). */
+export function adminsDeAreaDe(data: MarcasLiderDeArea | null | undefined): AdminsDeArea {
   return {
     iaAcademy: data?.adminUsuariosIaAcademy === true,
     techLeap: data?.adminUsuariosTechLeap === true,
+    fullService: data?.adminUsuariosFullService === true,
+    hubux: data?.adminUsuariosHubux === true,
   };
 }
 
@@ -148,6 +184,8 @@ export const MODULE_KEYS = [
   'tareas-tech-leap',
   'chatbot-tech-leap',
   'usuarios-tech-leap',
+  'usuarios-fullservice',
+  'usuarios-hubux',
   'guia-hubux',
   'dashboard-hubux',
   'oportunidades-hubux',
@@ -209,7 +247,15 @@ export function canManageUsers(roles: RoleSlug[]): boolean {
   return roles.some((r) => USER_MANAGER_ROLES.includes(r));
 }
 
-export function canAccessModule(roles: RoleSlug[], module: ModuleKey, admins: AdminsDeArea = SIN_ADMINS_DE_AREA): boolean {
+/** Quien puede agregar personas a «Usuarios» de un área: DEV/CEO/Coordinador de Operaciones en cualquiera, y un líder
+ * (con la marca del área Y el rol del área) solo en la suya. El resto únicamente ve. La barrera real son las reglas de Firestore. */
+export function puedeAdministrarUsuariosDeArea(roles: RoleSlug[], admins: AdminsDeArea, area: AreaUsuariosId): boolean {
+  if (canManageUsers(roles)) return true;
+  const def = AREAS_USUARIOS.find((a) => a.id === area);
+  return !!def && roles.includes(def.rol) && admins[def.admin];
+}
+
+export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   // "Cascarón" de /configuracion/:tab: la ruta es una sola para sus pestañas (sectores,
   // ciudades, estados, usuarios — categorías, comerciales, líneas y metas se trasladaron a
   // /fullservice/..., con su propio módulo config-*), y ConfiguracionPage ya
@@ -222,19 +268,13 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey, admins: Ad
   if (module === 'config-shell') {
     return hasFullServiceAccess(roles) || hasRestrictedView(roles);
   }
-  // Usuarios de IA Academy: exclusivo de los admins del área (por marca, no por rol — los
-  // trainers también tienen el rol ia-academy) más DEV/CEO/Coordinador de Operaciones. Se
-  // revisa antes que hasFullAccess porque FullService (también acceso total) NO debe verlo.
-  if (module === 'usuarios-ia-academy') {
-    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('ia-academy') && admins.iaAcademy);
-  }
-  // Usuarios de Tech Leap: mismo patrón que Usuarios de IA Academy justo arriba — exclusivo de
-  // los admins del área (por marca, no por rol) más DEV/CEO/Coordinador de Operaciones. Aquí es
-  // donde se asigna la "función dentro del área" (Comercial/Operativo/Líderes/Administrativa-
-  // Jurídica/Financiera) a cada persona con rol 'tech-leap' — ya no se hace desde el Usuarios
-  // general de Configuración.
-  if (module === 'usuarios-tech-leap') {
-    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || (roles.includes('tech-leap') && admins.techLeap);
+  // «Usuarios» de cada área (IA Academy, Tech Leap, FullService, Hubux): lo VE cualquier persona
+  // del área, y también quien supervisa todas (DEV/CEO/Coordinador de Operaciones). Ver no es
+  // administrar: agregar personas solo lo hace quien lidera el área (ver `puedeAdministrarUsuariosDeArea`).
+  // Se revisa antes que hasFullAccess para que otras áreas con acceso total no lo vean.
+  const areaDeUsuarios = AREAS_USUARIOS.find((a) => a.modulo === module);
+  if (areaDeUsuarios) {
+    return roles.some((r) => USER_MANAGER_ROLES.includes(r)) || roles.includes(areaDeUsuarios.rol);
   }
 
   // En desarrollo local (QA), permitir inspección visual de las 3 páginas Guía

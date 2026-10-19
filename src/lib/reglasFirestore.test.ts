@@ -148,7 +148,7 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
   it('ninguna vía de autoservicio puede escribir las marcas: solo se tocan campos de una lista cerrada', () => {
     // Un administrador de Tech Leap solo puede cambiar `funcionTechLeap`; el autoservicio, `nombre`/`fotoUrl`.
     // Si alguien agregara una marca a estas listas, un administrador podría nombrar a otros (o a sí mismo).
-    for (const funcion of ['esCambioSoloFuncionTechLeap', 'esCambioSoloPerfilPropio']) {
+    for (const funcion of ['esCambioSoloFuncionTechLeap', 'esCambioSoloPerfilPropio', 'esCambioSoloUltimoIngreso']) {
       expect(cuerpoDeFuncion(funcion)).not.toMatch(/adminUsuarios/);
     }
     expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).toMatch(/hasOnly\(\['funcionTechLeap'\]\)/);
@@ -156,12 +156,71 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
     expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).toMatch(/hasOnly\(\['nombre', 'fotoUrl'\]\)/);
   });
 
-  it('las marcas se escriben solo con las reglas de gestión de usuarios (create/update de canManageUsers)', () => {
-    const bloque = reglas.match(/match \/allowed_users\/\{email\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
-    const escrituras = bloque.split('\n').filter((l) => /allow (create|update|write)/.test(l));
-    // create (gestión) + update (gestión) + update (función Tech Leap, campos cerrados) + update (perfil propio, campos cerrados)
-    expect(escrituras).toHaveLength(4);
+  const bloqueUsuarios = () => reglas.match(/match \/allowed_users\/\{email\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
+  const MARCAS = ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux'];
+
+  it('las reglas de escritura de allowed_users son exactamente las esperadas (gestión, líder de área y autoservicio)', () => {
+    const escrituras = bloqueUsuarios().split('\n').filter((l) => /allow (create|update|write)/.test(l));
+    // create (gestión) + create (líder de área) + update (gestión) + update (función Tech Leap, campos cerrados)
+    // + update (perfil propio, campos cerrados) + update (último ingreso propio, campo cerrado)
+    expect(escrituras).toHaveLength(6);
     expect(escrituras.filter((l) => l.includes('canManageUsers()'))).toHaveLength(2);
+    expect(escrituras.filter((l) => l.includes('esAltaDeLiderDeArea(email)'))).toHaveLength(1);
+  });
+
+  it('las marcas de líder no las escribe NINGUNA vía del cliente: ni quien gestiona usuarios (las pone la Cloud Function, que cuenta el tope de 3)', () => {
+    expect(cuerpoDeFuncion('tocaMarcasDeLider')).toContain('affectedKeys().hasAny(');
+    expect(cuerpoDeFuncion('traeMarcasDeLider')).toContain('keys().hasAny(');
+    for (const funcion of ['tocaMarcasDeLider', 'traeMarcasDeLider']) {
+      expect(textosEntreComillas(cuerpoDeFuncion(funcion)).sort()).toEqual([...MARCAS].sort());
+    }
+    const bloque = bloqueUsuarios();
+    // El alta de quien gestiona no trae marcas; su edición no las toca.
+    expect(bloque).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !traeMarcasDeLider\(\)/);
+    expect(bloque).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !tocaMarcasDeLider\(\)/);
+  });
+
+  it('un líder solo crea: personas con UN rol —el de su área—, sin marcas ni otros permisos, y con él como quien las asignó', () => {
+    const cuerpo = cuerpoDeFuncion('esAltaDeLiderDeArea');
+    // Lista cerrada de campos: no cabe `celular`, `funcionTechLeap`, ninguna marca ni `ultimoIngreso`.
+    expect(cuerpo).toContain("hasOnly(['email', 'nombre', 'roles', 'isCotizador', 'createdAt', 'asignadoPor'])");
+    expect(cuerpo).not.toMatch(/adminUsuarios|celular|funcionTechLeap|ultimoIngreso/);
+    expect(cuerpo).toContain('d.roles.size() == 1');
+    expect(cuerpo).toContain('requesterRoles().hasAny([d.roles[0]])');
+    expect(cuerpo).toContain('lideraAreaConRol(d.roles[0])');
+    expect(cuerpo).toContain('d.isCotizador == false');
+    expect(cuerpo).toContain('d.asignadoPor == requesterEmail()');
+    // Es una regla de `create`: un documento que ya existe no se modifica por esta vía.
+    expect(bloqueUsuarios()).toMatch(/allow create: if esAltaDeLiderDeArea\(email\);/);
+  });
+
+  it('cada área lleva su rol con su marca (el rol y la marca van juntos; una marca suelta no vale)', () => {
+    const cuerpo = cuerpoDeFuncion('lideraAreaConRol');
+    const pares: [string, string][] = [
+      ['ia-academy', 'adminUsuariosIaAcademy'],
+      ['tech-leap', 'adminUsuariosTechLeap'],
+      ['fullservice', 'adminUsuariosFullService'],
+      ['hubux', 'adminUsuariosHubux'],
+    ];
+    for (const [rol, marca] of pares) expect(cuerpo).toContain(`rol == '${rol}' && requesterFlag('${marca}')`);
+  });
+
+  it('el último ingreso y quién asignó no los inventa quien gestiona usuarios; el primero lo marca cada quien con la hora del servidor', () => {
+    expect(cuerpoDeFuncion('tocaRegistrosDeAcceso')).toContain("hasAny(['ultimoIngreso', 'asignadoPor'])");
+    expect(bloqueUsuarios()).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !tocaRegistrosDeAcceso\(\)/);
+    expect(bloqueUsuarios()).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !\('ultimoIngreso' in request\.resource\.data\)[\s\S]*?&& asignadoPorEsQuienCrea\(\)/);
+    const cuerpo = cuerpoDeFuncion('esCambioSoloUltimoIngreso');
+    expect(cuerpo).toContain("hasOnly(['ultimoIngreso'])");
+    expect(cuerpo).toContain('request.resource.data.ultimoIngreso == request.time');
+    expect(bloqueUsuarios()).toMatch(/allow update: if request\.auth != null && requesterEmail\(\) == email && esCambioSoloUltimoIngreso\(\);/);
+  });
+
+  it('ver la lista de usuarios: gestión, roles de solo-vista y FullService (para el «Usuarios» de su área)', () => {
+    const cuerpo = cuerpoDeFuncion('puedeVerUsuarios');
+    expect(cuerpo).toContain('canManageUsers()');
+    expect(cuerpo).toContain('hasRestrictedView()');
+    expect(cuerpo).toContain("hasAny(['fullservice'])");
+    expect(bloqueUsuarios()).toContain('allow list: if puedeVerUsuarios();');
   });
 });
 
@@ -236,8 +295,8 @@ describe('firestore.rules — número de WhatsApp y preferencias de Orbit', () =
     expect(cuerpoDeFuncion('cambiaCelular')).toContain("affectedKeys().hasAny(['celular'])");
     const bloqueUsuarios = reglas.slice(reglas.indexOf('match /allowed_users/{email}'), reglas.indexOf('// --- Datos de negocio ---'));
     // `create` de quien gestiona usuarios no admite el campo; su `update` cierra el cambio de celular.
-    expect(bloqueUsuarios).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !\('celular' in request\.resource\.data\);/);
-    expect(bloqueUsuarios).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !selfLosingUserManagement\(email\)\s*&& !cambiaCelular\(\);/);
+    expect(bloqueUsuarios).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !\('celular' in request\.resource\.data\)/);
+    expect(bloqueUsuarios).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !selfLosingUserManagement\(email\)\s*&& !cambiaCelular\(\)/);
   });
 
   it('ninguna vía de edición de usuarios abre el celular: ni el administrador de Tech Leap ni el autoservicio', () => {

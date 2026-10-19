@@ -376,7 +376,7 @@ export default function SeguimientoPage() {
                 <h2 className="max-w-[260px] truncate text-lg font-semibold leading-tight tracking-tight text-foreground sm:max-w-[480px] sm:text-xl" title={proyecto.nombre}>
                   {proyecto.nombre}
                 </h2>
-                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
                   <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="max-w-[220px] truncate font-medium text-foreground">
                     {proyecto.empresaNombre || empresas.find(e => e.id === proyecto.empresaId)?.nombre || 'Empresa'}

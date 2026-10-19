@@ -86,7 +86,7 @@ export const DocFlowDiagram: React.FC = () => {
               Flujo de extremo a extremo desde el archivo Excel hasta la vista del usuario.
             </p>
           </div>
-          <span className="self-start sm:self-auto text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+          <span className="self-start sm:self-auto text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20">
             Flujo de Datos Real-Time
           </span>
         </div>

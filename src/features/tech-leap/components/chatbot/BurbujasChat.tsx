@@ -75,7 +75,7 @@ export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, sa
           )}
           {!esUsuario && accion && accion.estado === 'pendiente' && esUltimo && (
             <div className={cn(
-              'mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide',
+              'mb-2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide',
               accion.peligrosa ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
             )}>
               {accion.peligrosa ? <AlertTriangle className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}

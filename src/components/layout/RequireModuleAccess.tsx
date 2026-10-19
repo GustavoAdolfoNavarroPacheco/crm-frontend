@@ -15,9 +15,9 @@ interface RequireModuleAccessProps {
  * DefaultRedirect decida el destino (la Guía de su área o Empresas).
  */
 const RequireModuleAccess: React.FC<RequireModuleAccessProps> = ({ module, children }) => {
-    const { roles, admins } = useAuth();
+    const { roles } = useAuth();
 
-    if (!canAccessModule(roles, module, admins)) {
+    if (!canAccessModule(roles, module)) {
         return <Navigate to="/" replace />;
     }
 

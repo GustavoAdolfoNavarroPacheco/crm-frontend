@@ -93,9 +93,15 @@ describe('RequireModuleAccess', () => {
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/');
   });
 
-  it('un módulo restringido por correo exige el correo correcto además del rol', () => {
+  it('«Usuarios» de un área lo abre quien es del área y no quien es de otra', () => {
     entrar(['tech-leap'], 'cualquiera@campuslands.com');
     montar('usuarios-tech-leap');
+    expect(screen.getByText('Módulo visible')).toBeInTheDocument();
+  });
+
+  it('«Usuarios» de otra área devuelve a «/»', () => {
+    entrar(['tech-leap']);
+    montar('usuarios-hubux');
     expect(screen.queryByText('Módulo visible')).toBeNull();
   });
 

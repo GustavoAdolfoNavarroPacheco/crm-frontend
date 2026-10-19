@@ -178,7 +178,7 @@ export default function EncuestaPublicaPage() {
         <header className="rounded-2xl border border-border bg-card p-6 shadow-xs text-center space-y-2">
           <img src="/campuslands-logo-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-12 w-auto" />
 
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <div className="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <GraduationCap className="h-4 w-4" />
             IA Academy · Campuslands
           </div>

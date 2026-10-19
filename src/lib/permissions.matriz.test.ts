@@ -20,12 +20,8 @@ const INICIO = '<!-- MATRIZ:INICIO (generada por src/lib/permissions.matriz.test
 const FIN = '<!-- MATRIZ:FIN -->';
 const RUTA_WIKI = join(process.cwd(), '..', '..', 'wiki', '09-acceso-por-rol.md');
 
-const ADMINS_TODOS = { iaAcademy: true, techLeap: true };
-
 function celda(rol: RoleSlug, modulo: ModuleKey): string {
-  if (canAccessModule([rol], modulo)) return '✓';
-  // Solo con la marca de administrador del área (se asigna en Configuración › Usuarios).
-  return canAccessModule([rol], modulo, ADMINS_TODOS) ? '✓*' : '—';
+  return canAccessModule([rol], modulo) ? '✓' : '—';
 }
 
 function generarMatriz(): string {

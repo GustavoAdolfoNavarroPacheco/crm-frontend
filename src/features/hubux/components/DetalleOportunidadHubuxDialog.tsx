@@ -124,7 +124,7 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>{oportunidad.cliente}</DialogTitle>
-            <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estiloEtapa.badge)}>
+            <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold', estiloEtapa.badge)}>
               {oportunidad.etapa}
             </span>
           </div>

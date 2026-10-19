@@ -14,18 +14,26 @@ import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
-import { RoleSlug, FuncionTechLeap, canEditUser, canManageUsers as canManageUsersFromRoles } from '@/lib/permissions';
+import { AREAS_USUARIOS, RoleSlug, FuncionTechLeap, canEditUser, canManageUsers as canManageUsersFromRoles, puedeAdministrarUsuariosDeArea, type AreaUsuariosId } from '@/lib/permissions';
 
-interface UserPermission {
+export interface UserPermission {
     id: string; // email
     email: string;
     nombre?: string;
     roles: RoleSlug[];
     isCotizador: boolean;
-    /** Administra el apartado «Usuarios» de IA Academy (solo tiene efecto con el rol 'ia-academy'). */
+    /** Lidera el apartado «Usuarios» de IA Academy (solo tiene efecto con el rol 'ia-academy'). Lo escribe únicamente la Cloud Function usuariosAsignarLiderArea. */
     adminUsuariosIaAcademy?: boolean;
-    /** Administra el apartado «Usuarios» de Tech Leap (solo tiene efecto con el rol 'tech-leap'). */
+    /** Lidera el apartado «Usuarios» de Tech Leap (solo tiene efecto con el rol 'tech-leap'). */
     adminUsuariosTechLeap?: boolean;
+    /** Lidera el apartado «Usuarios» de FullService (solo tiene efecto con el rol 'fullservice'). */
+    adminUsuariosFullService?: boolean;
+    /** Lidera el apartado «Usuarios» de Hubux (solo tiene efecto con el rol 'hubux'). */
+    adminUsuariosHubux?: boolean;
+    /** Correo de quien le dio el acceso (se fija al crearlo; las cuentas anteriores no lo tienen). */
+    asignadoPor?: string;
+    /** Última vez que entró al CRM: lo marca la propia persona al iniciar sesión (ver features/usuarios/data/ultimoIngreso.ts). */
+    ultimoIngreso?: Date;
     /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
     funcionTechLeap?: FuncionTechLeap;
     /** Celular de WhatsApp (solo dígitos con código de país, ej. "573001234567") — habilita a esta persona
@@ -127,7 +135,12 @@ interface DataContextType {
   // Auth / Users
   allowedUsers: UserPermission[];
   addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => Promise<void>;
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, adminUsuariosIaAcademy: boolean, adminUsuariosTechLeap: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => Promise<void>;
+  /** Agrega a una persona al «Usuarios» de un área, con el rol de esa área y nada más. Lo hacen los líderes del área (solo en la suya) y DEV/CEO/Coordinador de Operaciones (en cualquiera). */
+  addAreaUser: (area: AreaUsuariosId, email: string, nombre: string) => Promise<void>;
+  /** Las marcas de líder no se editan aquí: se nombran con la Cloud Function usuariosAsignarLiderArea (ver features/usuarios/data/lideresStore.ts). */
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => Promise<void>;
+  /** Cambia la función dentro de Tech Leap de otra persona del área. Lo hace su líder o DEV/CEO/Coordinador de Operaciones (ver `esCambioSoloFuncionTechLeap` en firestore.rules). */
+  setFuncionTechLeap: (email: string, funcion: FuncionTechLeap | null) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
   canModify: boolean;
   canManageUsers: boolean;
@@ -136,11 +149,11 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { isAuthorized, canModify: canModifyFromAuth, canModifyEmpresas: canModifyEmpresasFromAuth, canManageUsers, hasRestrictedView, roles: currentUserRoles, currentUser } = useAuth();
-  // La colección allowed_users la puede *listar* quien gestiona usuarios (ver firestore.rules)
-  // o un rol de solo-vista (necesita ver la pestaña Usuarios en modo lectura) — los demás roles
-  // pueden leer únicamente su propio documento, vía AuthContext.
-  const canListUsers = canManageUsers || hasRestrictedView;
+  const { isAuthorized, canModify: canModifyFromAuth, canModifyEmpresas: canModifyEmpresasFromAuth, canManageUsers, hasRestrictedView, roles: currentUserRoles, admins, currentUser } = useAuth();
+  // La colección allowed_users la puede *listar* quien gestiona usuarios (ver firestore.rules),
+  // un rol de solo-vista (necesita ver la pestaña Usuarios en modo lectura) o FullService (ve el «Usuarios»
+  // de su área) — los demás roles pueden leer únicamente su propio documento, vía AuthContext.
+  const canListUsers = canManageUsers || hasRestrictedView || currentUserRoles.includes('fullservice');
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -489,13 +502,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const miCorreo = () => (currentUser?.email ?? '').toLowerCase();
+
   const addAllowedUser = async (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     if (!canEditUser(currentUserRoles, permissions.roles)) {
       throw new Error('No autorizado: no puedes asignar el rol CEO.');
     }
     const normalized = email.toLowerCase().trim();
-    await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now() });
+    await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now(), asignadoPor: miCorreo() });
+  };
+
+  const addAreaUser = async (area: AreaUsuariosId, email: string, nombre: string) => {
+    if (!puedeAdministrarUsuariosDeArea(currentUserRoles, admins, area)) {
+      throw new Error('No autorizado: solo un líder del área puede agregar personas a su «Usuarios».');
+    }
+    const normalized = email.toLowerCase().trim();
+    // El documento se escribe con `merge`: sobre una cuenta que ya existe cambiaría sus datos. Se rechaza antes de escribir.
+    if (allowedUsers.some((u) => u.id === normalized)) {
+      throw new Error('Esa persona ya tiene acceso al CRM. Si necesita otro rol, pídele a un DEV, CEO o Coordinador de Operaciones que lo cambie.');
+    }
+    const definicion = AREAS_USUARIOS.find((a) => a.id === area)!;
+    await setItem("allowed_users", normalized, {
+      email: normalized, nombre: nombre.trim(), roles: [definicion.rol], isCotizador: false, createdAt: Timestamp.now(), asignadoPor: miCorreo(),
+    });
   };
 
   const isEditingSelf = (email: string) => currentUser?.email?.toLowerCase() === email.toLowerCase().trim();
@@ -515,6 +545,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     }
     await updateItem("allowed_users", email, data);
+  };
+
+  const setFuncionTechLeap = async (email: string, funcion: FuncionTechLeap | null) => {
+    if (!puedeAdministrarUsuariosDeArea(currentUserRoles, admins, 'tech-leap')) {
+      throw new Error('No autorizado: solo un líder de Tech Leap puede cambiar la función de alguien del área.');
+    }
+    // Nadie se cambia a sí mismo la función (las reglas lo cierran a los líderes); quien gestiona usuarios sí puede.
+    if (isEditingSelf(email) && !canManageUsers) throw new Error('No puedes cambiar tu propia función. Pídeselo a otro líder.');
+    assertCanEditTarget(email);
+    await updateItem("allowed_users", email, { funcionTechLeap: funcion });
   };
 
   const removeAllowedUser = async (email: string) => {
@@ -543,7 +583,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       lineas, addLinea, updateLinea, deleteLinea,
       productosProyeccion, addProductoProyeccion, updateProductoProyeccion, deleteProductoProyeccion,
       uploadFile, deleteFile,
-      allowedUsers, addAllowedUser, updateAllowedUser, removeAllowedUser,
+      allowedUsers, addAllowedUser, addAreaUser, updateAllowedUser, setFuncionTechLeap, removeAllowedUser,
       canModify, canManageUsers
     }}>
       {children}

@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLES_ACCESO_TOTAL } from '@/features/tech-leap/reglas/permisos';
 import {
   ALL_ROLES,
+  AREAS_USUARIOS,
   FULL_ACCESS_ROLES,
+  MAX_LIDERES_POR_AREA,
   RESTRICTED_VIEW_ROLES,
   SIN_ADMINS_DE_AREA,
+  USER_MANAGER_ROLES,
   adminsDeAreaDe,
   canAccessModule,
   canEditUser,
@@ -14,7 +17,9 @@ import {
   hasFullServiceAccess,
   hasRestrictedView,
   isCoordinadorOperacionesOnly,
+  puedeAdministrarUsuariosDeArea,
   type AdminsDeArea,
+  type AreaUsuariosId,
   type ModuleKey,
   type RoleSlug,
 } from './permissions';
@@ -67,8 +72,9 @@ describe('roles', () => {
 
 describe('administradores de «Usuarios» por marca en allowed_users', () => {
   it('adminsDeAreaDe solo acepta `true` exacto; ausente, null o cualquier otro valor cuenta como no', () => {
-    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true, adminUsuariosTechLeap: true })).toEqual({ iaAcademy: true, techLeap: true });
-    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true })).toEqual({ iaAcademy: true, techLeap: false });
+    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true, adminUsuariosTechLeap: true })).toEqual({ ...SIN_ADMINS_DE_AREA, iaAcademy: true, techLeap: true });
+    expect(adminsDeAreaDe({ adminUsuariosFullService: true, adminUsuariosHubux: true })).toEqual({ ...SIN_ADMINS_DE_AREA, fullService: true, hubux: true });
+    expect(adminsDeAreaDe({ adminUsuariosIaAcademy: true })).toEqual({ ...SIN_ADMINS_DE_AREA, iaAcademy: true });
     expect(adminsDeAreaDe({ adminUsuariosIaAcademy: 'true', adminUsuariosTechLeap: 1 })).toEqual(SIN_ADMINS_DE_AREA);
     expect(adminsDeAreaDe({})).toEqual(SIN_ADMINS_DE_AREA);
     expect(adminsDeAreaDe(null)).toEqual(SIN_ADMINS_DE_AREA);
@@ -81,7 +87,7 @@ describe('canAccessModule', () => {
   beforeEach(() => { vi.stubEnv('DEV', false); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  const acceso = (roles: RoleSlug[], modulo: ModuleKey, admins?: AdminsDeArea) => canAccessModule(roles, modulo, admins);
+  const acceso = (roles: RoleSlug[], modulo: ModuleKey) => canAccessModule(roles, modulo);
 
   it('sin roles no se accede a nada', () => {
     for (const m of ['empresas', 'clientes', 'proyectos', 'oportunidades-tech-leap', 'config-usuarios'] as ModuleKey[]) {
@@ -91,7 +97,7 @@ describe('canAccessModule', () => {
 
   it('acceso total (dev/ceo/coordinador): todo, incluidos «Usuarios» y las áreas', () => {
     for (const rol of FULL_ACCESS_ROLES) {
-      for (const m of ['proyectos', 'facturacion', 'config-usuarios', 'dashboard-ia-academy', 'oportunidades-tech-leap', 'dashboard-hubux', 'usuarios-ia-academy', 'usuarios-tech-leap', 'empresas'] as ModuleKey[]) {
+      for (const m of ['proyectos', 'facturacion', 'config-usuarios', 'dashboard-ia-academy', 'oportunidades-tech-leap', 'dashboard-hubux', 'usuarios-ia-academy', 'usuarios-tech-leap', 'usuarios-fullservice', 'usuarios-hubux', 'empresas'] as ModuleKey[]) {
         expect(acceso([rol], m)).toBe(true);
       }
     }
@@ -109,27 +115,43 @@ describe('canAccessModule', () => {
     expect(acceso(roles, 'config-usuarios')).toBe(false);
   });
 
-  const marcaTL: AdminsDeArea = { iaAcademy: false, techLeap: true };
-  const marcaIA: AdminsDeArea = { iaAcademy: true, techLeap: false };
-
-  it('«Usuarios» de Tech Leap exige la marca de administrador del área (no basta el rol)', () => {
-    expect(acceso(['tech-leap'], 'usuarios-tech-leap')).toBe(false);
-    expect(acceso(['tech-leap'], 'usuarios-tech-leap', SIN_ADMINS_DE_AREA)).toBe(false);
-    expect(acceso(['tech-leap'], 'usuarios-tech-leap', marcaTL)).toBe(true);
-    // La marca sin el rol del área tampoco abre el módulo.
-    expect(acceso(['ia-academy'], 'usuarios-tech-leap', marcaTL)).toBe(false);
-    expect(acceso(['formacion'], 'usuarios-tech-leap', marcaTL)).toBe(false);
+  it('«Usuarios» de cada área lo ve toda persona del área, y solo la suya', () => {
+    for (const area of AREAS_USUARIOS) {
+      expect(acceso([area.rol], area.modulo)).toBe(true);
+      for (const otra of AREAS_USUARIOS.filter((o) => o.id !== area.id)) expect(acceso([otra.rol], area.modulo)).toBe(false);
+      expect(acceso(['formacion'], area.modulo)).toBe(false);
+      expect(acceso([], area.modulo)).toBe(false);
+    }
   });
 
-  it('«Usuarios» de IA Academy: igual, por marca', () => {
-    expect(acceso(['ia-academy'], 'usuarios-ia-academy')).toBe(false);
-    expect(acceso(['ia-academy'], 'usuarios-ia-academy', marcaIA)).toBe(true);
-    expect(acceso(['tech-leap'], 'usuarios-ia-academy', marcaIA)).toBe(false);
+  const marca = (area: AreaUsuariosId): AdminsDeArea => ({ ...SIN_ADMINS_DE_AREA, [AREAS_USUARIOS.find((a) => a.id === area)!.admin]: true });
+
+  it('agregar gente a «Usuarios»: solo el líder del área (marca + rol del área) y solo en su área', () => {
+    for (const area of AREAS_USUARIOS) {
+      expect(puedeAdministrarUsuariosDeArea([area.rol], marca(area.id), area.id)).toBe(true);
+      // Sin la marca, solo mira.
+      expect(puedeAdministrarUsuariosDeArea([area.rol], SIN_ADMINS_DE_AREA, area.id)).toBe(false);
+      // La marca sin el rol del área no sirve.
+      expect(puedeAdministrarUsuariosDeArea(['formacion'], marca(area.id), area.id)).toBe(false);
+      for (const otra of AREAS_USUARIOS.filter((o) => o.id !== area.id)) {
+        // El líder de un área no administra otra, aunque pertenezca a las dos.
+        expect(puedeAdministrarUsuariosDeArea([area.rol, otra.rol], marca(area.id), otra.id)).toBe(false);
+      }
+    }
   });
 
-  it('la marca de un área no abre el «Usuarios» de la otra', () => {
-    expect(acceso(['tech-leap', 'ia-academy'], 'usuarios-ia-academy', marcaTL)).toBe(false);
-    expect(acceso(['tech-leap', 'ia-academy'], 'usuarios-tech-leap', marcaIA)).toBe(false);
+  it('DEV, CEO y Coordinador de Operaciones administran «Usuarios» de cualquier área, sin marca', () => {
+    for (const rol of USER_MANAGER_ROLES) {
+      for (const area of AREAS_USUARIOS) expect(puedeAdministrarUsuariosDeArea([rol], SIN_ADMINS_DE_AREA, area.id)).toBe(true);
+    }
+  });
+
+  it('cada área apunta a un rol, una marca y un módulo propios (sin repetirse)', () => {
+    for (const campo of ['id', 'rol', 'marca', 'admin', 'modulo'] as const) {
+      expect(new Set(AREAS_USUARIOS.map((a) => a[campo])).size).toBe(AREAS_USUARIOS.length);
+    }
+    expect(Object.keys(SIN_ADMINS_DE_AREA).sort()).toEqual(AREAS_USUARIOS.map((a) => a.admin).sort());
+    expect(MAX_LIDERES_POR_AREA).toBe(3);
   });
 
   it('FullService accede a sus módulos pero no a IA Academy ni Tech Leap, aunque sea un área "con acceso total a lo propio"', () => {

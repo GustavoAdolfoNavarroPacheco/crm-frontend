@@ -378,7 +378,7 @@ export default function RegistroAsistentePage() {
                     <div>
                       <h1 className="text-base font-bold text-foreground">Registro del asistente</h1>
                       <p className="mt-0.5 text-xs text-muted-foreground">Ingresa la información requerida para registrarse en la formación.</p>
-                      <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         <Users className="h-3 w-3" />
                         {cuposDisponibles} cupos
                       </span>

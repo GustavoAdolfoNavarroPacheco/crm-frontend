@@ -176,7 +176,7 @@ export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
               {perfil.tieneCelular ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="tabular-nums">{formatearCelular(perfil.celular)}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Registrado
                   </span>
                 </span>

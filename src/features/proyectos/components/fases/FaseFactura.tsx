@@ -282,7 +282,7 @@ export function FaseFactura({ proyecto, faseId }: FaseFacturaProps) {
                                         {new Date(f.fecha).toLocaleDateString('es-CO')} · {formatCurrency(f.valorTotal || 0)}
                                       </span>
                                     </div>
-                                    {vinculada && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Ya vinculada</span>}
+                                    {vinculada && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Ya vinculada</span>}
                                   </div>
                                 </CommandItem>
                               );

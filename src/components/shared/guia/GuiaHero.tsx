@@ -45,7 +45,7 @@ export function GuiaHero({ config, apartadoActivo, onSeleccionarApartado, onIrAS
         <div className="max-w-2xl">
           <p
             className={cn(
-              'guia-entrada inline-flex items-center gap-2 rounded-full border bg-background/60 py-1 pl-1 pr-3 text-xs font-medium text-muted-foreground backdrop-blur-sm',
+              'guia-entrada inline-flex items-center gap-2 rounded-md border bg-background/60 py-1 pl-1 pr-3 text-xs font-medium text-muted-foreground backdrop-blur-sm',
               a.borde,
             )}
           >

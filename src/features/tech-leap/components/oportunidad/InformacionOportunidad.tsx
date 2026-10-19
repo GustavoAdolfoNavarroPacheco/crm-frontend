@@ -53,7 +53,7 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
                 <SelectItem value="none">Sin estado</SelectItem>
                 {ESTADOS_TECH_LEAP.map((e) => (
                   <SelectItem key={e} value={e}>
-                    <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_TECH_LEAP_STYLES[e].badge)}>{e}</span>
+                    <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold', ESTADO_TECH_LEAP_STYLES[e].badge)}>{e}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

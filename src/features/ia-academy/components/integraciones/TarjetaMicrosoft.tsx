@@ -105,7 +105,7 @@ export function TarjetaMicrosoft({
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">Outlook Calendar y reuniones de Microsoft Teams</p>
         </div>
-        <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold', etiqueta.clases)}>
+        <span className={cn('inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold', etiqueta.clases)}>
           <span className={cn('h-2 w-2 rounded-full', etiqueta.punto)} aria-hidden="true" />
           {etiqueta.texto}
         </span>

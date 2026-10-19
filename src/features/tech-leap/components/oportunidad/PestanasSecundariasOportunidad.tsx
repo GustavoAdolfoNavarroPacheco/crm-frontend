@@ -44,7 +44,7 @@ export function ChecklistOportunidad({ oportunidad, onAlternar }: { oportunidad:
               <div className="flex items-center justify-between gap-2 px-1">
                 <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                   {grupo.etapa}
-                  {esActual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Etapa actual</span>}
+                  {esActual && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Etapa actual</span>}
                 </p>
                 <span className="text-xs tabular-nums text-muted-foreground">{hechas}/{grupo.items.length}</span>
               </div>
@@ -168,7 +168,7 @@ export function VacantesOportunidad({ vacantes, onCrear, onEditar }: { vacantes:
                   <p className="text-xs text-muted-foreground">{v.cantidadVacantes} {v.cantidadVacantes === 1 ? 'vacante' : 'vacantes'} · {v.modalidadTrabajo}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VACANTE_STYLES[v.estado].badge)}>{v.estado}</span>
+                  <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold', ESTADO_VACANTE_STYLES[v.estado].badge)}>{v.estado}</span>
                   <ChevronRight className="h-4 w-4 text-transparent transition-colors group-hover:text-muted-foreground" aria-hidden="true" />
                 </div>
               </button>
@@ -194,7 +194,7 @@ export function VinculacionesOportunidad({ vinculaciones }: { vinculaciones: Vin
               <p className="truncate text-xs text-muted-foreground">{v.vacanteTitulo}</p>
             </div>
           </div>
-          <span className={cn('inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold', ESTADO_VINCULACION_STYLES[v.estado].badge)}>{v.estado}</span>
+          <span className={cn('inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-semibold', ESTADO_VINCULACION_STYLES[v.estado].badge)}>{v.estado}</span>
         </li>
       ))}
     </ul>

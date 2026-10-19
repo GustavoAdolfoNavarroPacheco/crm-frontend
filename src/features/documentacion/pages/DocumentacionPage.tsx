@@ -73,7 +73,7 @@ export const DocumentacionPage: React.FC = () => {
         <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-bold text-primary">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-primary/10 border border-primary/20 text-xs font-bold text-primary">
               <BookOpen className="h-3.5 w-3.5" />
               <span>Centro de Documentación Oficial</span>
             </div>

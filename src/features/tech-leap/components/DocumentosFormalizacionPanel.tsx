@@ -296,7 +296,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                       <p className="truncate text-sm font-medium text-foreground" title={doc.nombre}>{doc.nombre}</p>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {bloqueado && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Bloqueado" />}
-                        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', estilo.badge)}>{doc.estado}</span>
+                        <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium', estilo.badge)}>{doc.estado}</span>
                         <button
                           type="button"
                           onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }}

@@ -171,7 +171,7 @@ export default function ProyectosPage() {
         const config = getEstadoProyectoConfig(value);
         return (
           <Badge
-            className={cn(config.badgeColor, "px-2 py-0.5 rounded-full font-semibold flex items-center gap-1.5 w-fit whitespace-nowrap")}
+            className={cn(config.badgeColor, "px-2 py-0.5 rounded-md font-semibold flex items-center gap-1.5 w-fit whitespace-nowrap")}
             variant="outline"
           >
             <div className={cn("h-1.5 w-1.5 rounded-full", config.dotColor)} />

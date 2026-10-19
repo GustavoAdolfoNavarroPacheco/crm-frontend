@@ -71,6 +71,9 @@ export function MainLayout({ children }: MainLayoutProps) {
   // el resto, ver TareasTechLeapPage) — sin `lg:h-full` las columnas no tendrían contra qué
   // "llenar" y el corte de tarjetas visibles perdería sentido.
   const esDetalleSesion = /^\/ia-academy\/formaciones\/[^/]+\/sesiones\/[^/]+$/.test(pathname);
+  // «Usuarios» (de cada área y el general de Configuración): la tabla cuenta las filas que caben en el alto que le toca
+  // (ver useFilasQueCaben) y no se desplaza.
+  const esUsuariosDeArea = /^\/(fullservice|ia-academy|tech-leap|hubux|configuracion)\/usuarios$/.test(pathname);
   const needsBoundedHeight =
     isMetricas ||
     pathname.startsWith('/fullservice/proyeccion') ||
@@ -85,13 +88,14 @@ export function MainLayout({ children }: MainLayoutProps) {
     pathname === '/tech-leap/tareas' ||
     pathname === '/tech-leap/chatbot' ||
     // Orbit de FullService, IA Academy y Hubux: la conversación y sus ajustes ocupan exactamente la ventana.
-    /^\/(fullservice|ia-academy|hubux)\/asistente$/.test(pathname);
+    /^\/(fullservice|ia-academy|hubux)\/asistente$/.test(pathname) ||
+    esUsuariosDeArea;
 
   // Páginas que ocupan EXACTAMENTE la ventana, sin scroll de página (sus tarjetas se adaptan al alto que les toca). `min-h-full`
   // por sí solo deja que el contenido empuje el alto; `lg:h-full` lo fija. Si el contenido no cabe ni en su alto mínimo, el
   // contenedor de scroll sigue permitiendo desplazarse.
   const needsFixedHeight =
-    pathname === '/ia-academy' || pathname === '/ia-academy/formaciones' || pathname === '/ia-academy/permisos' || esDetalleSesion;
+    pathname === '/ia-academy' || pathname === '/ia-academy/formaciones' || pathname === '/ia-academy/permisos' || esDetalleSesion || esUsuariosDeArea;
 
   const getThemeClass = (path: string) => {
     if (path.startsWith('/fullservice/proyectos')) return 'theme-royal';

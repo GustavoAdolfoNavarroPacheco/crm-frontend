@@ -66,7 +66,7 @@ export const columnasCrmOportunidades: ColumnConfig<OportunidadCrm>[] = [
     render: (value: EtapaOportunidad) => {
       const estilo = ETAPA_COLOR[value] ?? ETAPA_COLOR_FALLBACK;
       return (
-        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold', estilo.badge)}>
+        <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold', estilo.badge)}>
           {value}
         </span>
       );
@@ -143,7 +143,7 @@ export const columnasCrmContactos: ColumnConfig<ContactoCrm>[] = [
     render: (value, row) => (
       <span
         className={cn(
-          'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold',
+          'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold',
           row.esTomadorDecision
             ? 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
             : 'border-slate-400/40 bg-slate-500/10 text-slate-700 dark:text-slate-300',
@@ -159,7 +159,7 @@ export const columnasCrmContactos: ColumnConfig<ContactoCrm>[] = [
     render: (value: boolean) => (
       <span
         className={cn(
-          'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold',
+          'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold',
           value
             ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
             : 'border-slate-400/40 bg-slate-500/10 text-slate-600 dark:text-slate-400',

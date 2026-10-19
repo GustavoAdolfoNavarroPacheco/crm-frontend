@@ -41,7 +41,7 @@ export const columnasFormaciones: ColumnConfig<FormacionRow>[] = [
     render: (value: EstadoFormacion) => (
       <span
         className={cn(
-          'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold',
+          'inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold',
           ESTADO_FORMACION_COLOR[value],
         )}
       >

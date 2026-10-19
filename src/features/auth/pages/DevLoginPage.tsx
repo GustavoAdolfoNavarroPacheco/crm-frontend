@@ -113,7 +113,7 @@ export default function DevLoginPage() {
       <main className="w-full max-w-xl space-y-5">
         <header className="space-y-3 text-center">
           <img src="/login-icon.svg" alt="CampusLands" className="mx-auto h-24 w-auto" />
-          <span className="sombra-suave inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <span className="sombra-suave inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
             Solo desarrollo — temporal
           </span>
@@ -140,7 +140,7 @@ export default function DevLoginPage() {
                   <p className="mt-0.5 flex flex-wrap gap-1">
                     {isAuthorized && roles.length > 0 ? (
                       roles.map((r) => (
-                        <span key={r} className="sombra-suave rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
+                        <span key={r} className="sombra-suave rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
                           {ROLE_LABELS[r]}
                         </span>
                       ))
@@ -211,7 +211,7 @@ export default function DevLoginPage() {
               <div id="dev-login-estado" aria-live="polite" className="min-h-7">
                 {info.estado !== 'vacio' && (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className={cn('sombra-suave inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', COLOR_ESTADO[info.estado])}>
+                    <span className={cn('sombra-suave inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium', COLOR_ESTADO[info.estado])}>
                       <Timer className="h-3.5 w-3.5" aria-hidden="true" />
                       {textoEstado(info)}
                     </span>

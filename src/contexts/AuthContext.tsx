@@ -16,6 +16,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import type { FirebaseError } from "firebase/app";
 import { auth, db } from "../firebase";
 import { establecerTokenGraph } from "@/services/microsoftGraphToken";
+import { registrarUltimoIngreso } from "@/features/usuarios/data/ultimoIngreso";
 import { AdminsDeArea, SIN_ADMINS_DE_AREA, adminsDeAreaDe, RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
 interface Permissions {
@@ -164,6 +165,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                             admins: adminsDeAreaDe(data),
                         });
                         setIsAuthorized(true);
+                        // Solo con la respuesta del servidor: la caché local no prueba que la persona esté entrando ahora.
+                        if (!userDoc.metadata.fromCache) {
+                            registrarUltimoIngreso(normalizedEmail).catch((error) => {
+                                console.error("No se pudo registrar el último ingreso:", error);
+                            });
+                        }
                     } else {
                         setPermissions(SIN_PERMISOS);
                         setIsAuthorized(false);

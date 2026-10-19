@@ -308,7 +308,7 @@ export function FaseEntrega({ proyecto, faseId }: FaseEntregaProps) {
                       {fecha && (
                         <span
                           className={cn(
-                            'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] tabular-nums',
+                            'inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] tabular-nums',
                             vencido ? 'bg-destructive/10 font-medium text-destructive' : 'bg-muted text-muted-foreground',
                           )}
                           title={vencido ? 'Vencido' : 'Fecha límite'}

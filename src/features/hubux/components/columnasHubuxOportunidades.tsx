@@ -42,7 +42,7 @@ export const columnasHubuxOportunidades: ColumnConfig<OportunidadHubux>[] = [
     render: (value: OportunidadHubux['etapa']) => {
       const estilo = ETAPA_HUBUX_COLOR[value] ?? ETAPA_HUBUX_COLOR_FALLBACK;
       return (
-        <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>
+        <span className={cn('inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold', estilo.badge)}>
           {value}
         </span>
       );

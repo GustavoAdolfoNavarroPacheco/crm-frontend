@@ -43,6 +43,7 @@ interface Sesion {
   hasRestrictedView: boolean;
   roles: RoleSlug[];
   currentUser: { email: string } | null;
+  admins?: { iaAcademy: boolean; techLeap: boolean; fullService: boolean; hubux: boolean };
 }
 const sesion = vi.hoisted(() => ({ current: null as unknown as Sesion }));
 vi.mock('./AuthContext', () => ({ useAuth: () => sesion.current }));
@@ -98,6 +99,7 @@ describe('DataProvider — suscripciones', () => {
   });
 
   it('con acceso se suscribe a las 13 colecciones de negocio, ordenando por createdAt las 6 principales', () => {
+    entrar({ roles: ['formacion'] });
     renderHook(() => useData(), { wrapper });
     expect(sim.subs.map((s) => s.coleccion).sort()).toEqual([...COLECCIONES_DE_NEGOCIO].sort());
     for (const c of ['empresas', 'clientes', 'proyectos', 'facturas', 'recaudos', 'metas']) expect(sub(c).orden).toBe('createdAt');
@@ -130,8 +132,8 @@ describe('DataProvider — suscripciones', () => {
     expect(result.current.productosProyeccion).toEqual([{ id: 'pp1' }]);
   });
 
-  it('allowed_users solo se escucha si puede gestionar usuarios o tiene solo-vista', () => {
-    entrar({ canManageUsers: false, hasRestrictedView: false });
+  it('allowed_users se escucha si puede gestionar usuarios, tiene solo-vista o es de FullService (ve el «Usuarios» de su área)', () => {
+    entrar({ canManageUsers: false, hasRestrictedView: false, roles: ['formacion'] });
     renderHook(() => useData(), { wrapper });
     expect(sim.subs.some((s) => s.coleccion === 'allowed_users')).toBe(false);
 
@@ -142,6 +144,11 @@ describe('DataProvider — suscripciones', () => {
 
     sim.subs = [];
     entrar({ hasRestrictedView: true });
+    renderHook(() => useData(), { wrapper });
+    expect(sim.subs.some((s) => s.coleccion === 'allowed_users')).toBe(true);
+
+    sim.subs = [];
+    entrar({ roles: ['fullservice'] });
     renderHook(() => useData(), { wrapper });
     expect(sim.subs.some((s) => s.coleccion === 'allowed_users')).toBe(true);
   });
@@ -178,7 +185,7 @@ describe('DataProvider — suscripciones', () => {
   });
 
   it('si el permiso de listar usuarios cambia, se vuelve a suscribir sin duplicar escuchas', () => {
-    entrar({ canManageUsers: false });
+    entrar({ canManageUsers: false, roles: ['formacion'] });
     const { rerender } = renderHook(() => useData(), { wrapper });
     const primeras = sim.subs.map((s) => s.baja);
     entrar({ canManageUsers: true });
@@ -417,6 +424,68 @@ describe('DataProvider — gestión de usuarios', () => {
       isCotizador: true,
       funcionTechLeap: 'comercial',
       createdAt: { __ahora: true },
+      asignadoPor: 'jefe@campuslands.com',
+    });
+  });
+
+  describe('líderes de área', () => {
+    const lider = (area: 'iaAcademy' | 'techLeap' | 'fullService' | 'hubux', roles: RoleSlug[]) =>
+      entrar({ roles, currentUser: { email: 'Lider@Campuslands.com' }, admins: { iaAcademy: false, techLeap: false, fullService: false, hubux: false, [area]: true } });
+
+    it('un líder agrega a una persona a SU área: solo con el rol del área, sin otros permisos, y con él como quien la asignó', async () => {
+      lider('iaAcademy', ['ia-academy']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      await act(async () => { await result.current.addAreaUser('ia-academy', '  Nueva@Campuslands.COM ', '  Nueva Persona '); });
+      expect(sim.setItem).toHaveBeenCalledExactlyOnceWith('allowed_users', 'nueva@campuslands.com', {
+        email: 'nueva@campuslands.com', nombre: 'Nueva Persona', roles: ['ia-academy'], isCotizador: false, createdAt: { __ahora: true }, asignadoPor: 'lider@campuslands.com',
+      });
+    });
+
+    it('un líder NO agrega a otra área (aunque pertenezca a las dos)', async () => {
+      lider('iaAcademy', ['ia-academy', 'hubux']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      await expect(result.current.addAreaUser('hubux', 'x@campuslands.com', 'X')).rejects.toThrow(/No autorizado/);
+      await expect(result.current.addAreaUser('tech-leap', 'x@campuslands.com', 'X')).rejects.toThrow(/No autorizado/);
+      expect(sim.setItem).not.toHaveBeenCalled();
+    });
+
+    it('quien no es líder solo mira: no agrega a nadie', async () => {
+      entrar({ roles: ['ia-academy'], admins: { iaAcademy: false, techLeap: false, fullService: false, hubux: false } });
+      const { result } = renderHook(() => useData(), { wrapper });
+      await expect(result.current.addAreaUser('ia-academy', 'x@campuslands.com', 'X')).rejects.toThrow(/No autorizado/);
+      expect(sim.setItem).not.toHaveBeenCalled();
+    });
+
+    it('DEV/CEO/Coordinador de Operaciones agregan a cualquier área sin ser líderes', async () => {
+      gestor(['ceo']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      await act(async () => { await result.current.addAreaUser('hubux', 'h@campuslands.com', 'H'); });
+      expect(sim.setItem).toHaveBeenCalledWith('allowed_users', 'h@campuslands.com', expect.objectContaining({ roles: ['hubux'], isCotizador: false, asignadoPor: 'jefe@campuslands.com' }));
+    });
+
+    it('no pisa a quien ya tiene acceso: si el correo ya está en la lista, se rechaza antes de escribir', async () => {
+      lider('hubux', ['hubux']);
+      // Un rol de área es de solo-vista: por eso escucha la lista de usuarios (ver canListUsers).
+      sesion.current.hasRestrictedView = true;
+      const { result } = renderHook(() => useData(), { wrapper });
+      entregar('allowed_users', [{ id: 'ya@campuslands.com', roles: ['ceo'] }]);
+      await expect(result.current.addAreaUser('hubux', ' YA@campuslands.com', 'Ya')).rejects.toThrow(/ya tiene acceso/);
+      expect(sim.setItem).not.toHaveBeenCalled();
+    });
+
+    it('la función de Tech Leap la cambia su líder o quien gestiona usuarios; nadie se la cambia a sí mismo (salvo gestión)', async () => {
+      lider('techLeap', ['tech-leap']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      await act(async () => { await result.current.setFuncionTechLeap('otra@campuslands.com', 'Comercial'); });
+      expect(sim.updateItem).toHaveBeenCalledWith('allowed_users', 'otra@campuslands.com', { funcionTechLeap: 'Comercial' });
+      await expect(result.current.setFuncionTechLeap('lider@campuslands.com', 'Líderes')).rejects.toThrow(/tu propia función/);
+    });
+
+    it('quien no lidera Tech Leap no cambia funciones', async () => {
+      lider('iaAcademy', ['ia-academy']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      await expect(result.current.setFuncionTechLeap('otra@campuslands.com', 'Comercial')).rejects.toThrow(/No autorizado/);
+      expect(sim.updateItem).not.toHaveBeenCalled();
     });
   });
 
@@ -467,10 +536,10 @@ describe('DataProvider — gestión de usuarios', () => {
     const { result } = renderHook(() => useData(), { wrapper });
     await act(async () => {
       await result.current.updateAllowedUser('jefe@campuslands.com', { nombre: 'Jefe' });
-      await result.current.updateAllowedUser('jefe@campuslands.com', { roles: ['dev', 'tech-leap'], adminUsuariosTechLeap: true });
+      await result.current.updateAllowedUser('jefe@campuslands.com', { roles: ['dev', 'tech-leap'], isCotizador: true });
     });
     expect(sim.updateItem).toHaveBeenCalledTimes(2);
-    expect(sim.updateItem).toHaveBeenLastCalledWith('allowed_users', 'jefe@campuslands.com', { roles: ['dev', 'tech-leap'], adminUsuariosTechLeap: true });
+    expect(sim.updateItem).toHaveBeenLastCalledWith('allowed_users', 'jefe@campuslands.com', { roles: ['dev', 'tech-leap'], isCotizador: true });
   });
 
   it('puede quitarle el rol de gestión a OTRA persona', async () => {

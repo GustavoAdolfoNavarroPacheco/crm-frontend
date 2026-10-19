@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 /**
  * Pruebas de `firestore.rules` EJECUTADAS contra el emulador de Firestore (a diferencia de
@@ -30,6 +30,10 @@ const USUARIOS: Record<string, Record<string, unknown>> = {
   tlLider: { roles: ['tech-leap'], funcionTechLeap: 'Líderes' },
   tlAdmin: { roles: ['tech-leap'], funcionTechLeap: 'Operativo', adminUsuariosTechLeap: true },
   tlLiderAdmin: { roles: ['tech-leap'], funcionTechLeap: 'Líderes', adminUsuariosTechLeap: true },
+  fsLider: { roles: ['fullservice'], adminUsuariosFullService: true },
+  hubLider: { roles: ['hubux'], adminUsuariosHubux: true },
+  // Una marca de líder suelta: la persona ya no tiene el rol de esa área, así que la marca no vale.
+  marcaHuerfana: { roles: ['hubux'], adminUsuariosIaAcademy: true },
 };
 
 /** Los ids de `allowed_users` son el correo EN MINÚSCULAS (las reglas lo normalizan con `.lower()`). */
@@ -115,8 +119,11 @@ describe('allowed_users — gestión de usuarios', () => {
     await assertFails(getDocs(collection(anonimo(), 'allowed_users')));
     // Cualquiera puede leer SU propio documento (AuthContext determina así sus roles)…
     await assertSucceeds(getDoc(doc(como('fs'), 'allowed_users', correo('fs'))));
-    // …pero FullService no puede leer el de otra persona.
-    await assertFails(getDoc(doc(como('fs'), 'allowed_users', correo('ceo'))));
+    // FullService también lista (ve el «Usuarios» de su área, solo lectura)…
+    await assertSucceeds(getDocs(collection(como('fs'), 'allowed_users')));
+    await assertSucceeds(getDoc(doc(como('fs'), 'allowed_users', correo('ceo'))));
+    // …pero no escribe: ver no es administrar.
+    await assertFails(updateDoc(doc(como('fs'), 'allowed_users', correo('fsLider')), { nombre: 'X' }));
   });
 
   it('autoservicio de Perfil: solo nombre y fotoUrl de SU propio documento', async () => {
@@ -191,6 +198,98 @@ describe('allowed_users — gestión de usuarios', () => {
     await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: null }));
     // Acceso total la asigna siempre (por la rama de gestión de usuarios).
     await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+  });
+});
+
+describe('allowed_users — líderes de área, último ingreso y quién asignó', () => {
+  const MARCAS = ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux'];
+  /** Un alta tal como la arma el CRM para un líder: un rol, sin otros permisos, con el líder como quien la asignó. */
+  const altaDe = (lider: string, nuevo: string, roles: string[], extra: Record<string, unknown> = {}) => ({
+    email: correo(nuevo), nombre: 'Nueva persona', roles, isCotizador: false, createdAt: Timestamp.now(), asignadoPor: correo(lider), ...extra,
+  });
+
+  it('un líder agrega personas a SU área (y solo con el rol de su área)', async () => {
+    await assertSucceeds(setDoc(doc(como('iaAdmin'), 'allowed_users', correo('n1')), altaDe('iaAdmin', 'n1', ['ia-academy'])));
+    await assertSucceeds(setDoc(doc(como('tlAdmin'), 'allowed_users', correo('n2')), altaDe('tlAdmin', 'n2', ['tech-leap'])));
+    await assertSucceeds(setDoc(doc(como('fsLider'), 'allowed_users', correo('n3')), altaDe('fsLider', 'n3', ['fullservice'])));
+    await assertSucceeds(setDoc(doc(como('hubLider'), 'allowed_users', correo('n4')), altaDe('hubLider', 'n4', ['hubux'])));
+  });
+
+  it('un líder NO agrega a otra área, ni con varios roles, ni con un rol de gestión', async () => {
+    const db = como('iaAdmin');
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n1')), altaDe('iaAdmin', 'n1', ['hubux'])));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n2')), altaDe('iaAdmin', 'n2', ['tech-leap'])));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n3')), altaDe('iaAdmin', 'n3', ['ia-academy', 'hubux'])));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n4')), altaDe('iaAdmin', 'n4', ['ceo'])));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n5')), altaDe('iaAdmin', 'n5', ['dev'])));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n6')), altaDe('iaAdmin', 'n6', [])));
+  });
+
+  it('un líder no puede darle a la persona nada más que el rol: ni cotizador, ni marcas de líder, ni función, ni celular', async () => {
+    const db = como('tlAdmin');
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n1')), altaDe('tlAdmin', 'n1', ['tech-leap'], { isCotizador: true })));
+    for (const marca of MARCAS) {
+      await assertFails(setDoc(doc(db, 'allowed_users', correo('n2')), altaDe('tlAdmin', 'n2', ['tech-leap'], { [marca]: true })));
+    }
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n3')), altaDe('tlAdmin', 'n3', ['tech-leap'], { funcionTechLeap: 'Líderes' })));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n4')), altaDe('tlAdmin', 'n4', ['tech-leap'], { celular: '573001234567' })));
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('n5')), altaDe('tlAdmin', 'n5', ['tech-leap'], { ultimoIngreso: Timestamp.now() })));
+  });
+
+  it('un líder no se hace pasar por otro: «asignadoPor» es él, y el documento lleva el correo de su id', async () => {
+    await assertFails(setDoc(doc(como('iaAdmin'), 'allowed_users', correo('n1')), altaDe('iaAdmin', 'n1', ['ia-academy'], { asignadoPor: correo('ceo') })));
+    await assertFails(setDoc(doc(como('iaAdmin'), 'allowed_users', correo('n2')), altaDe('iaAdmin', 'n2', ['ia-academy'], { email: correo('otro') })));
+  });
+
+  it('un líder no modifica a quien ya existe (no le cambia el rol ni le quita nada) ni borra', async () => {
+    const db = como('iaAdmin');
+    await assertFails(setDoc(doc(db, 'allowed_users', correo('hubux')), altaDe('iaAdmin', 'hubux', ['ia-academy'])));
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('ia')), { roles: ['hubux'] }));
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('ia')), { nombre: 'Otro nombre' }));
+    await assertFails(deleteDoc(doc(db, 'allowed_users', correo('ia'))));
+  });
+
+  it('sin la marca, o con la marca pero sin el rol de esa área, no se agrega a nadie', async () => {
+    // Persona de IA Academy sin ser líder.
+    await assertFails(setDoc(doc(como('ia'), 'allowed_users', correo('n1')), altaDe('ia', 'n1', ['ia-academy'])));
+    // Tiene la marca de IA Academy, pero su rol es otro.
+    await assertFails(setDoc(doc(como('marcaHuerfana'), 'allowed_users', correo('n2')), altaDe('marcaHuerfana', 'n2', ['ia-academy'])));
+    await assertFails(setDoc(doc(como('marcaHuerfana'), 'allowed_users', correo('n3')), altaDe('marcaHuerfana', 'n3', ['hubux'])));
+    await assertFails(setDoc(doc(como('fs'), 'allowed_users', correo('n4')), altaDe('fs', 'n4', ['fullservice'])));
+  });
+
+  it('las marcas de líder no se escriben desde el cliente: ni al crear ni al editar, ni siquiera quien gestiona usuarios (las pone la Cloud Function)', async () => {
+    for (const quien of ['ceo', 'dev', 'coord']) {
+      for (const marca of MARCAS) {
+        await assertFails(updateDoc(doc(como(quien), 'allowed_users', correo('ia')), { [marca]: true }));
+        await assertFails(setDoc(doc(como(quien), 'allowed_users', `n-${quien}-${marca}@${DOMINIO}`.toLowerCase()), { email: `n-${quien}-${marca}@${DOMINIO}`.toLowerCase(), nombre: 'N', roles: ['ia-academy'], [marca]: true }));
+      }
+      // Quitarla tampoco: va por la misma vía.
+      await assertFails(updateDoc(doc(como(quien), 'allowed_users', correo('iaAdmin')), { adminUsuariosIaAcademy: false }));
+    }
+    // Editar a un líder sin tocar su marca sigue funcionando.
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('iaAdmin')), { nombre: 'Nuevo nombre' }));
+    // Ni la propia persona se nombra líder.
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
+  });
+
+  it('quien gestiona usuarios agrega personas con «asignadoPor» propio, nunca el de otro, y no inventa el último ingreso', async () => {
+    const nuevo = (extra: Record<string, unknown>) => ({ email: correo('n1'), nombre: 'N', roles: ['ia-academy'], isCotizador: false, ...extra });
+    await assertSucceeds(setDoc(doc(como('ceo'), 'allowed_users', correo('n1')), nuevo({ asignadoPor: correo('ceo'), createdAt: Timestamp.now() })));
+    await assertFails(setDoc(doc(como('ceo'), 'allowed_users', correo('n2')), { ...nuevo({ asignadoPor: correo('dev') }), email: correo('n2') }));
+    await assertFails(setDoc(doc(como('ceo'), 'allowed_users', correo('n3')), { ...nuevo({ ultimoIngreso: Timestamp.now() }), email: correo('n3') }));
+    await assertFails(updateDoc(doc(como('ceo'), 'allowed_users', correo('ia')), { ultimoIngreso: Timestamp.now() }));
+    await assertFails(updateDoc(doc(como('ceo'), 'allowed_users', correo('ia')), { asignadoPor: correo('dev') }));
+  });
+
+  it('último ingreso: cada persona marca el suyo con la hora del servidor, y solo el suyo', async () => {
+    await assertSucceeds(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { ultimoIngreso: serverTimestamp() }));
+    // Con una hora inventada (el reloj del navegador) no vale.
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { ultimoIngreso: Timestamp.fromDate(new Date('2030-01-01')) }));
+    // Ni el de otra persona, ni junto con otro campo.
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ti')), { ultimoIngreso: serverTimestamp() }));
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { ultimoIngreso: serverTimestamp(), roles: ['ceo'] }));
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { ultimoIngreso: serverTimestamp(), adminUsuariosIaAcademy: true }));
   });
 });
 

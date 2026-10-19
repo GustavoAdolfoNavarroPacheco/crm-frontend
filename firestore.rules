@@ -7,9 +7,12 @@ rules_version = '2';
 //
 // Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
 //   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl?,
-//     adminUsuariosIaAcademy?: boolean, adminUsuariosTechLeap?: boolean }
-// (adminUsuarios*: marcan a quien administra el apartado «Usuarios» de su área — solo las escribe
-// quien gestiona usuarios; ninguna regla de autoservicio las deja tocar)
+//     adminUsuariosIaAcademy?, adminUsuariosTechLeap?, adminUsuariosFullService?, adminUsuariosHubux?: boolean,
+//     asignadoPor?: string, ultimoIngreso?: timestamp }
+// (adminUsuarios*: marcan a quien LIDERA el apartado «Usuarios» de su área — máximo 3 por área. Las nombra solo
+// la Cloud Function usuariosAsignarLiderArea (Admin SDK), que cuenta y escribe en una transacción: ninguna regla
+// del cliente las deja escribir, ni siquiera a quien gestiona usuarios)
+// (asignadoPor: correo de quien dio el acceso; ultimoIngreso: la propia persona lo marca al iniciar sesión)
 // (fotoUrl: URL de Storage de la foto de perfil subida desde el apartado "Perfil" —
 // autoservicio, ver esCambioSoloPerfilPropio() más abajo)
 // (multi-rol: un usuario puede tener varios roles a la vez; sus permisos son la
@@ -27,7 +30,9 @@ rules_version = '2';
 // - Roles departamentales de solo-vista ('fullservice-desarrollo', 'ia-academy',
 //   'tech-leap', 'formacion', 'area-ti', 'area-cartera', 'area-gerencia', 'hubux')
 //     -> pueden leer/listar allowed_users (para ver la pestaña Usuarios en modo lectura),
-//        pero no pueden escribir ninguna de las dos.
+//        pero no pueden escribir ninguna de las dos. 'fullservice' también lista, para ver el «Usuarios» de su área.
+//        Excepción: un LÍDER de área (marca adminUsuarios* + el rol de esa área) puede CREAR personas, pero solo con el
+//        rol de su propia área (ver esAltaDeLiderDeArea).
 // - Empresas y sus catálogos asociados ('empresas', 'clientes', 'sectores', 'ciudades')
 //     -> lectura Y escritura para CUALQUIER usuario con documento en allowed_users
 //        (cualquier rol, incluido FullService y los departamentales de solo-vista), ya que
@@ -89,6 +94,11 @@ service cloud.firestore {
     function canManageUsers() {
       return request.auth != null
         && requesterRoles().hasAny(['dev', 'ceo', 'coordinador-operaciones']);
+    }
+
+    // Ver la lista de usuarios: quien los gestiona, los roles de solo-vista y FullService (que ve el «Usuarios» de su área).
+    function puedeVerUsuarios() {
+      return canManageUsers() || hasRestrictedView() || (request.auth != null && requesterRoles().hasAny(['fullservice']));
     }
 
     // Coordinador de Operaciones "puro": tiene ese rol y ningún rol que lo eleve
@@ -163,6 +173,61 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular']);
     }
 
+    // Las cuatro marcas de líder de área. Solo la Cloud Function usuariosAsignarLiderArea (Admin SDK, que ignora estas
+    // reglas) las escribe: así el tope de 3 por área no se puede saltar desde el navegador.
+    function tocaMarcasDeLider() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(
+        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux']);
+    }
+
+    function traeMarcasDeLider() {
+      return request.resource.data.keys().hasAny(
+        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux']);
+    }
+
+    // El último ingreso y quién dio el acceso son registros: no los cambia quien gestiona usuarios (ni los inventa). El primero lo
+    // marca cada persona al entrar (esCambioSoloUltimoIngreso); el segundo se fija al crear y debe ser quien crea.
+    function tocaRegistrosDeAcceso() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['ultimoIngreso', 'asignadoPor']);
+    }
+
+    function asignadoPorEsQuienCrea() {
+      return !('asignadoPor' in request.resource.data) || request.resource.data.asignadoPor == requesterEmail();
+    }
+
+    // Marca el momento de entrada de la propia persona: solo ese campo y solo con la hora del servidor.
+    function esCambioSoloUltimoIngreso() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimoIngreso'])
+        && request.resource.data.ultimoIngreso == request.time;
+    }
+
+    // ¿El solicitante lidera esa área? Marca de la área Y rol del área: una marca suelta, sin el rol, no vale.
+    function lideraAreaConRol(rol) {
+      return (rol == 'ia-academy' && requesterFlag('adminUsuariosIaAcademy'))
+        || (rol == 'tech-leap' && requesterFlag('adminUsuariosTechLeap'))
+        || (rol == 'fullservice' && requesterFlag('adminUsuariosFullService'))
+        || (rol == 'hubux' && requesterFlag('adminUsuariosHubux'));
+    }
+
+    // Alta hecha por un LÍDER de área: una persona con exactamente UN rol —el de su propia área—, sin otros permisos
+    // (no cotizador, sin marcas de líder, sin celular) y con él mismo como quien la asignó. Solo crea: un documento que
+    // ya existe no se toca por esta vía, así un líder no puede cambiarle el rol a nadie.
+    function esAltaDeLiderDeArea(email) {
+      let d = request.resource.data;
+      return request.auth != null
+        && d.keys().hasOnly(['email', 'nombre', 'roles', 'isCotizador', 'createdAt', 'asignadoPor'])
+        && d.keys().hasAll(['email', 'nombre', 'roles', 'isCotizador', 'createdAt', 'asignadoPor'])
+        && email == email.lower()
+        && d.email == email
+        && d.nombre is string && d.nombre.size() <= 120
+        && d.roles is list && d.roles.size() == 1
+        && requesterRoles().hasAny([d.roles[0]])
+        && lideraAreaConRol(d.roles[0])
+        && d.isCotizador == false
+        && d.createdAt is timestamp
+        && d.asignadoPor == requesterEmail();
+    }
+
     // --- Gestión de usuarios ---
     // Lectura: quien gestiona usuarios, quien tiene solo-vista (ve la pestaña Usuarios en
     // modo lectura), o cualquiera leyendo su propio documento (para que AuthContext
@@ -175,15 +240,22 @@ service cloud.firestore {
     // actualizar SOLO el campo `funcionTechLeap` de un usuario que ya tenga rol 'tech-leap' —
     // ver apartado exclusivo de Usuarios dentro de Tech Leap (usuarios-tech-leap).
     match /allowed_users/{email} {
-      allow get: if canManageUsers() || hasRestrictedView() || (request.auth != null && requesterEmail() == email);
-      allow list: if canManageUsers() || hasRestrictedView();
+      allow get: if puedeVerUsuarios() || (request.auth != null && requesterEmail() == email);
+      allow list: if puedeVerUsuarios();
       allow create: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles))
-        && !('celular' in request.resource.data);
+        && !('celular' in request.resource.data)
+        && !traeMarcasDeLider()
+        && !('ultimoIngreso' in request.resource.data)
+        && asignadoPorEsQuienCrea();
+      // Un líder de área agrega personas a SU área (y a ninguna otra). Ver esAltaDeLiderDeArea.
+      allow create: if esAltaDeLiderDeArea(email);
       allow update: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
         && !selfLosingUserManagement(email)
-        && !cambiaCelular();
+        && !cambiaCelular()
+        && !tocaMarcasDeLider()
+        && !tocaRegistrosDeAcceso();
       // Escape de privilegio cerrado (G-01): nadie cambia su propia función, y la función asignada
       // debe ser una de las del área. Sin esto, un administrador se asignaba «Comercial» o «Líderes»
       // y con ello lecturas y escrituras sensibles de Tech Leap.
@@ -193,6 +265,7 @@ service cloud.firestore {
         && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
         && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null));
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloPerfilPropio();
+      allow update: if request.auth != null && requesterEmail() == email && esCambioSoloUltimoIngreso();
       allow delete: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
         && requesterEmail() != email;

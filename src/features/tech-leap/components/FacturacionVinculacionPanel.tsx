@@ -181,7 +181,7 @@ export function FacturacionVinculacionPanel({ vinculacion, soloLectura = false, 
       {soloLectura && avisoSoloLectura && <AvisoSoloLectura texto={avisoSoloLectura} />}
       <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
+          <span className={cn('inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-bold', estilo.badge)}>
             {factura.estado}
           </span>
           <span className="font-bold text-foreground">{formatMonedaCop(factura.valor)}</span>

@@ -76,7 +76,7 @@ describe('«Vista» en las tablas', () => {
 
   it('quien pide una vista (usePreferenciasTabla) también pone el botón «Vista»', () => {
     const sinBoton = CODIGO
-      .filter(({ rel, texto }) => rel !== 'hooks/usePreferenciasTabla.ts' && /usePreferenciasTabla\(/.test(texto) && !/<MenuVistaTabla/.test(texto))
+      .filter(({ rel, texto }) => rel !== 'hooks/usePreferenciasTabla.ts' && /usePreferenciasTabla\(/.test(texto) && !/<MenuVistaTabla|<BarraUsuarios/.test(texto))
       .map(({ rel }) => rel);
     expect(sinBoton).toEqual([]);
   });

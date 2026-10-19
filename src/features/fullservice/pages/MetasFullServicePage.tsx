@@ -198,7 +198,7 @@ export default function MetasFullServicePage() {
                   {actual && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
                   <div className="flex items-center gap-2">
                     <span className={cn('text-sm', actual ? 'font-semibold text-foreground' : 'font-medium text-foreground')}>{NOMBRES_MES[fila.mes]}</span>
-                    {actual && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
+                    {actual && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Actual</span>}
                   </div>
 
                   {TIPOS_META.map((t) => {
