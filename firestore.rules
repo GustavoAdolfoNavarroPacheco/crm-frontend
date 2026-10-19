@@ -413,11 +413,21 @@ service cloud.firestore {
       return hasFullAccess() || requesterFuncionTechLeap() == funcionRequeridaParaDocumentoTechLeap(tipo);
     }
 
-    // Solo importa si el estado ESTÁ CAMBIANDO hacia Aprobado/Rechazado — editar cualquier otro
-    // campo (o cambiar a cualquier otro estado) de un documento ya aprobado no pasa por aquí.
+    // Solo importa si el estado ESTÁ CAMBIANDO hacia un estado que exige aprobación (ver ESTADOS_APROBATORIOS en el cliente).
     function esCambioAprobatorioDocumentoTechLeap() {
       return request.resource.data.estado != resource.data.estado
-        && (request.resource.data.estado == 'Aprobado' || request.resource.data.estado == 'Rechazado');
+        && request.resource.data.estado in ['Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado'];
+    }
+
+    // G-03: los estados «bloqueados» son los documentos ya aprobados, pendientes de firma o firmados. Solo quien aprueba su tipo
+    // o los Líderes puede cambiarlos (revocar, reabrir, borrar). La lista es ESTADOS_DOCUMENTO_BLOQUEADOS en el cliente, y
+    // reglasConsistencia.test.ts comprueba que coincida.
+    function estadoBloqueadoDocumentoTechLeap(estado) {
+      return estado in ['Aprobado', 'Pendiente de firma', 'Firmado'];
+    }
+
+    function puedeReabrirDocumentoTechLeap(tipo) {
+      return puedeAprobarDocumentoTechLeap(tipo) || esFuncionTechLeapEn(['Líderes']);
     }
 
     // NOTA (encontrado en auditoría): 'ia_academy_contactos', 'ia_academy_encuestas',
@@ -623,10 +633,20 @@ service cloud.firestore {
     match /tech_leap_documentos_formalizacion/{docId} {
       allow read: if puedeVerDocumentosFormalizacionRules();
       allow create: if puedeVerDocumentosFormalizacionRules() && request.resource.data.estado == 'Borrador';
-      allow delete: if hasTechLeapAccess();
+      // G-03: borrar un documento bloqueado (aprobado, pendiente de firma o firmado) lo puede hacer solo quien lo puede reabrir.
+      allow delete: if hasTechLeapAccess()
+        && (!estadoBloqueadoDocumentoTechLeap(resource.data.estado) || puedeReabrirDocumentoTechLeap(resource.data.tipo));
+      // G-03: el estado debe ser uno de los seis conocidos (si no, un documento bloqueado podría salir del bloqueo escribiendo
+      // otra cadena). Un documento bloqueado solo lo cambia quien lo puede reabrir, y mientras siga bloqueado solo cambia su
+      // estado: el contenido (versiones, nombre, observaciones) exige reabrirlo primero.
       allow update: if hasTechLeapAccess()
         && request.resource.data.tipo == resource.data.tipo
-        && (!esCambioAprobatorioDocumentoTechLeap() || puedeAprobarDocumentoTechLeap(resource.data.tipo));
+        && request.resource.data.estado in ['Borrador', 'En revisión', 'Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado']
+        && (!esCambioAprobatorioDocumentoTechLeap() || puedeAprobarDocumentoTechLeap(resource.data.tipo))
+        && (!estadoBloqueadoDocumentoTechLeap(resource.data.estado)
+            || (puedeReabrirDocumentoTechLeap(resource.data.tipo)
+                && (!estadoBloqueadoDocumentoTechLeap(request.resource.data.estado)
+                    || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoPor', 'updatedAt']))));
     }
 
     // Conversaciones del ChatBot de Tech Leap (ver ChatBotTechLeapPage.tsx y

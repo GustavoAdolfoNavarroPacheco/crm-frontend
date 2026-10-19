@@ -229,7 +229,7 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_candidatos',
-      description: 'Busca candidatos por nombre, habilidades, experiencia o disponibilidad. La búsqueda por número de documento, correo o teléfono solo está disponible para quien tiene permiso de datos personales; sin ese permiso no se buscan esos datos. Devuelve su ficha y también en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Para preguntas del tipo "¿existe alguien con este correo/teléfono?" solo sirve con ese permiso: sin él, dilo y no afirmes que nadie existe con ese dato.',
+      description: 'Busca candidatos por nombre, habilidades, experiencia o disponibilidad. La búsqueda por número de documento, correo o teléfono solo está disponible para quien tiene permiso de datos personales; sin ese permiso no se buscan esos datos. Devuelve su id, su perfil, en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Nunca devuelve documento, correo, teléfono, observaciones ni resultados, aunque la búsqueda haya sido por ellos. Para preguntas del tipo "¿existe alguien con este correo/teléfono?" solo sirve con ese permiso: sin él, dilo y no afirmes que nadie existe con ese dato.',
       parameters: {
         type: 'object',
         properties: { texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, una habilidad o, solo con permiso de datos personales, documento, correo o teléfono. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
@@ -523,6 +523,20 @@ function sinNombresDeCandidatos(resultado) {
   };
 }
 
+// Campos de la ficha de un candidato (los nombres de fichaDeCandidato) que nunca llegan al modelo, ni con permiso (G-04).
+const CAMPOS_PERSONALES_DE_CANDIDATO = ['documento', 'correo', 'telefono', 'observaciones', 'resultados'];
+
+/** Resultado de buscar_candidatos sin datos personales: el modelo recibe id, nombre, perfil, postulaciones y vinculaciones.
+ * La búsqueda por documento, correo o teléfono ya se hizo en el servidor; aquí solo se quita lo que se devuelve. */
+function sinDatosPersonalesDeCandidatos(resultado) {
+  return {
+    ...resultado,
+    mostrados: resultado.mostrados.map((ficha) => Object.fromEntries(
+      Object.entries(ficha).filter(([campo]) => !CAMPOS_PERSONALES_DE_CANDIDATO.includes(campo)),
+    )),
+  };
+}
+
 /** `permisos` = { roles, funcion } de quien pregunta — determina si se redactan valores. */
 async function ejecutarHerramienta(nombre, args, permisos) {
   switch (nombre) {
@@ -553,7 +567,8 @@ REGLAS ESTRICTAS:
 8. NUNCA muestres ids internos (cadenas como VLaBt…), rutas ni nombres de herramientas al usuario: son datos técnicos. Habla de las cosas por su nombre.
 9. Formato: respuestas escaneables. Para varios datos de una misma cosa usa líneas "Etiqueta: valor" (una por línea); para listas usa viñetas; para agrupar usa un título corto en negrita (**Título**). Nombres de personas, empresas, oportunidades o tareas entre comillas dobles.
 10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
-11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.`;
+11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.
+12. Los campos de documento, correo, teléfono, observaciones y resultados de evaluación de un candidato no vienen en los resultados de tus herramientas, ni siquiera a quien tiene permiso. Si te los piden, dilo: esos datos no se muestran en esta conversación y se consultan en la ficha del candidato en el CRM. No los inventes ni los deduzcas de otro dato, y no repitas un teléfono, correo o documento que aparezca escrito en otro campo de un resultado.`;
 
 /** Regla 12, para ambos canales: una vez identificado un candidato (por ejemplo, al elegirlo de la lista de WhatsApp), se sigue con él. */
 const REGLA_CONTINUIDAD = `
@@ -679,7 +694,7 @@ function resumenPermisos(permisos) {
     '- Crear tareas: sí.',
     `- Avanzar como excepción sin cumplir requisitos: ${si(reglas.puedeOmitirRequisitosTechLeap(permisos.roles, permisos.funcion))}.`,
     `- Ver valores comerciales: ${si(puedeVerValoresComerciales(permisos.roles, permisos.funcion))}; ver valores de vinculaciones: ${si(puedeVerValoresVinculacion(permisos.roles, permisos.funcion))}.`,
-    `- Ver datos personales de candidatos (documento, correo, teléfono, observaciones): ${si(puedeVerDatosPersonales(permisos))}. Sin ese permiso, buscar_candidatos solo busca por nombre, habilidades, experiencia o disponibilidad.`,
+    `- Buscar candidatos por documento, correo o teléfono: ${si(puedeVerDatosPersonales(permisos))}. Sin ese permiso, buscar_candidatos solo busca por nombre, habilidades, experiencia o disponibilidad. Con o sin permiso, en tus resultados no van los campos de documento, correo, teléfono, observaciones ni resultados de evaluación de un candidato.`,
   ].join('\n');
 }
 
@@ -803,6 +818,8 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
       if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {
         // Se guarda en el lugar de la llamada que la pidió, no en el de su término: las llamadas corren en paralelo.
         busquedasDelTurno[indice] = { total: resultado.total, args };
+        // G-04: el modelo nunca recibe documento, correo, teléfono, observaciones ni resultados de un candidato.
+        resultado = sinDatosPersonalesDeCandidatos(resultado);
         // En WhatsApp, con varios candidatos, el modelo no recibe sus nombres: la lista interactiva trae todos y así la
         // respuesta no puede enumerar a unos afuera de ella.
         if (canal === 'whatsapp' && resultado.total >= 2) resultado = sinNombresDeCandidatos(resultado);

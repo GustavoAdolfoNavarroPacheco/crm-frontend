@@ -157,12 +157,14 @@ export async function actualizarObservacionesDocumento(id: string, observaciones
 }
 
 /** Elimina el documento y TODAS sus versiones de Storage (no solo la más reciente) — si no,
- * las versiones anteriores quedan huérfanas para siempre. */
+ * las versiones anteriores quedan huérfanas para siempre. Primero se borra el documento en
+ * Firestore, donde la regla comprueba el permiso (un documento aprobado solo lo borra quien lo
+ * puede reabrir): si la regla lo rechaza, los archivos no se tocan. */
 export async function eliminarDocumentoFormalizacion(doc: DocumentoFormalizacion): Promise<void> {
+  await deleteItem(COLLECTION, doc.id);
   await Promise.all(
     doc.versiones.map((v) =>
       deleteObject(ref(storage, v.url)).catch((err) => console.warn('No se pudo eliminar una versión de Storage:', err)),
     ),
   );
-  await deleteItem(COLLECTION, doc.id);
 }

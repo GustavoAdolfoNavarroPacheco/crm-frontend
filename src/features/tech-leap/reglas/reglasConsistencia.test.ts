@@ -5,6 +5,7 @@
 //  3) firestore.rules (otro lenguaje: aquí se comparan sus listas de funciones con la matriz).
 // Si alguien edita una regla en un solo lado, esta prueba falla y dice dónde.
 import { readFileSync, readdirSync } from 'node:fs';
+import { ESTADOS_APROBATORIOS, ESTADOS_DOCUMENTO_BLOQUEADOS, ESTADOS_DOCUMENTO_FORMALIZACION } from '../data/documentosFormalizacionData';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { empaquetar, SALIDA } from '../../../../scripts/generar-reglas-funciones.mjs';
@@ -187,5 +188,26 @@ describe('Datos sensibles de Tech Leap (G-01): reglas, constantes y permisos coi
     for (const [nombre, puede] of casos) {
       expect(FUNCIONES_TECH_LEAP.filter((f) => puede(f)).sort(), nombre).toEqual(funcionesDeHelper(nombre));
     }
+  });
+});
+
+describe('Documentos de formalización (G-03): los estados bloqueados y aprobatorios coinciden con las reglas', () => {
+  /** Textos entre comillas de un helper de firestore.rules (`function nombre(...) { ... }`). */
+  const listaDe = (nombre: string) => {
+    const cuerpo = reglasFirestore.match(new RegExp(`function ${nombre}\\([^)]*\\) \\{([\\s\\S]*?)\\n    \\}`))?.[1] ?? '';
+    return [...cuerpo.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+
+  it('estadoBloqueadoDocumentoTechLeap en firestore.rules usa ESTADOS_DOCUMENTO_BLOQUEADOS', () => {
+    expect(listaDe('estadoBloqueadoDocumentoTechLeap')).toEqual(ESTADOS_DOCUMENTO_BLOQUEADOS);
+  });
+
+  it('esCambioAprobatorioDocumentoTechLeap en firestore.rules usa ESTADOS_APROBATORIOS', () => {
+    expect(listaDe('esCambioAprobatorioDocumentoTechLeap')).toEqual(ESTADOS_APROBATORIOS);
+  });
+
+  it('la regla de actualización solo acepta los seis estados del enum', () => {
+    const lista = ESTADOS_DOCUMENTO_FORMALIZACION.map((e) => `'${e}'`).join(', ');
+    expect(reglasFirestore).toContain(`request.resource.data.estado in [${lista}]`);
   });
 });

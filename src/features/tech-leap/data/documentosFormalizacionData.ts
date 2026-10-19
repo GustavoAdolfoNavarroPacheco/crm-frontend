@@ -5,7 +5,7 @@
 // exigen versión + estado de aprobación — de ahí este tipo nuevo, no una extensión de
 // DocumentoAdjunto.
 
-import { FuncionTechLeap } from '@/lib/permissions';
+import { FuncionTechLeap, RoleSlug, puedeAprobarDocumentoTechLeap } from '@/lib/permissions';
 import { AREA_APROBADORA_POR_TIPO as AREA_APROBADORA_REGLAS } from '../reglas/permisos';
 
 export type EstadoDocumentoFormalizacion =
@@ -61,6 +61,25 @@ export const TIPOS_DOCUMENTO_FORMALIZACION: TipoDocumentoFormalizacion[] = [
  * cumplir como permiso real: ver `puedeAprobarDocumentoTechLeap()` en permissions.ts, usado por
  * DocumentosFormalizacionPanel.tsx (UI) y espejado en firestore.rules (la barrera real). */
 export const AREA_APROBADORA_POR_TIPO = AREA_APROBADORA_REGLAS as Record<TipoDocumentoFormalizacion, FuncionTechLeap>;
+
+/** Estados que exigen aprobación para entrar en ellos (espejo de esCambioAprobatorioDocumentoTechLeap en firestore.rules). */
+export const ESTADOS_APROBATORIOS: EstadoDocumentoFormalizacion[] = ['Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado'];
+
+/** ¿Puede esta persona pasar el documento de `estadoActual` a `nuevoEstado`? Espejo cliente de las reglas (G-03): un documento
+ * bloqueado lo cambia solo quien lo puede reabrir (quien aprueba su tipo o los Líderes), y entrar en un estado aprobatorio
+ * exige ser quien aprueba el tipo. La regla de firestore.rules es la barrera real; esto evita llegar a escribir. */
+export function puedeCambiarEstadoDocumentoFormalizacion(
+  cambio: { estadoActual: EstadoDocumentoFormalizacion; nuevoEstado: EstadoDocumentoFormalizacion; tipo: TipoDocumentoFormalizacion },
+  roles: RoleSlug[],
+  funcion: FuncionTechLeap | undefined,
+): boolean {
+  if (!ESTADOS_DOCUMENTO_FORMALIZACION.includes(cambio.nuevoEstado)) return false;
+  const apruebaTipo = puedeAprobarDocumentoTechLeap(roles, funcion, AREA_APROBADORA_POR_TIPO[cambio.tipo]);
+  const reabre = apruebaTipo || funcion === 'Líderes';
+  if (ESTADOS_DOCUMENTO_BLOQUEADOS.includes(cambio.estadoActual) && !reabre) return false;
+  const aprobatorio = cambio.nuevoEstado !== cambio.estadoActual && ESTADOS_APROBATORIOS.includes(cambio.nuevoEstado);
+  return !aprobatorio || apruebaTipo;
+}
 
 export interface VersionDocumentoFormalizacion {
   version: number;

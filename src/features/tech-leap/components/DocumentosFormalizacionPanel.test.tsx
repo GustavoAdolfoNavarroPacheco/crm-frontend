@@ -23,8 +23,17 @@ vi.mock('../hooks/usePermisosSensiblesTechLeap', () => ({ usePermisosSensiblesTe
 import { DocumentosFormalizacionPanel } from './DocumentosFormalizacionPanel';
 
 describe('DocumentosFormalizacionPanel', () => {
+  const documentoAprobado = {
+    id: 'd1', entidadTipo: 'Vinculacion', entidadId: 'v1', tipo: 'Contrato', nombre: 'Contrato Q4', estado: 'Aprobado',
+    versiones: [{ version: 1, url: 'https://ejemplo.test/c.pdf', nombreArchivo: 'c.pdf', subidoPor: 'ana@fullservices.co', fecha: '2026-10-01T00:00:00.000Z' }],
+    actualizadoPor: 'ana@fullservices.co', observaciones: '',
+  } as never;
+
   beforeEach(() => {
     useDocumentos.mockClear();
+    useDocumentos.mockImplementation(() => []);
+    usuario.roles = ['ceo'];
+    datos.allowedUsers = [];
     sensibles.documentosFormalizacion = true;
   });
 
@@ -42,5 +51,25 @@ describe('DocumentosFormalizacionPanel', () => {
     expect(useDocumentos).toHaveBeenLastCalledWith('v1', false);
     expect(screen.getByText('Solo quien redacta o aprueba documentos de formalización los ve.')).toBeInTheDocument();
     expect(screen.queryByText('Agregar documento')).toBeNull();
+  });
+
+  it('G-03: un documento aprobado, pendiente de firma o firmado lo tocan solo quien aprueba su tipo o los Líderes', () => {
+    usuario.roles = ['tech-leap'];
+    datos.allowedUsers = [{ id: 'ana@fullservices.co', email: 'ana@fullservices.co', roles: ['tech-leap'], funcionTechLeap: 'Operativo' }];
+    useDocumentos.mockImplementation(() => [documentoAprobado]);
+    render(<DocumentosFormalizacionPanel entidadTipo="Vinculacion" entidadId="v1" entidadNombre="Ana Ruiz" />);
+
+    expect(screen.getByRole('combobox', { name: 'Estado de Contrato Q4' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Eliminar documento Contrato Q4' })).toBeDisabled();
+  });
+
+  it('G-03: quien aprueba el tipo sí puede cambiar el estado y eliminar un documento bloqueado', () => {
+    usuario.roles = ['tech-leap'];
+    datos.allowedUsers = [{ id: 'ana@fullservices.co', email: 'ana@fullservices.co', roles: ['tech-leap'], funcionTechLeap: 'Administrativa/Jurídica' }];
+    useDocumentos.mockImplementation(() => [documentoAprobado]);
+    render(<DocumentosFormalizacionPanel entidadTipo="Vinculacion" entidadId="v1" entidadNombre="Ana Ruiz" />);
+
+    expect(screen.getByRole('combobox', { name: 'Estado de Contrato Q4' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Eliminar documento Contrato Q4' })).toBeEnabled();
   });
 });

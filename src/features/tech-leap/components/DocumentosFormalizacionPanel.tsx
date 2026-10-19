@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { TEXT_LIMITS, FILE_SIZE_LIMITS, formatFileSizeMB } from '@/lib/validation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
-import { puedeAprobarDocumentoTechLeap } from '@/lib/permissions';
 import { subirArchivoDrive } from '@/services/googleWorkspaceService';
 import { useGoogleWorkspaceAction } from '../hooks/useGoogleWorkspaceAction';
 import {
@@ -23,6 +22,8 @@ import {
   TIPOS_DOCUMENTO_FORMALIZACION,
   AREA_APROBADORA_POR_TIPO,
   EntidadDocumentoFormalizacion,
+  puedeCambiarEstadoDocumentoFormalizacion,
+  ESTADOS_APROBATORIOS,
 } from '../data/documentosFormalizacionData';
 import {
   useDocumentosFormalizacion,
@@ -71,6 +72,8 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   // Función asignada a quien está logueado (§9.1/§9.2) — determina qué tipos de documento
   // puede aprobar/rechazar. Ver puedeAprobarDocumentoTechLeap() en lib/permissions.ts.
   const miFuncion = allowedUsers.find((u) => u.email.toLowerCase() === responsable.toLowerCase())?.funcionTechLeap;
+  // G-03: un documento bloqueado (aprobado, pendiente de firma o firmado) solo lo tocan quien aprueba su tipo o los Líderes.
+  const puedeTocarDocumento = (doc: DocumentoFormalizacion) => puedeCambiarEstadoDocumentoFormalizacion({ estadoActual: doc.estado, nuevoEstado: doc.estado, tipo: doc.tipo }, roles, miFuncion);
   const nombreDe = (correo: string) => allowedUsers.find((u) => u.email.toLowerCase() === correo.toLowerCase())?.nombre || correo;
 
   const [tipo, setTipo] = useState<TipoDocumentoFormalizacion>('Cotización');
@@ -143,12 +146,11 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   };
 
   const handleCambiarEstado = async (doc: DocumentoFormalizacion, nuevoEstado: EstadoDocumentoFormalizacion) => {
-    if (
-      (nuevoEstado === 'Aprobado' || nuevoEstado === 'Rechazado') &&
-      !puedeAprobarDocumentoTechLeap(roles, miFuncion, AREA_APROBADORA_POR_TIPO[doc.tipo])
-    ) {
+    if (!puedeCambiarEstadoDocumentoFormalizacion({ estadoActual: doc.estado, nuevoEstado, tipo: doc.tipo }, roles, miFuncion)) {
       toast.error('No autorizado', {
-        description: `Este documento requiere la función "${AREA_APROBADORA_POR_TIPO[doc.tipo]}" para aprobarlo o rechazarlo.`,
+        description: ESTADOS_DOCUMENTO_BLOQUEADOS.includes(doc.estado)
+          ? `El documento está en "${doc.estado}": solo quien aprueba ${doc.tipo} ("${AREA_APROBADORA_POR_TIPO[doc.tipo]}") o los Líderes puede cambiarlo.`
+          : `Este cambio requiere la función "${AREA_APROBADORA_POR_TIPO[doc.tipo]}".`,
       });
       return;
     }
@@ -300,9 +302,10 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
                         <button
                           type="button"
                           onClick={() => { setEliminarTarget(doc); setEliminarOpen(true); }}
-                          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          disabled={!puedeTocarDocumento(doc)}
+                          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                           aria-label={`Eliminar documento ${doc.nombre}`}
-                          title="Eliminar documento"
+                          title={puedeTocarDocumento(doc) ? 'Eliminar documento' : 'Solo quien aprueba este tipo o los Líderes puede eliminar un documento bloqueado'}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -322,15 +325,14 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   <Select value={doc.estado} onValueChange={(v) => handleCambiarEstado(doc, v as EstadoDocumentoFormalizacion)}>
-                    <SelectTrigger className={cn(CONTROL_SELECT, 'h-9 min-w-[180px] flex-1 sm:max-w-[240px]')} aria-label={`Estado de ${doc.nombre}`}><SelectValue /></SelectTrigger>
+                    <SelectTrigger className={cn(CONTROL_SELECT, 'h-9 min-w-[180px] flex-1 sm:max-w-[240px]')} aria-label={`Estado de ${doc.nombre}`} disabled={!puedeTocarDocumento(doc)}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ESTADOS_DOCUMENTO_FORMALIZACION.map((e) => {
-                        const requiereAprobacion = e === 'Aprobado' || e === 'Rechazado';
-                        const funcionRequerida = AREA_APROBADORA_POR_TIPO[doc.tipo];
-                        const bloqueado = requiereAprobacion && !puedeAprobarDocumentoTechLeap(roles, miFuncion, funcionRequerida);
+                        const noPermitido = !puedeCambiarEstadoDocumentoFormalizacion({ estadoActual: doc.estado, nuevoEstado: e, tipo: doc.tipo }, roles, miFuncion);
+                        const requiereAprobacion = ESTADOS_APROBATORIOS.includes(e);
                         return (
-                          <SelectItem key={e} value={e} disabled={bloqueado}>
-                            {e}{bloqueado ? ` (requiere ${funcionRequerida})` : ''}
+                          <SelectItem key={e} value={e} disabled={noPermitido}>
+                            {e}{noPermitido && requiereAprobacion ? ` (requiere ${AREA_APROBADORA_POR_TIPO[doc.tipo]})` : ''}
                           </SelectItem>
                         );
                       })}

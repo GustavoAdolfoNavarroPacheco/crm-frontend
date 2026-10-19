@@ -624,6 +624,55 @@ describe('Tech Leap — permisos por función', () => {
     await assertFails(getDoc(doc(como('ia'), 'tech_leap_documentos_formalizacion', 'cot')));
   });
 
+  it('documentos de formalización (G-03): un documento aprobado, pendiente de firma o firmado solo lo cambia quien lo puede reabrir', async () => {
+    await sembrar('tech_leap_documentos_formalizacion/bloq1', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
+    await sembrar('tech_leap_documentos_formalizacion/bloq2', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
+    await sembrar('tech_leap_documentos_formalizacion/bloq3', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
+    await sembrar('tech_leap_documentos_formalizacion/bloq4', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
+    const ref = (clave: string, id: string) => doc(como(clave), 'tech_leap_documentos_formalizacion', id);
+    // Quien no aprueba Contratos (Comercial, Operativo) no lo revoca, no le sube versiones y no lo borra.
+    await assertFails(updateDoc(ref('tlCom', 'bloq1'), { estado: 'En revisión' }));
+    await assertFails(updateDoc(ref('tlCom', 'bloq1'), { estado: 'Borrador', versiones: [{ version: 2 }] }));
+    await assertFails(updateDoc(ref('tlOp', 'bloq1'), { estado: 'En revisión' }));
+    await assertFails(deleteDoc(ref('tlCom', 'bloq1')));
+    // Quien aprueba Contratos (Administrativa/Jurídica) sí lo revoca.
+    await assertSucceeds(updateDoc(ref('tlJur', 'bloq1'), { estado: 'En revisión' }));
+    // Un contenido nuevo en un documento aprobado exige reabrirlo primero: el aprobador no lo cambia sin reabrirlo.
+    await assertFails(updateDoc(ref('tlJur', 'bloq2'), { versiones: [{ version: 2 }] }));
+    // Reabrir y subir la versión en la misma escritura sí lo puede hacer quien lo reabre.
+    await assertSucceeds(updateDoc(ref('tlJur', 'bloq2'), { estado: 'Borrador', versiones: [{ version: 2 }] }));
+    // Un Líder lo reabre aunque no apruebe Contratos, pero no lo aprueba.
+    await assertSucceeds(updateDoc(ref('tlLider', 'bloq3'), { estado: 'Borrador' }));
+    await assertFails(updateDoc(ref('tlLider', 'bloq4'), { estado: 'Aprobado' }));
+  });
+
+  it('documentos de formalización (G-03): entrar en pendiente de firma o firmado exige aprobar el tipo; el estado tiene que ser uno de los seis', async () => {
+    await sembrar('tech_leap_documentos_formalizacion/est1', { tipo: 'Contrato', estado: 'En revisión' });
+    await sembrar('tech_leap_documentos_formalizacion/est2', { tipo: 'Contrato', estado: 'En revisión' });
+    await sembrar('tech_leap_documentos_formalizacion/est3', { tipo: 'Contrato', estado: 'Aprobado' });
+    await sembrar('tech_leap_documentos_formalizacion/est4', { tipo: 'Contrato', estado: 'Aprobado' });
+    const ref = (clave: string, id: string) => doc(como(clave), 'tech_leap_documentos_formalizacion', id);
+    await assertFails(updateDoc(ref('tlCom', 'est1'), { estado: 'Pendiente de firma' }));
+    await assertSucceeds(updateDoc(ref('tlJur', 'est2'), { estado: 'Pendiente de firma' }));
+    // Un estado con otra grafía no sale del bloqueo ni entra al bloqueo sin aprobación.
+    await assertFails(updateDoc(ref('tlJur', 'est3'), { estado: 'Aprobado ' }));
+    await assertFails(updateDoc(ref('tlJur', 'est3'), { estado: 'firmado' }));
+    await assertFails(updateDoc(ref('tlCom', 'est4'), { estado: 'Firmado ' }));
+    // Avanzar entre estados bloqueados: solo quien lo reabre, y solo cambiando el estado.
+    await assertSucceeds(updateDoc(ref('tlJur', 'est4'), { estado: 'Pendiente de firma', actualizadoPor: 'x@campuslands.test' }));
+    await assertFails(updateDoc(ref('tlOp', 'est4'), { estado: 'Firmado' }));
+  });
+
+  it('documentos de formalización (G-03): borrar un documento bloqueado lo puede hacer solo quien lo reabre; uno sin bloquear sigue como antes', async () => {
+    await sembrar('tech_leap_documentos_formalizacion/borr1', { tipo: 'Contrato', estado: 'Firmado' });
+    await sembrar('tech_leap_documentos_formalizacion/borr2', { tipo: 'Contrato', estado: 'Firmado' });
+    await sembrar('tech_leap_documentos_formalizacion/borr3', { tipo: 'Contrato', estado: 'Borrador' });
+    await assertFails(deleteDoc(doc(como('tlCom'), 'tech_leap_documentos_formalizacion', 'borr1')));
+    await assertFails(deleteDoc(doc(como('tlOp'), 'tech_leap_documentos_formalizacion', 'borr1')));
+    await assertSucceeds(deleteDoc(doc(como('tlJur'), 'tech_leap_documentos_formalizacion', 'borr2')));
+    await assertSucceeds(deleteDoc(doc(como('tlCom'), 'tech_leap_documentos_formalizacion', 'borr3')));
+  });
+
   it('documentos de formalización: un documento nuevo nace en Borrador; no se crea ya aprobado, en revisión ni sin estado', async () => {
     const nuevo = (id: string) => doc(como('tlCom'), 'tech_leap_documentos_formalizacion', id);
     await assertSucceeds(setDoc(nuevo('nace-borrador'), { tipo: 'Cotización', estado: 'Borrador' }));

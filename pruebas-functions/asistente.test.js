@@ -332,7 +332,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     const prompt = llamadas[0].body.messages[0].content;
     assert.match(prompt, /documento, correo y teléfono solo con permiso de datos personales/);
     assert.match(prompt, /con tus permisos no puedo buscar por ese dato/);
-    assert.match(prompt, /Ver datos personales de candidatos \(documento, correo, teléfono, observaciones\): no\./, 'la función sin permiso figura como «no»');
+    assert.match(prompt, /Buscar candidatos por documento, correo o teléfono: no\./, 'la función sin permiso figura como «no»');
   });
 
   test('una pregunta sobre el asistente, dicha como sea, la resuelve el modelo con no_requiere_datos: no hay atajos por frase ni se arma lista', async () => {
@@ -632,5 +632,44 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     assert.equal(ficha.nombre, 'Ana Ruiz');
     assert.equal('documento' in ficha, false);
     assert.equal('correo' in ficha, false);
+  });
+
+  // G-04: el modelo no recibe datos personales de candidatos, ni siquiera con permiso. La ficha que ve una persona sí.
+  test('G-04: con permiso, el modelo recibe el nombre y el id del candidato, pero nunca su documento, correo, teléfono, observaciones ni resultados', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '98765432', email: 'ana.privada@correo.test', telefono: '3159998877', observaciones: 'Observación confidencial', resultadosEvaluacion: [{ prueba: 'Prueba Confidencial Z' }] });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Pérez' }), texto('Ana Pérez está en proceso.'));
+    await preguntar({ permisos: LIDER });
+    const enviado = llamadas[1].body;
+    const ficha = JSON.parse(enviado.messages.find((m) => m.role === 'tool').content).mostrados[0];
+    assert.equal(ficha.id, 'c1');
+    assert.equal(ficha.nombre, 'Ana Pérez');
+    for (const campo of ['documento', 'correo', 'telefono', 'observaciones', 'resultados']) assert.equal(campo in ficha, false, `«${campo}» no llega al modelo`);
+    assert.doesNotMatch(JSON.stringify(enviado), /98765432|ana\.privada@correo\.test|3159998877|Observación confidencial|Prueba Confidencial Z/);
+    assert.match(enviado.messages[0].content, /no vienen en los resultados de tus herramientas, ni siquiera a quien tiene permiso/);
+  });
+
+  test('G-04: buscar por documento con permiso sigue encontrando al candidato en el servidor; el resultado que llega al modelo no trae el documento', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '98765432', email: 'ana.privada@correo.test' });
+    dirigir(herramienta('buscar_candidatos', { texto: '98765432' }), texto('Encontré a Ana Pérez.'));
+    const r = await preguntar({ permisos: LIDER });
+    assert.equal(r.texto, 'Encontré a Ana Pérez.');
+    const enviado = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content);
+    assert.equal(enviado.total, 1);
+    assert.equal(enviado.mostrados[0].nombre, 'Ana Pérez');
+    assert.doesNotMatch(JSON.stringify(enviado), /98765432|ana\.privada@correo\.test/);
+  });
+
+  test('G-04: en WhatsApp, con un solo candidato, el modelo tampoco recibe sus datos personales', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '98765432', email: 'ana.privada@correo.test', telefono: '3159998877' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Pérez' }), texto('Encontré a Ana Pérez.'));
+    await preguntar({ permisos: LIDER, canal: 'whatsapp' });
+    assert.doesNotMatch(JSON.stringify(llamadas[1].body), /98765432|ana\.privada@correo\.test|3159998877/);
+  });
+
+  test('G-04: la ficha que ve una persona (obtenerFichaCandidato) sigue trayendo documento y teléfono con permiso', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '98765432', email: 'ana.privada@correo.test', telefono: '3159998877' });
+    const ficha = await obtenerFichaCandidato('c1', LIDER);
+    assert.equal(ficha.documento, '98765432');
+    assert.equal(ficha.telefono, '3159998877');
   });
 });

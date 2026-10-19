@@ -266,7 +266,9 @@ describe('firestore.rules — datos sensibles de Tech Leap (G-01)', () => {
     const b = bloqueMatch('tech_leap_documentos_formalizacion');
     expect(b).toContain('allow read: if puedeVerDocumentosFormalizacionRules();');
     expect(b).toContain("allow create: if puedeVerDocumentosFormalizacionRules() && request.resource.data.estado == 'Borrador';");
-    expect(b).toContain('allow delete: if hasTechLeapAccess();');
+    expect(b).toContain('allow delete: if hasTechLeapAccess()');
+    expect(b).toContain('estadoBloqueadoDocumentoTechLeap(resource.data.estado)');
+    expect(b).toContain("request.resource.data.estado in ['Borrador', 'En revisión', 'Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado']");
     expect(b).toContain('allow update: if hasTechLeapAccess()');
     expect(b).toContain('request.resource.data.tipo == resource.data.tipo');
   });
