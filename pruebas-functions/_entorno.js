@@ -95,7 +95,14 @@ function crearBd() {
       const datos = docs.get(`${coleccion}/${id}`);
       return { id, exists: datos !== undefined, data: () => (datos === undefined ? undefined : clonar(datos)), ref: refDe(coleccion, id) };
     },
-    async set(datos) { fallarEscritura(coleccion); sinIndefinidos(datos); docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    /** Como en Firestore: con `{ merge: true }` conserva los campos que no vienen en `datos`. */
+    async set(datos, opciones) {
+      fallarEscritura(coleccion);
+      sinIndefinidos(datos);
+      const previo = docs.get(`${coleccion}/${id}`);
+      const combinado = opciones && opciones.merge && previo !== undefined ? { ...previo, ...clonar(datos) } : clonar(datos);
+      docs.set(`${coleccion}/${id}`, combinado);
+    },
     /** Como en Firestore: falla con ALREADY_EXISTS (código 6) si el documento ya está. */
     async create(datos) {
       if (docs.has(`${coleccion}/${id}`)) throw Object.assign(new Error(`ALREADY_EXISTS: ${coleccion}/${id}`), { code: 6 });
@@ -194,6 +201,18 @@ function crearBd() {
     bd,
     /** Siembra un documento (con id explícito). */
     poner(coleccion, id, datos) { docs.set(`${coleccion}/${id}`, clonar(datos)); },
+    /** Un usuario como lo guarda el CRM: la cuenta va en allowed_users y el celular y la función en allowed_users_privado. */
+    ponerUsuario(email, datos) {
+      const { celular, funcionTechLeap, ...cuenta } = datos;
+      const correo = String(email).toLowerCase();
+      docs.set(`allowed_users/${correo}`, clonar(cuenta));
+      const privado = {};
+      if (celular !== undefined) privado.celular = celular;
+      if (funcionTechLeap !== undefined) privado.funcionTechLeap = funcionTechLeap;
+      // Como `poner`: reemplaza lo anterior. Sin celular ni función, el documento privado no existe.
+      if (Object.keys(privado).length) docs.set(`allowed_users_privado/${correo}`, clonar(privado));
+      else docs.delete(`allowed_users_privado/${correo}`);
+    },
     /** Siembra un candidato como lo deja el modelo de G-01: el principal sin datos personales, los datos personales en
      * `tech_leap_candidatos_datos` (mismo id) y el índice por cédula normalizada en `tech_leap_candidatos_cedulas`. */
     sembrarCandidato(id, datos) {

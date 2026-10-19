@@ -50,15 +50,16 @@ class NumeroEnUsoError extends Error {
   }
 }
 
-/** Guarda el celular de `email` (su propio documento de allowed_users). Devuelve los dígitos guardados. */
+/** Guarda el celular de `email` en su documento de allowed_users_privado (no en allowed_users, que puede leer quien ve la lista de
+ * usuarios). Devuelve los dígitos guardados. */
 async function registrarCelular({ email, celular }) {
   const normalizado = normalizarCelular(celular);
   if (normalizado.error) throw new NumeroInvalidoError(normalizado.error);
   const propio = String(email).toLowerCase();
-  const todos = await db().collection('allowed_users').get();
+  const todos = await db().collection('allowed_users_privado').get();
   const ocupado = todos.docs.some((d) => d.id.toLowerCase() !== propio && mismoNumero(soloDigitos(d.data().celular), normalizado.digitos));
   if (ocupado) throw new NumeroEnUsoError();
-  await db().collection('allowed_users').doc(propio).update({ celular: normalizado.digitos });
+  await db().collection('allowed_users_privado').doc(propio).set({ celular: normalizado.digitos }, { merge: true });
   return normalizado.digitos;
 }
 

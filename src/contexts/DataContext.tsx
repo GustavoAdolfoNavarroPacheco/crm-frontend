@@ -1,4 +1,4 @@
-import { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { createContext, useContext, ReactNode, useState, useEffect, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import {
   Empresa, Cliente, Proyecto, Factura, Recaudo, Categoria, Sector, Ciudad, Estado, Comercial, Linea, Meta, ProductoProyeccion
@@ -44,6 +44,12 @@ export interface UserPermission {
     createdAt?: Date;
     /** URL de Storage de la foto de perfil, subida por el propio usuario desde /perfil. */
     fotoUrl?: string;
+}
+
+/** Datos personales de una persona (celular y función Tech Leap), en allowed_users_privado. Se unen a su cuenta en `allowedUsers`. */
+interface DatosPrivadosPersona {
+    celular?: string;
+    funcionTechLeap?: FuncionTechLeap | null;
 }
 
 /** Colecciones que el contexto escucha en tiempo real (ver `estaCargada`). */
@@ -138,7 +144,7 @@ interface DataContextType {
   /** Agrega a una persona al «Usuarios» de un área, con el rol de esa área y nada más. Lo hacen los líderes del área (solo en la suya) y DEV/CEO/Coordinador de Operaciones (en cualquiera). */
   addAreaUser: (area: AreaUsuariosId, email: string, nombre: string) => Promise<void>;
   /** Las marcas de líder no se editan aquí: se nombran con la Cloud Function usuariosAsignarLiderArea (ver features/usuarios/data/lideresStore.ts). */
-  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => Promise<void>;
+  updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => Promise<void>;
   /** Cambia la función dentro de Tech Leap de otra persona del área. Lo hace su líder o DEV/CEO/Coordinador de Operaciones (ver `esCambioSoloFuncionTechLeap` en firestore.rules). */
   setFuncionTechLeap: (email: string, funcion: FuncionTechLeap | null) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
@@ -154,6 +160,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // un rol de solo-vista (necesita ver la pestaña Usuarios en modo lectura) o FullService (ve el «Usuarios»
   // de su área) — los demás roles pueden leer únicamente su propio documento, vía AuthContext.
   const canListUsers = canManageUsers || hasRestrictedView || currentUserRoles.includes('fullservice');
+  // Celular y función Tech Leap (allowed_users_privado): los leen quien gestiona usuarios y quien tiene el rol tech-leap.
+  const puedeVerDatosPrivados = canManageUsers || currentUserRoles.includes('tech-leap');
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -169,7 +177,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [comerciales, setComerciales] = useState<Comercial[]>([]);
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [productosProyeccion, setProductosProyeccion] = useState<ProductoProyeccion[]>([]);
-  const [allowedUsers, setAllowedUsers] = useState<UserPermission[]>([]);
+  // Cuentas de allowed_users y sus datos privados; `allowedUsers` las une para que el resto de la app vea una sola lista.
+  const [cuentas, setCuentas] = useState<UserPermission[]>([]);
+  const [datosPrivados, setDatosPrivados] = useState<Record<string, DatosPrivadosPersona>>({});
+  const allowedUsers = useMemo<UserPermission[]>(() => cuentas.map((u) => {
+    const privado = datosPrivados[u.id];
+    return privado ? { ...u, celular: privado.celular, funcionTechLeap: privado.funcionTechLeap ?? undefined } : u;
+  }), [cuentas, datosPrivados]);
   const [coleccionesCargadas, setColeccionesCargadas] = useState<Partial<Record<ColeccionDatos, boolean>>>({});
 
   const canModify = canModifyFromAuth;
@@ -193,7 +207,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setComerciales([]);
       setLineas([]);
       setProductosProyeccion([]);
-      setAllowedUsers([]);
+      setCuentas([]);
+      setDatosPrivados({});
       return;
     }
 
@@ -249,18 +264,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // demás roles, intentar suscribirse solo produciría un permission-denied inútil.
     let unsubUsers = () => {};
     if (canListUsers) {
-      unsubUsers = suscribir<UserPermission>('allowed_users', setAllowedUsers);
+      unsubUsers = suscribir<UserPermission>('allowed_users', setCuentas);
     } else {
-      setAllowedUsers([]);
+      setCuentas([]);
       marcarCargada('allowed_users');
+    }
+
+    let unsubPrivados = () => {};
+    if (puedeVerDatosPrivados) {
+      unsubPrivados = subscribeToCollection<{ id: string } & DatosPrivadosPersona>('allowed_users_privado', (datos) => {
+        setDatosPrivados(Object.fromEntries(datos.map(({ id, ...resto }) => [id, resto])));
+      });
+    } else {
+      setDatosPrivados({});
     }
 
     return () => {
       unsubEmpresas(); unsubClientes(); unsubProyectos(); unsubFacturas(); unsubRecaudos(); unsubMetas();
       unsubCats(); unsubSectors(); unsubCities(); unsubStates(); unsubComs(); unsubLines(); unsubProds();
       unsubUsers();
+      unsubPrivados();
     };
-  }, [isAuthorized, canListUsers]);
+  }, [isAuthorized, canListUsers, puedeVerDatosPrivados]);
 
   // CRUD Operations using service
   const addEmpresa = async (empresa: Omit<Empresa, 'id' | 'createdAt'>) => {
@@ -510,7 +535,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       throw new Error('No autorizado: no puedes asignar el rol CEO.');
     }
     const normalized = email.toLowerCase().trim();
-    await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...permissions, createdAt: Timestamp.now(), asignadoPor: miCorreo() });
+    const { funcionTechLeap, ...cuenta } = permissions;
+    await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...cuenta, createdAt: Timestamp.now(), asignadoPor: miCorreo() });
+    // La función Tech Leap vive en allowed_users_privado (ver firestore.rules).
+    if (funcionTechLeap !== undefined) {
+      await setItem("allowed_users_privado", normalized, { email: normalized, funcionTechLeap });
+    }
   };
 
   const addAreaUser = async (area: AreaUsuariosId, email: string, nombre: string) => {
@@ -519,7 +549,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     const normalized = email.toLowerCase().trim();
     // El documento se escribe con `merge`: sobre una cuenta que ya existe cambiaría sus datos. Se rechaza antes de escribir.
-    if (allowedUsers.some((u) => u.id === normalized)) {
+    if (cuentas.some((u) => u.id === normalized)) {
       throw new Error('Esa persona ya tiene acceso al CRM. Si necesita otro rol, pídele a un DEV, CEO o Coordinador de Operaciones que lo cambie.');
     }
     const definicion = AREAS_USUARIOS.find((a) => a.id === area)!;
@@ -530,7 +560,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const isEditingSelf = (email: string) => currentUser?.email?.toLowerCase() === email.toLowerCase().trim();
 
-  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean, adminUsuariosIaAcademy: boolean, adminUsuariosTechLeap: boolean, funcionTechLeap: FuncionTechLeap | null, celular: string | null }>) => {
+  const updateAllowedUser = async (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     assertCanEditTarget(email);
     if (data.roles) {
@@ -554,7 +584,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Nadie se cambia a sí mismo la función (las reglas lo cierran a los líderes); quien gestiona usuarios sí puede.
     if (isEditingSelf(email) && !canManageUsers) throw new Error('No puedes cambiar tu propia función. Pídeselo a otro líder.');
     assertCanEditTarget(email);
-    await updateItem("allowed_users", email, { funcionTechLeap: funcion });
+    // Se escribe con `merge` (el documento privado puede no existir todavía). Lo permiten firestore.rules a quien gestiona usuarios
+    // o al líder de Tech Leap, solo para quien tiene el rol tech-leap.
+    await setItem("allowed_users_privado", email.toLowerCase().trim(), { email: email.toLowerCase().trim(), funcionTechLeap: funcion });
   };
 
   const removeAllowedUser = async (email: string) => {
@@ -564,6 +596,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     assertCanEditTarget(email);
     await deleteItem("allowed_users", email);
+    // Sus datos privados (celular y función) también se borran: no deben quedar huérfanos.
+    await deleteItem("allowed_users_privado", email.toLowerCase().trim());
   };
 
   return (

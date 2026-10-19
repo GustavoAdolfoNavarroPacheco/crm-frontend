@@ -14,7 +14,7 @@ const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undef
 let consecutivoCelular = 0;
 const usuario = (email, roles, extra = {}) => {
   consecutivoCelular += 1;
-  env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Persona Prueba', roles, celular: `57300${String(1000000 + consecutivoCelular)}`, ...extra });
+  env.ponerUsuario(email, { email, nombre: 'Persona Prueba', roles, celular: `57300${String(1000000 + consecutivoCelular)}`, ...extra });
 };
 const enviar = (email, area, mensaje, mensajeId) => fn.asistenteAreaEnviarMensaje(solicitud(email, { area, mensaje, mensajeId }));
 const mensajesDe = (sesion) => env.todos('chatbot_areas_mensajes').filter((m) => m.sesionId === sesion);

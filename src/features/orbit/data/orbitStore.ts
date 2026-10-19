@@ -12,11 +12,6 @@ import { PREFERENCIAS_ORBIT_VACIAS, TONOS_ORBIT, type AreaOrbit, type PerfilOrbi
 
 const COLECCION_PREFERENCIAS = 'chatbot_preferencias';
 
-interface DatosPersona {
-  nombre: string;
-  celular: string;
-}
-
 const textoDe = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
 
 function preferenciasDe(datos: Record<string, unknown> | undefined): PreferenciasOrbit {
@@ -29,25 +24,33 @@ function preferenciasDe(datos: Record<string, unknown> | undefined): Preferencia
   };
 }
 
-/** Datos de Orbit de la persona autenticada en UN área. `cargando` es true hasta que llegan las dos lecturas (o fallan). */
+/** Datos de Orbit de la persona autenticada en UN área. `cargando` es true hasta que llegan las lecturas (o fallan). */
 export function usePerfilOrbit(area: AreaOrbit, email: string | undefined): PerfilOrbit {
-  const [persona, setPersona] = useState<DatosPersona | null>(null);
+  const [nombre, setNombre] = useState<string | null>(null);
+  const [celular, setCelular] = useState<string | null>(null);
   const [preferencias, setPreferencias] = useState<PreferenciasOrbit | null>(null);
 
   useEffect(() => {
-    setPersona(null);
+    setNombre(null);
+    setCelular(null);
     setPreferencias(null);
     if (!email) return undefined;
     const correo = email.toLowerCase();
-    const cancelarPersona = onSnapshot(
+    // El nombre está en allowed_users y el celular en allowed_users_privado: ambos son de la propia persona (firestore.rules).
+    const cancelarCuenta = onSnapshot(
       doc(db, 'allowed_users', correo),
-      (snap) => {
-        const datos = snap.data() ?? {};
-        setPersona({ nombre: textoDe(datos.nombre), celular: soloDigitos(textoDe(datos.celular)) });
-      },
+      (snap) => setNombre(textoDe(snap.data()?.nombre)),
       (error) => {
         console.error('No se pudo leer el perfil de Orbit', error);
-        setPersona({ nombre: '', celular: '' });
+        setNombre('');
+      },
+    );
+    const cancelarPrivado = onSnapshot(
+      doc(db, 'allowed_users_privado', correo),
+      (snap) => setCelular(soloDigitos(textoDe(snap.data()?.celular))),
+      (error) => {
+        console.error('No se pudo leer el celular de Orbit', error);
+        setCelular('');
       },
     );
     const cancelarPreferencias = onSnapshot(
@@ -59,18 +62,19 @@ export function usePerfilOrbit(area: AreaOrbit, email: string | undefined): Perf
       },
     );
     return () => {
-      cancelarPersona();
+      cancelarCuenta();
+      cancelarPrivado();
       cancelarPreferencias();
     };
   }, [area, email]);
 
   return useMemo(() => ({
-    cargando: Boolean(email) && (persona === null || preferencias === null),
-    nombre: persona?.nombre ?? '',
-    celular: persona?.celular ?? '',
-    tieneCelular: tieneCelularRegistrado(persona?.celular),
+    cargando: Boolean(email) && (nombre === null || celular === null || preferencias === null),
+    nombre: nombre ?? '',
+    celular: celular ?? '',
+    tieneCelular: tieneCelularRegistrado(celular ?? undefined),
     preferencias: preferencias ?? PREFERENCIAS_ORBIT_VACIAS,
-  }), [email, persona, preferencias]);
+  }), [email, nombre, celular, preferencias]);
 }
 
 /** Registra (o cambia) el número de WhatsApp de la persona autenticada. Devuelve los dígitos guardados. */

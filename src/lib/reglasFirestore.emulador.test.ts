@@ -60,7 +60,12 @@ beforeEach(async () => {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     for (const [clave, datos] of Object.entries(USUARIOS)) {
-      await setDoc(doc(db, 'allowed_users', correo(clave)), { email: correo(clave), nombre: clave, ...datos });
+      const { funcionTechLeap, celular, ...cuenta } = datos;
+      await setDoc(doc(db, 'allowed_users', correo(clave)), { email: correo(clave), nombre: clave, ...cuenta });
+      // La función Tech Leap y el celular viven en allowed_users_privado (ver firestore.rules).
+      if (funcionTechLeap !== undefined || celular !== undefined) {
+        await setDoc(doc(db, 'allowed_users_privado', correo(clave)), { ...(funcionTechLeap !== undefined ? { funcionTechLeap } : {}), ...(celular !== undefined ? { celular } : {}) });
+      }
     }
   });
 });
@@ -136,34 +141,44 @@ describe('allowed_users — gestión de usuarios', () => {
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('ti')), { nombre: 'Hackeado' }));
   });
 
-  it('administrador de Usuarios de Tech Leap: solo la función de alguien que ya es de Tech Leap; el celular NO (lo registra cada persona en Orbit)', async () => {
+  it('administrador de Usuarios de Tech Leap: solo cambia la función de alguien que ya es de Tech Leap, en su documento privado; nunca el celular ni la cuenta', async () => {
     const db = como('tlAdmin');
-    await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Comercial' }));
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { celular: '3001234567' }));
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Comercial', celular: '3001234567' }));
+    await assertSucceeds(updateDoc(doc(db, 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Comercial' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlCom')), { celular: '3001234567' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Comercial', celular: '3001234567' }));
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { roles: ['ceo'] }));
     await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes', isCotizador: true }));
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('ia')), { funcionTechLeap: 'Líderes' }));
+    // La función ya no vive en la cuenta: allowed_users no la admite.
+    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Comercial' }));
+    // Una persona que no es de Tech Leap no se le cambia la función por esta vía.
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('ia')), { funcionTechLeap: 'Líderes' }));
     // Un compañero de Tech Leap SIN la marca de administrador no puede.
-    await assertFails(updateDoc(doc(como('tlCom'), 'allowed_users', correo('tlOp')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(updateDoc(doc(como('tlCom'), 'allowed_users_privado', correo('tlOp')), { funcionTechLeap: 'Líderes' }));
   });
 
-  it('el número de WhatsApp es personal: ni quien gestiona usuarios lo pone ni lo cambia desde el cliente, ni al crear ni al editar', async () => {
-    await sembrar(`allowed_users/${correo('tlOp')}`, { email: correo('tlOp'), nombre: 'tlOp', roles: ['tech-leap'], funcionTechLeap: 'Operativo', celular: '573001110000' });
+  it('el número de WhatsApp es personal: vive en allowed_users_privado y ni quien gestiona usuarios lo pone ni lo cambia desde el cliente', async () => {
+    await sembrar(`allowed_users/${correo('tlOp')}`, { email: correo('tlOp'), nombre: 'tlOp', roles: ['tech-leap'] });
+    await sembrar(`allowed_users_privado/${correo('tlOp')}`, { funcionTechLeap: 'Operativo', celular: '573001110000' });
     for (const clave of ['ceo', 'dev', 'coord']) {
       const db = como(clave);
       // Cambiar el celular de otra persona (o quitárselo) no.
+      await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlOp')), { celular: '573009999999' }));
+      await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlOp')), { celular: null }));
+      // Crear el documento privado de alguien con celular tampoco.
+      await assertFails(setDoc(doc(db, 'allowed_users_privado', `nuevo-${clave}@${DOMINIO}`), { email: `nuevo-${clave}@${DOMINIO}`, celular: '573001110001' }));
+      // Y la cuenta ya no admite celular, ni al crear ni al editar.
       await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlOp')), { celular: '573009999999' }));
-      await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlOp')), { celular: null }));
-      // Crear a alguien ya con un celular tampoco.
       await assertFails(setDoc(doc(db, 'allowed_users', `nuevo-${clave}@${DOMINIO}`), { email: `nuevo-${clave}@${DOMINIO}`, nombre: 'Nuevo', roles: ['hubux'], celular: '573001110001' }));
-      // Pero editar otros datos del usuario, aunque se reenvíe su celular tal cual, sí.
-      await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlOp')), { nombre: `Editado por ${clave}`, celular: '573001110000' }));
-      // Y crear a alguien sin celular, como siempre.
+      // Editar otros datos de la cuenta sí, y crear a alguien sin celular, como siempre.
+      await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlOp')), { nombre: `Editado por ${clave}` }));
       await assertSucceeds(setDoc(doc(db, 'allowed_users', `sin-celular-${clave}@${DOMINIO}`), { email: `sin-celular-${clave}@${DOMINIO}`, nombre: 'Nuevo', roles: ['hubux'] }));
     }
-    // Quien tiene el número tampoco se lo cambia a sí mismo por esta vía: el autoservicio solo cubre nombre y foto.
+    // Quien tiene el número tampoco se lo cambia a sí mismo: el autoservicio solo cubre nombre y foto.
+    await assertFails(updateDoc(doc(como('tlOp'), 'allowed_users_privado', correo('tlOp')), { celular: '573000000000' }));
     await assertFails(updateDoc(doc(como('tlOp'), 'allowed_users', correo('tlOp')), { celular: '573000000000' }));
+    // Cada persona lee su propio celular; quien no es de Tech Leap ni gestiona usuarios no lo lee.
+    await assertSucceeds(getDoc(doc(como('tlOp'), 'allowed_users_privado', correo('tlOp'))));
+    await assertFails(getDoc(doc(como('ia'), 'allowed_users_privado', correo('tlOp'))));
   });
 
   it('Orbit — preferencias: cada persona lee solo las suyas y nadie escribe desde el cliente', async () => {
@@ -181,23 +196,25 @@ describe('allowed_users — gestión de usuarios', () => {
     await assertFails(deleteDoc(doc(como('hubux'), 'chatbot_preferencias', 'hubux__a')));
   });
 
-  it('administrador de Tech Leap: nadie cambia su propia función, y solo asigna funciones del área (o quita la función)', async () => {
+  it('administrador de Tech Leap: nadie cambia su propia función, y solo asigna funciones del área (o quita la función), en el documento privado', async () => {
     const db = como('tlAdmin');
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlAdmin')), { funcionTechLeap: 'Líderes' }));
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlAdmin')), { celular: '3001234567' }));
-    await assertFails(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Gerencia' }));
-    await assertSucceeds(updateDoc(doc(db, 'allowed_users', correo('tlCom')), { funcionTechLeap: null }));
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlAdmin')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlAdmin')), { celular: '3001234567' }));
+    await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Gerencia' }));
+    await assertSucceeds(updateDoc(doc(db, 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: null }));
+    // A quien no tiene documento privado todavía, el administrador le asigna una función del área (alta con merge).
+    await assertSucceeds(setDoc(doc(db, 'allowed_users_privado', correo('tlSin')), { email: correo('tlSin'), funcionTechLeap: 'Operativo' }, { merge: true }));
   });
 
   it('administrador de Tech Leap: no asigna la función Líderes salvo que él sea Líder o tenga acceso total', async () => {
     // Un administrador que no es Líder no puede asignarla a nadie.
-    await assertFails(updateDoc(doc(como('tlAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
-    await assertFails(updateDoc(doc(como('tlAdmin'), 'allowed_users', correo('tlSin')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(updateDoc(doc(como('tlAdmin'), 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertFails(setDoc(doc(como('tlAdmin'), 'allowed_users_privado', correo('tlSin')), { email: correo('tlSin'), funcionTechLeap: 'Líderes' }, { merge: true }));
     // Quien ya es Líder y administra Tech Leap sí puede asignarla (y quitarla).
-    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
-    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users', correo('tlCom')), { funcionTechLeap: null }));
+    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertSucceeds(updateDoc(doc(como('tlLiderAdmin'), 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: null }));
     // Acceso total la asigna siempre (por la rama de gestión de usuarios).
-    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users_privado', correo('tlCom')), { funcionTechLeap: 'Líderes' }));
   });
 });
 
@@ -669,12 +686,30 @@ describe('Tech Leap — permisos por función', () => {
     await assertFails(setDoc(doc(como('ceo'), 'chatbot_areas_bloqueos', 'otro'), { token: 'y' }));
   });
 
-  it('Historial, Actividades y Tareas: cualquiera de Tech Leap y acceso total; no otras áreas', async () => {
-    for (const col of ['tech_leap_historial', 'tech_leap_actividades', 'tech_leap_tareas']) {
+  it('Actividades y Tareas: cualquiera de Tech Leap y acceso total; no otras áreas', async () => {
+    for (const col of ['tech_leap_actividades', 'tech_leap_tareas']) {
       await assertSucceeds(setDoc(doc(como('tlSin'), col, 'a'), { texto: 'x' }));
       await assertSucceeds(setDoc(doc(como('ceo'), col, 'b'), { texto: 'x' }));
       await assertFails(setDoc(doc(como('ia'), col, 'c'), { texto: 'x' }));
     }
+  });
+  it('historial de Tech Leap (G-02): cualquiera del área lo lee y agrega con su propio correo; un evento nunca se edita ni se borra', async () => {
+    const evento = { entidadTipo: 'Oportunidad', entidadId: 'o1', accion: 'Creación', responsable: correo('tlSin'), createdAt: Timestamp.now() };
+    await assertSucceeds(setDoc(doc(como('tlSin'), 'tech_leap_historial', 'h1'), evento));
+    // El responsable se compara en minúsculas: la sesión puede traer el correo con mayúsculas.
+    await assertSucceeds(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h2'), { ...evento, responsable: 'TlCom@Campuslands.test' }));
+    // No puede firmar como otra persona, ni con una entidad fuera de las de Tech Leap, ni con campos que no existen.
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h3'), { ...evento, responsable: correo('tlOp') }));
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h4'), { ...evento, entidadTipo: 'Postulacion' }));
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h5'), { ...evento, editadoPor: 'x' }));
+    await assertFails(setDoc(doc(como('ia'), 'tech_leap_historial', 'h6'), evento));
+    await assertSucceeds(getDoc(doc(como('tlOp'), 'tech_leap_historial', 'h1')));
+    await assertFails(getDoc(doc(como('ia'), 'tech_leap_historial', 'h1')));
+    // Un evento escrito no se edita ni se borra, ni siquiera por quien gestiona usuarios.
+    await assertFails(updateDoc(doc(como('tlSin'), 'tech_leap_historial', 'h1'), { accion: 'x' }));
+    await assertFails(updateDoc(doc(como('ceo'), 'tech_leap_historial', 'h1'), { accion: 'x' }));
+    await assertFails(deleteDoc(doc(como('tlSin'), 'tech_leap_historial', 'h1')));
+    await assertFails(deleteDoc(doc(como('ceo'), 'tech_leap_historial', 'h1')));
   });
 });
 

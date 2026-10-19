@@ -175,11 +175,25 @@ describe('DataProvider — suscripciones', () => {
     });
   });
 
+  it('celular y función Tech Leap: se leen de allowed_users_privado y se unen a cada cuenta; solo quien gestiona o es Tech Leap los escucha', () => {
+    entrar({ canManageUsers: false, hasRestrictedView: true, roles: ['ia-academy'] });
+    renderHook(() => useData(), { wrapper });
+    expect(sim.subs.some((s) => s.coleccion === 'allowed_users_privado')).toBe(false);
+
+    sim.subs = [];
+    entrar({ canManageUsers: false, hasRestrictedView: true, roles: ['tech-leap'] });
+    const { result } = renderHook(() => useData(), { wrapper });
+    expect(sim.subs.some((s) => s.coleccion === 'allowed_users_privado')).toBe(true);
+    entregar('allowed_users', [{ id: 'ana@campuslands.com', email: 'ana@campuslands.com', roles: ['tech-leap'] }]);
+    entregar('allowed_users_privado', [{ id: 'ana@campuslands.com', celular: '573001112233', funcionTechLeap: 'Operativo' }]);
+    expect(result.current.allowedUsers).toEqual([expect.objectContaining({ id: 'ana@campuslands.com', celular: '573001112233', funcionTechLeap: 'Operativo' })]);
+  });
+
   it('al desmontar se dan de baja todas las suscripciones', () => {
     entrar({ canManageUsers: true });
     const { unmount } = renderHook(() => useData(), { wrapper });
     const bajas = sim.subs.map((s) => s.baja);
-    expect(bajas).toHaveLength(14);
+    expect(bajas).toHaveLength(15);
     unmount();
     for (const baja of bajas) expect(baja).toHaveBeenCalledTimes(1);
   });
@@ -417,12 +431,16 @@ describe('DataProvider — gestión de usuarios', () => {
     await act(async () => {
       await result.current.addAllowedUser('  Nueva.Persona@Campuslands.COM ', '  Nueva Persona ', { roles: ['tech-leap'], isCotizador: true, funcionTechLeap: 'comercial' as never });
     });
+    // La función Tech Leap se guarda en allowed_users_privado, no en la cuenta.
+    expect(sim.setItem).toHaveBeenCalledWith('allowed_users_privado', 'nueva.persona@campuslands.com', {
+      email: 'nueva.persona@campuslands.com',
+      funcionTechLeap: 'comercial',
+    });
     expect(sim.setItem).toHaveBeenCalledWith('allowed_users', 'nueva.persona@campuslands.com', {
       email: 'nueva.persona@campuslands.com',
       nombre: 'Nueva Persona',
       roles: ['tech-leap'],
       isCotizador: true,
-      funcionTechLeap: 'comercial',
       createdAt: { __ahora: true },
       asignadoPor: 'jefe@campuslands.com',
     });
@@ -477,7 +495,7 @@ describe('DataProvider — gestión de usuarios', () => {
       lider('techLeap', ['tech-leap']);
       const { result } = renderHook(() => useData(), { wrapper });
       await act(async () => { await result.current.setFuncionTechLeap('otra@campuslands.com', 'Comercial'); });
-      expect(sim.updateItem).toHaveBeenCalledWith('allowed_users', 'otra@campuslands.com', { funcionTechLeap: 'Comercial' });
+      expect(sim.setItem).toHaveBeenCalledWith('allowed_users_privado', 'otra@campuslands.com', { email: 'otra@campuslands.com', funcionTechLeap: 'Comercial' });
       await expect(result.current.setFuncionTechLeap('lider@campuslands.com', 'Líderes')).rejects.toThrow(/tu propia función/);
     });
 
@@ -485,7 +503,7 @@ describe('DataProvider — gestión de usuarios', () => {
       lider('iaAcademy', ['ia-academy']);
       const { result } = renderHook(() => useData(), { wrapper });
       await expect(result.current.setFuncionTechLeap('otra@campuslands.com', 'Comercial')).rejects.toThrow(/No autorizado/);
-      expect(sim.updateItem).not.toHaveBeenCalled();
+      expect(sim.setItem).not.toHaveBeenCalled();
     });
   });
 

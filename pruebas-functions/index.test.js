@@ -13,7 +13,7 @@ const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undef
 const hace = (minutos) => Date.now() - minutos * 60_000;
 
 const sembrarUsuario = (email = CORREO, extra = {}) =>
-  env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', celular: '573119990000', ...extra });
+  env.ponerUsuario(email, { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', celular: '573119990000', ...extra });
 
 /** Último código HTTP que devolvió el webhook a Meta (lo rellena `llamar`). Sirve para comprobar que el 200 sale ANTES de consultar a DeepSeek. */
 const estadoHttp = { codigo: null };

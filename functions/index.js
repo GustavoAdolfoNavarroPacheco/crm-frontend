@@ -57,7 +57,7 @@ function conValoresVinculacion(vinculacion, valores) {
 exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
   const hoy = new Date();
   const conId = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const [tareas, oportunidades, vacantes, postulaciones, vinculaciones, valoresVinculacion, facturas, documentos, usuariosSnap] = await Promise.all([
+  const [tareas, oportunidades, vacantes, postulaciones, vinculaciones, valoresVinculacion, facturas, documentos, usuariosSnap, privadosPorCorreo] = await Promise.all([
     db.collection('tech_leap_tareas').get(),
     db.collection('tech_leap_oportunidades').get(),
     db.collection('tech_leap_vacantes').get(),
@@ -67,8 +67,9 @@ exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
     db.collection('tech_leap_facturas').get(),
     db.collection('tech_leap_documentos_formalizacion').where('estado', 'in', ['En revisión', 'Pendiente de firma']).get(),
     db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get(),
+    datosPrivadosPorCorreo(),
   ]);
-  const usuarios = usuariosSnap.docs.map((d) => ({ email: d.data().email || d.id, funcionTechLeap: d.data().funcionTechLeap }));
+  const usuarios = usuariosSnap.docs.map((d) => ({ email: d.data().email || d.id, funcionTechLeap: privadosPorCorreo.get(d.id.toLowerCase())?.funcionTechLeap }));
   const valoresPorVinculacion = new Map(valoresVinculacion.docs.map((d) => [d.id, d.data()]));
 
   const alertas = calcularAlertasTechLeap({
@@ -123,6 +124,19 @@ function soloDigitos(valor) {
   return String(valor || '').replace(/\D/g, '');
 }
 
+/** Datos personales de Tech Leap (celular y función) de todas las personas, por correo en minúsculas. Viven en
+ * allowed_users_privado; son pocos documentos, así que se leen de una vez. */
+async function datosPrivadosPorCorreo() {
+  const snap = await db.collection('allowed_users_privado').get();
+  return new Map(snap.docs.map((d) => [d.id.toLowerCase(), d.data()]));
+}
+
+/** Datos privados de una sola persona (vacío si no tiene). */
+async function datosPrivadoDe(email) {
+  const snap = await db.collection('allowed_users_privado').doc(String(email).toLowerCase()).get();
+  return snap.exists ? snap.data() : {};
+}
+
 /** Confirma que `email` tiene acceso al área (rol 'tech-leap' o acceso total) y devuelve sus
  * permisos para el asistente (roles + función). `null` si no tiene acceso. */
 async function resolverPermisosTechLeap(email) {
@@ -133,7 +147,8 @@ async function resolverPermisosTechLeap(email) {
   const roles = Array.isArray(data.roles) ? data.roles : [];
   const tieneAcceso = roles.includes('tech-leap') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
   if (!tieneAcceso) return null;
-  return { email: data.email || email.toLowerCase(), nombre: data.nombre, celular: data.celular, roles, funcion: data.funcionTechLeap };
+  const privado = await datosPrivadoDe(email);
+  return { email: data.email || email.toLowerCase(), nombre: data.nombre, celular: privado.celular, roles, funcion: privado.funcionTechLeap };
 }
 
 /** Igual que resolverPermisosTechLeap, pero busca por celular (WhatsApp) en vez de por correo —
@@ -142,20 +157,18 @@ async function resolverPermisosTechLeap(email) {
 async function resolverPermisosPorCelular(celular) {
   const digitos = soloDigitos(celular);
   if (!digitos) return null;
-  const snap = await db.collection('allowed_users').where('roles', 'array-contains', 'tech-leap').get();
-  const encontrado = snap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
-  if (encontrado) {
-    const data = encontrado.data();
-    return { email: data.email || encontrado.id, nombre: data.nombre, roles: data.roles || ['tech-leap'], funcion: data.funcionTechLeap };
-  }
-  // Acceso total (DEV/CEO/Coordinador) también puede escribirle al bot desde su celular
-  // personal si lo registran — mismo campo `celular`, sin necesitar el rol 'tech-leap'.
-  const adminSnap = await db.collection('allowed_users')
-    .where('roles', 'array-contains-any', ['dev', 'ceo', 'coordinador-operaciones']).get();
-  const adminEncontrado = adminSnap.docs.find((d) => soloDigitos(d.data().celular) === digitos && soloDigitos(d.data().celular).length > 0);
-  if (!adminEncontrado) return null;
-  const data = adminEncontrado.data();
-  return { email: data.email || adminEncontrado.id, nombre: data.nombre, roles: data.roles || [], funcion: data.funcionTechLeap };
+  const privados = await datosPrivadosPorCorreo();
+  const coincidencia = [...privados].find(([, datos]) => soloDigitos(datos.celular) === digitos && soloDigitos(datos.celular).length > 0);
+  if (!coincidencia) return null;
+  const [correo, datos] = coincidencia;
+  const snap = await db.collection('allowed_users').doc(correo).get();
+  if (!snap.exists) return null;
+  const data = snap.data();
+  const roles = Array.isArray(data.roles) ? data.roles : [];
+  // Tech Leap y acceso total (DEV, CEO, Coordinador de Operaciones) pueden escribirle al bot desde su celular personal.
+  const tieneAcceso = roles.includes('tech-leap') || roles.some((r) => ['dev', 'ceo', 'coordinador-operaciones'].includes(r));
+  if (!tieneAcceso) return null;
+  return { email: data.email || correo, nombre: data.nombre, roles, funcion: datos.funcionTechLeap };
 }
 
 async function obtenerHistorial(sesionId) {

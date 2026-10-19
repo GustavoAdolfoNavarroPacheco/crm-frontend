@@ -5,7 +5,8 @@ rules_version = '2';
 // real del lado del servidor: aunque alguien edite el código del cliente o llame
 // al SDK de Firestore directamente, esto es lo que decide qué puede leer/escribir.
 //
-// Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene:
+// Modelo: allowed_users/{email} (doc ID = email en minúsculas) tiene (el celular y la función Tech Leap viven en
+// allowed_users_privado/{email}, ver ese bloque):
 //   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl?,
 //     adminUsuariosIaAcademy?, adminUsuariosTechLeap?, adminUsuariosFullService?, adminUsuariosHubux?: boolean,
 //     asignadoPor?: string, ultimoIngreso?: timestamp }
@@ -131,17 +132,6 @@ service cloud.firestore {
       return requesterFlag('adminUsuariosTechLeap');
     }
 
-    // Solo permite tocar `funcionTechLeap` (ningún otro campo) y solo sobre un documento que YA
-    // tiene el rol 'tech-leap' — así un admin de Tech Leap no puede usar esta vía para tocar
-    // roles, isCotizador, ni asignar función a alguien fuera del área.
-    // `celular` (el número de WhatsApp de Orbit) ya NO se puede tocar por aquí: lo registra cada
-    // persona en su propio Orbit, desde la Cloud Function orbitRegistrarCelular, y nadie edita el
-    // de otra. Ver también `cambiaCelular()`, que lo cierra para quien gestiona usuarios.
-    function esCambioSoloFuncionTechLeap() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
-        && 'roles' in resource.data && resource.data.roles.hasAny(['tech-leap']);
-    }
-
     // Funciones que un administrador de Tech Leap puede asignar: las de FUNCIONES_TECH_LEAP en
     // features/tech-leap/reglas/permisos.ts (reglasConsistencia.test.ts compara ambas listas).
     // Sin función (null o campo ausente) también es válido: significa «quitar la función».
@@ -158,19 +148,17 @@ service cloud.firestore {
 
     // Apartado "Perfil" (para CUALQUIER usuario autenticado, ver features/perfil): solo permite
     // tocar `nombre` y/o `fotoUrl` de SU PROPIO documento — nunca roles, isCotizador,
-    // funcionTechLeap, email ni createdAt. Mismo criterio que esCambioSoloFuncionTechLeap(), pero
+    // funcionTechLeap, email ni createdAt. Mismo criterio que las reglas de la función Tech Leap, pero
     // sin exigir ningún rol de gestión: es autoservicio, no administración de usuarios.
     function esCambioSoloPerfilPropio() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'fotoUrl']);
     }
 
-    // El número de WhatsApp (`celular`) es personal: ni quien gestiona usuarios puede ponerlo ni
-    // cambiarlo desde el cliente (ni al crear a alguien ni al editarlo). Solo lo escribe la Cloud
-    // Function orbitRegistrarCelular (Admin SDK, que ignora estas reglas), con el correo del token
-    // de quien llama. Dejar el campo como estaba sí se permite: editar otros datos del usuario
-    // reenvía el documento con su `celular` sin cambios.
-    function cambiaCelular() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular']);
+    // El número de WhatsApp (`celular`) y la función Tech Leap (`funcionTechLeap`) ya no viven en allowed_users:
+    // están en allowed_users_privado (ver ese bloque). Quien gestiona usuarios no puede escribirlos por esta vía.
+    // Dejar los campos como estaban sí se permite: un cambio de otros datos reenvía el documento completo.
+    function cambiaCamposPrivados() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular', 'funcionTechLeap']);
     }
 
     // Las cuatro marcas de líder de área. Solo la Cloud Function usuariosAsignarLiderArea (Admin SDK, que ignora estas
@@ -236,15 +224,14 @@ service cloud.firestore {
     // puede crear/editar/borrar a ningún usuario con rol 'ceo' (ni antes ni después del
     // cambio, para que tampoco pueda quitarle o darle ese rol a alguien). Tampoco nadie
     // puede revocarse su propio acceso, ni quitarse su propio rol de gestión de usuarios.
-    // Excepción aparte: los admins de Tech Leap (por marca, no por rol de gestión) pueden
-    // actualizar SOLO el campo `funcionTechLeap` de un usuario que ya tenga rol 'tech-leap' —
-    // ver apartado exclusivo de Usuarios dentro de Tech Leap (usuarios-tech-leap).
+    // La función Tech Leap y el celular están en allowed_users_privado (ver ese bloque): aquí no se escriben.
     match /allowed_users/{email} {
       allow get: if puedeVerUsuarios() || (request.auth != null && requesterEmail() == email);
       allow list: if puedeVerUsuarios();
       allow create: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles))
         && !('celular' in request.resource.data)
+        && !('funcionTechLeap' in request.resource.data)
         && !traeMarcasDeLider()
         && !('ultimoIngreso' in request.resource.data)
         && asignadoPorEsQuienCrea();
@@ -253,22 +240,46 @@ service cloud.firestore {
       allow update: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && (('ceo' in resource.data.roles) || ('ceo' in request.resource.data.roles)))
         && !selfLosingUserManagement(email)
-        && !cambiaCelular()
+        && !cambiaCamposPrivados()
         && !tocaMarcasDeLider()
         && !tocaRegistrosDeAcceso();
-      // Escape de privilegio cerrado (G-01): nadie cambia su propia función, y la función asignada
-      // debe ser una de las del área. Sin esto, un administrador se asignaba «Comercial» o «Líderes»
-      // y con ello lecturas y escrituras sensibles de Tech Leap.
-      allow update: if request.auth != null && requesterRoles().hasAny(['tech-leap']) && isTechLeapUsuariosAdmin()
-        && esCambioSoloFuncionTechLeap()
-        && requesterEmail() != email
-        && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
-        && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null));
+      // La función Tech Leap de cada persona se cambia en allowed_users_privado (ver ese bloque), no aquí.
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloPerfilPropio();
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloUltimoIngreso();
       allow delete: if canManageUsers()
         && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
         && requesterEmail() != email;
+    }
+
+    // --- Datos personales de cada persona (allowed_users_privado) ---
+    // El celular (WhatsApp) y la función Tech Leap viven aparte de allowed_users, porque allowed_users lo puede leer
+    // quien ve la lista de usuarios (incluido FullService). Lectura: la propia persona, quien gestiona usuarios y quien
+    // tiene el rol tech-leap (las alertas y la aprobación de documentos necesitan la función de sus compañeros).
+    // Escritura desde el cliente: solo la función, nunca el celular. El celular lo escribe orbitRegistrarCelular
+    // (Admin SDK, que ignora estas reglas). El líder de Tech Leap cambia la función de quien tiene el rol tech-leap.
+    function esLiderTechLeapDe(email) {
+      return request.auth != null
+        && requesterRoles().hasAny(['tech-leap']) && isTechLeapUsuariosAdmin()
+        && requesterEmail() != email
+        && exists(/databases/$(database)/documents/allowed_users/$(email))
+        && get(/databases/$(database)/documents/allowed_users/$(email)).data.get('roles', []).hasAny(['tech-leap']);
+    }
+
+    match /allowed_users_privado/{email} {
+      allow read: if request.auth != null
+        && (requesterEmail() == email || canManageUsers() || requesterRoles().hasAny(['tech-leap']));
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['email', 'funcionTechLeap'])
+        && request.resource.data.email == email
+        && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
+        && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null))
+        && (canManageUsers() || esLiderTechLeapDe(email));
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
+        && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
+        && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null))
+        && (canManageUsers() || esLiderTechLeapDe(email));
+      allow delete: if canManageUsers() && requesterEmail() != email;
     }
 
     // --- Datos de negocio ---
@@ -345,8 +356,12 @@ service cloud.firestore {
     // frontend/src/lib/permissions.ts y features/tech-leap/data/documentosFormalizacionData.ts
     // — si esos cambian, esto debe cambiar junto (ver ocultar-botón-no-es-seguridad-real en la
     // cabecera de este archivo).
+    // La función vive en allowed_users_privado, no en allowed_users (que puede leer quien ve la lista de usuarios).
+    // Quien no tiene documento privado no tiene función.
     function requesterFuncionTechLeap() {
-      return 'funcionTechLeap' in requesterDoc().data ? requesterDoc().data.funcionTechLeap : null;
+      return exists(/databases/$(database)/documents/allowed_users_privado/$(requesterEmail()))
+        ? get(/databases/$(database)/documents/allowed_users_privado/$(requesterEmail())).data.get('funcionTechLeap', null)
+        : null;
     }
 
     function funcionRequeridaParaDocumentoTechLeap(tipo) {
@@ -438,7 +453,7 @@ service cloud.firestore {
     // restringirla.
     function isTechLeapCollection(collection) {
       return collection in [
-        'tech_leap_historial', 'tech_leap_actividades', 'tech_leap_tareas'
+        'tech_leap_actividades', 'tech_leap_tareas'
       ];
     }
 
@@ -799,6 +814,23 @@ service cloud.firestore {
         && docId == request.resource.data.sesionId + '_' + request.resource.data.estudianteId
         && request.resource.data.presente == true
         && estudianteVinculadoASesion(request.resource.data.estudianteId, request.resource.data.sesionId);
+    }
+
+    // Historial de Tech Leap (G-02): la trazabilidad de quién creó o cambió cada cosa. Cualquiera del área lo lee y agrega,
+    // pero un evento ya escrito nunca se edita ni se borra, ni siquiera por quien gestiona usuarios. El responsable debe ser
+    // quien escribe, comparado en minúsculas (la sesión puede traer el correo con mayúsculas). Los stores escriben con
+    // registrarEventoHistorial (src/features/tech-leap/data/historialStore.ts).
+    match /tech_leap_historial/{docId} {
+      allow read: if hasTechLeapAccess();
+      allow create: if hasTechLeapAccess()
+        && request.resource.data.keys().hasOnly(['entidadTipo', 'entidadId', 'accion', 'campo', 'valorAnterior', 'valorNuevo', 'responsable', 'motivo', 'createdAt'])
+        && request.resource.data.keys().hasAll(['entidadTipo', 'entidadId', 'accion', 'responsable', 'createdAt'])
+        && request.resource.data.entidadTipo in ['Oportunidad', 'Vacante', 'Candidato']
+        && request.resource.data.entidadId is string
+        && request.resource.data.accion is string
+        && request.resource.data.responsable is string
+        && request.resource.data.responsable.lower() == requesterEmail();
+      allow update, delete: if false;
     }
 
     match /{collection}/{docId} {

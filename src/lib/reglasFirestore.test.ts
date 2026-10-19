@@ -30,6 +30,9 @@ function archivosFuente(dir: string, acumulado: string[] = []): string[] {
   return acumulado;
 }
 
+/** Bloque `match /allowed_users_privado/{email} { ... }` de firestore.rules (datos personales de cada persona). */
+const bloquePrivado = () => reglas.match(/match \/allowed_users_privado\/\{email\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
+
 describe('firestore.rules — seguridad', () => {
   it('termina con la regla que deniega todo lo no declarado', () => {
     expect(reglas).toMatch(/match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}\s*\}\s*\}\s*$/);
@@ -146,14 +149,12 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
   });
 
   it('ninguna vía de autoservicio puede escribir las marcas: solo se tocan campos de una lista cerrada', () => {
-    // Un administrador de Tech Leap solo puede cambiar `funcionTechLeap`; el autoservicio, `nombre`/`fotoUrl`.
-    // Si alguien agregara una marca a estas listas, un administrador podría nombrar a otros (o a sí mismo).
-    for (const funcion of ['esCambioSoloFuncionTechLeap', 'esCambioSoloPerfilPropio', 'esCambioSoloUltimoIngreso']) {
+    // El autoservicio solo toca `nombre`/`fotoUrl` y el último ingreso; ninguna lista de autoservicio incluye marcas de líder.
+    for (const funcion of ['esCambioSoloPerfilPropio', 'esCambioSoloUltimoIngreso']) {
       expect(cuerpoDeFuncion(funcion)).not.toMatch(/adminUsuarios/);
     }
-    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).toMatch(/hasOnly\(\['funcionTechLeap'\]\)/);
-    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).not.toMatch(/celular/);
     expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).toMatch(/hasOnly\(\['nombre', 'fotoUrl'\]\)/);
+    expect(cuerpoDeFuncion('cambiaCamposPrivados')).toContain("affectedKeys().hasAny(['celular', 'funcionTechLeap'])");
   });
 
   const bloqueUsuarios = () => reglas.match(/match \/allowed_users\/\{email\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
@@ -161,9 +162,9 @@ describe('firestore.rules — marcas de administración del «Usuarios» de cada
 
   it('las reglas de escritura de allowed_users son exactamente las esperadas (gestión, líder de área y autoservicio)', () => {
     const escrituras = bloqueUsuarios().split('\n').filter((l) => /allow (create|update|write)/.test(l));
-    // create (gestión) + create (líder de área) + update (gestión) + update (función Tech Leap, campos cerrados)
-    // + update (perfil propio, campos cerrados) + update (último ingreso propio, campo cerrado)
-    expect(escrituras).toHaveLength(6);
+    // create (gestión) + create (líder de área) + update (gestión) + update (perfil propio, campos cerrados)
+    // + update (último ingreso propio, campo cerrado). La función Tech Leap y el celular van en allowed_users_privado.
+    expect(escrituras).toHaveLength(5);
     expect(escrituras.filter((l) => l.includes('canManageUsers()'))).toHaveLength(2);
     expect(escrituras.filter((l) => l.includes('esAltaDeLiderDeArea(email)'))).toHaveLength(1);
   });
@@ -276,10 +277,13 @@ describe('firestore.rules — datos sensibles de Tech Leap (G-01)', () => {
     expect(b).toContain("request.resource.data.keys().hasOnly(['candidatoId'])");
   });
 
-  it('el escape de privilegio de allowed_users está cerrado: nadie cambia su propia función, solo se asignan funciones del área y «Líderes» solo la asigna un Líder o acceso total', () => {
-    expect(reglas).toMatch(
-      /allow update: if request\.auth != null && requesterRoles\(\)\.hasAny\(\['tech-leap'\]\) && isTechLeapUsuariosAdmin\(\)\s*&& esCambioSoloFuncionTechLeap\(\)\s*&& requesterEmail\(\) != email\s*&& funcionTechLeapAsignable\(.*\)\s*&& puedeAsignarFuncionTechLeap\(/,
-    );
+  it('la función Tech Leap se cambia solo en allowed_users_privado: nadie se la cambia a sí mismo, solo se asignan funciones del área y «Líderes» solo la asigna un Líder o acceso total', () => {
+    const priv = bloquePrivado();
+    expect(priv).toMatch(/allow update: if request\.auth != null\s*&& request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(\['funcionTechLeap'\]\)/);
+    expect(priv).toMatch(/funcionTechLeapAsignable\(request\.resource\.data\.get\('funcionTechLeap', null\)\)/);
+    expect(priv).toMatch(/puedeAsignarFuncionTechLeap\(request\.resource\.data\.get\('funcionTechLeap', null\)\)/);
+    expect(priv).toMatch(/\(canManageUsers\(\) \|\| esLiderTechLeapDe\(email\)\)/);
+    expect(cuerpoDeFuncion('esLiderTechLeapDe')).toContain('requesterEmail() != email');
     expect(cuerpoDeFuncion('puedeAsignarFuncionTechLeap')).toContain("funcion != 'Líderes' || requesterFuncionTechLeap() == 'Líderes' || hasFullAccess()");
   });
 });
@@ -291,17 +295,20 @@ describe('firestore.rules — número de WhatsApp y preferencias de Orbit', () =
     return m[1];
   };
 
-  it('el celular es personal: quien gestiona usuarios no lo crea ni lo cambia desde el cliente', () => {
-    expect(cuerpoDeFuncion('cambiaCelular')).toContain("affectedKeys().hasAny(['celular'])");
-    const bloqueUsuarios = reglas.slice(reglas.indexOf('match /allowed_users/{email}'), reglas.indexOf('// --- Datos de negocio ---'));
-    // `create` de quien gestiona usuarios no admite el campo; su `update` cierra el cambio de celular.
+  it('el celular es personal: no vive en allowed_users y nadie lo escribe desde el cliente (solo orbitRegistrarCelular, con Admin SDK)', () => {
+    const bloqueUsuarios = reglas.slice(reglas.indexOf('match /allowed_users/{email}'), reglas.indexOf('// --- Datos personales de cada persona'));
+    // `create` de quien gestiona usuarios no admite el campo; su `update` cierra el cambio de celular y de función.
     expect(bloqueUsuarios).toMatch(/allow create: if canManageUsers\(\)[\s\S]*?&& !\('celular' in request\.resource\.data\)/);
-    expect(bloqueUsuarios).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !selfLosingUserManagement\(email\)\s*&& !cambiaCelular\(\)/);
+    expect(bloqueUsuarios).toMatch(/allow update: if canManageUsers\(\)[\s\S]*?&& !selfLosingUserManagement\(email\)\s*&& !cambiaCamposPrivados\(\)/);
+    // El documento privado: el alta y la edición solo permiten la función, nunca el celular.
+    const reglasPrivado = bloquePrivado().split('\n').filter((l) => /allow (create|update)|hasOnly/.test(l));
+    expect(reglasPrivado.join('\n')).not.toMatch(/celular/);
   });
 
-  it('ninguna vía de edición de usuarios abre el celular: ni el administrador de Tech Leap ni el autoservicio', () => {
-    expect(cuerpoDeFuncion('esCambioSoloFuncionTechLeap')).not.toMatch(/celular/);
+  it('ninguna vía del cliente abre el celular: ni el líder de Tech Leap, ni quien gestiona, ni el autoservicio', () => {
     expect(cuerpoDeFuncion('esCambioSoloPerfilPropio')).not.toMatch(/celular/);
+    expect(bloquePrivado()).not.toMatch(/hasOnly\(\[[^\]]*celular/);
+    expect(bloquePrivado()).toMatch(/allow read: if request\.auth != null\s*&& \(requesterEmail\(\) == email \|\| canManageUsers\(\) \|\| requesterRoles\(\)\.hasAny\(\['tech-leap'\]\)\)/);
   });
 
   it('las preferencias de Orbit solo se leen (las propias) y nunca se escriben desde el cliente', () => {
@@ -342,5 +349,16 @@ describe('firestore.rules — asistente por áreas (FullService, IA Academy y Hu
     const idsReglas = [...cuerpoDeFuncion('hasAsistenteAreaAccess').matchAll(/area == '([^']+)'/g)].map((m) => m[1]).sort();
     expect(idsServidor).toEqual(['fullservice', 'hubux', 'ia-academy']);
     expect(idsReglas).toEqual(idsServidor);
+  });
+});
+
+describe('firestore.rules — historial de Tech Leap (G-02)', () => {
+  it('tech_leap_historial sale de la lista genérica y tiene su propia regla: solo lectura y alta; nunca editar ni borrar', () => {
+    expect(textosEntreComillas(cuerpoDeFuncion('isTechLeapCollection'))).not.toContain('tech_leap_historial');
+    const m = reglas.match(/match \/tech_leap_historial\/\{docId\} \{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
+    expect(m).toContain('allow update, delete: if false;');
+    expect(m).toMatch(/allow read: if hasTechLeapAccess\(\);/);
+    expect(m).toContain("request.resource.data.responsable.lower() == requesterEmail()");
+    expect(m).not.toMatch(/allow (write|update|delete)(?!, delete: if false)/);
   });
 });

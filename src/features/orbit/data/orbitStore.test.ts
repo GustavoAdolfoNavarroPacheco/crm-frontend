@@ -33,7 +33,8 @@ import { guardarPreferenciasOrbit, registrarCelularOrbit, usePerfilOrbit } from 
 
 const snapDoc = (datos: Record<string, unknown> | undefined) => ({ data: () => datos });
 const snapConsulta = (...datos: Record<string, unknown>[]) => ({ docs: datos.map((d) => ({ data: () => d })) });
-const [PERSONA, PREFERENCIAS] = [0, 1];
+// Orden de las suscripciones de usePerfilOrbit: cuenta (allowed_users), celular (allowed_users_privado) y preferencias.
+const [CUENTA, CELULAR, PREFERENCIAS] = [0, 1, 2];
 
 beforeEach(() => {
   mocks.llamadas.length = 0;
@@ -42,10 +43,11 @@ beforeEach(() => {
 });
 
 describe('usePerfilOrbit', () => {
-  it('lee SOLO el documento de la propia persona y SUS preferencias de ESA área (correo en minúsculas)', () => {
+  it('lee SOLO los documentos de la propia persona (cuenta y celular) y SUS preferencias de ESA área (correo en minúsculas)', () => {
     renderHook(() => usePerfilOrbit('hubux', 'Paola@Campuslands.com'));
-    expect(mocks.suscripciones).toHaveLength(2);
-    expect(mocks.suscripciones[PERSONA].objetivo).toEqual({ coleccion: 'allowed_users', id: 'paola@campuslands.com' });
+    expect(mocks.suscripciones).toHaveLength(3);
+    expect(mocks.suscripciones[CUENTA].objetivo).toEqual({ coleccion: 'allowed_users', id: 'paola@campuslands.com' });
+    expect(mocks.suscripciones[CELULAR].objetivo).toEqual({ coleccion: 'allowed_users_privado', id: 'paola@campuslands.com' });
     expect(mocks.suscripciones[PREFERENCIAS].objetivo).toEqual({
       restricciones: [
         { campo: 'usuarioEmail', op: '==', valor: 'paola@campuslands.com' },
@@ -54,11 +56,13 @@ describe('usePerfilOrbit', () => {
     });
   });
 
-  it('mientras llegan las dos lecturas está «cargando»; después entrega nombre, número y preferencias', () => {
+  it('mientras llegan las tres lecturas está «cargando»; después entrega nombre, número y preferencias', () => {
     const { result } = renderHook(() => usePerfilOrbit('tech-leap', 'ana@campuslands.com'));
     expect(result.current.cargando).toBe(true);
     expect(result.current.tieneCelular).toBe(false);
-    act(() => { mocks.suscripciones[PERSONA].alDatos(snapDoc({ nombre: 'Ana Pérez', celular: '+57 300 123 4567' })); });
+    act(() => { mocks.suscripciones[CUENTA].alDatos(snapDoc({ nombre: 'Ana Pérez' })); });
+    expect(result.current.cargando).toBe(true);
+    act(() => { mocks.suscripciones[CELULAR].alDatos(snapDoc({ celular: '+57 300 123 4567' })); });
     expect(result.current.cargando).toBe(true);
     act(() => { mocks.suscripciones[PREFERENCIAS].alDatos(snapConsulta({ apodo: 'Jefa', tono: 'directo', nombreAgente: 'Nova' })); });
     expect(result.current).toMatchObject({
@@ -73,7 +77,8 @@ describe('usePerfilOrbit', () => {
   it('sin número o sin preferencias guardadas: «no registrado» y todo vacío (el valor original)', () => {
     const { result } = renderHook(() => usePerfilOrbit('hubux', 'ana@campuslands.com'));
     act(() => {
-      mocks.suscripciones[PERSONA].alDatos(snapDoc({ nombre: 'Ana' }));
+      mocks.suscripciones[CUENTA].alDatos(snapDoc({ nombre: 'Ana' }));
+      mocks.suscripciones[CELULAR].alDatos(snapDoc(undefined));
       mocks.suscripciones[PREFERENCIAS].alDatos(snapConsulta());
     });
     expect(result.current).toMatchObject({ cargando: false, celular: '', tieneCelular: false, preferencias: { apodo: '', tono: '', nombreAgente: '' } });
@@ -82,7 +87,8 @@ describe('usePerfilOrbit', () => {
   it('un número demasiado corto no cuenta como registrado, y un tono desconocido se ignora', () => {
     const { result } = renderHook(() => usePerfilOrbit('hubux', 'ana@campuslands.com'));
     act(() => {
-      mocks.suscripciones[PERSONA].alDatos(snapDoc({ nombre: 'Ana', celular: '12345' }));
+      mocks.suscripciones[CUENTA].alDatos(snapDoc({ nombre: 'Ana' }));
+      mocks.suscripciones[CELULAR].alDatos(snapDoc({ celular: '12345' }));
       mocks.suscripciones[PREFERENCIAS].alDatos(snapConsulta({ tono: 'agresivo', apodo: 42 }));
     });
     expect(result.current.tieneCelular).toBe(false);
@@ -93,7 +99,8 @@ describe('usePerfilOrbit', () => {
     const consola = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => usePerfilOrbit('hubux', 'ana@campuslands.com'));
     act(() => {
-      mocks.suscripciones[PERSONA].alError(new Error('permission-denied'));
+      mocks.suscripciones[CUENTA].alError(new Error('permission-denied'));
+      mocks.suscripciones[CELULAR].alError(new Error('permission-denied'));
       mocks.suscripciones[PREFERENCIAS].alError(new Error('permission-denied'));
     });
     expect(result.current).toMatchObject({ cargando: false, tieneCelular: false });
@@ -109,13 +116,15 @@ describe('usePerfilOrbit', () => {
   it('al cambiar de área cancela las lecturas anteriores y abre las del área nueva', () => {
     const { rerender, unmount } = renderHook(({ area }: { area: 'hubux' | 'fullservice' }) => usePerfilOrbit(area, 'ana@campuslands.com'), { initialProps: { area: 'hubux' as 'hubux' | 'fullservice' } });
     rerender({ area: 'fullservice' });
-    expect(mocks.suscripciones).toHaveLength(4);
-    expect(mocks.suscripciones[0].cancelar).toHaveBeenCalledTimes(1);
-    expect(mocks.suscripciones[1].cancelar).toHaveBeenCalledTimes(1);
-    expect((mocks.suscripciones[3].objetivo as { restricciones: Restriccion[] }).restricciones[1]).toEqual({ campo: 'area', op: '==', valor: 'fullservice' });
+    expect(mocks.suscripciones).toHaveLength(6);
+    expect(mocks.suscripciones[CUENTA].cancelar).toHaveBeenCalledTimes(1);
+    expect(mocks.suscripciones[CELULAR].cancelar).toHaveBeenCalledTimes(1);
+    expect(mocks.suscripciones[PREFERENCIAS].cancelar).toHaveBeenCalledTimes(1);
+    expect((mocks.suscripciones[5].objetivo as { restricciones: Restriccion[] }).restricciones[1]).toEqual({ campo: 'area', op: '==', valor: 'fullservice' });
     unmount();
-    expect(mocks.suscripciones[2].cancelar).toHaveBeenCalledTimes(1);
     expect(mocks.suscripciones[3].cancelar).toHaveBeenCalledTimes(1);
+    expect(mocks.suscripciones[4].cancelar).toHaveBeenCalledTimes(1);
+    expect(mocks.suscripciones[5].cancelar).toHaveBeenCalledTimes(1);
   });
 });
 

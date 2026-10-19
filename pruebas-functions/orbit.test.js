@@ -10,11 +10,11 @@ const perfil = env.cargar('asistenteAreas/perfil.js');
 const { responderPregunta: responderTechLeap } = env.cargar('techLeapAssistant.js');
 
 const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undefined, data });
-const usuario = (email, roles, extra = {}) => env.poner('allowed_users', email.toLowerCase(), { email, nombre: 'Luis GÓMEZ', roles, ...extra });
+const usuario = (email, roles, extra = {}) => env.ponerUsuario(email, { email, nombre: 'Luis GÓMEZ', roles, ...extra });
 const enviar = (email, area, mensaje, mensajeId) => fn.asistenteAreaEnviarMensaje(solicitud(email, { area, mensaje, mensajeId }));
 const registrar = (email, celular, extra = {}) => fn.orbitRegistrarCelular(solicitud(email, { celular, ...extra }));
 const guardar = (email, area, preferencias) => fn.orbitGuardarPreferencias(solicitud(email, { area, ...preferencias }));
-const celularDe = (email) => env.leer('allowed_users', email.toLowerCase()).celular;
+const celularDe = (email) => (env.leer('allowed_users_privado', email.toLowerCase()) || {}).celular;
 const codigo = (codigoEsperado) => (err) => { assert.equal(err.code, codigoEsperado, err.message); return true; };
 
 const HUBUX = 'hubux@campuslands.test';
@@ -123,14 +123,14 @@ describe('sin número registrado no se puede enviar', () => {
   }
 
   test('un número demasiado corto tampoco cuenta; al registrar uno válido ya puede enviar', async () => {
-    env.poner('allowed_users', HUBUX, { email: HUBUX, nombre: 'Ana', roles: ['hubux'], celular: '12345' });
+    env.ponerUsuario(HUBUX, { email: HUBUX, nombre: 'Ana', roles: ['hubux'], celular: '12345' });
     await assert.rejects(enviar(HUBUX, 'hubux', 'hola', 'msg-sin-cel-02'), codigo('failed-precondition'));
     await registrar(HUBUX, '300 999 8877');
     assert.ok((await enviar(HUBUX, 'hubux', 'hola', 'msg-sin-cel-03')).respuesta);
   });
 
   test('Orbit Tech Leap: la web también exige el número (sin llamar a nadie); por WhatsApp la persona ya se identifica con el suyo', async () => {
-    env.poner('allowed_users', TL, { email: TL, nombre: 'Ana', roles: ['tech-leap'], funcionTechLeap: 'Comercial' });
+    env.ponerUsuario(TL, { email: TL, nombre: 'Ana', roles: ['tech-leap'], funcionTechLeap: 'Comercial' });
     await assert.rejects(fn.techLeapChatbotEnviarMensaje(solicitud(TL, { pregunta: 'hola' })), (err) => {
       assert.equal(err.code, 'failed-precondition');
       assert.match(err.message, /Registra tu número de WhatsApp/);
@@ -159,7 +159,7 @@ describe('orbitRegistrarCelular', () => {
   });
 
   test('un número ya registrado por otra persona se rechaza (también si el guardado antes no traía el indicativo)', async () => {
-    env.poner('allowed_users', 'viejo@campuslands.test', { email: 'viejo@campuslands.test', roles: ['hubux'], celular: '3005550000' });
+    env.ponerUsuario('viejo@campuslands.test', { email: 'viejo@campuslands.test', roles: ['hubux'], celular: '3005550000' });
     await assert.rejects(registrar(HUBUX, '300 555 0000'), (err) => { assert.equal(err.code, 'already-exists'); assert.match(err.message, /ya está registrado por otra persona/); return true; });
     await assert.rejects(registrar(HUBUX, '+57 (300) 555-0000'), codigo('already-exists'));
     await assert.rejects(registrar(HUBUX, '573001110002'), codigo('already-exists'), 'el de FullService');

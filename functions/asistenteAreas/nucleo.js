@@ -71,7 +71,10 @@ async function resolverAcceso(area, email) {
   const roles = Array.isArray(data.roles) ? data.roles : (data.role ? [data.role] : []);
   if (!tieneAcceso(area, roles)) return null;
   const correo = data.email || String(email).toLowerCase();
-  return { email: correo, nombre: data.nombre, celular: data.celular, roles, usuario: { ...data, email: correo, roles } };
+  // El celular vive en allowed_users_privado (ver perfil.js).
+  const privado = await db().collection('allowed_users_privado').doc(String(email).toLowerCase()).get();
+  const celular = privado.exists ? privado.data().celular : undefined;
+  return { email: correo, nombre: data.nombre, celular, roles, usuario: { ...data, email: correo, roles } };
 }
 
 // ---------------------------------------------------------------------------------------------
