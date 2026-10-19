@@ -635,6 +635,8 @@ describe('responderPregunta (DeepSeek simulado)', () => {
   });
 
   // G-04: el modelo no recibe datos personales de candidatos, ni siquiera con permiso. La ficha que ve una persona sí.
+  // Marca que reemplaza un teléfono, correo o cédula en un texto libre (ver redactarContacto en techLeapAssistant.js).
+  const CONTACTO_REDACTADO = '[dato omitido]';
   test('G-04: con permiso, el modelo recibe el nombre y el id del candidato, pero nunca su documento, correo, teléfono, observaciones ni resultados', async () => {
     env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '98765432', email: 'ana.privada@correo.test', telefono: '3159998877', observaciones: 'Observación confidencial', resultadosEvaluacion: [{ prueba: 'Prueba Confidencial Z' }] });
     dirigir(herramienta('buscar_candidatos', { texto: 'Pérez' }), texto('Ana Pérez está en proceso.'));
@@ -671,5 +673,107 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     const ficha = await obtenerFichaCandidato('c1', LIDER);
     assert.equal(ficha.documento, '98765432');
     assert.equal(ficha.telefono, '3159998877');
+  });
+
+  test('G-04: un teléfono o correo escrito en un campo de texto libre no llega al modelo, ni en la ficha ni en los conteos', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', disponibilidad: 'Inmediata, cel 3004441122', experiencia: 'Ref: jefe@acme.co', habilidadesTecnicas: 'Node.js, contacto 3125556677' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Node' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    const enviado = llamadas[1].body;
+    assert.doesNotMatch(JSON.stringify(enviado), /3004441122|3125556677|jefe@acme\.co/);
+    const resultado = JSON.parse(enviado.messages.find((m) => m.role === 'tool').content);
+    assert.equal(resultado.mostrados[0].disponibilidad, `Inmediata, cel ${CONTACTO_REDACTADO}`);
+    assert.equal(resultado.mostrados[0].experiencia, `Ref: ${CONTACTO_REDACTADO}`);
+    assert.deepEqual(Object.keys(resultado.conteos_sobre_todos_los_resultados.por_disponibilidad), [`Inmediata, cel ${CONTACTO_REDACTADO}`]);
+  });
+
+  test('G-04: el historial se redacta en los dos sentidos (también la fila del sistema con el nombre del candidato); la pregunta actual no', async () => {
+    dirigir(herramienta('no_requiere_datos', {}), texto('Hola'));
+    await preguntar({
+      historial: [
+        { rol: 'usuario', texto: 'Me refiero a Ana 3001234567.' },
+        { rol: 'asistente', texto: 'Ana: ana.privada@correo.test, 3159998877, en el proceso desde el 2026-11-01' },
+      ],
+    });
+    const mensajes = llamadas[0].body.messages;
+    assert.doesNotMatch(JSON.stringify(mensajes), /ana\.privada@correo\.test|3159998877|3001234567/);
+    assert.equal(mensajes[1].content, `Me refiero a Ana ${CONTACTO_REDACTADO}.`);
+    assert.equal(mensajes[2].content, `Ana: ${CONTACTO_REDACTADO}, ${CONTACTO_REDACTADO}, en el proceso desde el 2026-11-01`);
+    assert.equal(mensajes.at(-1).content, '¿cuántas oportunidades hay?', 'la pregunta actual llega igual');
+  });
+
+  test('G-04: el título de una tarea con un teléfono sale redactado en el resultado que recibe el modelo', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar a 3001234567', responsable: 'ana@campuslands.test', estado: 'Pendiente', fechaVencimiento: '2999-01-01' });
+    dirigir(herramienta('buscar_tareas', {}), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    const resultado = llamadas[1].body.messages.find((m) => m.role === 'tool').content;
+    assert.doesNotMatch(resultado, /3001234567/);
+    assert.match(resultado, /Llamar a \[dato omitido\]/);
+  });
+
+  test('G-04: la propuesta que confirma la persona sale completa en la acción; el modelo recibe la versión redactada', async () => {
+    env.ponerUsuario(LIDER.email, { email: LIDER.email, nombre: 'Persona Prueba', roles: ['tech-leap'], funcionTechLeap: 'Líderes' });
+    dirigir(herramienta('proponer_accion', { tipo: 'crear_tarea', titulo: 'Llamar a 3001234567', prioridad: 'Alta', fecha_vencimiento: '2999-01-01' }), texto('Voy a crear la tarea. ¿Confirmas?'));
+    const r = await preguntar({ permisos: LIDER });
+    assert.match(r.accion.titulo, /3001234567/, 'la persona ve el título completo antes de confirmar');
+    assert.doesNotMatch(llamadas[1].body.messages.find((m) => m.role === 'tool').content, /3001234567/);
+  });
+
+  test('G-04: teléfonos con separadores irregulares, espacios invisibles o dígitos de ancho completo también se redactan', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', experiencia: 'Tel 315,444,5566; 315/444/5566; 315 - 444 - 5566; 315 444 5566; 315​4445566; ３１５４４４５５６６' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Ana' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    assert.doesNotMatch(JSON.stringify(llamadas[1].body), /5566/);
+  });
+
+  test('G-04: un correo con letras no ASCII también se redacta', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'María Peña', disponibilidad: 'maría.privada@correo.test' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'María' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    assert.doesNotMatch(JSON.stringify(llamadas[1].body), /privada@correo/);
+  });
+
+  test('G-04: fechas, rangos de años e importes con «$» no son datos de contacto y se conservan', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', experiencia: 'Dev Java 2015-2020, pretensión $1.500.000', disponibilidad: 'Desde el 2026-11-01' });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Java' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    const ficha = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).mostrados[0];
+    assert.equal(ficha.experiencia, 'Dev Java 2015-2020, pretensión $1.500.000');
+    assert.equal(ficha.disponibilidad, 'Desde el 2026-11-01');
+  });
+
+  test('G-04: un teléfono guardado como número también se redacta; un número corto se conserva', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', disponibilidad: 3001112233, experiencia: 3 });
+    dirigir(herramienta('buscar_candidatos', { texto: 'Ana' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    const ficha = JSON.parse(llamadas[1].body.messages.find((m) => m.role === 'tool').content).mostrados[0];
+    assert.equal(ficha.disponibilidad, CONTACTO_REDACTADO);
+    assert.equal(ficha.experiencia, 3);
+  });
+
+  test('G-04: en la eliminación masiva, la persona ve los títulos completos y el modelo solo la versión redactada', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar a 3001234567', responsable: 'ana@campuslands.test', estado: 'Pendiente', fechaVencimiento: '2000-01-01' });
+    dirigir(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas' }), texto('Voy a eliminar 1 tarea vencida. ¿Confirmas?'));
+    const r = await preguntar({ permisos: LIDER });
+    assert.match(r.accion.tareas[0].titulo, /3001234567/);
+    const enModelo = llamadas[1].body.messages.find((m) => m.role === 'tool').content;
+    assert.doesNotMatch(enModelo, /3001234567/);
+    assert.match(enModelo, /Llamar a \[dato omitido\]/);
+  });
+
+  test('G-04: la lista de WhatsApp sigue completa aunque un candidato tenga un teléfono en su disponibilidad', async () => {
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana Ruiz', disponibilidad: 'Inmediata, cel 3004441122' });
+    env.sembrarCandidato('c2', { nombreCompleto: 'Luis Paz', disponibilidad: 'Inmediata' });
+    dirigir(herramienta('buscar_candidatos', {}), texto('Encontré 2 candidatos.'));
+    const r = await preguntar({ canal: 'whatsapp' });
+    assert.deepEqual(r.lista.candidatos.map((c) => c.id), ['c1', 'c2']);
+    assert.doesNotMatch(JSON.stringify(llamadas[1].body), /3004441122/);
+  });
+
+  test('G-04: el nombre de un candidato con un teléfono escrito, en una postulación, también se redacta', async () => {
+    env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1', candidatoNombre: 'Ana 3159998877', vacanteTitulo: 'Dev', empresaNombre: 'Acme', estado: 'En entrevista' });
+    dirigir(herramienta('buscar_postulaciones', { candidato: 'Ana' }), texto('ok'));
+    await preguntar({ permisos: LIDER });
+    assert.doesNotMatch(JSON.stringify(llamadas[1].body), /3159998877/);
   });
 });

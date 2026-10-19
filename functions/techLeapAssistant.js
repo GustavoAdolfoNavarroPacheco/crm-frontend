@@ -426,7 +426,7 @@ async function buscarCandidatosCoincidentes({ texto, nombre } = {}, permisos) {
 }
 
 async function herramientaBuscarCandidatos(args, permisos) {
-  return limitar(await buscarCandidatosCoincidentes(args, permisos), { por_disponibilidad: (c) => c.disponibilidad });
+  return limitar(await buscarCandidatosCoincidentes(args, permisos), { por_disponibilidad: (c) => redactarContacto(c.disponibilidad) });
 }
 
 /** Ficha completa de un candidato por su id. Se pide al elegir una fila de la lista de WhatsApp, sin pasar por el modelo. */
@@ -449,7 +449,7 @@ async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
     .filter((p) => contiene(p.candidatoNombre, candidato) && contiene(p.vacanteTitulo, vacante) && contiene(p.estado, estado))
     .map((p) => ({
       id: p.id,
-      candidato: p.candidatoNombre,
+      candidato: redactarContacto(p.candidatoNombre),
       vacante: p.vacanteTitulo,
       empresa: p.empresaNombre,
       estado: p.estado,
@@ -469,7 +469,7 @@ async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, pe
       const staffing = v.modalidad === 'Staffing';
       return {
         id: v.id,
-        candidato: v.candidatoNombre,
+        candidato: redactarContacto(v.candidatoNombre),
         empresa: v.empresaNombre,
         vacante: v.vacanteTitulo,
         modalidad: v.modalidad,
@@ -490,8 +490,8 @@ async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento:
       && (!venceHasta || (t.fechaVencimiento && t.fechaVencimiento <= venceHasta)))
     .map((t) => ({
       id: t.id,
-      titulo: t.titulo,
-      entidad: t.entidadNombre || null,
+      titulo: redactarContacto(t.titulo),
+      entidad: redactarContacto(t.entidadNombre || null),
       prioridad: t.prioridad,
       estado: t.estado,
       responsable: t.responsable,
@@ -526,14 +526,73 @@ function sinNombresDeCandidatos(resultado) {
 // Campos de la ficha de un candidato (los nombres de fichaDeCandidato) que nunca llegan al modelo, ni con permiso (G-04).
 const CAMPOS_PERSONALES_DE_CANDIDATO = ['documento', 'correo', 'telefono', 'observaciones', 'resultados'];
 
+// Campos de texto libre de la ficha: un candidato puede tener un correo o un teléfono escrito aquí, sin validar (G-04).
+const CAMPOS_TEXTO_LIBRE_DE_CANDIDATO = ['nombre', 'experiencia', 'habilidadesTecnicas', 'disponibilidad'];
+// Marca que sustituye un dato de contacto. No es «•••»: ese es el marcador de «sin permiso» de los valores comerciales.
+const DATO_OMITIDO = '[dato omitido]';
+// Dígitos con separadores (espacios, puntos, comas, guiones, barras, guiones Unicode, NBSP): un teléfono o una cédula puede venir así.
+const SECUENCIA_DE_DIGITOS = /\+?\d(?:[\s.,;:\/\\_()\-‐-―−]*\d)*/g;
+const CORREO = /[\p{L}\p{N}._%+=-]+\s?@\s?[\p{L}\p{N}-]+(?:\s?\.\s?[\p{L}\p{N}-]+)+/gu;
+// Fechas (2026-11-01, 01/11/2026) y rangos de años (2015-2020) no son contacto: se dejan.
+const FECHA_O_RANGO_DE_ANIOS = /^(?:\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}|(?:19|20)\d{2}\s*[\-‐-―−]\s*(?:19|20)\d{2})$/;
+// Importes con separador de miles (\$1.500.000) tampoco son contacto: solo se dejan si llevan «$» delante.
+const IMPORTE_CON_SIGNO = /^\d{1,3}(?:[.,]\d{3})+$/;
+
+/** Quita de un texto libre lo que parece un dato de contacto antes de enviarlo al modelo (G-04): correos y secuencias de 6 dígitos
+ * o más (teléfonos, cédulas), con o sin separadores. Las fechas, los rangos de años y los importes con «$» se dejan. Acepta arreglos y
+ * objetos de textos; un número se trata como su texto. Lo que no es texto ni número se devuelve igual. */
+function redactarContacto(valor) {
+  if (Array.isArray(valor)) return valor.map(redactarContacto);
+  if (valor && typeof valor === 'object' && Object.getPrototypeOf(valor) === Object.prototype) {
+    return Object.fromEntries(Object.entries(valor).map(([campo, v]) => [campo, redactarContacto(v)]));
+  }
+  if (typeof valor === 'number') {
+    const texto = String(valor);
+    const redactado = redactarContacto(texto);
+    return redactado === texto ? valor : redactado;
+  }
+  if (typeof valor !== 'string') return valor;
+  return valor
+    .normalize('NFKC')
+    .replace(/[­​-‍⁠﻿]/g, '')
+    .replace(CORREO, DATO_OMITIDO)
+    .replace(SECUENCIA_DE_DIGITOS, (secuencia, posicion, completo) => {
+      if (secuencia.replace(/\D/g, '').length < 6) return secuencia;
+      if (FECHA_O_RANGO_DE_ANIOS.test(secuencia)) return secuencia;
+      if (IMPORTE_CON_SIGNO.test(secuencia) && /\$\s?$/.test(completo.slice(Math.max(0, posicion - 2), posicion))) return secuencia;
+      return DATO_OMITIDO;
+    });
+}
+
 /** Resultado de buscar_candidatos sin datos personales: el modelo recibe id, nombre, perfil, postulaciones y vinculaciones.
- * La búsqueda por documento, correo o teléfono ya se hizo en el servidor; aquí solo se quita lo que se devuelve. */
+ * La búsqueda por documento, correo o teléfono ya se hizo en el servidor; aquí se quita lo que se devuelve y se redacta el texto libre. */
 function sinDatosPersonalesDeCandidatos(resultado) {
   return {
     ...resultado,
     mostrados: resultado.mostrados.map((ficha) => Object.fromEntries(
-      Object.entries(ficha).filter(([campo]) => !CAMPOS_PERSONALES_DE_CANDIDATO.includes(campo)),
+      Object.entries(ficha)
+        .filter(([campo]) => !CAMPOS_PERSONALES_DE_CANDIDATO.includes(campo))
+        .map(([campo, valor]) => [campo, CAMPOS_TEXTO_LIBRE_DE_CANDIDATO.includes(campo) ? redactarContacto(valor) : valor]),
     )),
+  };
+}
+
+/** Propuesta de acción para el modelo: la persona confirma la versión completa (la que sale en `accion`), pero el modelo
+ * recibe el resumen y los títulos redactados, porque pueden traer un teléfono o un correo escrito en un campo libre (G-04). */
+function sinDatosDeContactoEnAccion(resultado) {
+  if (!resultado || !resultado.accion) return resultado;
+  const { accion } = resultado;
+  return {
+    ...resultado,
+    accion: {
+      ...accion,
+      ...(accion.resumen ? { resumen: redactarContacto(accion.resumen) } : {}),
+      ...(accion.titulo ? { titulo: redactarContacto(accion.titulo) } : {}),
+      ...(accion.descripcion ? { descripcion: redactarContacto(accion.descripcion) } : {}),
+      ...(accion.exito ? { exito: redactarContacto(accion.exito) } : {}),
+      ...(accion.motivo ? { motivo: redactarContacto(accion.motivo) } : {}),
+      ...(Array.isArray(accion.tareas) ? { tareas: accion.tareas.map((t) => ({ ...t, titulo: redactarContacto(t.titulo) })) } : {}),
+    },
   };
 }
 
@@ -568,7 +627,7 @@ REGLAS ESTRICTAS:
 9. Formato: respuestas escaneables. Para varios datos de una misma cosa usa líneas "Etiqueta: valor" (una por línea); para listas usa viñetas; para agrupar usa un título corto en negrita (**Título**). Nombres de personas, empresas, oportunidades o tareas entre comillas dobles.
 10. Ya sabes quién te escribe (ver "Quién te escribe" abajo): NUNCA le pidas su nombre ni su correo. Cuando diga "mis tareas", "lo mío", "mis vacantes" o similar, filtra por su correo. Cuando diga "hoy", "mañana" o "esta semana", usa la fecha de hoy indicada abajo.
 11. CIFRAS: para responder cuántos hay, usa el campo "total", "conteos_sobre_todos_los_resultados" o la herramienta resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra de hasta 15 cuando hay "truncado". Si necesitas una cifra que ninguna herramienta te da, dilo en vez de estimarla.
-12. Los campos de documento, correo, teléfono, observaciones y resultados de evaluación de un candidato no vienen en los resultados de tus herramientas, ni siquiera a quien tiene permiso. Si te los piden, dilo: esos datos no se muestran en esta conversación y se consultan en la ficha del candidato en el CRM. No los inventes ni los deduzcas de otro dato, y no repitas un teléfono, correo o documento que aparezca escrito en otro campo de un resultado.`;
+12. Los campos de documento, correo, teléfono, observaciones y resultados de evaluación de un candidato no vienen en los resultados de tus herramientas, ni siquiera a quien tiene permiso. Si te los piden, dilo: esos datos no se muestran en esta conversación y se consultan en la ficha del candidato en el CRM. No los inventes ni los deduzcas de otro dato, y no repitas un teléfono, correo o documento que aparezca escrito en otro campo de un resultado. Si ves «[dato omitido]» en un resultado o en el historial, es un dato de contacto que no puedes mostrar: dilo y no lo adivines.`;
 
 /** Regla 12, para ambos canales: una vez identificado un candidato (por ejemplo, al elegirlo de la lista de WhatsApp), se sigue con él. */
 const REGLA_CONTINUIDAD = `
@@ -759,7 +818,9 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
     { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + bloquePersonalidad({ nombreArea: 'Tech Leap', prefs, nombreRegistrado: permisos.nombre }) + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
-      content: m.texto,
+      // Todo el historial se redacta, también lo que escribió la persona: el sistema guarda nombres de candidatos en esas filas
+      // (functions/index.js) y las respuestas previas pudieron llevar datos que ya no se envían. La pregunta actual no se toca.
+      content: redactarContacto(m.texto),
     })),
     { role: 'user', content: pregunta },
   ];
@@ -824,7 +885,8 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
         // respuesta no puede enumerar a unos afuera de ella.
         if (canal === 'whatsapp' && resultado.total >= 2) resultado = sinNombresDeCandidatos(resultado);
       }
-      return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
+      const paraModelo = llamada.function.name === 'proponer_accion' ? sinDatosDeContactoEnAccion(resultado) : resultado;
+      return { tool_call_id: llamada.id, content: JSON.stringify(paraModelo) };
     }));
     // La lista usa la última búsqueda que pidió el modelo en este turno, no la que terminó por último.
     const ultimaBusqueda = busquedasDelTurno.filter(Boolean).pop();
