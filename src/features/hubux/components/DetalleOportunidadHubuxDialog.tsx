@@ -41,12 +41,46 @@ interface DetalleOportunidadHubuxDialogProps {
 
 const FECHA_EVENTO_MAX = dateInputMaxYearsFromNow(2);
 
+/** Pestañas del diálogo. El indicador se mide al montarse la barra de pestañas, así que la barra vive en un
+ * componente que se monta al abrir el diálogo. En el componente padre (siempre montado) la primera medición
+ * ocurría con el diálogo cerrado: el indicador quedaba invisible y el texto blanco de la pestaña activa se
+ * leía sobre el fondo gris. */
+function PestanasDetalleHubux({ tab, notas }: { tab: 'info' | 'bitacora'; notas: number }) {
+  const tabsListRef = useRef<HTMLDivElement>(null);
+  const tabIndicator = useHorizontalSlidingIndicator(tabsListRef, tab);
+  // Indicador deslizante propio (mismo patrón que el switch Kanban/Lista de esta misma área — ver
+  // useHorizontalSlidingIndicator) en vez del fondo instantáneo por defecto de TabsTrigger
+  // (data-[state=active]:bg-background/bg-card, sin animación y sin color): se anula ese fondo por
+  // trigger y se dibuja un único span azul (bg-primary) que se desliza detrás del texto.
+  return (
+    <TabsList ref={tabsListRef} className="relative">
+      <span
+        aria-hidden="true"
+        className="absolute top-1 bottom-1 rounded-sm bg-primary transition-[left,width] duration-300 ease-out"
+        style={{ left: tabIndicator.style.left, width: tabIndicator.style.width, opacity: tabIndicator.style.opacity }}
+      />
+      <TabsTrigger
+        ref={(el) => tabIndicator.registerItem('info', el)}
+        value="info"
+        className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
+      >
+        Información
+      </TabsTrigger>
+      <TabsTrigger
+        ref={(el) => tabIndicator.registerItem('bitacora', el)}
+        value="bitacora"
+        className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
+      >
+        Bitácora ({notas})
+      </TabsTrigger>
+    </TabsList>
+  );
+}
+
 export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad }: DetalleOportunidadHubuxDialogProps) {
   const { currentUser } = useAuth();
   const usuario = currentUser?.email || 'Sistema';
   const [tab, setTab] = useState<'info' | 'bitacora'>('info');
-  const tabsListRef = useRef<HTMLDivElement>(null);
-  const tabIndicator = useHorizontalSlidingIndicator(tabsListRef, tab);
   const [nuevaNota, setNuevaNota] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -131,32 +165,7 @@ export function DetalleOportunidadHubuxDialog({ open, onOpenChange, oportunidad 
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'info' | 'bitacora')}>
-          {/* Indicador deslizante propio (mismo patrón que el switch Kanban/Lista de esta misma
-              área — ver useHorizontalSlidingIndicator) en vez del fondo instantáneo por defecto
-              de TabsTrigger (data-[state=active]:bg-background/bg-card, sin animación y sin
-              color): se anula ese fondo por trigger y se dibuja un único span azul (bg-primary)
-              que se desliza detrás del texto. */}
-          <TabsList ref={tabsListRef} className="relative">
-            <span
-              aria-hidden="true"
-              className="absolute top-1 bottom-1 rounded-sm bg-primary transition-[left,width] duration-300 ease-out"
-              style={{ left: tabIndicator.style.left, width: tabIndicator.style.width, opacity: tabIndicator.style.opacity }}
-            />
-            <TabsTrigger
-              ref={(el) => tabIndicator.registerItem('info', el)}
-              value="info"
-              className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
-            >
-              Información
-            </TabsTrigger>
-            <TabsTrigger
-              ref={(el) => tabIndicator.registerItem('bitacora', el)}
-              value="bitacora"
-              className="relative z-10 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground"
-            >
-              Bitácora ({oportunidad.bitacora?.length || 0})
-            </TabsTrigger>
-          </TabsList>
+          <PestanasDetalleHubux tab={tab} notas={oportunidad.bitacora?.length || 0} />
 
           <TabsContent value="info" className="flex flex-col gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
