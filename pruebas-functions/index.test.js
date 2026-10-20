@@ -265,12 +265,19 @@ describe('orbitResolverAccion (confirmar / cancelar)', () => {
   });
 
   test('si la ejecución falla (p. ej. ya sin permiso), queda «error» con el motivo y no se pierde el registro', async () => {
-    env.sembrarCandidato('c1', { nombreCompleto: 'Ana' });
-    env.poner('tech_leap_chatbot_mensajes', 'm1', propuesta({ tipo: 'eliminar_candidato', id: 'c1', peligrosa: true }));
-    const r = await resolver(CORREO, 'm1', 'confirmar'); // Comercial no puede eliminar
+    env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '123' });
+    // Propuesta real: la primera confirmación la hace una Líder y deja la última; después la persona pierde el permiso.
+    const { prepararAccion } = env.cargar('techLeapAcciones.js');
+    const primera = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, { email: CORREO, nombre: 'Ana', roles: ['tech-leap'], funcion: 'Líderes' });
+    env.poner('tech_leap_chatbot_mensajes', 'm1', { sesionId: CORREO, canal: 'web', usuarioEmail: CORREO, rol: 'asistente', texto: 'Voy a eliminar', accion: { ...primera.accion, creadaEn: Date.now() } });
+    const siguiente = await resolver(CORREO, 'm1', 'confirmar');
+    assert.equal(siguiente.estado, 'confirmada');
+    const ultimaId = env.todos('tech_leap_chatbot_mensajes').find((m) => m.accion && m.accion.etapa === 'confirmar_2').id;
+    sembrarUsuario(CORREO, { funcionTechLeap: 'Comercial' });
+    const r = await resolver(CORREO, ultimaId, 'confirmar'); // Comercial no puede eliminar
     assert.equal(r.estado, 'error');
-    assert.match(r.texto, /No pude completar la acción: .*solo la función Líderes/);
-    assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'error');
+    assert.match(r.texto, /No pude completar la acción: .*la función Líderes/);
+    assert.equal(env.leer('tech_leap_chatbot_mensajes', ultimaId).accion.estado, 'error');
     assert.ok(env.leer('tech_leap_candidatos', 'c1'), 'el candidato sigue ahí');
   });
 
@@ -578,7 +585,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     const [ok, no] = envio.interactive.action.buttons.map((b) => b.reply);
     assert.match(ok.id, /^acc_ok_/);
     assert.match(no.id, /^acc_no_/);
-    assert.equal(ok.title, 'Sí, eliminar');
+    assert.equal(ok.title, 'Sí, continuar', 'el primer paso de un borrado no dice «Sí, eliminar»: solo la última confirmación borra');
     assert.equal(no.title, 'Cancelar');
     assert.ok(ok.title.length <= 20);
   });

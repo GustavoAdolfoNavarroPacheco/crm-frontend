@@ -45,7 +45,8 @@ export default function OrbitPage() {
   const nombreAgente = perfil.preferencias.nombreAgente || NOMBRE_AGENTE_ORBIT;
   const areas = useMemo(() => areasDeOrbit(roles), [roles]);
   const cargo = useMemo(() => cargoDeOrbit(roles), [roles]);
-  const conTechLeap = areas.some((a) => a.id === 'tech-leap');
+  // Todas las áreas de Orbit pueden proponer cambios que solo se hacen al pulsar Confirmar.
+  const conCambios = areas.length > 0;
   // Sin número de WhatsApp registrado no se puede enviar: en su lugar sale el registro. Mientras llegan los datos no se muestra nada (sin parpadeo).
   const sinNumero = !perfil.cargando && !perfil.tieneCelular;
 
@@ -323,7 +324,7 @@ export default function OrbitPage() {
             </button>
           </div>
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            Enter para enviar · Shift + Enter para salto de línea{conTechLeap ? ' · Los cambios solo se hacen si pulsas Confirmar' : ''}
+            Enter para enviar · Shift + Enter para salto de línea{conCambios ? ' · Los cambios solo se hacen si pulsas Confirmar' : ''}
           </p>
         </div>
       </div>

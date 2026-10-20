@@ -13,14 +13,25 @@ const OPERATIVO = persona('Operativo');
 const SIN_FUNCION = persona(undefined);
 const CEO = { email: 'ceo@campuslands.test', nombre: 'CEO', roles: ['ceo'], funcion: undefined };
 
+const escrituras = env.cargar('asistenteAreas/escrituras/index.js');
+
+/** La propuesta de la última confirmación de un borrado, tal como la deja la primera confirmación (como en el servidor). */
+async function ultimaConfirmacion(tipo, id, permisos) {
+  const primera = await prepararAccion({ tipo, id }, permisos);
+  assert.ok(primera.accion, primera.error);
+  return (await escrituras.avanzar(primera.accion, permisos, {})).siguiente;
+}
+/** Confirma un borrado del todo: la primera confirmación y, después, la última. */
+const eliminar = async (tipo, id, permisos) => escrituras.ejecutar(await ultimaConfirmacion(tipo, id, permisos), permisos, {});
+
 beforeEach(() => env.limpiarTodo());
 
-describe('prepararAccion — eliminar', () => {
+describe('prepararAccion — eliminar (dos confirmaciones)', () => {
   test('solo Líderes o acceso total pueden proponer una eliminación', async () => {
     env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '123' });
     for (const p of [COMERCIAL, OPERATIVO, SIN_FUNCION]) {
       const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
-      assert.match(r.error, /solo la función Líderes/);
+      assert.match(r.error, /la función Líderes/);
     }
     for (const p of [LIDER, CEO]) {
       const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, p);
@@ -28,7 +39,7 @@ describe('prepararAccion — eliminar', () => {
     }
   });
 
-  test('la propuesta es peligrosa, cuenta lo que se borra y avisa de lo que NO se borra', async () => {
+  test('la primera propuesta es peligrosa, cuenta lo que se borra, avisa de lo que NO se borra y dice que es la primera de dos', async () => {
     env.sembrarCandidato('c1', { nombreCompleto: 'Ana Pérez', documento: '123' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
     env.poner('tech_leap_postulaciones', 'p2', { candidatoId: 'c1' });
@@ -36,9 +47,12 @@ describe('prepararAccion — eliminar', () => {
     env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1' });
     const { accion } = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
     assert.equal(accion.peligrosa, true);
+    assert.equal(accion.etapa, 'confirmar_1');
     assert.equal(accion.estado, 'pendiente');
-    assert.match(accion.resumen, /Ana Pérez y sus 2 postulación/);
+    assert.match(accion.resumen, /Ana Pérez/);
+    assert.match(accion.resumen, /Se eliminan sus 2 postulación\(es\)/);
     assert.match(accion.resumen, /1 vinculación\(es\) que NO se borran/);
+    assert.match(accion.resumen, /primera de dos confirmaciones/);
   });
 
   test('el resumen de la propuesta nunca lleva el documento del candidato, ni siquiera para quien puede verlo', async () => {
@@ -59,7 +73,7 @@ describe('prepararAccion — eliminar', () => {
 
   test('un id inexistente devuelve un error claro', async () => {
     const r = await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'no-existe' }, LIDER);
-    assert.equal(r.error, 'No existe una oportunidad con ese id.');
+    assert.equal(r.error, 'No existe la oportunidad con ese id.');
   });
 
   test('oportunidad, vacante y vinculación proponen su eliminación con el aviso de lo que queda', async () => {
@@ -67,9 +81,9 @@ describe('prepararAccion — eliminar', () => {
     env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', empresaNombre: 'Acme', oportunidadId: 'o1' });
     env.poner('tech_leap_postulaciones', 'p1', { vacanteId: 'va1' });
     env.poner('tech_leap_vinculaciones', 'vi1', { candidatoNombre: 'Ana', empresaNombre: 'Acme', vacanteTitulo: 'Dev' });
-    assert.match((await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'o1' }, LIDER)).accion.resumen, /1 vacante\(s\) asociada\(s\) que NO se borran/);
-    assert.match((await prepararAccion({ tipo: 'eliminar_vacante', id: 'va1' }, LIDER)).accion.resumen, /1 postulación\(es\) que NO se borran/);
-    assert.match((await prepararAccion({ tipo: 'eliminar_vinculacion', id: 'vi1' }, LIDER)).accion.resumen, /Sus facturas no se borran/);
+    assert.match((await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'o1' }, LIDER)).accion.resumen, /Tiene 1 vacante\(s\) que NO se borran/);
+    assert.match((await prepararAccion({ tipo: 'eliminar_vacante', id: 'va1' }, LIDER)).accion.resumen, /Tiene 1 postulación\(es\) que NO se borran/);
+    assert.match((await prepararAccion({ tipo: 'eliminar_vinculacion', id: 'vi1' }, LIDER)).accion.resumen, /Sus facturas y documentos de formalización NO se borran/);
   });
 });
 
@@ -196,7 +210,7 @@ describe('prepararAccion — tareas', () => {
   });
 });
 
-describe('ejecutarAccion — eliminar', () => {
+describe('eliminar: la última confirmación borra (y deja auditoría)', () => {
   test('eliminar candidato: borra sus postulaciones y los archivos de su hoja de vida y soportes (leídos de sus datos), pero NO sus vinculaciones', async () => {
     env.sembrarCandidato('c1', {
       nombreCompleto: 'Ana',
@@ -208,7 +222,7 @@ describe('ejecutarAccion — eliminar', () => {
     env.poner('tech_leap_postulaciones', 'p2', { candidatoId: 'otro' });
     env.poner('tech_leap_vinculaciones', 'v1', { candidatoId: 'c1' });
 
-    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+    await eliminar('eliminar_candidato', 'c1', LIDER);
 
     assert.equal(env.leer('tech_leap_candidatos', 'c1'), undefined);
     assert.equal(env.leer('tech_leap_postulaciones', 'p1'), undefined);
@@ -223,7 +237,7 @@ describe('ejecutarAccion — eliminar', () => {
   test('eliminar candidato: el índice de cédulas, sus datos personales y el principal se borran en el MISMO lote', async () => {
     env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '1 020 304' });
 
-    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+    await eliminar('eliminar_candidato', 'c1', LIDER);
 
     const lote = env.lotes.find((rutas) => rutas.includes('tech_leap_candidatos/c1'));
     assert.deepEqual(lote.slice().sort(), ['tech_leap_candidatos/c1', 'tech_leap_candidatos_cedulas/1020304', 'tech_leap_candidatos_datos/c1'].sort());
@@ -231,30 +245,42 @@ describe('ejecutarAccion — eliminar', () => {
     assert.equal(env.leer('tech_leap_candidatos_datos', 'c1'), undefined);
   });
 
-  test('eliminar candidato: sin datos personales (documento) no borra nada, porque no se podría limpiar el índice de cédulas', async () => {
+  test('eliminar candidato: sin datos personales (documento) la propuesta se rechaza y no hace ningún efecto', async () => {
     env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
-    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email), /faltan los datos personales/);
+    const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
+    assert.match(r.error, /Faltan sus datos personales/);
     assert.ok(env.leer('tech_leap_candidatos', 'c1'));
     assert.equal(env.lotes.length, 0);
   });
 
-  test('los permisos se vuelven a comprobar al ejecutar: si ya no es Líder, no borra', async () => {
+  test('los permisos se vuelven a comprobar al confirmar: si ya no es Líder, no borra', async () => {
     env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op' });
-    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_oportunidad', id: 'o1' }, COMERCIAL, COMERCIAL.email), /solo la función Líderes/);
+    const ultima = await ultimaConfirmacion('eliminar_oportunidad', 'o1', LIDER);
+    await assert.rejects(() => escrituras.ejecutar(ultima, COMERCIAL, {}), /la función Líderes/);
     assert.ok(env.leer('tech_leap_oportunidades', 'o1'));
   });
 
-  test('si el registro ya no existe, falla con un mensaje claro', async () => {
-    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_vacante', id: 'x' }, LIDER, LIDER.email), /El registro ya no existe/);
-    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'x' }, LIDER, LIDER.email), /El candidato ya no existe/);
+  test('si el registro cambió antes de confirmar, no se borra', async () => {
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', empresaNombre: 'Acme' });
+    const ultima = await ultimaConfirmacion('eliminar_vacante', 'va1', LIDER);
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev', empresaNombre: 'Acme', estado: 'Cubierta' });
+    await assert.rejects(() => escrituras.ejecutar(ultima, LIDER, {}), /cambió desde que se propuso la eliminación/);
+    assert.ok(env.leer('tech_leap_vacantes', 'va1'));
+  });
+
+  test('si el registro ya no existe al confirmar, falla con un mensaje claro', async () => {
+    env.poner('tech_leap_vacantes', 'va2', { titulo: 'Otra' });
+    const ultima = await ultimaConfirmacion('eliminar_vacante', 'va2', LIDER);
+    env.poner('tech_leap_vacantes', 'va2', undefined);
+    await assert.rejects(() => escrituras.ejecutar(ultima, LIDER, {}), /ya no existe/);
   });
 
   test('oportunidad, vacante y vinculación se borran', async () => {
-    env.poner('tech_leap_oportunidades', 'o1', {});
-    env.poner('tech_leap_vacantes', 'va1', {});
-    env.poner('tech_leap_vinculaciones', 'vi1', {});
+    env.poner('tech_leap_oportunidades', 'o1', { nombre: 'Op' });
+    env.poner('tech_leap_vacantes', 'va1', { titulo: 'Dev' });
+    env.poner('tech_leap_vinculaciones', 'vi1', { candidatoNombre: 'Ana' });
     for (const [tipo, col, id] of [['eliminar_oportunidad', 'tech_leap_oportunidades', 'o1'], ['eliminar_vacante', 'tech_leap_vacantes', 'va1'], ['eliminar_vinculacion', 'tech_leap_vinculaciones', 'vi1']]) {
-      await ejecutarAccion({ tipo, id }, LIDER, LIDER.email);
+      await eliminar(tipo, id, LIDER);
       assert.equal(env.leer(col, id), undefined);
     }
   });
@@ -267,7 +293,7 @@ describe('ejecutarAccion — eliminar', () => {
     ]) {
       env.poner(principal, id, { nombre: 'Registro' });
       env.poner(valores, id, { valorEstimado: 1 });
-      await ejecutarAccion({ tipo, id }, LIDER, LIDER.email);
+      await eliminar(tipo, id, LIDER);
       assert.deepEqual(env.lotes.at(-1).slice().sort(), [`${principal}/${id}`, `${valores}/${id}`].sort(), tipo);
       assert.equal(env.leer(valores, id), undefined, `${tipo}: no puede quedar un valor huérfano`);
     }
@@ -276,7 +302,7 @@ describe('ejecutarAccion — eliminar', () => {
   test('eliminar candidato: el índice de cédulas solo se borra si todavía apunta a ese candidato', async () => {
     env.sembrarCandidato('c1', { nombreCompleto: 'Ana', documento: '555' });
     env.poner('tech_leap_candidatos_cedulas', '555', { candidatoId: 'otro' });
-    await ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email);
+    await eliminar('eliminar_candidato', 'c1', LIDER);
     const lote = env.lotes.find((rutas) => rutas.includes('tech_leap_candidatos/c1'));
     assert.deepEqual(lote.slice().sort(), ['tech_leap_candidatos/c1', 'tech_leap_candidatos_datos/c1'].sort());
     assert.deepEqual(env.leer('tech_leap_candidatos_cedulas', '555'), { candidatoId: 'otro' }, 'la cédula es de otro candidato y no se toca');
@@ -286,7 +312,8 @@ describe('ejecutarAccion — eliminar', () => {
     env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Ana' });
     env.poner('tech_leap_candidatos_datos', 'c1', { documento: ' \n ', hojaVidaUrl: 'https://firebasestorage.googleapis.com/v0/b/mi-bucket/o/cv%2Fana.pdf?alt=media' });
     env.poner('tech_leap_postulaciones', 'p1', { candidatoId: 'c1' });
-    await assert.rejects(() => ejecutarAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER, LIDER.email), /faltan los datos personales/);
+    const r = await prepararAccion({ tipo: 'eliminar_candidato', id: 'c1' }, LIDER);
+    assert.match(r.error, /Faltan sus datos personales/);
     assert.ok(env.leer('tech_leap_postulaciones', 'p1'), 'la postulación sigue');
     assert.equal(env.lotes.length, 0);
     assert.equal(env.archivosBorrados.length, 0, 'la hoja de vida sigue en Storage');
@@ -421,7 +448,7 @@ describe('ejecutarAccion — vacante, postulación, vinculación y tarea', () =>
     const [t] = env.todos('tech_leap_tareas');
     assert.deepEqual({ titulo: t.titulo, prioridad: t.prioridad, estado: t.estado, creadoPor: t.creadoPor, fechaVencimiento: t.fechaVencimiento }, { titulo: 'Llamar', prioridad: 'Alta', estado: 'Pendiente', creadoPor: 'quien@pide.co', fechaVencimiento: '2026-10-12' });
     assert.equal('descripcion' in t, false);
-    await ejecutarAccion({ tipo: 'eliminar_tarea', id: t.id }, SIN_FUNCION, SIN_FUNCION.email);
+    await eliminar('eliminar_tarea', t.id, SIN_FUNCION);
     assert.equal(env.todos('tech_leap_tareas').length, 0);
   });
 

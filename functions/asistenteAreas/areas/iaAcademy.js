@@ -11,13 +11,14 @@ const {
   normalizarTexto, contiene, contarPor, limitar, formatearMonto, herramienta, textoParam, HERRAMIENTA_NO_REQUIERE_DATOS,
   numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, ordenaPorValor,
 } = require('../comun');
+const { herramientasDeEscritura } = require('../escrituras');
 
 const ID = 'ia-academy';
 // `ia_academy_usuarios` solo se lee para saber si quien escribe es Admin o Trainer.
 const COLECCIONES = ['ia_academy_formaciones', 'ia_academy_sesiones', 'ia_academy_estudiantes', 'ia_academy_usuarios'];
 const ROLES_ACCESO_TOTAL = ['dev', 'ceo', 'coordinador-operaciones'];
 
-const HERRAMIENTAS = [
+const HERRAMIENTAS_CONSULTA = [
   HERRAMIENTA_NO_REQUIERE_DATOS,
   herramienta(
     'resumen_general',
@@ -67,6 +68,9 @@ const HERRAMIENTAS = [
     },
   ),
 ];
+
+// Consultas y escrituras (crear, editar, eliminar): las escrituras solo PROPONEN; la persona confirma con botones.
+const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...herramientasDeEscritura(ID)];
 
 /** Nombres equivalentes: igual o uno contenido en el otro (mismo criterio flexible que trainerScope.ts), con un mínimo para no
  * emparejar fragmentos de una letra. */

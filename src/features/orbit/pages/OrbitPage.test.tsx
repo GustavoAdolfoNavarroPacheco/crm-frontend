@@ -78,8 +78,8 @@ describe('Orbit', () => {
     expect(screen.queryByText(/^Vista /)).toBeNull();
     expect(screen.getByRole('button', { name: '¿Qué espacios están libres mañana?' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Tu pregunta para Orbit' })).toHaveAttribute('placeholder', 'Pregunta por un espacio, un agendamiento o una oportunidad…');
-    // Sin Tech Leap no hay acciones con confirmación: el pie no promete botones.
-    expect(screen.queryByText(/Los cambios solo se hacen si pulsas Confirmar/)).toBeNull();
+    // Hubux también propone cambios con confirmación: el pie lo dice.
+    expect(screen.getByText(/Los cambios solo se hacen si pulsas Confirmar/)).toBeInTheDocument();
   });
 
   it('quien supervisa todas las áreas (CEO) lo ve: «Vista CEO», las 4 áreas y una pregunta de cada una', () => {

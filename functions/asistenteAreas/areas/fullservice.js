@@ -5,12 +5,13 @@ const {
   normalizarTexto, contiene, comoFechaISO, contarPor, limitar, suma, formatearMonto, herramienta, textoParam, HERRAMIENTA_NO_REQUIERE_DATOS,
   numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, hoyISO,
 } = require('../comun');
+const { herramientasDeEscritura } = require('../escrituras');
 const { calcularCartera, PLAZO_PAGO_DIAS } = require('../cartera');
 
 const ID = 'fullservice';
 const COLECCIONES = ['proyectos', 'facturas', 'recaudos', 'empresas'];
 
-const HERRAMIENTAS = [
+const HERRAMIENTAS_CONSULTA = [
   HERRAMIENTA_NO_REQUIERE_DATOS,
   herramienta(
     'resumen_general',
@@ -76,6 +77,9 @@ const HERRAMIENTAS = [
     { texto: textoParam('Parte del nombre, razón social, NIT o sector.') },
   ),
 ];
+
+// Consultas y escrituras (crear, editar, eliminar): las escrituras solo PROPONEN; la persona confirma con botones.
+const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...herramientasDeEscritura(ID)];
 
 async function resumenGeneral(leer) {
   const [proyectos, facturas, recaudos] = await Promise.all([leer('proyectos'), leer('facturas'), leer('recaudos')]);

@@ -19,6 +19,7 @@ const { responderPregunta, obtenerFichaCandidato } = require('./techLeapAssistan
 const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCandidatosPaginada, listaTareasEliminacion } = require('./whatsappFormato');
 const { ejecutarAccion, prepararConfirmacionFinal, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 const { tieneCelularRegistrado, MENSAJE_SIN_CELULAR, obtenerPreferencias } = require('./asistenteAreas/perfil');
+const escrituras = require('./asistenteAreas/escrituras');
 const { resolverAccesoOrbit, resolverAccesoOrbitPorCelular, responderOrbit } = require('./asistenteAreas/orbit');
 
 initializeApp();
@@ -102,6 +103,7 @@ const CHATBOT_MAX_PREGUNTA = 1000;
 const MENSAJE_NO_AUTORIZADO = 'Este número no está registrado en Orbit. Entra al CRM, abre Orbit y registra tu número ahí, con tu cuenta.';
 // Quien escribe sí está registrada, pero toca algo propio de Tech Leap (una lista de candidatos o los botones de un cambio) sin tener esa área.
 const MENSAJE_SIN_TECH_LEAP = 'Eso es de Tech Leap y tu cuenta no tiene acceso a esa área.';
+const MENSAJE_SIN_AREA = 'Eso es de otra área de Orbit y tu cuenta no tiene acceso a esa área.';
 
 /** Mensaje de rechazo para lo que solo existe en Tech Leap (listas y botones), o null si la persona puede. */
 const rechazoTechLeap = (permisos) => (!permisos ? MENSAJE_NO_AUTORIZADO : permisos.areas.includes('tech-leap') ? null : MENSAJE_SIN_TECH_LEAP);
@@ -252,6 +254,13 @@ exports.orbitBorrarConversacion = onCall({ cors: true }, async (request) => {
 // exige que sea de quien confirma, que siga vigente y que nadie la haya resuelto antes (bloqueo
 // transaccional para que un doble clic no la ejecute dos veces), y se vuelven a comprobar los
 // permisos al ejecutar.
+/** Área de una propuesta. Sin propuesta conocida (o sin área en ella) es de Tech Leap, como lo fueron siempre las propuestas. */
+async function areaDeAccion(mensajeId) {
+  const snap = await db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || '_')).get();
+  const m = snap.exists ? snap.data() : null;
+  return (m && m.accion && m.accion.area) || 'tech-leap';
+}
+
 async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperada }) {
   const ref = db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || '_'));
   const previo = await db.runTransaction(async (tx) => {
@@ -260,6 +269,10 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
     const m = snap.data();
     if (!m.accion || m.usuarioEmail !== permisos.email.toLowerCase() || (sesionEsperada && m.sesionId !== sesionEsperada)) {
       return { error: 'Esa propuesta no es tuya.' };
+    }
+    const areaAccion = m.accion.area || 'tech-leap';
+    if (!permisos.areas.includes(areaAccion)) {
+      return { error: areaAccion === 'tech-leap' ? MENSAJE_SIN_TECH_LEAP : MENSAJE_SIN_AREA, sinArea: true, area: areaAccion };
     }
     if (m.accion.estado !== 'pendiente') {
       return { error: m.accion.estado === 'expirada' ? 'Esa propuesta ya expiró. Pídelo de nuevo.' : 'Esa propuesta ya fue resuelta.' };
@@ -275,7 +288,7 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
     tx.update(ref, { 'accion.estado': 'ejecutando' });
     return { m, estado: 'ejecutando' };
   });
-  if (previo.error) return { estado: 'rechazada', texto: previo.error, nuevoMensaje: false };
+  if (previo.error) return { estado: 'rechazada', texto: previo.error, nuevoMensaje: false, sinArea: !!previo.sinArea, area: previo.area };
 
   const { m } = previo;
   let estadoFinal = previo.estado;
@@ -284,7 +297,19 @@ async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperad
   let siguiente = null;
   if (previo.estado === 'ejecutando') {
     try {
-      if (m.accion.masiva && m.accion.etapa === 1) {
+      if (m.accion.escritura) {
+        // Crear, editar o eliminar (cualquier área): cada paso confirmado abre el siguiente, o se ejecuta si era el último.
+        const contexto = await escrituras.contextoDe(m.accion.area, permisos);
+        const paso = await escrituras.avanzar(m.accion, permisos, contexto);
+        estadoFinal = 'confirmada';
+        if (paso.siguiente) {
+          const mensajeId = await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto: paso.siguiente.resumen, accion: paso.siguiente });
+          siguiente = { mensajeId, accion: paso.siguiente };
+          texto = paso.siguiente.resumen;
+        } else {
+          texto = paso.texto;
+        }
+      } else if (m.accion.masiva && m.accion.etapa === 1) {
         const { accion: final } = await prepararConfirmacionFinal(m.accion, permisos);
         const mensajeId = await guardarMensaje({ sesionId: m.sesionId, canal: m.canal, usuarioEmail: m.usuarioEmail, rol: 'asistente', texto: final.resumen, accion: final });
         siguiente = { mensajeId, accion: final };
@@ -318,10 +343,13 @@ exports.orbitResolverAccion = onCall({ cors: true }, async (request) => {
   if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
   const permisos = await resolverPermisosOrbit(email);
   if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso a Orbit.');
-  // Las acciones con confirmación son de Tech Leap: sin esa área no hay nada que resolver.
-  if (!permisos.areas.includes('tech-leap')) throw new HttpsError('permission-denied', 'No tienes acceso al área Tech Leap.');
+  if (!permisos.areas.length) throw new HttpsError('permission-denied', 'No tienes acceso a ninguna área de Orbit.');
   const { mensajeId, decision } = request.data || {};
   if (!['confirmar', 'cancelar'].includes(decision)) throw new HttpsError('invalid-argument', 'Decisión inválida.');
+  const areaPropuesta = await areaDeAccion(mensajeId);
+  if (!permisos.areas.includes(areaPropuesta)) {
+    throw new HttpsError('permission-denied', areaPropuesta === 'tech-leap' ? 'No tienes acceso al área Tech Leap.' : 'No tienes acceso a esa área.');
+  }
   const r = await resolverAccionChat({ mensajeId, decision, permisos });
   return { estado: r.estado, texto: r.texto };
 });
@@ -557,8 +585,13 @@ async function procesarMensaje(mensaje, inicio) {
       const partes = boton && String(boton.id || '').match(/^acc_(ok|no)_(.+)$/);
       if (!partes) return;
       const permisosBoton = await resolverPermisosPorCelular(desde);
-      if (rechazoTechLeap(permisosBoton)) {
-        await enviarWhatsApp(desde, rechazoTechLeap(permisosBoton), token, phoneId);
+      if (!permisosBoton) {
+        await enviarWhatsApp(desde, MENSAJE_NO_AUTORIZADO, token, phoneId);
+        return;
+      }
+      const areaBoton = await areaDeAccion(partes[2]);
+      if (!permisosBoton.areas.includes(areaBoton)) {
+        await enviarWhatsApp(desde, areaBoton === 'tech-leap' ? MENSAJE_SIN_TECH_LEAP : MENSAJE_SIN_AREA, token, phoneId);
         return;
       }
       const r = await resolverAccionChat({
@@ -567,7 +600,7 @@ async function procesarMensaje(mensaje, inicio) {
       });
       if (r.siguiente) {
         // 1.ª confirmación de una eliminación en masa superada: llega la última, con su resumen y sus propios botones.
-        await enviarWhatsAppBotones(desde, r.texto, r.siguiente.mensajeId, true, token, phoneId, r.siguiente.accion.botonOk);
+        await enviarWhatsAppBotones(desde, r.texto, r.siguiente.mensajeId, r.siguiente.accion.peligrosa, token, phoneId, r.siguiente.accion.botonOk);
       } else {
         await enviarWhatsApp(desde, r.texto, token, phoneId);
       }

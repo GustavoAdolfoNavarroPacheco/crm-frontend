@@ -1,6 +1,6 @@
 # Orbit: el asistente de IA de Campuslands
 
-Orbit es UN solo asistente, un solo apartado del CRM (`/orbit`) y un solo número de WhatsApp para las cuatro áreas: FullService, IA Academy, Tech Leap y Hubux. Lo que cambia es la información que cada persona puede pedirle: sale de sus roles. FullService, IA Academy y Hubux son de **solo lectura**; Tech Leap además propone cambios que se ejecutan solo si la persona pulsa Confirmar.
+Orbit es UN solo asistente, un solo apartado del CRM (`/orbit`) y un solo número de WhatsApp para las cuatro áreas: FullService, IA Academy, Tech Leap y Hubux. Lo que cambia es la información que cada persona puede pedirle: sale de sus roles. Las cuatro áreas consultan sus datos y todas pueden **proponer cambios** (crear, editar o eliminar) que se ejecutan solo si la persona pulsa Confirmar (ver «Poderes de escritura»).
 
 ## Cómo está armado
 
@@ -9,7 +9,8 @@ Orbit es UN solo asistente, un solo apartado del CRM (`/orbit`) y un solo númer
 | `orbit.js` | El asistente general: acceso por correo o por celular, cargo de quien supervisa, saludo y **enrutador** entre áreas. |
 | `registro.js` | Las cuatro áreas, su alcance y qué rol da acceso a cada una (o DEV/CEO/Coordinador de Operaciones, que las supervisan todas). |
 | `areas/<área>.js` | Para FullService, IA Academy y Hubux: su **lista cerrada de colecciones**, sus herramientas, su alcance y su texto. |
-| `nucleo.js` | El motor de consulta de esas tres áreas: acceso, prompt, herramientas y el ciclo con DeepSeek. |
+| `nucleo.js` | El motor de consulta y de escritura de esas tres áreas: acceso, prompt, herramientas y el ciclo con DeepSeek. |
+| `escrituras/` | Los poderes de escritura de las cuatro áreas: las entidades (`entidades/`), la validación (`validar.js`) y el motor que propone, confirma y ejecuta (`motor.js`). |
 | `../techLeapAssistant.js` | El motor de Tech Leap: herramientas, acciones con confirmación, listas de candidatos y formato de WhatsApp. |
 | `comun.js` | Filtros, recortes con totales exactos y el **lector de colecciones** que impone el aislamiento. |
 | `perfil.js` | El número de WhatsApp (validación, unicidad, escritura) y las preferencias guardadas. |
@@ -50,6 +51,62 @@ El prompt **no** es la barrera (un prompt se puede sortear). Lo es el código:
 
 Dentro de IA Academy, un Trainer solo ve sus formaciones (con sus sesiones y estudiantes), igual que en la pantalla. Los datos personales de los estudiantes (cédula, teléfono, correo) y sus valores y métodos de pago nunca llegan al modelo. El estado de pago (Pagado, Pendiente, Parcial, Vencido) sí, pero solo a quien administra IA Academy: un trainer no puede consultarlo.
 
+## Poderes de escritura: crear, editar y eliminar
+
+Orbit puede **proponer** cambios en las cuatro áreas, pero no escribe por su cuenta. El modelo nunca escribe en Firestore: `ejecutarHerramientaEscritura` (`escrituras/motor.js`) solo prepara una propuesta con botones, y el servidor vuelve a validar todo al confirmar. Al modelo le llega solo el resumen de la propuesta.
+
+Lo que puede tocar cada área (lo que no aparece aquí no se puede hacer desde el chat):
+
+| Área | Crear | Editar | Eliminar |
+|---|---|---|---|
+| FullService | proyecto, factura, recaudo, empresa | proyecto, factura, recaudo | proyecto, factura, recaudo, empresa, cliente |
+| IA Academy | formación, sesión | formación, sesión, estudiante (solo estado, plan, rol, cargo y empresa) | formación, sesión, estudiante |
+| Tech Leap | vacante, postulación | oportunidad, vacante, candidato (solo perfil), tarea | oportunidad, vacante, candidato, vinculación, postulación, tarea |
+| Hubux | espacio, agendamiento, oportunidad | espacio, agendamiento (estado, cliente, observaciones), oportunidad | espacio, agendamiento, oportunidad |
+
+Tech Leap crea tareas con su acción de siempre (`crear_tarea`), y su eliminación masiva de tareas vencidas no cambia.
+
+**Deliberadamente fuera del chat:**
+- **Editar la Empresa y los Clientes** (decisión de producto): esas entidades no declaran `editar`.
+- **Crear clientes, candidatos, estudiantes y oportunidades de Tech Leap**: piden datos personales de contacto (documento, correo, teléfono), que no pasan por el modelo.
+- **Editar vinculaciones y salarios** de Tech Leap, y **cambiar el valor de una formación** (`dinero`), que solo puede hacer quien administra IA Academy.
+- **Pagos de estudiantes**: no se crean ni se editan desde el chat.
+
+### Crear
+
+1. La persona pide crear algo y el modelo llama a `crear_registro` con la entidad y los datos.
+2. El servidor valida cada campo según su tipo: una lista (estado, modalidad, etapa…) solo acepta el valor exacto del catálogo, y las fechas, montos, correos, teléfonos y NIT tienen su formato. Rechaza los campos que no existen. Revisa duplicados y reglas de negocio.
+3. Orbit muestra la vista previa con los datos en su lugar, y la persona confirma con un botón.
+4. Al confirmar, el servidor vuelve a revisar permisos, duplicados y reglas (los datos pudieron cambiar desde la propuesta), escribe y deja registro.
+
+### Editar
+
+1. La persona dice qué registro quiere cambiar. Orbit lo muestra y pide confirmar que es ese. Al confirmar, guarda la selección (vigente 60 minutos) y pregunta qué campo cambiar y a qué valor.
+2. La persona dice el campo y el valor. El servidor comprueba que el campo sea editable, que el valor sea válido para su tipo (en una lista, el valor exacto), que no sea el que ya tiene, las reglas de negocio y los duplicados. Si no hay selección vigente, el cambio empieza por el paso 1.
+3. Orbit recuerda el cambio completo (campo, valor anterior, valor nuevo y registro). Solo se escribe al pulsar **Confirmar cambio**. Si el valor anterior cambió desde la propuesta, no se escribe y pide de nuevo.
+
+### Eliminar
+
+1. Orbit dice qué se va a borrar. Si otros registros dependen de él, **no lo deja borrar** y dice qué resolver primero. Las dependencias que no bloquean salen como advertencia (por ejemplo, archivos de Storage que se conservan).
+2. Primera confirmación: **Sí, continuar**.
+3. Última confirmación: **Sí, eliminar definitivamente**, con el aviso de que no tiene vuelta atrás y que no se puede deshacer desde el chat.
+4. Al ejecutar, el servidor comprueba que el registro no haya cambiado desde la propuesta, que siga sin bloqueos y que la persona siga con permiso. Luego borra y deja registro.
+
+### Reglas comunes
+
+- **Permisos**: se revisan al proponer y otra vez al ejecutar. FullService, IA Academy y Hubux usan los roles de su módulo, más DEV, CEO y Coordinador de Operaciones (`entidades/base.js`). Tech Leap usa `puedeEscribirTechLeap` y `puedeEliminarTechLeap` (`reglasTechLeap.generado.js`, espejo de las reglas por función). En IA Academy un trainer solo toca sus formaciones.
+- **Duplicados**: se revisan al crear y al cambiar un valor que debe ser único: NIT y nombre de empresa, número de factura y de recaudo, nombre de proyecto dentro de la empresa, nombre de espacio y de formación, sesión con la misma formación, nombre, fecha y hora, y postulación de un candidato a una vacante.
+- **Reglas de negocio**: las sesiones no caen en domingo y un trainer no tiene dos sesiones a la vez; un agendamiento necesita un espacio activo, no puede ser en el pasado y no puede cruzarse con otro en el mismo espacio; una oportunidad de Hubux solo avanza por las etapas permitidas.
+- **Vigencia**: una propuesta vence a los 30 minutos; una selección, a los 60.
+- **Auditoría**: cada ejecución queda en `chatbot_auditoria` (quién, entidad, operación y valores antes y después, sin campos sensibles). `chatbot_selecciones` guarda la selección de un registro. Ambas son solo del servidor: las reglas no permiten leerlas ni escribirlas desde el cliente.
+- **Lo que el chat todavía no hace**: no actualiza los eventos de Outlook (una sesión editada queda con `outlookSincronizado: false`), no recalcula las métricas derivadas de una formación (sesiones realizadas, etc.), y el choque de sesiones solo mira al trainer, no a los permisos de calendario.
+
+### Cómo agregar una entidad con escritura
+
+1. En `escrituras/entidades/<área>.js`, llama a `registrarEntidad` con `area`, `id`, `etiqueta`, `coleccion`, `campos`, `editables`, `operaciones`, `permiso`, `duplicados`, `dependencias`, `etiquetaRegistro` y `resumenRegistro`, más la función de cada operación que declares (`crear`, `editar`, `eliminar`). `duplicados` y `dependencias` pueden ser `async () => []`. Si falta algo, el módulo no arranca: es intencional.
+2. Las operaciones que no están en `operaciones` no se ofrecen en el chat. Una entidad sin `editar` no admite cambios desde el chat, aunque tenga campos en `editables`.
+3. Agrega sus pruebas en `pruebas-functions/escriturasAreas.test.js` (crear, editar, eliminar y permisos) y, si cambia el flujo, en `escriturasMotor.test.js`.
+
 ## Cómo agregar una herramienta a un área de solo lectura
 
 1. En `areas/<área>.js`: agrégala a `HERRAMIENTAS` y al `switch` de `ejecutar`. Lee **solo** con `leer('<colección>')`.
@@ -80,4 +137,4 @@ El webhook de WhatsApp conserva su nombre (`techLeapChatbotWebhook`) porque su U
 
 ## Pruebas
 
-`npm run test:functions` desde `crm-frontend/`. Las de Orbit general están en `pruebas-functions/index.test.js` (web y WhatsApp, incluido el caso de una persona de FullService que registra su número y escribe por WhatsApp), `orbit.test.js` (número y preferencias) y `asistenteAreas.test.js` (aislamiento de los motores de cada área). DeepSeek, Firestore y Meta están simulados (`_entorno.js`).
+`npm run test:functions` desde `crm-frontend/`. Las de Orbit general están en `pruebas-functions/index.test.js` (web y WhatsApp, incluido el caso de una persona de FullService que registra su número y escribe por WhatsApp), `orbit.test.js` (número y preferencias) y `asistenteAreas.test.js` (aislamiento de los motores de cada área) y las de escritura: `escriturasValidar.test.js` (valores y campos), `escriturasMotor.test.js` (propuesta, confirmación y ejecución) y `escriturasAreas.test.js` (entidades de cada área y sus permisos). DeepSeek, Firestore y Meta están simulados (`_entorno.js`).

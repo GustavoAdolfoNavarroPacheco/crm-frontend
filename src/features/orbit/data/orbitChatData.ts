@@ -4,7 +4,7 @@
 export type CanalOrbit = 'web' | 'whatsapp';
 export type RolMensajeOrbit = 'usuario' | 'asistente';
 
-/** Cambio que Orbit propone hacer (hoy solo en Tech Leap) y que solo se ejecuta si la persona pulsa "Confirmar". */
+/** Cambio que Orbit propone hacer (en cualquier área de Orbit) y que solo se ejecuta si la persona pulsa "Confirmar". */
 export interface AccionOrbit {
   tipo: string;
   id: string;

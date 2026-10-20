@@ -15,6 +15,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion, textoMasivoWeb } = require('./techLeapAcciones');
 const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
 const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./asistenteAreas/personalidad');
+const escrituras = require('./asistenteAreas/escrituras');
 const {
   numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, ordenaPorValor,
 } = require('./asistenteAreas/comun');
@@ -136,14 +137,13 @@ const HERRAMIENTA_PROPONER_ACCION = {
   type: 'function',
   function: {
     name: 'proponer_accion',
-    description: 'Úsala cuando el usuario PIDE HACER un cambio (eliminar, mover de etapa/estado, crear o completar una tarea), no cuando solo pregunta. Antes debes haber buscado la entidad para conocer su id (excepto crear_tarea). NO ejecuta nada: prepara la propuesta y la pantalla mostrará los botones Confirmar/Cancelar. Después de llamarla, explica en una frase qué vas a hacer y pregunta si confirma.',
+    description: 'Úsala cuando el usuario PIDE HACER un cambio (mover de etapa/estado, crear o completar una tarea, o eliminar tareas vencidas), no cuando solo pregunta. Para crear, editar o eliminar fichas usa crear_registro, editar_registro o eliminar_registro. Antes debes haber buscado la entidad para conocer su id (excepto crear_tarea). NO ejecuta nada: prepara la propuesta y la pantalla mostrará los botones Confirmar/Cancelar. Después de llamarla, explica en una frase qué vas a hacer y pregunta si confirma.',
     parameters: {
       type: 'object',
       properties: {
         tipo: {
           type: 'string',
           enum: [
-            'eliminar_candidato', 'eliminar_oportunidad', 'eliminar_vacante', 'eliminar_vinculacion', 'eliminar_tarea',
             'cambiar_etapa_oportunidad', 'cambiar_estado_vacante', 'cambiar_estado_postulacion', 'cambiar_estado_vinculacion',
             'cambiar_estado_tarea', 'crear_tarea',
           ],
@@ -164,7 +164,11 @@ const HERRAMIENTA_PROPONER_ACCION = {
   },
 };
 
-const HERRAMIENTAS = [
+/** Herramientas que devuelven una propuesta con botones (la persona confirma; nunca se ejecutan desde el modelo). */
+const ESCRITURAS_TECH_LEAP = ['crear_registro', 'editar_registro', 'eliminar_registro'];
+const ACCIONES_PROPUESTAS = ['proponer_accion', ...ESCRITURAS_TECH_LEAP];
+
+const HERRAMIENTAS_CONSULTA = [
   {
     type: 'function',
     function: {
@@ -348,6 +352,9 @@ const HERRAMIENTAS = [
     },
   },
 ];
+
+// Consultas, propuestas de cambio y escrituras por entidad (crear, editar, eliminar): las escrituras solo PROPONEN.
+const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...escrituras.herramientasDeEscritura('tech-leap')];
 
 // --- Ejecución de herramientas (Admin SDK — ignora firestore.rules, así que la restricción de
 // valores comerciales se aplica aquí explícitamente, no delegada a las reglas). ---
@@ -760,6 +767,8 @@ async function ejecutarHerramienta(nombre, args, permisos) {
   switch (nombre) {
     case 'no_requiere_datos': return { ok: true };
     case 'proponer_accion': return herramientaProponerAccion(args, permisos);
+    case 'crear_registro': case 'editar_registro': case 'eliminar_registro':
+      return escrituras.ejecutarHerramientaEscritura({ area: 'tech-leap', nombre, args, permisos, contexto: {} });
     case 'resumen_general': return herramientaResumenGeneral();
     case 'buscar_empresas': return herramientaBuscarEmpresas(args);
     case 'buscar_oportunidades': return herramientaBuscarOportunidades(args, permisos);
@@ -799,10 +808,10 @@ const REGLA_CONTINUIDAD = `
 const reglasRazonamiento = (permisos) => `
 13. RAZONA ANTES DE ACTUAR. Primero decide a dónde va el mensaje, sin importar qué tan largo, formal o parafraseado esté, ni qué palabras use (mencionar "candidatos" no lo vuelve una consulta). Importa lo que la persona quiere:
   a) DATOS del área (quiénes, cuántos, en qué estado, cuándo…) → herramientas de consulta.
-  b) CAMBIO en el CRM (eliminar, mover de etapa, crear una tarea…) → revisa los permisos de abajo y, si procede, proponer_accion.
+  b) CAMBIO en el CRM (crear, editar, eliminar, mover de etapa, crear una tarea…) → revisa los permisos de abajo y, si procede: crear_registro, editar_registro o eliminar_registro para fichas; proponer_accion para etapas, estados y tareas. Un cambio se PROPONE: la persona lo confirma con botones.
   c) Sobre TI o sobre la persona: qué puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción, charla → NO hay dato que consultar: llama no_requiere_datos y responde con tu propio criterio. La regla 1 (solo datos de herramientas) rige para los datos del área, no para explicar lo que haces ni para conversar.
   Si de verdad es ambiguo y consultar no cuesta nada, consulta. Si te falta un dato que solo la persona tiene, pregúntalo.
-14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: eliminar candidatos, oportunidades, vacantes, vinculaciones o tareas; cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear ni editar fichas (candidatos, empresas, vacantes, oportunidades), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
+14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: crear vacantes y postulaciones; editar oportunidades, vacantes, el perfil de candidatos y tareas; eliminar oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas (siempre con dos confirmaciones); cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear candidatos ni vinculaciones, editar vinculaciones, cambiar salarios, valores económicos ni datos personales (documento, correo, teléfono), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
 Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
 ${resumenPermisos(permisos)}
 15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Si la persona busca por documento, correo o teléfono y sus permisos reales (arriba) no incluyen ver datos personales, esa búsqueda no los cubre: díselo ("con tus permisos no puedo buscar por ese dato") en vez de afirmar que nadie existe con él. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
@@ -1036,7 +1045,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
       if (llamada.function.name === 'buscar_candidatos' && resultado && resultado.total === 0 && args.texto) {
         resultado = { ...resultado, aviso: 'Sin coincidencias para ese texto. Si no es un dato real de una ficha (p. ej. "disponible"), vuelve a llamar buscar_candidatos sin texto o con una palabra más amplia antes de responder.' };
       }
-      if (llamada.function.name === 'proponer_accion' && resultado && resultado.ok) accion = resultado.accion;
+      if (ACCIONES_PROPUESTAS.includes(llamada.function.name) && resultado && resultado.ok) accion = resultado.accion;
       if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {
         // Se guarda en el lugar de la llamada que la pidió, no en el de su término: las llamadas corren en paralelo.
         busquedasDelTurno[indice] = { total: resultado.total, args };
@@ -1046,7 +1055,11 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
         // respuesta no puede enumerar a unos afuera de ella.
         if (canal === 'whatsapp' && resultado.total >= 2) resultado = sinNombresDeCandidatos(resultado);
       }
-      const paraModelo = llamada.function.name === 'proponer_accion' ? sinDatosDeContactoEnAccion(resultado) : resultado;
+      // Una escritura se le describe al modelo solo con su resumen, redactado como cualquier texto libre (G-04).
+      const paraModelo = llamada.function.name === 'proponer_accion' ? sinDatosDeContactoEnAccion(resultado)
+        : (ESCRITURAS_TECH_LEAP.includes(llamada.function.name) && resultado && resultado.ok)
+          ? { ok: true, propuesta: redactarContacto(resultado.accion.resumen), instruccion: 'La propuesta ya está lista. Dile en una frase lo que se va a hacer y que lo confirme con el botón. No digas que ya se hizo.' }
+          : resultado;
       return { tool_call_id: llamada.id, content: JSON.stringify(paraModelo) };
     }));
     // La lista usa la última búsqueda que pidió el modelo en este turno, no la que terminó por último.

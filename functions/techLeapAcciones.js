@@ -14,7 +14,7 @@
 // automáticas y mismas notificaciones. Si cambia alguno de esos stores, cambia aquí también.
 
 const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
-const { getStorage } = require('firebase-admin/storage');
+const escrituras = require('./asistenteAreas/escrituras');
 
 const MINUTOS_VIGENCIA_PROPUESTA = 30;
 const DIAS_PLAZO_TAREA_AUTOMATICA = 2;
@@ -117,10 +117,6 @@ async function conValores(coleccionValores, id, datos) {
   return { ...datos, ...valores };
 }
 
-/** Datos personales de un candidato (documento, correo, teléfono, hoja de vida, soportes…), leídos con admin. */
-async function datosDeCandidato(id) {
-  return (await db().collection('tech_leap_candidatos_datos').doc(String(id)).get()).data() || {};
-}
 
 // ----------------------------------------------------------------------------------------
 // Eliminación en masa de tareas vencidas (WhatsApp y web, con doble confirmación)
@@ -130,6 +126,8 @@ async function datosDeCandidato(id) {
 // Solo entonces borra, otra vez verificando cada tarea y guardando antes un respaldo. Nunca se agrega a la lista algo que
 // la persona no vio: si algo cambió, la lista solo puede encogerse.
 
+/** Borrados que van por el flujo genérico de escrituras (dos confirmaciones). Cada tipo es la entidad que borra. */
+const ENTIDAD_A_ELIMINAR = { eliminar_candidato: 'candidato', eliminar_oportunidad: 'oportunidad', eliminar_vacante: 'vacante', eliminar_vinculacion: 'vinculacion', eliminar_tarea: 'tarea' };
 const TIPO_ELIMINAR_TAREAS_VENCIDAS = 'eliminar_tareas_vencidas';
 const MAX_ELIMINACION_MASIVA = 100;
 const COLECCION_RESPALDOS = 'tech_leap_chatbot_respaldos';
@@ -256,52 +254,9 @@ async function prepararAccion(p, permisos) {
   const propuesta = (base) => ({ ok: true, accion: limpiar({ estado: 'pendiente', creadaEn: Date.now(), tipo, ...base }) });
   const motivoOk = p.motivo && String(p.motivo).trim().length >= 3;
 
-  if (tipo === 'eliminar_candidato') {
-    if (!puedeEliminar(permisos)) return { error: ERROR_ELIMINAR };
-    const r = await obtener('tech_leap_candidatos', p.id, 'un candidato'); if (r.error) return r;
-    const posts = await db().collection('tech_leap_postulaciones').where('candidatoId', '==', r.snap.id).get();
-    const vincs = await db().collection('tech_leap_vinculaciones').where('candidatoId', '==', r.snap.id).get();
-    const nota = vincs.size > 0 ? ` Ojo: tiene ${vincs.size} vinculación(es) que NO se borran.` : '';
-    // El resumen va al chat: nunca lleva el documento, ni siquiera para quien puede verlo (contrato §0.6).
-    return propuesta({
-      id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar al candidato ${r.data.nombreCompleto} y sus ${posts.size} postulación(es).${nota}`,
-      exito: `Listo, eliminé al candidato ${r.data.nombreCompleto} y sus postulaciones.`,
-    });
-  }
-
-  if (tipo === 'eliminar_oportunidad') {
-    if (!puedeEliminar(permisos)) return { error: ERROR_ELIMINAR };
-    const r = await obtener('tech_leap_oportunidades', p.id, 'una oportunidad'); if (r.error) return r;
-    const vacs = await db().collection('tech_leap_vacantes').where('oportunidadId', '==', r.snap.id).get();
-    const nota = vacs.size > 0 ? ` Ojo: tiene ${vacs.size} vacante(s) asociada(s) que NO se borran.` : '';
-    return propuesta({
-      id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar la oportunidad "${r.data.nombre}" (${r.data.empresaNombre}).${nota}`,
-      exito: `Listo, eliminé la oportunidad "${r.data.nombre}".`,
-    });
-  }
-
-  if (tipo === 'eliminar_vacante') {
-    if (!puedeEliminar(permisos)) return { error: ERROR_ELIMINAR };
-    const r = await obtener('tech_leap_vacantes', p.id, 'una vacante'); if (r.error) return r;
-    const posts = await db().collection('tech_leap_postulaciones').where('vacanteId', '==', r.snap.id).get();
-    const nota = posts.size > 0 ? ` Ojo: tiene ${posts.size} postulación(es) que NO se borran.` : '';
-    return propuesta({
-      id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar la vacante "${r.data.titulo}" (${r.data.empresaNombre}).${nota}`,
-      exito: `Listo, eliminé la vacante "${r.data.titulo}".`,
-    });
-  }
-
-  if (tipo === 'eliminar_vinculacion') {
-    if (!puedeEliminar(permisos)) return { error: ERROR_ELIMINAR };
-    const r = await obtener('tech_leap_vinculaciones', p.id, 'una vinculación'); if (r.error) return r;
-    return propuesta({
-      id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar la vinculación de ${r.data.candidatoNombre} con ${r.data.empresaNombre} (${r.data.vacanteTitulo}). Sus facturas no se borran.`,
-      exito: `Listo, eliminé la vinculación de ${r.data.candidatoNombre} con ${r.data.empresaNombre}.`,
-    });
+  if (ENTIDAD_A_ELIMINAR[tipo]) {
+    // Eliminar: el flujo genérico (dos confirmaciones, dependencias y auditoría). Ver escrituras/motor.js.
+    return escrituras.ejecutarHerramientaEscritura({ area: 'tech-leap', nombre: 'eliminar_registro', args: { entidad: ENTIDAD_A_ELIMINAR[tipo], id: p.id }, permisos, contexto: {} });
   }
 
   if (tipo === 'cambiar_etapa_oportunidad') {
@@ -384,15 +339,6 @@ async function prepararAccion(p, permisos) {
     });
   }
 
-  if (tipo === 'eliminar_tarea') {
-    const r = await obtener('tech_leap_tareas', p.id, 'una tarea'); if (r.error) return r;
-    return propuesta({
-      id: r.snap.id, peligrosa: true,
-      resumen: `Eliminar la tarea "${r.data.titulo}" (responsable: ${r.data.responsable}).`,
-      exito: `Listo, eliminé la tarea "${r.data.titulo}".`,
-    });
-  }
-
   if (tipo === 'crear_tarea') {
     const titulo = String(p.titulo || '').trim();
     if (titulo.length < 3) return { error: 'Falta el título de la tarea.' };
@@ -454,17 +400,6 @@ function exigirSinCambios(actual, anterior, etiqueta) {
   }
 }
 
-async function borrarHojaDeVida(url) {
-  if (!url || !String(url).startsWith('http')) return;
-  try {
-    const m = String(url).match(/\/b\/([^/]+)\/o\/([^?]+)/);
-    if (!m) return;
-    await getStorage().bucket(m[1]).file(decodeURIComponent(m[2])).delete();
-  } catch (err) {
-    console.warn('No se pudo eliminar la hoja de vida de Storage:', err && err.message);
-  }
-}
-
 /** Al ejecutar: si aún faltan requisitos, solo se avanza si la propuesta ya era una excepción de
  * Líderes Y quien confirma sigue pudiendo omitirlos; devuelve el motivo para el historial. */
 function confirmarRequisitos(faltantes, accion, permisos) {
@@ -478,53 +413,6 @@ function confirmarRequisitos(faltantes, accion, permisos) {
 /** Fase 2: ejecuta la propuesta ya confirmada. `actor` = correo de quien confirma. */
 async function ejecutarAccion(accion, permisos, actor) {
   const { tipo, id } = accion;
-  const mismaPermisologia = (esEliminar) => {
-    // Se vuelven a comprobar al ejecutar (los permisos pudieron cambiar desde la propuesta).
-    if (esEliminar && !puedeEliminar(permisos)) throw new Error(ERROR_ELIMINAR);
-  };
-
-  if (tipo === 'eliminar_candidato') {
-    mismaPermisologia(true);
-    const r = await obtener('tech_leap_candidatos', id, 'el candidato'); if (r.error) throw new Error('El candidato ya no existe.');
-    const datos = await datosDeCandidato(id);
-    // La cédula normalizada es la clave del índice: si no queda nada tras normalizarla, no hay nada que limpiar, así que
-    // no se borra nada. Se comprueba antes de cualquier efecto.
-    const cedula = reglas.normalizarDocumentoCandidato(String(datos.documento || ''));
-    if (!cedula) throw new Error('No se puede eliminar: faltan los datos personales del candidato.');
-    // El índice solo se borra si todavía apunta a este candidato (la cédula pudo quedar asignada a otro). Se lee antes del lote.
-    const refIndice = db().collection('tech_leap_candidatos_cedulas').doc(cedula);
-    const indice = await refIndice.get();
-    const apuntaAEste = indice.exists && (indice.data() || {}).candidatoId === String(id);
-    const posts = await db().collection('tech_leap_postulaciones').where('candidatoId', '==', id).get();
-    for (let i = 0; i < posts.docs.length; i += 400) {
-      const batch = db().batch();
-      posts.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-    await borrarHojaDeVida(datos.hojaVidaUrl);
-    await Promise.all((datos.soportes || []).map((x) => borrarHojaDeVida(x.url)));
-    // Índice de cédulas (si es suyo), datos personales y principal: en el mismo lote, para que no quede ninguno a medias.
-    const lote = db().batch();
-    if (apuntaAEste) lote.delete(refIndice);
-    lote.delete(db().collection('tech_leap_candidatos_datos').doc(String(id)));
-    lote.delete(r.snap.ref);
-    await lote.commit();
-    return;
-  }
-
-  if (tipo === 'eliminar_oportunidad' || tipo === 'eliminar_vacante' || tipo === 'eliminar_vinculacion') {
-    mismaPermisologia(true);
-    const coleccion = { eliminar_oportunidad: 'tech_leap_oportunidades', eliminar_vacante: 'tech_leap_vacantes', eliminar_vinculacion: 'tech_leap_vinculaciones' }[tipo];
-    // Su documento de valores (lo económico) va en el mismo lote que el principal: no queda ningún valor huérfano.
-    const valores = { eliminar_oportunidad: 'tech_leap_oportunidades_valores', eliminar_vacante: 'tech_leap_vacantes_salario', eliminar_vinculacion: 'tech_leap_vinculaciones_valores' }[tipo];
-    const r = await obtener(coleccion, id, 'el registro'); if (r.error) throw new Error('El registro ya no existe.');
-    const lote = db().batch();
-    lote.delete(r.snap.ref);
-    lote.delete(db().collection(valores).doc(String(id)));
-    await lote.commit();
-    return;
-  }
-
   if (tipo === 'cambiar_etapa_oportunidad') {
     const errPermiso = errorEscritura('oportunidades', 'las oportunidades', permisos); if (errPermiso) throw new Error(errPermiso);
     const r = await obtener('tech_leap_oportunidades', id, 'la oportunidad'); if (r.error) throw new Error('La oportunidad ya no existe.');
@@ -624,12 +512,6 @@ async function ejecutarAccion(accion, permisos, actor) {
       fechaCompletada: accion.nuevo === 'Completada' ? ahoraIso() : FieldValue.delete(),
       updatedAt: ahoraIso(),
     });
-    return;
-  }
-
-  if (tipo === 'eliminar_tarea') {
-    const r = await obtener('tech_leap_tareas', id, 'la tarea'); if (r.error) throw new Error('La tarea ya no existe.');
-    await r.snap.ref.delete();
     return;
   }
 

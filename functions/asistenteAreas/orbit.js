@@ -89,8 +89,9 @@ const motorNucleo = (area) => async ({ pregunta, historial, canal, prefs, permis
   const leer = crearLector(area.id, area.colecciones, db);
   const contexto = area.resolverContexto ? await area.resolverContexto(permisos.usuario, leer) : {};
   const vocabulario = area.vocabulario ? await area.vocabulario(leer) : null;
-  const texto = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal, vocabulario });
-  return { texto, accion: null, lista: null };
+  // Una propuesta de escritura (crear, editar o eliminar) sale como accion: la pantalla la muestra con sus botones.
+  const { texto, accion } = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal, vocabulario });
+  return { texto, accion: accion || null, lista: null };
 };
 
 const motoresNucleo = Object.fromEntries(Object.values(AREAS).map((a) => [a.id, motorNucleo(a)]));
@@ -144,10 +145,8 @@ function promptEnrutador(permisos, areas, prefs, canal) {
   const vistaGlobal = permisos.cargo
     ? `Estás hablando con ${permisos.nombre || 'una persona'}, que es ${permisos.cargo}: tiene visibilidad de TODAS las áreas. Si te preguntan qué puedes hacer, con quién hablas o qué áreas cubres, dilo: puedes dar información de las ${areas.length} áreas actuales (${listaDeAreas(areas)}).`
     : `La persona tiene acceso a estas áreas: ${listaDeAreas(areas)}. De las demás no puedes dar información.`;
-  // Un cambio solo existe en Tech Leap: la regla lo nombra únicamente si la persona tiene esa área.
-  const reglaCambios = areas.some((a) => a.id === 'tech-leap')
-    ? 'Si la persona pide un CAMBIO (crear, editar o eliminar algo), solo Tech Leap lo prepara, y se hace únicamente si ella pulsa Confirmar; en las demás áreas Orbit es de solo lectura y debes explicar que eso se hace desde el módulo correspondiente.'
-    : 'Orbit es de solo lectura: si la persona pide un CAMBIO (crear, editar o eliminar algo), explica que eso se hace desde el módulo correspondiente.';
+  // Un cambio se PROPONE en el área que lo maneja y solo se hace si la persona pulsa Confirmar (las áreas dicen qué pueden escribir).
+  const reglaCambios = 'Si la persona pide un CAMBIO (crear, editar o eliminar algo), consulta el área correspondiente: esa área PROPONE el cambio con botones, y solo se hace si la persona pulsa Confirmar. Nunca digas que un cambio ya quedó hecho antes de esa confirmación.';
   const formato = canal === 'whatsapp'
     ? '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas.'
     : '';

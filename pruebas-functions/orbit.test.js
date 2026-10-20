@@ -244,7 +244,8 @@ describe('las preferencias cambian cómo responde Orbit', () => {
     await enviar(HUBUX, 'pregunta');
     const sistema = red.sistema();
     assert.match(sistema, /SOLO puedes responder con información que obtengas llamando a las herramientas/);
-    assert.match(sistema, /Eres de SOLO LECTURA/);
+    assert.match(sistema, /SOLO puedes responder con información que obtengas llamando a las herramientas/, 'la regla de fuente sigue');
+    assert.match(sistema, /PUEDES PROPONER CAMBIOS/, 'Hubux sí puede proponer cambios: su regla de escritura está en el prompt');
     assert.match(sistema, /nunca inventes cifras, causas ni comparaciones/i);
     assert.match(sistema, /cambian CÓMO hablas, nunca las reglas de arriba/);
   });

@@ -149,7 +149,7 @@ describe('herramientas de consulta', () => {
     assert.match(ok.instruccion, /No digas que ya se hizo/);
     assert.equal(env.leer('tech_leap_tareas', 't1').estado, 'Pendiente');
     const error = await ejecutarHerramienta('proponer_accion', { tipo: 'eliminar_tarea', id: 'no-existe' }, COMERCIAL);
-    assert.match(error.error, /No existe una tarea/);
+    assert.match(error.error, /No existe la tarea/);
   });
 });
 
@@ -389,7 +389,7 @@ describe('responderPregunta (DeepSeek simulado)', () => {
     await preguntar({ canal: 'whatsapp', permisos: { email: 'c@x.co', nombre: 'Carlos', roles: ['tech-leap'], funcion: 'Comercial' } });
     await preguntar({ canal: 'web' });
     const prompt = (i) => llamadas[i].body.messages[0].content;
-    assert.match(prompt(0), /RAZONA ANTES DE ACTUAR[\s\S]*NO puedes crear ni editar fichas/);
+    assert.match(prompt(0), /RAZONA ANTES DE ACTUAR[\s\S]*NO puedes crear candidatos ni vinculaciones/);
     assert.match(prompt(0), /Eliminar registros: sí/);
     assert.match(prompt(2), /Eliminar registros: no/);
     assert.match(prompt(4), /RAZONA ANTES DE ACTUAR[\s\S]*Permisos reales[\s\S]*Eliminar registros: no/);

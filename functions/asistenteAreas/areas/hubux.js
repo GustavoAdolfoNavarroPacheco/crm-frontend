@@ -4,6 +4,7 @@ const {
   contiene, hoyISO, sumarDias, contarPor, limitar, suma, formatearMonto, herramienta, textoParam, HERRAMIENTA_NO_REQUIERE_DATOS,
   numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden,
 } = require('../comun');
+const { herramientasDeEscritura } = require('../escrituras');
 
 const ID = 'hubux';
 // `hubux_agendamientos_historial` es la bitácora de cambios de los agendamientos (solo se crea, nunca se edita ni se borra).
@@ -11,7 +12,7 @@ const COLECCIONES = ['hubux_espacios', 'hubux_agendamientos', 'hubux_oportunidad
 /** Etapas en las que la oportunidad ya no está abierta (ver ETAPAS_OPORTUNIDAD_HUBUX_FINALES en el CRM). */
 const ETAPAS_FINALES = ['Facturado', 'Perdido', 'Cancelado'];
 
-const HERRAMIENTAS = [
+const HERRAMIENTAS_CONSULTA = [
   HERRAMIENTA_NO_REQUIERE_DATOS,
   herramienta(
     'resumen_general',
@@ -77,6 +78,9 @@ const HERRAMIENTAS = [
     },
   ),
 ];
+
+// Consultas y escrituras (crear, editar, eliminar): las escrituras solo PROPONEN; la persona confirma con botones.
+const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...herramientasDeEscritura(ID)];
 
 const hora = (h) => String(h || '').slice(0, 5);
 
