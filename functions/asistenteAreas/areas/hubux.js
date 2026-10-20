@@ -2,10 +2,12 @@
 
 const {
   contiene, hoyISO, sumarDias, contarPor, limitar, suma, formatearMonto, herramienta, textoParam, HERRAMIENTA_NO_REQUIERE_DATOS,
+  numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden,
 } = require('../comun');
 
 const ID = 'hubux';
-const COLECCIONES = ['hubux_espacios', 'hubux_agendamientos', 'hubux_oportunidades'];
+// `hubux_agendamientos_historial` es la bitácora de cambios de los agendamientos (solo se crea, nunca se edita ni se borra).
+const COLECCIONES = ['hubux_espacios', 'hubux_agendamientos', 'hubux_oportunidades', 'hubux_agendamientos_historial'];
 /** Etapas en las que la oportunidad ya no está abierta (ver ETAPAS_OPORTUNIDAD_HUBUX_FINALES en el CRM). */
 const ETAPAS_FINALES = ['Facturado', 'Perdido', 'Cancelado'];
 
@@ -48,12 +50,30 @@ const HERRAMIENTAS = [
     ['fecha'],
   ),
   herramienta(
+    'buscar_historial_agendamientos',
+    'Historial de cambios de los agendamientos: quién creó, modificó o eliminó una reserva, cuándo, y qué cambió (de qué valor a qué valor). Úsala para "quién modificó esta reserva", "qué se cambió hoy", "quién eliminó un agendamiento". No muestra cambios de otras áreas.',
+    {
+      accion: { type: 'string', enum: ['Creado', 'Modificado', 'Eliminado'], description: 'Tipo de cambio.' },
+      espacio: textoParam('Parte del nombre del espacio.'),
+      usuario: textoParam('Parte del correo o del nombre de quien hizo el cambio.'),
+      cliente: textoParam('Parte del nombre del cliente de la reserva.'),
+      fecha_agendada: textoParam('Fecha de la reserva afectada, formato YYYY-MM-DD.'),
+      cambio_desde: textoParam('Cambios hechos desde esta fecha, formato YYYY-MM-DD.'),
+      cambio_hasta: textoParam('Cambios hechos hasta esta fecha, formato YYYY-MM-DD.'),
+    },
+  ),
+  herramienta(
     'buscar_oportunidades',
-    'Busca oportunidades comerciales por cliente, etapa o tipo de espacio.',
+    'Busca oportunidades comerciales por cliente, etapa, tipo de espacio, rango de valor o rango de fecha del evento. Devuelve también la suma del valor de TODAS las oportunidades encontradas.',
     {
       cliente: textoParam('Parte del nombre del cliente.'),
       etapa: textoParam('Etapa (p. ej. Prospecto, Cotizado, Disponibilidad, Reservado, Cerrado, Facturado, Perdido, Cancelado).'),
       tipo_espacio: textoParam('Tipo de espacio solicitado.'),
+      valor_min: textoParam('Valor mínimo de la oportunidad en pesos, solo el número (p. ej. 2000000).'),
+      valor_max: textoParam('Valor máximo de la oportunidad en pesos, solo el número (p. ej. 2000000).'),
+      fecha_evento_desde: textoParam('Fecha del evento desde esta fecha, formato YYYY-MM-DD.'),
+      fecha_evento_hasta: textoParam('Fecha del evento hasta esta fecha, formato YYYY-MM-DD.'),
+      orden: parametroOrden('Cómo ordenar: mas_reciente o mas_antiguo (por fecha del evento), mayor_valor o menor_valor. Sin orden, el de los datos.'),
     },
   ),
 ];
@@ -141,9 +161,19 @@ async function consultarDisponibilidad({ fecha, hora_inicio: horaInicio, hora_fi
   };
 }
 
-async function buscarOportunidades({ cliente, etapa, tipo_espacio: tipoEspacio }, leer) {
-  const crudas = (await leer('hubux_oportunidades'))
-    .filter((o) => (!cliente || contiene(o.cliente, cliente)) && (!etapa || contiene(o.etapa, etapa)) && (!tipoEspacio || contiene(o.tipoEspacio, tipoEspacio)));
+async function buscarOportunidades({
+  cliente, etapa, tipo_espacio: tipoEspacio, valor_min: min, valor_max: max, fecha_evento_desde: desde, fecha_evento_hasta: hasta, orden,
+}, leer) {
+  const fechas = limitesDeFecha(desde, hasta);
+  const valorMin = limiteDeMonto(min);
+  const valorMax = limiteDeMonto(max);
+  const filtradas = (await leer('hubux_oportunidades'))
+    .filter((o) => (!cliente || contiene(o.cliente, cliente))
+      && (!etapa || contiene(o.etapa, etapa))
+      && (!tipoEspacio || contiene(o.tipoEspacio, tipoEspacio))
+      && enRangoFechas(rangoDeFecha(o.fechaEvento), fechas.desde, fechas.hasta)
+      && enRangoMonto(o.valor, valorMin, valorMax));
+  const crudas = ordenarLista(filtradas, orden, { fecha: (o) => rangoDeFecha(o.fechaEvento)?.inicio, valor: (o) => numeroDeCampo(o.valor) });
   const lista = crudas.map((o) => ({
     cliente: o.cliente,
     contacto: o.contacto || null,
@@ -156,6 +186,32 @@ async function buscarOportunidades({ cliente, etapa, tipo_espacio: tipoEspacio }
   return limitar(lista, { etapa: (o) => o.etapa }, { suma_valor_de_todos_los_resultados: formatearMonto(suma(crudas, (o) => o.valor)) });
 }
 
+/** Bitácora de cambios de agendamientos, más reciente primero. Quien tiene el rol de Hubux ve toda el área. */
+async function buscarHistorialAgendamientos({ accion, espacio, usuario, cliente, fecha_agendada: fechaAgendada, cambio_desde: cambioDesde, cambio_hasta: cambioHasta }, leer) {
+  const fechas = limitesDeFecha(cambioDesde, cambioHasta);
+  const cuando = (e) => (e.createdAt && typeof e.createdAt.toDate === 'function' ? e.createdAt.toDate() : new Date(e.createdAt)).getTime();
+  const lista = (await leer('hubux_agendamientos_historial'))
+    .filter((e) => (!accion || e.accion === accion)
+      && contiene(e.espacioNombre, espacio)
+      && contiene(e.usuario, usuario)
+      && contiene(e.cliente, cliente)
+      && (!fechaAgendada || e.fecha === fechaAgendada)
+      && enRangoFechas(rangoDeFecha(e.createdAt), fechas.desde, fechas.hasta))
+    .sort((a, b) => cuando(b) - cuando(a))
+    .map((e) => ({
+      cuando: rangoDeFecha(e.createdAt)?.inicio ?? null,
+      accion: e.accion,
+      quien: e.usuario,
+      espacio: e.espacioNombre,
+      fecha_reserva: e.fecha,
+      horario: `${hora(e.horaInicio)} a ${hora(e.horaFin)}`,
+      cliente: e.cliente || null,
+      estado: e.estado,
+      cambios: (e.cambios || []).map((c) => ({ campo: c.campo, antes: c.antes, despues: c.despues })),
+    }));
+  return limitar(lista, { accion: (e) => e.accion, espacio: (e) => e.espacio });
+}
+
 /** `contexto` no se usa aquí: en Hubux quien tiene el rol ve toda el área. */
 async function ejecutar(nombre, args, _contexto, leer) {
   switch (nombre) {
@@ -165,6 +221,7 @@ async function ejecutar(nombre, args, _contexto, leer) {
     case 'buscar_agendamientos': return buscarAgendamientos(args, leer);
     case 'consultar_disponibilidad': return consultarDisponibilidad(args, leer);
     case 'buscar_oportunidades': return buscarOportunidades(args, leer);
+    case 'buscar_historial_agendamientos': return buscarHistorialAgendamientos(args, leer);
     default: return { error: `Herramienta desconocida: ${nombre}` };
   }
 }

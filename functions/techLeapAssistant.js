@@ -15,6 +15,9 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { prepararAccion, textoMasivoWeb } = require('./techLeapAcciones');
 const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
 const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./asistenteAreas/personalidad');
+const {
+  numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, ordenaPorValor,
+} = require('./asistenteAreas/comun');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -194,7 +197,7 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_oportunidades',
-      description: 'Busca oportunidades comerciales de Tech Leap por empresa, etapa, modalidad o responsable.',
+      description: 'Busca oportunidades comerciales de Tech Leap por empresa, etapa, modalidad, responsable, fecha estimada de cierre o rango de valor. Sin permiso de valores comerciales no se puede filtrar ni ordenar por valor.',
       parameters: {
         type: 'object',
         properties: {
@@ -203,6 +206,11 @@ const HERRAMIENTAS = [
           modalidad: { type: 'string', description: 'Aprendiz SENA, Talent Pool o Staffing.' },
           responsable: { type: 'string', description: 'Correo o parte del nombre del responsable.' },
           contacto: { type: 'string', description: 'Nombre, correo o teléfono de la persona de contacto en la empresa.' },
+          cierre_desde: { type: 'string', description: 'Fecha estimada de cierre desde esta fecha, formato YYYY-MM-DD.' },
+          cierre_hasta: { type: 'string', description: 'Fecha estimada de cierre hasta esta fecha, formato YYYY-MM-DD.' },
+          valor_min: { type: 'string', description: 'Valor estimado mínimo en pesos, solo el número (p. ej. 4500000). Solo con permiso de valores comerciales.' },
+          valor_max: { type: 'string', description: 'Valor estimado máximo en pesos, solo el número. Solo con permiso de valores comerciales.' },
+          orden: parametroOrden('Cómo ordenar: mas_reciente o mas_antiguo (por fecha estimada de cierre); mayor_valor o menor_valor (solo con permiso de valores comerciales). Sin orden, el de los datos.'),
         },
         required: [],
       },
@@ -212,12 +220,14 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_vacantes',
-      description: 'Busca vacantes por empresa, título del cargo, estado o responsable.',
+      description: 'Busca vacantes por empresa, título del cargo, estado, responsable o fecha esperada de inicio.',
       parameters: {
         type: 'object',
         properties: {
           empresa: { type: 'string' },
           titulo: { type: 'string', description: 'Título o parte del título del cargo.' },
+          inicio_desde: { type: 'string', description: 'Fecha esperada de inicio desde esta fecha, formato YYYY-MM-DD.' },
+          inicio_hasta: { type: 'string', description: 'Fecha esperada de inicio hasta esta fecha, formato YYYY-MM-DD.' },
           estado: { type: 'string', description: 'Abierta, En búsqueda de perfiles, Perfiles presentados, En evaluación por la empresa, Cubierta, Pausada o Cerrada.' },
           responsable: { type: 'string' },
         },
@@ -229,10 +239,10 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_candidatos',
-      description: 'Busca candidatos por nombre, habilidades, experiencia o disponibilidad. La búsqueda por número de documento, correo o teléfono solo está disponible para quien tiene permiso de datos personales; sin ese permiso no se buscan esos datos. Devuelve su id, su perfil, en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Nunca devuelve documento, correo, teléfono, observaciones ni resultados, aunque la búsqueda haya sido por ellos. Para preguntas del tipo "¿existe alguien con este correo/teléfono?" solo sirve con ese permiso: sin él, dilo y no afirmes que nadie existe con ese dato.',
+      description: 'Busca candidatos por nombre, habilidades, experiencia o disponibilidad, o por fecha de registro (registrado_desde y registrado_hasta, YYYY-MM-DD). La búsqueda por número de documento, correo o teléfono solo está disponible para quien tiene permiso de datos personales; sin ese permiso no se buscan esos datos. Devuelve su id, su perfil, en qué vacantes está postulado y sus vinculaciones, para poder explicar quién es y por qué está registrado. Nunca devuelve documento, correo, teléfono, observaciones ni resultados, aunque la búsqueda haya sido por ellos. Para preguntas del tipo "¿existe alguien con este correo/teléfono?" solo sirve con ese permiso: sin él, dilo y no afirmes que nadie existe con ese dato.',
       parameters: {
         type: 'object',
-        properties: { texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, una habilidad o, solo con permiso de datos personales, documento, correo o teléfono. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
+        properties: { registrado_desde: { type: 'string', description: 'Candidatos registrados desde esta fecha, formato YYYY-MM-DD.' }, registrado_hasta: { type: 'string', description: 'Candidatos registrados hasta esta fecha, formato YYYY-MM-DD.' }, texto: { type: 'string', description: 'Lo que se sepa de la persona: nombre, una habilidad o, solo con permiso de datos personales, documento, correo o teléfono. Búsqueda parcial, sin importar mayúsculas ni tildes.' } },
         required: [],
       },
     },
@@ -247,6 +257,8 @@ const HERRAMIENTAS = [
         properties: {
           candidato: { type: 'string', description: 'Nombre del candidato.' },
           vacante: { type: 'string', description: 'Título de la vacante.' },
+          entrevista_desde: { type: 'string', description: 'Entrevista o prueba desde esta fecha, formato YYYY-MM-DD.' },
+          entrevista_hasta: { type: 'string', description: 'Entrevista o prueba hasta esta fecha, formato YYYY-MM-DD.' },
           estado: { type: 'string' },
         },
         required: [],
@@ -257,12 +269,15 @@ const HERRAMIENTAS = [
     type: 'function',
     function: {
       name: 'buscar_vinculaciones',
-      description: 'Busca vinculaciones (candidatos ya formalizados con una empresa) por empresa, candidato o estado.',
+      description: 'Busca vinculaciones (candidatos ya formalizados con una empresa) por empresa, candidato, estado o rango de valor acordado (solo Staffing tiene valor). Sin permiso de valores de vinculaciones no se puede filtrar ni ordenar por valor.',
       parameters: {
         type: 'object',
         properties: {
           empresa: { type: 'string' },
           candidato: { type: 'string' },
+          valor_min: { type: 'string', description: 'Valor acordado mínimo en pesos, solo el número. Solo con permiso de valores de vinculaciones.' },
+          valor_max: { type: 'string', description: 'Valor acordado máximo en pesos, solo el número. Solo con permiso de valores de vinculaciones.' },
+          orden: parametroOrden('Cómo ordenar por valor acordado: mayor_valor o menor_valor (solo con permiso de valores de vinculaciones). Sin orden, el de los datos.', ['mayor_valor', 'menor_valor']),
           estado: { type: 'string', description: 'Pendiente de documentos, En validación, Pendiente de acuerdo o contrato, Listo para vinculación, Vinculado, En seguimiento o Finalizado.' },
         },
         required: [],
@@ -280,7 +295,53 @@ const HERRAMIENTAS = [
           responsable: { type: 'string', description: 'Correo del responsable.' },
           estado: { type: 'string' },
           fecha_vencimiento: { type: 'string', description: 'Fecha exacta de vencimiento, formato YYYY-MM-DD (p. ej. la de hoy).' },
+          orden: parametroOrden('Por fecha de vencimiento: mas_antiguo (la que vence antes primero) o mas_reciente (la que vence después primero). Sin orden, el de los datos.', ['mas_antiguo', 'mas_reciente']),
           vence_hasta: { type: 'string', description: 'Incluye las tareas que vencen en esta fecha o antes (YYYY-MM-DD), útil para "vencidas" o "de esta semana".' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'buscar_historial',
+      description: 'Historial de cambios de oportunidades, vacantes y candidatos: quién cambió una etapa o un estado, cuándo y de qué valor a qué valor. Sirve para preguntas de trazabilidad ("quién movió esta oportunidad", "cuándo cambió la etapa", "qué se cambió esta semana"). Limitaciones que debes decir si preguntan por ellas: NO registra quién reasignó un responsable (ese cambio no queda en el historial) y una actualización de datos solo aparece como "Actualización de datos", sin decir qué campo cambió.',
+      parameters: {
+        type: 'object',
+        properties: {
+          entidad_tipo: { type: 'string', enum: ['Oportunidad', 'Vacante', 'Candidato'], description: 'Tipo de registro del cambio.' },
+          texto: { type: 'string', description: 'Nombre de la oportunidad, título de la vacante o nombre del candidato (parte del nombre).' },
+          campo: { type: 'string', description: 'Campo que cambió, p. ej. etapa, estado, estadoTechLeap o soporte.' },
+          responsable: { type: 'string', description: 'Correo o parte del nombre de quien hizo el cambio.' },
+          desde: { type: 'string', description: 'Cambios hechos desde esta fecha, formato YYYY-MM-DD.' },
+          hasta: { type: 'string', description: 'Cambios hechos hasta esta fecha, formato YYYY-MM-DD.' },
+          orden: parametroOrden('mas_reciente (por defecto) o mas_antiguo.', ['mas_reciente', 'mas_antiguo']),
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'buscar_documentos_formalizacion',
+      description: 'Estado de los documentos de formalización de las oportunidades (cotizaciones, propuestas, acuerdos, contratos) y de las vinculaciones (formatos de vinculación): en qué estado está cada uno, cuántas versiones tiene y quién lo actualizó por última vez. No entrega los archivos.',
+      parameters: {
+        type: 'object',
+        properties: {
+          entidad_tipo: { type: 'string', enum: ['Oportunidad', 'Vinculacion'], description: 'De qué es el documento.' },
+          texto: { type: 'string', description: 'Nombre de la oportunidad o de la vinculación (parte del nombre).' },
+          tipo_documento: {
+            type: 'string',
+            enum: ['Cotización', 'Propuesta comercial', 'Acuerdo comercial', 'Contrato', 'Formato de vinculación', 'Otro'],
+            description: 'Tipo de documento.',
+          },
+          estado: {
+            type: 'string',
+            enum: ['Borrador', 'En revisión', 'Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado'],
+            description: 'Estado del documento. Los pendientes de cerrar son Borrador, En revisión y Pendiente de firma.',
+          },
         },
         required: [],
       },
@@ -335,13 +396,26 @@ async function herramientaBuscarEmpresas({ texto }) {
   return limitar(lista);
 }
 
-async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, responsable, contacto }, permisos) {
-  const snap = await db().collection('tech_leap_oportunidades').get();
+/** Quien no ve valores comerciales no puede filtrar ni ordenar por ellos: filtrar revelaría cifras que no le tocan. */
+const MENSAJE_SIN_VALORES_COMERCIALES = 'No tienes permiso para ver valores comerciales, así que no puedo filtrar ni ordenar por valor.';
+
+async function herramientaBuscarOportunidades({
+  empresa, etapa, modalidad, responsable, contacto, cierre_desde: cierreDesde, cierre_hasta: cierreHasta, valor_min: min, valor_max: max, orden,
+}, permisos) {
   const verValores = puedeVerValoresComerciales(permisos.roles, permisos.funcion);
+  const fechas = limitesDeFecha(cierreDesde, cierreHasta);
+  const valorMin = limiteDeMonto(min);
+  const valorMax = limiteDeMonto(max);
+  if (!verValores && (valorMin !== null || valorMax !== null || ordenaPorValor(orden))) throw new Error(MENSAJE_SIN_VALORES_COMERCIALES);
+  const snap = await db().collection('tech_leap_oportunidades').get();
   const valores = verValores ? await valoresPorId('tech_leap_oportunidades_valores') : new Map();
-  const lista = conId(snap)
+  const valorEstimadoDe = (o) => numeroDeCampo(valorDe(o, valores, 'valorEstimado'));
+  const filtradas = conId(snap)
     .filter((o) => contiene(o.empresaNombre, empresa) && contiene(o.etapa, etapa) && contiene(o.modalidad, modalidad) && contiene(o.responsable, responsable)
-      && (!contacto || [o.contactoNombre, o.contactoEmail, o.contactoTelefono].some((c) => contiene(c, contacto))))
+      && (!contacto || [o.contactoNombre, o.contactoEmail, o.contactoTelefono].some((c) => contiene(c, contacto)))
+      && enRangoFechas(rangoDeFecha(o.fechaEstimadaCierre), fechas.desde, fechas.hasta)
+      && enRangoMonto(valorEstimadoDe(o), valorMin, valorMax));
+  const lista = ordenarLista(filtradas, orden, { fecha: (o) => rangoDeFecha(o.fechaEstimadaCierre)?.inicio, valor: valorEstimadoDe })
     .map((o) => ({
       id: o.id,
       nombre: o.nombre,
@@ -359,10 +433,12 @@ async function herramientaBuscarOportunidades({ empresa, etapa, modalidad, respo
   return limitar(lista, { por_etapa: (o) => o.etapa, por_modalidad: (o) => o.modalidad, por_responsable: (o) => o.responsable });
 }
 
-async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable }) {
+async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable, inicio_desde: inicioDesde, inicio_hasta: inicioHasta }) {
+  const fechas = limitesDeFecha(inicioDesde, inicioHasta);
   const snap = await db().collection('tech_leap_vacantes').get();
   const lista = conId(snap)
-    .filter((v) => contiene(v.empresaNombre, empresa) && contiene(v.titulo, titulo) && contiene(v.estado, estado) && contiene(v.responsable, responsable))
+    .filter((v) => contiene(v.empresaNombre, empresa) && contiene(v.titulo, titulo) && contiene(v.estado, estado) && contiene(v.responsable, responsable)
+      && enRangoFechas(rangoDeFecha(v.fechaEsperadaInicio), fechas.desde, fechas.hasta))
     .map((v) => ({
       id: v.id,
       titulo: v.titulo,
@@ -426,7 +502,9 @@ async function buscarCandidatosCoincidentes({ texto, nombre } = {}, permisos) {
 }
 
 async function herramientaBuscarCandidatos(args, permisos) {
-  return limitar(await buscarCandidatosCoincidentes(args, permisos), { por_disponibilidad: (c) => redactarContacto(c.disponibilidad) });
+  const fechas = limitesDeFecha(args.registrado_desde, args.registrado_hasta);
+  const lista = (await buscarCandidatosCoincidentes(args, permisos)).filter((c) => enRangoFechas(rangoDeFecha(c.registradoEl), fechas.desde, fechas.hasta));
+  return limitar(lista, { por_disponibilidad: (c) => redactarContacto(c.disponibilidad) });
 }
 
 /** Ficha completa de un candidato por su id. Se pide al elegir una fila de la lista de WhatsApp, sin pasar por el modelo. */
@@ -443,10 +521,12 @@ async function obtenerFichaCandidato(id, permisos) {
   return fichaDeCandidato({ id: doc.id, ...doc.data() }, conId(postSnap), conId(vincSnap), datos, verDatos);
 }
 
-async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
+async function herramientaBuscarPostulaciones({ candidato, vacante, estado, entrevista_desde: entrevistaDesde, entrevista_hasta: entrevistaHasta }) {
+  const fechas = limitesDeFecha(entrevistaDesde, entrevistaHasta);
   const snap = await db().collection('tech_leap_postulaciones').get();
   const lista = conId(snap)
-    .filter((p) => contiene(p.candidatoNombre, candidato) && contiene(p.vacanteTitulo, vacante) && contiene(p.estado, estado))
+    .filter((p) => contiene(p.candidatoNombre, candidato) && contiene(p.vacanteTitulo, vacante) && contiene(p.estado, estado)
+      && enRangoFechas(rangoDeFecha(p.fechaEntrevista), fechas.desde, fechas.hasta))
     .map((p) => ({
       id: p.id,
       candidato: redactarContacto(p.candidatoNombre),
@@ -459,12 +539,22 @@ async function herramientaBuscarPostulaciones({ candidato, vacante, estado }) {
   return limitar(lista, { por_estado: (p) => p.estado });
 }
 
-async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, permisos) {
-  const snap = await db().collection('tech_leap_vinculaciones').get();
+/** Quien no ve valores de vinculaciones no puede filtrar ni ordenar por ellos. */
+const MENSAJE_SIN_VALORES_VINCULACION = 'No tienes permiso para ver valores de vinculaciones, así que no puedo filtrar ni ordenar por valor.';
+
+async function herramientaBuscarVinculaciones({ empresa, candidato, estado, valor_min: min, valor_max: max, orden }, permisos) {
   const verValores = puedeVerValoresVinculacion(permisos.roles, permisos.funcion);
+  const valorMin = limiteDeMonto(min);
+  const valorMax = limiteDeMonto(max);
+  if (!verValores && (valorMin !== null || valorMax !== null || ordenaPorValor(orden))) throw new Error(MENSAJE_SIN_VALORES_VINCULACION);
+  const snap = await db().collection('tech_leap_vinculaciones').get();
   const valores = verValores ? await valoresPorId('tech_leap_vinculaciones_valores') : new Map();
-  const lista = conId(snap)
-    .filter((v) => contiene(v.empresaNombre, empresa) && contiene(v.candidatoNombre, candidato) && contiene(v.estado, estado))
+  // Solo las de Staffing tienen valor acordado: así lo muestra la lista, y así se filtra y se ordena.
+  const valorAcordadoDe = (v) => (v.modalidad === 'Staffing' ? numeroDeCampo(valorDe(v, valores, 'valorAcordado')) : null);
+  const filtradas = conId(snap)
+    .filter((v) => contiene(v.empresaNombre, empresa) && contiene(v.candidatoNombre, candidato) && contiene(v.estado, estado)
+      && enRangoMonto(valorAcordadoDe(v), valorMin, valorMax));
+  const lista = ordenarLista(filtradas, orden, { valor: valorAcordadoDe })
     .map((v) => {
       const staffing = v.modalidad === 'Staffing';
       return {
@@ -482,12 +572,13 @@ async function herramientaBuscarVinculaciones({ empresa, candidato, estado }, pe
   return limitar(lista, { por_estado: (v) => v.estado, por_modalidad: (v) => v.modalidad });
 }
 
-async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento: fechaExacta, vence_hasta: venceHasta }) {
+async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento: fechaExacta, vence_hasta: venceHasta, orden }) {
   const snap = await db().collection('tech_leap_tareas').get();
-  const lista = conId(snap)
+  const filtradas = conId(snap)
     .filter((t) => contiene(t.responsable, responsable) && contiene(t.estado, estado)
       && (!fechaExacta || t.fechaVencimiento === fechaExacta)
-      && (!venceHasta || (t.fechaVencimiento && t.fechaVencimiento <= venceHasta)))
+      && (!venceHasta || (t.fechaVencimiento && t.fechaVencimiento <= venceHasta)));
+  const lista = ordenarLista(filtradas, orden, { fecha: (t) => rangoDeFecha(t.fechaVencimiento)?.inicio })
     .map((t) => ({
       id: t.id,
       titulo: redactarContacto(t.titulo),
@@ -501,6 +592,74 @@ async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento:
   const resultado = limitar(lista, { por_estado: (t) => t.estado, por_prioridad: (t) => t.prioridad, por_responsable: (t) => t.responsable });
   resultado.vencidas_entre_los_resultados = lista.filter((t) => t.estado !== 'Completada' && t.fechaVencimiento && t.fechaVencimiento < hoy).length;
   return resultado;
+}
+
+const TIPOS_HISTORIAL = ['Oportunidad', 'Vacante', 'Candidato'];
+const TIPOS_ENTIDAD_DOCUMENTO = ['Oportunidad', 'Vinculacion'];
+
+/** Texto que sale a la conversación: texto libre (motivos, observaciones, nombres de documento) pasa por la redacción de contacto. */
+const textoRedactado = (valor) => (valor === undefined || valor === null ? null : redactarContacto(valor));
+
+/** Nombre de cada registro del historial, por id: oportunidad (nombre), vacante (título) o candidato (nombre completo). */
+async function nombresDeRegistros(tipo) {
+  const [coleccion, campoNombre] = { Oportunidad: ['tech_leap_oportunidades', 'nombre'], Vacante: ['tech_leap_vacantes', 'titulo'], Candidato: ['tech_leap_candidatos', 'nombreCompleto'] }[tipo];
+  const snap = await db().collection(coleccion).get();
+  return new Map(conId(snap).map((d) => [d.id, d[campoNombre] || 'Sin nombre']));
+}
+
+/** Cambios del módulo, más reciente primero. Lee la colección completa y filtra en memoria (sin índices compuestos). */
+async function herramientaBuscarHistorial({ entidad_tipo: tipo, texto, campo, responsable, desde, hasta, orden }) {
+  if (tipo && !TIPOS_HISTORIAL.includes(tipo)) throw new Error('El tipo de registro debe ser Oportunidad, Vacante o Candidato.');
+  if (orden && !['mas_reciente', 'mas_antiguo'].includes(orden)) throw new Error('Orden no válido: usa mas_reciente o mas_antiguo.');
+  const fechas = limitesDeFecha(desde, hasta);
+  const tipos = tipo ? [tipo] : TIPOS_HISTORIAL;
+  const nombres = new Map(await Promise.all(tipos.map(async (t) => [t, await nombresDeRegistros(t)])));
+  // Un registro que ya no existe conserva su historial: solo aparece si no se busca por nombre.
+  const nombreDe = (e) => (nombres.get(e.entidadTipo) || new Map()).get(e.entidadId) ?? null;
+  const instante = (e) => (e.createdAt && typeof e.createdAt.toDate === 'function' ? e.createdAt.toDate() : new Date(e.createdAt)).getTime();
+  const snap = await db().collection('tech_leap_historial').get();
+  const lista = conId(snap)
+    .filter((e) => tipos.includes(e.entidadTipo)
+      && (!texto || (nombreDe(e) !== null && contiene(nombreDe(e), texto)))
+      && (!campo || contiene(e.campo, campo))
+      && (!responsable || contiene(e.responsable, responsable))
+      && enRangoFechas(rangoDeFecha(e.createdAt), fechas.desde, fechas.hasta))
+    .sort((a, b) => (orden === 'mas_antiguo' ? instante(a) - instante(b) : instante(b) - instante(a)));
+  const filas = lista.map((e) => ({
+    fecha: rangoDeFecha(e.createdAt)?.inicio ?? null,
+    tipo: e.entidadTipo,
+    nombre: nombreDe(e) ?? '(ya no existe)',
+    accion: e.accion,
+    campo: e.campo || null,
+    valor_anterior: textoRedactado(e.valorAnterior),
+    valor_nuevo: textoRedactado(e.valorNuevo),
+    responsable: e.responsable || null,
+    motivo: textoRedactado(e.motivo),
+  }));
+  return limitar(filas, { accion: (f) => f.accion, tipo: (f) => f.tipo });
+}
+
+/** Estado de los documentos de formalización (cotizaciones, contratos, formatos de vinculación). No entrega los archivos. */
+async function herramientaBuscarDocumentosFormalizacion({ entidad_tipo: tipo, texto, tipo_documento: tipoDocumento, estado }) {
+  if (tipo && !TIPOS_ENTIDAD_DOCUMENTO.includes(tipo)) throw new Error('El tipo de entidad debe ser Oportunidad o Vinculacion.');
+  const snap = await db().collection('tech_leap_documentos_formalizacion').get();
+  const lista = conId(snap)
+    .filter((d) => (!tipo || d.entidadTipo === tipo)
+      && contiene(d.entidadNombre, texto)
+      && contiene(d.tipo, tipoDocumento)
+      && contiene(d.estado, estado))
+    .map((d) => ({
+      entidad: d.entidadNombre,
+      tipo_entidad: d.entidadTipo,
+      nombre_documento: textoRedactado(d.nombre),
+      tipo: d.tipo,
+      estado: d.estado,
+      versiones: (d.versiones || []).length,
+      ultima_version: rangoDeFecha(d.versiones?.[0]?.fecha)?.inicio ?? null,
+      actualizado_por: d.actualizadoPor || null,
+      observaciones: textoRedactado(d.observaciones),
+    }));
+  return limitar(lista, { estado: (d) => d.estado, tipo: (d) => d.tipo });
 }
 
 async function herramientaProponerAccion(args, permisos) {
@@ -609,6 +768,8 @@ async function ejecutarHerramienta(nombre, args, permisos) {
     case 'buscar_postulaciones': return herramientaBuscarPostulaciones(args);
     case 'buscar_vinculaciones': return herramientaBuscarVinculaciones(args, permisos);
     case 'buscar_tareas': return herramientaBuscarTareas(args);
+    case 'buscar_historial': return herramientaBuscarHistorial(args);
+    case 'buscar_documentos_formalizacion': return herramientaBuscarDocumentosFormalizacion(args);
     default: return { error: `Herramienta desconocida: ${nombre}` };
   }
 }
@@ -899,4 +1060,4 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
   return cerrar('No pude terminar de resolver tu pregunta con las herramientas disponibles — intenta ser más específico (nombre de empresa, candidato o vacante).', null);
 }
 
-module.exports = { responderPregunta, ejecutarHerramienta, obtenerFichaCandidato, buscarCandidatosCoincidentes, puedeVerValoresComerciales, puedeVerValoresVinculacion, esSaludo };
+module.exports = { responderPregunta, ejecutarHerramienta, HERRAMIENTAS, obtenerFichaCandidato, buscarCandidatosCoincidentes, puedeVerValoresComerciales, puedeVerValoresVinculacion, esSaludo };

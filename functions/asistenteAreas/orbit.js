@@ -88,7 +88,8 @@ async function resolverAccesoOrbitPorCelular(celular) {
 const motorNucleo = (area) => async ({ pregunta, historial, canal, prefs, permisos, apiKey }) => {
   const leer = crearLector(area.id, area.colecciones, db);
   const contexto = area.resolverContexto ? await area.resolverContexto(permisos.usuario, leer) : {};
-  const texto = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal });
+  const vocabulario = area.vocabulario ? await area.vocabulario(leer) : null;
+  const texto = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal, vocabulario });
   return { texto, accion: null, lista: null };
 };
 

@@ -48,7 +48,7 @@ El prompt **no** es la barrera (un prompt se puede sortear). Lo es el código:
 2. **El enrutador solo ofrece las áreas de la persona.** Si el modelo pidiera otra, el servidor responde «Herramienta desconocida» sin consultar nada, y el prompt ni siquiera nombra las áreas que la persona no tiene.
 3. **Cada motor solo tiene sus herramientas**, y estas solo leen su lista cerrada de colecciones (`crearLector`). Con el Admin SDK las reglas de Firestore no aplican: esta es la única barrera del lado del servidor.
 
-Dentro de IA Academy, un Trainer solo ve sus formaciones (con sus sesiones y estudiantes), igual que en la pantalla. Los datos personales de los estudiantes (cédula, teléfono, correo, pagos) nunca llegan al modelo.
+Dentro de IA Academy, un Trainer solo ve sus formaciones (con sus sesiones y estudiantes), igual que en la pantalla. Los datos personales de los estudiantes (cédula, teléfono, correo) y sus valores y métodos de pago nunca llegan al modelo. El estado de pago (Pagado, Pendiente, Parcial, Vencido) sí, pero solo a quien administra IA Academy: un trainer no puede consultarlo.
 
 ## Cómo agregar una herramienta a un área de solo lectura
 

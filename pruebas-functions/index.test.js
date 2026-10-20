@@ -1010,6 +1010,27 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
       });
     }
 
+    test('«START» por WhatsApp (caso real): la IA lo reconoce como etapa, con los valores reales en sus instrucciones, y responde con los proyectos de esa etapa', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela Pedraza', roles: ['fullservice'], celular: NUMERO_GABRIELA });
+      env.poner('proyectos', 'p1', { nombre: 'Web Beta', empresaNombre: 'Beta', estado: 'activo', etapaActual: 'START', comercial: 'Luis' });
+      env.poner('proyectos', 'p2', { nombre: 'Tienda Gamma', empresaNombre: 'Gamma', estado: 'activo', etapaActual: 'DEVELOP', comercial: 'Ana' });
+      red.respuestasIA.push(
+        herramienta('buscar_proyectos', { texto: 'START' }), // primer intento: como nombre de proyecto
+        herramienta('buscar_proyectos', { etapa: 'START' }), // tras el aviso de la herramienta, lo repite como etapa
+        texto('Hay 1 proyecto en START: Web Beta.'),
+      );
+      await llamar({ cuerpo: mensajeTexto('START', NUMERO_GABRIELA) });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Hay 1 proyecto en START: Web Beta.');
+      // Las instrucciones traen los valores reales de los datos.
+      assert.match(red.deepseek[0].messages[0].content, /VALORES QUE EXISTEN EN LOS DATOS/);
+      assert.match(red.deepseek[0].messages[0].content, /etapa de proyecto \(parámetro etapa de buscar_proyectos\): DEVELOP, START/);
+      // El primer resultado trae el aviso; el segundo, el proyecto de esa etapa.
+      const resultados = (i) => red.deepseek[i].messages.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content));
+      assert.match(resultados(1)[0].aviso, /etapa="START"/);
+      assert.equal(resultados(2).at(-1).total, 1);
+      assert.equal(resultados(2).at(-1).mostrados[0].nombre, 'Web Beta');
+    });
+
     test('el enrutador sabe con qué cargo habla y ofrece una herramienta por cada una de las 4 áreas', async () => {
       sembrarUsuario(CORREO, { roles: ['coordinador-operaciones'], celular: '573001234567', nombre: 'Luis Gómez' });
       red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Puedo ayudarte con las 4 áreas'));

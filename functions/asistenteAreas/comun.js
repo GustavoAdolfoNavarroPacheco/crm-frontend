@@ -109,6 +109,133 @@ function crearLector(areaId, coleccionesPermitidas, obtenerBd) {
   };
 }
 
+const VACIO = (valor) => valor === undefined || valor === null || valor === '';
+const sinLimite = (limite) => limite === undefined || limite === null || limite === '';
+
+/** Monto que llega como texto ("4500000", "4.500.000", "$4.500.000") → número. Null si no es un monto (p. ej. "4 millones"). */
+function numeroDeMonto(valor) {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
+  if (VACIO(valor)) return null;
+  const limpio = String(valor).trim().replace(/^\$\s*/, '');
+  if (!/^\d+$/.test(limpio) && !/^\d{1,3}([.,]\d{3})+$/.test(limpio)) return null;
+  return Number(limpio.replace(/[.,]/g, ''));
+}
+
+/** El número de un campo de la base, o null si está vacío: para ordenar o comparar sin que un vacío cuente como 0. */
+function numeroDeCampo(valor) {
+  if (VACIO(valor)) return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Límite de valor que pide la persona (valor_min / valor_max). Null si no se pidió; lanza un error si no es un monto. */
+function limiteDeMonto(valor) {
+  if (VACIO(valor)) return null;
+  const n = numeroDeMonto(valor);
+  if (n === null) throw new Error('Indica el valor como número, sin texto: p. ej. 4500000 o 4.500.000.');
+  return n;
+}
+
+/** ¿El valor cae en el rango? Sin límites todo entra; con límites, un valor vacío no entra. */
+function enRangoMonto(valor, desde, hasta) {
+  if (sinLimite(desde) && sinLimite(hasta)) return true;
+  const n = numeroDeCampo(valor);
+  if (n === null) return false;
+  return (sinLimite(desde) || n >= desde) && (sinLimite(hasta) || n <= hasta);
+}
+
+const MESES = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+};
+
+/** "sept" → 9, "agosto" → 8, "ene" → 1. Null si la palabra no empieza como el nombre de un mes (mínimo tres letras). */
+function mesDeTexto(palabra) {
+  if (palabra.length < 3) return null;
+  const nombre = Object.keys(MESES).find((m) => m.startsWith(palabra));
+  return nombre ? MESES[nombre] : null;
+}
+
+const ultimoDiaDelMes = (anio, mes) => new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+const aISO = (anio, mes, dia) => `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+
+/** Un día concreto → rango de ese día; null si la fecha no existe (p. ej. 31 de febrero). */
+function rangoDeDia(anio, mes, dia) {
+  if (!mes || mes < 1 || mes > 12 || dia < 1 || dia > ultimoDiaDelMes(anio, mes)) return null;
+  const iso = aISO(anio, mes, dia);
+  return { inicio: iso, fin: iso };
+}
+
+/** Fecha guardada como texto → rango { inicio, fin } en YYYY-MM-DD. Entiende lo que escribe el CRM: "2026-08-01", "5/8/2026" (día/mes/año),
+ * "1 sept 2026", "15 de septiembre de 2026" y "sept 2026" (el mes entero). Null si no es una fecha. */
+function fechaDeTexto(texto) {
+  const t = normalizarTexto(texto);
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return rangoDeDia(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) return rangoDeDia(Number(m[3]), Number(m[2]), Number(m[1]));
+  m = t.match(/^(\d{1,2})\s*(?:de\s+)?([a-z]+)\.?\s*(?:de\s+)?(\d{4})$/);
+  if (m) return rangoDeDia(Number(m[3]), mesDeTexto(m[2]), Number(m[1]));
+  m = t.match(/^([a-z]+)\.?\s*(?:de\s+)?(\d{4})$/);
+  if (m) {
+    const anio = Number(m[2]);
+    const mes = mesDeTexto(m[1]);
+    return mes ? { inicio: aISO(anio, mes, 1), fin: aISO(anio, mes, ultimoDiaDelMes(anio, mes)) } : null;
+  }
+  return null;
+}
+
+/** Fecha que guarda el CRM en cualquier forma (Timestamp, Date o texto) → rango, o null si no hay fecha. */
+function rangoDeFecha(valor) {
+  if (VACIO(valor)) return null;
+  if (typeof valor === 'string') return fechaDeTexto(valor);
+  const iso = comoFechaISO(valor);
+  return iso ? { inicio: iso, fin: iso } : null;
+}
+
+/** Límites de fecha que pide la persona (desde / hasta, en cualquiera de los formatos de fechaDeTexto). Lanza un error si no se entienden. */
+function limitesDeFecha(desde, hasta) {
+  const d = VACIO(desde) ? null : fechaDeTexto(desde);
+  const h = VACIO(hasta) ? null : fechaDeTexto(hasta);
+  if ((!VACIO(desde) && !d) || (!VACIO(hasta) && !h)) throw new Error('Indica las fechas como AAAA-MM-DD, p. ej. 2026-09-01.');
+  return { desde: d ? d.inicio : null, hasta: h ? h.fin : null };
+}
+
+/** ¿El rango de la fecha se cruza con [desde, hasta]? Un rango de mes («sept 2026») entra si cualquiera de sus días cae dentro.
+ * Sin límites todo entra; con límites, una fecha vacía no entra. */
+function enRangoFechas(rango, desde, hasta) {
+  if (sinLimite(desde) && sinLimite(hasta)) return true;
+  if (!rango) return false;
+  return (sinLimite(hasta) || rango.inicio <= hasta) && (sinLimite(desde) || rango.fin >= desde);
+}
+
+const ORDENES = ['mas_reciente', 'mas_antiguo', 'mayor_valor', 'menor_valor'];
+const ordenaPorValor = (orden) => orden === 'mayor_valor' || orden === 'menor_valor';
+
+/** Esquema del parámetro orden: el modelo solo puede escribir una de las opciones. */
+function parametroOrden(descripcion, opciones = ORDENES) {
+  return { type: 'string', enum: opciones, description: descripcion };
+}
+
+/** Ordena una COPIA de la lista por fecha o por valor. Sin orden queda como vino. Lo que no tiene el dato va al final.
+ * `criterios` trae `fecha: (item) => ISO|null` y/o `valor: (item) => número|null`, según lo que tenga el área. */
+function ordenarLista(lista, orden, criterios = {}) {
+  if (VACIO(orden)) return lista;
+  if (!ORDENES.includes(orden)) throw new Error(`Orden no válido: ${orden}. Usa mas_reciente, mas_antiguo, mayor_valor o menor_valor.`);
+  const porValor = ordenaPorValor(orden);
+  const clave = porValor ? criterios.valor : criterios.fecha;
+  if (!clave) throw new Error(`Esta consulta no se puede ordenar por ${porValor ? 'valor' : 'fecha'}.`);
+  const sentido = orden === 'mas_antiguo' || orden === 'menor_valor' ? 1 : -1;
+  return lista
+    .map((item) => ({ item, k: clave(item) }))
+    .sort((a, b) => {
+      if (sinLimite(a.k)) return sinLimite(b.k) ? 0 : 1;
+      if (sinLimite(b.k)) return -1;
+      if (a.k === b.k) return 0;
+      return (a.k < b.k ? -1 : 1) * sentido;
+    })
+    .map((x) => x.item);
+}
+
 module.exports = {
   MAX_RESULTADOS_POR_HERRAMIENTA,
   normalizarTexto,
@@ -125,4 +252,16 @@ module.exports = {
   textoParam,
   HERRAMIENTA_NO_REQUIERE_DATOS,
   crearLector,
+  numeroDeMonto,
+  numeroDeCampo,
+  limiteDeMonto,
+  enRangoMonto,
+  fechaDeTexto,
+  rangoDeFecha,
+  limitesDeFecha,
+  enRangoFechas,
+  ORDENES,
+  ordenaPorValor,
+  parametroOrden,
+  ordenarLista,
 };

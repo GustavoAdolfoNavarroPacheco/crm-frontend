@@ -156,6 +156,52 @@ describe('FullService', () => {
   });
 });
 
+describe('FullService: la etapa, el estado o el comercial se reconocen como filtros', () => {
+  const proyectosDeEtapa = () => {
+    env.poner('proyectos', 'p2', { nombre: 'Web Beta', empresaNombre: 'Beta', estado: 'activo', etapaActual: 'START', comercial: 'Luis', valorFinal: 100 });
+    env.poner('proyectos', 'p3', { nombre: 'Tienda Gamma', empresaNombre: 'Gamma', estado: 'pausado', etapaActual: 'START', comercial: 'Ana', valorFinal: 200 });
+    env.poner('proyectos', 'p4', { nombre: 'Sin etapa', empresaNombre: 'Delta', estado: 'activo', comercial: 'Ana' });
+  };
+
+  test('buscar_proyectos filtra por etapa (sin distinguir mayúsculas) y «sin definir» trae los que no tienen etapa', async () => {
+    proyectosDeEtapa();
+    const start = await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { etapa: 'START' }, {});
+    assert.deepEqual(start.mostrados.map((p) => p.nombre).sort(), ['Tienda Gamma', 'Web Beta']);
+    assert.deepEqual((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { etapa: 'develop' }, {})).mostrados.map((p) => p.nombre), ['Portal Acme']);
+    assert.deepEqual((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { etapa: 'sin definir' }, {})).mostrados.map((p) => p.nombre), ['Sin etapa']);
+  });
+
+  test('una palabra que es una etapa, escrita como nombre de proyecto, no da «no encontré»: trae el aviso con el filtro correcto', async () => {
+    proyectosDeEtapa();
+    const r = await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { texto: 'START' }, {});
+    assert.equal(r.total, 0);
+    assert.match(r.aviso, /valor de etapa/);
+    assert.match(r.aviso, /etapa="START"/);
+    // Repetida con ese filtro, la búsqueda sí devuelve los proyectos de esa etapa.
+    assert.equal((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { etapa: 'START' }, {})).total, 2);
+  });
+
+  test('lo mismo con un estado o un comercial: el aviso indica el parámetro que corresponde', async () => {
+    proyectosDeEtapa();
+    assert.match((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { texto: 'pausado' }, {})).aviso, /estado="pausado"/);
+    assert.match((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { texto: 'Luis' }, {})).aviso, /comercial="Luis"/);
+  });
+
+  test('un texto que es el nombre de un proyecto no lleva aviso; uno que no es nada tampoco', async () => {
+    proyectosDeEtapa();
+    assert.equal((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { texto: 'Gamma' }, {})).aviso, undefined);
+    assert.equal((await ejecutarHerramienta(FS_AREA, 'buscar_proyectos', { texto: 'zzzz' }, {})).aviso, undefined);
+  });
+
+  test('el área expone sus valores reales (etapas, estados y comerciales), leídos de los datos', async () => {
+    proyectosDeEtapa();
+    const vocabulario = await FS_AREA.vocabulario(crearLector('fullservice', FS_AREA.colecciones, () => env.bd));
+    assert.deepEqual(vocabulario.find((v) => v.descripcion.includes('etapa')).valores, ['DEVELOP', 'START', 'Sin definir']);
+    assert.deepEqual(vocabulario.find((v) => v.descripcion.includes('estado')).valores, ['activo', 'pausado']);
+    assert.deepEqual(vocabulario.find((v) => v.descripcion.includes('comercial')).valores, ['Ana', 'Luis']);
+  });
+});
+
 describe('IA Academy: alcance dentro del área', () => {
   const admin = { restringido: false, trainerNombre: null };
 

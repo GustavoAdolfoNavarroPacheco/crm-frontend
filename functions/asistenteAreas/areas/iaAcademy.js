@@ -4,10 +4,12 @@
 // `adminUsuariosIaAcademy` o rol Admin en ia_academy_usuarios) ve todo; cualquier otra persona del área es un Trainer y SOLO ve sus
 // formaciones, y con ellas sus sesiones y estudiantes. Si no se puede saber de quién es cada formación, no ve ninguna (lo seguro).
 //
-// Los datos personales de los estudiantes (cédula, teléfono, correo, datos de pago) NO se entregan al modelo en ningún caso.
+// Los datos personales de los estudiantes (cédula, teléfono, correo) y sus montos y métodos de pago NO se entregan al modelo en ningún caso.
+// La única parte del pago que sale es el ESTADO (Pagado, Pendiente, Parcial, Vencido), y solo a quien administra el área (decisión de política).
 
 const {
   normalizarTexto, contiene, contarPor, limitar, formatearMonto, herramienta, textoParam, HERRAMIENTA_NO_REQUIERE_DATOS,
+  numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, ordenaPorValor,
 } = require('../comun');
 
 const ID = 'ia-academy';
@@ -23,33 +25,45 @@ const HERRAMIENTAS = [
   ),
   herramienta(
     'buscar_formaciones',
-    'Busca formaciones por nombre, estado, trainer, empresa o modalidad. Sin filtros devuelve todas las que la persona puede ver.',
+    'Busca formaciones por nombre, estado, trainer, empresa, modalidad, rango de fechas de inicio o rango de valor. Sin filtros devuelve todas las que la persona puede ver.',
     {
       texto: textoParam('Parte del nombre de la formación.'),
       estado: textoParam('Estado de la formación (p. ej. Programada, En curso, Finalizada).'),
       trainer: textoParam('Parte del nombre del trainer.'),
       empresa: textoParam('Parte del nombre de la empresa.'),
       modalidad: textoParam('Modalidad (p. ej. Presencial, Virtual).'),
+      desde: textoParam('Fecha de inicio de la formación desde esta fecha, formato YYYY-MM-DD.'),
+      hasta: textoParam('Fecha de inicio de la formación hasta esta fecha, formato YYYY-MM-DD.'),
+      valor_min: textoParam('Valor mínimo de la formación en pesos, solo el número. Solo lo puede usar quien administra el área.'),
+      valor_max: textoParam('Valor máximo de la formación en pesos, solo el número. Solo lo puede usar quien administra el área.'),
+      orden: parametroOrden('Cómo ordenar: mas_reciente o mas_antiguo (por fecha de inicio); mayor_valor o menor_valor (solo quien administra el área). Sin orden, el de los datos.'),
     },
   ),
   herramienta(
     'buscar_sesiones',
-    'Busca sesiones de las formaciones por formación, estado, responsable o fecha. La fecha de cada sesión está guardada como texto, p. ej. "1 sept 2026".',
+    'Busca sesiones de las formaciones por formación, estado, responsable, fecha o rango de fechas. La fecha de cada sesión está guardada como texto, p. ej. "1 sept 2026".',
     {
       formacion: textoParam('Parte del nombre de la formación a la que pertenece la sesión.'),
       estado: textoParam('Estado de la sesión: Programada, Realizada o Cancelada.'),
       responsable: textoParam('Parte del nombre del responsable.'),
       fecha: textoParam('Texto de la fecha tal como se guarda, p. ej. "sept 2026" o "1 sept".'),
+      desde: textoParam('Sesiones desde esta fecha, formato YYYY-MM-DD.'),
+      hasta: textoParam('Sesiones hasta esta fecha, formato YYYY-MM-DD.'),
+      orden: parametroOrden('Por fecha de la sesión: mas_reciente o mas_antiguo. Sin orden, el de los datos.', ['mas_reciente', 'mas_antiguo']),
     },
   ),
   herramienta(
     'buscar_estudiantes',
-    'Busca estudiantes por nombre, formación, estado o empresa. Devuelve solo datos académicos; no tienes acceso a documentos, teléfonos, correos ni pagos.',
+    'Busca estudiantes por nombre, formación, estado, empresa, estado de pago o fecha de inscripción. Devuelve datos académicos y, solo si quien pregunta administra el área, el estado de pago. No tienes acceso a documentos, teléfonos, correos, ni a valores o métodos de pago.',
     {
       texto: textoParam('Parte del nombre del estudiante.'),
       formacion: textoParam('Parte del nombre de la formación.'),
       estado: textoParam('Estado del estudiante (p. ej. Inscrito, En formación, Finalizado).'),
       empresa: textoParam('Parte del nombre de la empresa.'),
+      estado_pago: { type: 'string', enum: ['Pendiente', 'Pagado', 'Parcial', 'Vencido'], description: 'Estado del pago del estudiante. Solo lo puede usar quien administra el área.' },
+      desde: textoParam('Inscritos desde esta fecha, formato YYYY-MM-DD.'),
+      hasta: textoParam('Inscritos hasta esta fecha, formato YYYY-MM-DD.'),
+      orden: parametroOrden('Por fecha de inscripción: mas_reciente o mas_antiguo. Sin orden, el de los datos.', ['mas_reciente', 'mas_antiguo']),
     },
   ),
 ];
@@ -115,14 +129,25 @@ async function resumenGeneral(leer, contexto) {
   };
 }
 
-async function buscarFormaciones({ texto, estado, trainer, empresa, modalidad }, leer, contexto) {
+/** Mensaje cuando un trainer pide filtrar u ordenar por valor económico: no se filtra por algo que no puede ver. */
+const MENSAJE_SOLO_ADMIN_VALOR = 'Solo quien administra el área puede filtrar u ordenar por valor económico.';
+const MENSAJE_SOLO_ADMIN_PAGO = 'Solo quien administra el área puede consultar el estado de pago de los estudiantes.';
+
+async function buscarFormaciones({ texto, estado, trainer, empresa, modalidad, desde, hasta, valor_min: min, valor_max: max, orden }, leer, contexto) {
   const { formaciones } = await cargarAlcance(leer, contexto);
-  const lista = formaciones
+  const fechas = limitesDeFecha(desde, hasta);
+  const valorMin = limiteDeMonto(min);
+  const valorMax = limiteDeMonto(max);
+  if (contexto.restringido && (valorMin !== null || valorMax !== null || ordenaPorValor(orden))) throw new Error(MENSAJE_SOLO_ADMIN_VALOR);
+  const filtradas = formaciones
     .filter((f) => (!texto || contiene(f.nombre, texto))
       && (!estado || contiene(f.estado, estado))
       && (!trainer || contiene(f.trainer, trainer))
       && (!empresa || contiene(f.empresa, empresa))
-      && (!modalidad || contiene(f.modalidad, modalidad)))
+      && (!modalidad || contiene(f.modalidad, modalidad))
+      && enRangoFechas(rangoDeFecha(f.fechaInicio), fechas.desde, fechas.hasta)
+      && enRangoMonto(f.dinero, valorMin, valorMax));
+  const lista = ordenarLista(filtradas, orden, { fecha: (f) => rangoDeFecha(f.fechaInicio)?.inicio, valor: (f) => numeroDeCampo(f.dinero) })
     .map((f) => ({
       nombre: f.nombre,
       estado: f.estado,
@@ -142,16 +167,19 @@ async function buscarFormaciones({ texto, estado, trainer, empresa, modalidad },
   return limitar(lista, { estado: (f) => f.estado, trainer: (f) => f.trainer }, avisoAlcance(contexto));
 }
 
-async function buscarSesiones({ formacion, estado, responsable, fecha }, leer, contexto) {
+async function buscarSesiones({ formacion, estado, responsable, fecha, desde, hasta, orden }, leer, contexto) {
   const { porId, visible } = await cargarAlcance(leer, contexto);
+  const fechas = limitesDeFecha(desde, hasta);
   const sesiones = (await leer('ia_academy_sesiones')).filter((s) => visible(s.formacionId));
   // Una sesión de una formación que ya no existe no tiene nombre de formación: solo un administrador la ve así.
-  const lista = sesiones
+  const filtradas = sesiones
     .map((s) => ({ ...s, _formacion: porId.has(s.formacionId) ? porId.get(s.formacionId).nombre : null }))
     .filter((s) => (!formacion || contiene(s._formacion, formacion))
       && (!estado || contiene(s.estado, estado))
       && (!responsable || contiene(s.responsable, responsable))
-      && (!fecha || contiene(s.fecha, fecha)))
+      && (!fecha || contiene(s.fecha, fecha))
+      && enRangoFechas(rangoDeFecha(s.fecha), fechas.desde, fechas.hasta));
+  const lista = ordenarLista(filtradas, orden, { fecha: (s) => rangoDeFecha(s.fecha)?.inicio })
     .map((s) => ({
       nombre: s.nombre,
       formacion: s._formacion,
@@ -167,15 +195,21 @@ async function buscarSesiones({ formacion, estado, responsable, fecha }, leer, c
   return limitar(lista, { estado: (s) => s.estado }, avisoAlcance(contexto));
 }
 
-async function buscarEstudiantes({ texto, formacion, estado, empresa }, leer, contexto) {
+async function buscarEstudiantes({ texto, formacion, estado, empresa, estado_pago: estadoPago, desde, hasta, orden }, leer, contexto) {
   const { visible } = await cargarAlcance(leer, contexto);
+  const fechas = limitesDeFecha(desde, hasta);
+  // El estado de pago lo ve solo quien administra el área: un trainer no puede filtrar por él (no se devuelve ninguna cifra).
+  if (contexto.restringido && estadoPago) throw new Error(MENSAJE_SOLO_ADMIN_PAGO);
   const estudiantes = (await leer('ia_academy_estudiantes')).filter((e) => visible(e.formacionId));
-  // Solo campos académicos: cédula, teléfono, correo y datos de pago se descartan aquí, antes de que nada llegue al modelo.
-  const lista = estudiantes
+  // Solo campos académicos y el estado de pago: cédula, teléfono, correo, valor y método de pago se descartan aquí, antes de que nada llegue al modelo.
+  const filtrados = estudiantes
     .filter((e) => (!texto || contiene(e.nombre, texto))
       && (!formacion || contiene(e.formacionNombre, formacion))
       && (!estado || contiene(e.estado, estado))
-      && (!empresa || contiene(e.empresa, empresa) || contiene(e.subCompania, empresa)))
+      && (!empresa || contiene(e.empresa, empresa) || contiene(e.subCompania, empresa))
+      && (!estadoPago || contiene(e.estadoPago, estadoPago))
+      && enRangoFechas(rangoDeFecha(e.inscritoDesde), fechas.desde, fechas.hasta));
+  const lista = ordenarLista(filtrados, orden, { fecha: (e) => rangoDeFecha(e.inscritoDesde)?.inicio })
     .map((e) => ({
       nombre: e.nombre,
       empresa: e.empresa || null,
@@ -186,8 +220,12 @@ async function buscarEstudiantes({ texto, formacion, estado, empresa }, leer, co
       inscritoDesde: e.inscritoDesde || null,
       fechaFinalizacion: e.fechaFinalizacion || null,
       cargo: e.cargo || null,
+      // Solo el estado de pago, y solo a quien administra el área: nunca el valor pagado ni el método.
+      ...(contexto.restringido ? {} : { estado_pago: e.estadoPago || null }),
     }));
-  return limitar(lista, { estado: (e) => e.estado, formacion: (e) => e.formacion }, avisoAlcance(contexto));
+  const criterios = { estado: (e) => e.estado, formacion: (e) => e.formacion };
+  if (!contexto.restringido) criterios.estado_pago = (e) => e.estado_pago;
+  return limitar(lista, criterios, avisoAlcance(contexto));
 }
 
 async function ejecutar(nombre, args, contexto, leer) {
