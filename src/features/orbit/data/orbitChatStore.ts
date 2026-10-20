@@ -8,6 +8,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/firebase';
 import { convertDoc } from '@/services/firebaseService';
 import type { MensajeOrbit } from './orbitChatData';
+import type { EstadoSesion } from './whatsappLoginStore';
 
 // Nombre heredado de cuando Orbit era solo de Tech Leap: la colección es la de las conversaciones de Orbit de todas las áreas.
 const COLECCION = 'tech_leap_chatbot_mensajes';
@@ -41,10 +42,18 @@ export function useMensajesOrbit(usuarioEmail: string | undefined): MensajeOrbit
 
 /** Envía una pregunta a Orbit. No hace falta escribir el mensaje a Firestore desde aquí: la Cloud Function lo hace, y el listener de arriba
  * lo refleja solo, así la pregunta y la respuesta quedan en el orden en que las procesó el servidor. */
-export async function enviarMensajeOrbit(pregunta: string): Promise<string> {
-  const llamar = httpsCallable<{ pregunta: string }, { respuesta: string }>(functions, 'orbitEnviarMensaje');
+export interface EnvioOrbit {
+  respuesta: string;
+  /** La sesión web de la persona tras este mensaje (Segura o Privada), para mostrar cuánto falta para que se cierre. */
+  sesion?: EstadoSesion;
+  /** El mensaje pedía crear, editar o eliminar sin una Sesión Privada abierta: la pantalla abre la ventana para iniciarla. */
+  requiereSesion?: { motivo: 'requerida' | 'sin_configurar' };
+}
+
+export async function enviarMensajeOrbit(pregunta: string): Promise<EnvioOrbit> {
+  const llamar = httpsCallable<{ pregunta: string }, EnvioOrbit>(functions, 'orbitEnviarMensaje');
   const resultado = await llamar({ pregunta });
-  return resultado.data.respuesta;
+  return resultado.data;
 }
 
 /** Vacía la conversación web de la persona autenticada (la de WhatsApp no se toca). */
@@ -56,8 +65,8 @@ export async function borrarConversacionOrbit(): Promise<number> {
 
 /** Confirma o cancela una acción que propuso Orbit (hoy, de Tech Leap). El cambio NO se ejecuta aquí: lo hace la Cloud Function
  * `orbitResolverAccion` (la misma que usa WhatsApp), leyendo la propuesta guardada en el servidor y comprobando de nuevo permisos y estado. */
-export async function resolverAccionOrbit(mensajeId: string, decision: 'confirmar' | 'cancelar'): Promise<{ estado: string; texto: string }> {
-  const llamar = httpsCallable<{ mensajeId: string; decision: string }, { estado: string; texto: string }>(functions, 'orbitResolverAccion');
+export async function resolverAccionOrbit(mensajeId: string, decision: 'confirmar' | 'cancelar'): Promise<{ estado: string; texto: string; requiereSesion?: boolean }> {
+  const llamar = httpsCallable<{ mensajeId: string; decision: string }, { estado: string; texto: string; requiereSesion?: boolean }>(functions, 'orbitResolverAccion');
   const resultado = await llamar({ mensajeId, decision });
   return resultado.data;
 }

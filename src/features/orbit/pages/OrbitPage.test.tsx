@@ -14,6 +14,11 @@ const mocks = vi.hoisted(() => ({
   borrar: vi.fn(),
   resolver: vi.fn(),
   registrar: vi.fn(),
+  login: {} as Record<string, unknown>,
+  iniciarSesion: vi.fn(),
+  cerrarSesion: vi.fn(),
+  configurarLogin: vi.fn(),
+  verificarLogin: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   refs: { wrapperRef: { current: null }, contentRef: { current: null }, lenisRef: { current: null } },
@@ -34,6 +39,14 @@ vi.mock('../data/orbitStore', () => ({
   guardarPreferenciasOrbit: vi.fn(),
 }));
 
+vi.mock('../data/whatsappLoginStore', () => ({
+  useWhatsAppLogin: () => mocks.login,
+  iniciarSesionPrivada: mocks.iniciarSesion,
+  cerrarSesionPrivada: mocks.cerrarSesion,
+  configurarWhatsAppLogin: mocks.configurarLogin,
+  verificarWhatsAppLogin: mocks.verificarLogin,
+}));
+
 import OrbitPage from './OrbitPage';
 
 const perfilCon = (extra: Partial<PerfilOrbit> = {}): PerfilOrbit => ({
@@ -42,6 +55,18 @@ const perfilCon = (extra: Partial<PerfilOrbit> = {}): PerfilOrbit => ({
   celular: '573001234567',
   tieneCelular: true,
   preferencias: { apodo: '', tono: '', nombreAgente: '' },
+  ...extra,
+});
+
+/** Lo que da el hook de WhatsApp Login: por defecto la persona ya configuró sus credenciales y está en Sesión Segura. */
+const loginCon = (extra: Record<string, unknown> = {}, configurado = true) => ({
+  estado: { configurado, usuarioSugerido: 'AnaPerez', bloqueadoHasta: null, sesiones: { web: { activa: false, expiraEn: null }, whatsapp: { activa: false, expiraEn: null } } },
+  cargando: false,
+  refrescar: vi.fn().mockResolvedValue(undefined),
+  aplicarSesionWeb: vi.fn(),
+  ahora: Date.now(),
+  sesionWebActiva: false,
+  expiraEnWeb: null,
   ...extra,
 });
 
@@ -59,6 +84,11 @@ beforeEach(() => {
   mocks.registrar.mockReset().mockResolvedValue('573001234567');
   mocks.toastError.mockReset();
   mocks.toastSuccess.mockReset();
+  mocks.iniciarSesion.mockReset();
+  mocks.cerrarSesion.mockReset().mockResolvedValue({ activa: false });
+  mocks.configurarLogin.mockReset().mockResolvedValue({ configurado: true });
+  mocks.verificarLogin.mockReset().mockResolvedValue({ ok: true });
+  mocks.login = loginCon();
   Element.prototype.scrollTo = vi.fn();
 });
 
@@ -156,5 +186,144 @@ describe('Orbit', () => {
     expect(within(panel()).getByRole('combobox', { name: 'Tono de comunicación' })).toBeInTheDocument();
     expect(within(panel()).getByLabelText('Nombre del agente')).toHaveAttribute('placeholder', 'Orbit');
     expect(within(panel()).getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+  });
+});
+
+describe('Orbit: Sesión Segura y Sesión Privada (WhatsApp Login)', () => {
+  const escribir = async (user: ReturnType<typeof userEvent.setup>, texto: string) => {
+    await user.type(screen.getByRole('textbox', { name: 'Tu pregunta para Orbit' }), `${texto}{Enter}`);
+  };
+
+  it('por defecto está en Sesión Segura y lo dice: solo consultas', () => {
+    render(<OrbitPage />);
+    expect(screen.getByRole('button', { name: 'Sesión Segura' })).toBeInTheDocument();
+    expect(screen.getByText(/Sesión Segura · solo consultas/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('con la Sesión Privada abierta lo informa, dice cuánto falta para que se cierre y permite cerrarla', async () => {
+    const user = userEvent.setup();
+    const ahora = Date.now();
+    mocks.login = loginCon({ sesionWebActiva: true, expiraEnWeb: ahora + 12 * 60_000, ahora });
+    render(<OrbitPage />);
+    expect(screen.getByRole('button', { name: 'Sesión Privada' })).toBeInTheDocument();
+    expect(screen.getByText(/se cierra en 12 min sin actividad/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión privada' }));
+    expect(mocks.cerrarSesion).toHaveBeenCalledWith('web');
+  });
+
+  it('si pide crear, editar o eliminar sin sesión, salta la ventana dentro del chat; al entrar, su mensaje se envía de nuevo', async () => {
+    const user = userEvent.setup();
+    // Solo el primer envío pide la sesión; el reenvío, ya con la sesión abierta, pasa.
+    mocks.enviar.mockResolvedValueOnce({ respuesta: 'Necesitas una Sesión Privada', requiereSesion: { motivo: 'requerida' } });
+    mocks.iniciarSesion.mockResolvedValue({ activa: true, expiraEn: Date.now() + 20 * 60_000 });
+    render(<OrbitPage />);
+    await escribir(user, 'crea el proyecto Portal');
+    const dialogo = await screen.findByRole('dialog', { name: 'Inicia tu Sesión Privada' });
+    expect(within(dialogo).getByLabelText('Usuario')).toHaveValue('AnaPerez');
+    await user.type(within(dialogo).getByLabelText('Contraseña'), 'Segura#2026');
+    await user.click(within(dialogo).getByRole('button', { name: 'Iniciar Sesión Privada' }));
+    await waitFor(() => expect(mocks.iniciarSesion).toHaveBeenCalledWith('web', 'AnaPerez', 'Segura#2026'));
+    await waitFor(() => expect(mocks.enviar).toHaveBeenCalledTimes(2));
+    expect(mocks.enviar).toHaveBeenLastCalledWith('crea el proyecto Portal');
+    expect(mocks.login.aplicarSesionWeb).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('con credenciales incorrectas la ventana sigue abierta y explica por qué', async () => {
+    const user = userEvent.setup();
+    mocks.enviar.mockResolvedValue({ respuesta: 'x', requiereSesion: { motivo: 'requerida' } });
+    mocks.iniciarSesion.mockRejectedValue(new Error('Usuario o contraseña incorrectos. Te quedan 4 intentos.'));
+    render(<OrbitPage />);
+    await escribir(user, 'elimina el proyecto Portal');
+    const dialogo = await screen.findByRole('dialog');
+    await user.type(within(dialogo).getByLabelText('Contraseña'), 'mala{Enter}');
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Te quedan 4 intentos');
+    expect(mocks.enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin WhatsApp Login configurado, la ventana manda a los ajustes en vez de pedir una contraseña', async () => {
+    const user = userEvent.setup();
+    mocks.login = loginCon({}, false);
+    mocks.enviar.mockResolvedValue({ respuesta: 'x', requiereSesion: { motivo: 'sin_configurar' } });
+    render(<OrbitPage />);
+    await escribir(user, 'crea una vacante');
+    const dialogo = await screen.findByRole('dialog');
+    expect(within(dialogo).getByText(/Todavía no configuraste tu WhatsApp Login/)).toBeInTheDocument();
+    expect(within(dialogo).queryByLabelText('Contraseña')).toBeNull();
+    expect(within(dialogo).getByRole('button', { name: 'Abrir ajustes' })).toBeInTheDocument();
+  });
+
+  it('el enlace que manda el bot por WhatsApp (?sesion=whatsapp) abre la ventana de la Sesión Privada de WhatsApp', async () => {
+    window.history.replaceState(null, '', '/orbit?sesion=whatsapp');
+    try {
+      render(<OrbitPage />);
+      expect(await screen.findByRole('dialog', { name: 'Sesión Privada de WhatsApp' })).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+});
+
+describe('Orbit: WhatsApp Login Settings', () => {
+  const seccion = () => screen.getByRole('region', { name: 'WhatsApp Login Settings' });
+
+  it('la primera vez deja configurar: usuario por defecto del correo, y la contraseña solo se acepta en seguridad máxima', async () => {
+    const user = userEvent.setup();
+    mocks.login = loginCon({}, false);
+    render(<OrbitPage />);
+    const guardar = within(seccion()).getByRole('button', { name: 'Guardar WhatsApp Login' });
+    expect(within(seccion()).getByLabelText('Usuario')).toHaveValue('AnaPerez');
+    expect(within(seccion()).getByText('Escribe una contraseña')).toBeInTheDocument();
+
+    await user.type(within(seccion()).getByLabelText('Contraseña'), 'segura2026');
+    expect(within(seccion()).getByText('Aceptable')).toBeInTheDocument();
+    expect(guardar).toBeDisabled();
+
+    await user.clear(within(seccion()).getByLabelText('Contraseña'));
+    await user.type(within(seccion()).getByLabelText('Contraseña'), 'Segura#2026');
+    expect(within(seccion()).getByText('Fuerte')).toBeInTheDocument();
+    expect(guardar).toBeEnabled();
+    await user.click(guardar);
+    await waitFor(() => expect(mocks.configurarLogin).toHaveBeenCalledWith({ usuario: 'AnaPerez', contrasena: 'Segura#2026' }));
+  });
+
+  it('la contraseña se puede mostrar y ocultar con el ojo', async () => {
+    const user = userEvent.setup();
+    mocks.login = loginCon({}, false);
+    render(<OrbitPage />);
+    const campo = within(seccion()).getByLabelText('Contraseña');
+    expect(campo).toHaveAttribute('type', 'password');
+    await user.click(within(seccion()).getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(campo).toHaveAttribute('type', 'text');
+  });
+
+  it('una vez configurado el apartado está bloqueado: hay que ingresar usuario y contraseña, y entonces se puede editar', async () => {
+    const user = userEvent.setup();
+    render(<OrbitPage />);
+    expect(within(seccion()).getByText(/Apartado bloqueado/)).toBeInTheDocument();
+    expect(within(seccion()).queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+    await user.type(within(seccion()).getByLabelText('Usuario'), 'AnaPerez');
+    await user.type(within(seccion()).getByLabelText('Contraseña'), 'Segura#2026');
+    await user.click(within(seccion()).getByRole('button', { name: 'Ingresar' }));
+    await waitFor(() => expect(mocks.verificarLogin).toHaveBeenCalledWith('AnaPerez', 'Segura#2026'));
+    expect(await within(seccion()).findByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+  });
+
+  it('con credenciales incorrectas no se desbloquea y se explica', async () => {
+    const user = userEvent.setup();
+    mocks.verificarLogin.mockRejectedValue(new Error('Usuario o contraseña incorrectos. Te quedan 3 intentos.'));
+    render(<OrbitPage />);
+    await user.type(within(seccion()).getByLabelText('Usuario'), 'AnaPerez');
+    await user.type(within(seccion()).getByLabelText('Contraseña'), 'mala{Enter}');
+    expect(await within(seccion()).findByRole('alert')).toHaveTextContent('Te quedan 3 intentos');
+    expect(within(seccion()).getByText(/Apartado bloqueado/)).toBeInTheDocument();
+  });
+
+  it('tras demasiados intentos avisa el bloqueo y quién puede desbloquearlo', () => {
+    mocks.login = loginCon({ estado: { configurado: true, usuarioSugerido: 'AnaPerez', bloqueadoHasta: Date.now() + 10 * 60_000, sesiones: { web: { activa: false, expiraEn: null }, whatsapp: { activa: false, expiraEn: null } } } });
+    render(<OrbitPage />);
+    expect(within(seccion()).getByRole('alert')).toHaveTextContent(/bloqueado hasta las .*DEV, CEO o Coordinador de Operaciones/);
+    expect(within(seccion()).getByRole('button', { name: 'Ingresar' })).toBeDisabled();
   });
 });

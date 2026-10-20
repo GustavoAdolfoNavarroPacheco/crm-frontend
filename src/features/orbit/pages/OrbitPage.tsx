@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { ArrowDown, ArrowUp, Settings2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, LockKeyhole, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,6 +19,8 @@ import { ContenedorOrbit } from '../components/ContenedorOrbit';
 import { RegistroCelularOrbit } from '../components/RegistroCelularOrbit';
 import { NOMBRE_AGENTE_ORBIT, areasDeOrbit, cargoDeOrbit, placeholderOrbit } from '../data/orbitData';
 import { usePerfilOrbit } from '../data/orbitStore';
+import { cerrarSesionPrivada, useWhatsAppLogin, type CanalSesion, type EstadoSesion } from '../data/whatsappLoginStore';
+import { DialogoSesionPrivada } from '../components/DialogoSesionPrivada';
 
 /** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
  * lo confirma — sin esto, el mensaje solo aparecería tras el viaje completo (Cloud Function +
@@ -49,6 +51,12 @@ export default function OrbitPage() {
   const conCambios = areas.length > 0;
   // Sin número de WhatsApp registrado no se puede enviar: en su lugar sale el registro. Mientras llegan los datos no se muestra nada (sin parpadeo).
   const sinNumero = !perfil.cargando && !perfil.tieneCelular;
+  // Sesión Segura (solo consultas) o Sesión Privada (también crea, edita y elimina; se cierra a los 20 minutos sin escribir).
+  const login = useWhatsAppLogin();
+  const sesionPrivada = login.sesionWebActiva;
+  const minutosRestantes = login.expiraEnWeb ? Math.max(1, Math.ceil((login.expiraEnWeb - login.ahora) / 60_000)) : 0;
+  /** Ventana para iniciar la Sesión Privada. `reenviar` es el mensaje que la pedía: se envía de nuevo al entrar. */
+  const [dialogoSesion, setDialogoSesion] = useState<{ canal: CanalSesion; reenviar?: string } | null>(null);
 
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -90,6 +98,11 @@ export default function OrbitPage() {
 
   useEffect(() => { irAlFinal(); }, [mensajes, pendienteVisible, enviando, irAlFinal]);
 
+  // El enlace que manda el bot por WhatsApp (/orbit?sesion=whatsapp) abre aquí la ventana para iniciar la Sesión Privada de WhatsApp.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('sesion') === 'whatsapp') setDialogoSesion({ canal: 'whatsapp' });
+  }, []);
+
   // El composer crece con el texto hasta un tope, y vuelve a su alto mínimo al vaciarse.
   useEffect(() => {
     const el = areaRef.current;
@@ -111,7 +124,13 @@ export default function OrbitPage() {
     setPendiente({ texto: pregunta, creadoEn: Date.now(), idsAntes: new Set(mensajes.map((m) => m.id)) });
     setEnviando(true);
     try {
-      await enviarMensajeOrbit(pregunta);
+      const envio = await enviarMensajeOrbit(pregunta);
+      // La respuesta trae la sesión en que quedó la persona; si el cambio pedido exige la Sesión Privada, se abre la ventana.
+      if (envio?.sesion) login.aplicarSesionWeb(envio.sesion);
+      if (envio?.requiereSesion) {
+        void login.refrescar();
+        setDialogoSesion({ canal: 'web', reenviar: pregunta });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo enviar el mensaje', { description: message });
@@ -152,12 +171,44 @@ export default function OrbitPage() {
     setResolviendoId(m.id);
     try {
       const r = await resolverAccionOrbit(m.id, decision);
+      if (r.requiereSesion) {
+        void login.refrescar();
+        setDialogoSesion({ canal: 'web' });
+      }
       if (r.estado === 'error' || r.estado === 'rechazada') toast.error('No se pudo completar la acción', { description: r.texto });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo enviar tu respuesta', { description: message });
     } finally {
       setResolviendoId(null);
+    }
+  };
+
+  const cerrarDialogoSesion = () => {
+    if (dialogoSesion?.canal === 'whatsapp') window.history.replaceState(null, '', window.location.pathname);
+    setDialogoSesion(null);
+  };
+
+  const sesionIniciada = (sesion: EstadoSesion) => {
+    const dialogo = dialogoSesion;
+    cerrarDialogoSesion();
+    if (dialogo?.canal === 'whatsapp') {
+      void login.refrescar();
+      toast.success('Sesión Privada de WhatsApp activa', { description: 'Vuelve a WhatsApp: allí te aviso y ya puedes crear, editar y eliminar.' });
+      return;
+    }
+    login.aplicarSesionWeb(sesion);
+    toast.success('Sesión Privada iniciada', { description: 'Ya puedes crear, editar y eliminar. Se cierra tras 20 minutos sin escribir.' });
+    if (dialogo?.reenviar) void handleEnviar(dialogo.reenviar);
+  };
+
+  const cerrarSesion = async () => {
+    try {
+      await cerrarSesionPrivada('web');
+      await login.refrescar();
+      toast.success('Sesión Privada cerrada', { description: 'Volviste a la Sesión Segura: solo consultas.' });
+    } catch (err) {
+      toast.error('No se pudo cerrar la sesión', { description: err instanceof Error ? err.message : 'Error desconocido' });
     }
   };
 
@@ -208,6 +259,20 @@ export default function OrbitPage() {
                   Vista {cargo}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => { if (!sesionPrivada) setDialogoSesion({ canal: 'web' }); }}
+                title={sesionPrivada ? 'Sesión Privada: puedes crear, editar y eliminar' : 'Sesión Segura: solo consultas. Haz clic para iniciar una Sesión Privada'}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors',
+                  sesionPrivada
+                    ? 'cursor-default border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                    : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400',
+                )}
+              >
+                {sesionPrivada ? <LockKeyhole className="h-3 w-3" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
+                {sesionPrivada ? 'Sesión Privada' : 'Sesión Segura'}
+              </button>
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="relative flex h-2 w-2">
@@ -215,6 +280,16 @@ export default function OrbitPage() {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
               {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos…' : areas.length === 1 ? `En línea · responde solo con datos reales de ${areas[0].nombre}` : `En línea · responde solo con datos reales de ${areas.length} áreas`}
+            </p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              {sesionPrivada ? (
+                <>
+                  <span>Sesión Privada · puedes crear, editar y eliminar · se cierra en {minutosRestantes} min sin actividad</span>
+                  <button type="button" onClick={() => { void cerrarSesion(); }} className="font-medium text-primary hover:underline">Cerrar sesión privada</button>
+                </>
+              ) : (
+                <span>Sesión Segura · solo consultas. Para crear, editar o eliminar se pide tu WhatsApp Login.</span>
+              )}
             </p>
           </div>
           {/* Los ajustes van al lado de la conversación en pantallas grandes; en las pequeñas se abren desde aquí. */}
@@ -328,6 +403,17 @@ export default function OrbitPage() {
           </p>
         </div>
       </div>
+      )}
+
+      {dialogoSesion && (
+        <DialogoSesionPrivada
+          canal={dialogoSesion.canal}
+          configurado={login.estado ? login.estado.configurado : null}
+          usuarioSugerido={login.estado?.usuarioSugerido ?? ''}
+          onCerrar={cerrarDialogoSesion}
+          onAbrirAjustes={abrirAjustes}
+          onIniciada={sesionIniciada}
+        />
       )}
 
       <ConfirmDialog

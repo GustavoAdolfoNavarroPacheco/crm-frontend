@@ -123,6 +123,25 @@ Las cuatro áreas usan los mismos mensajes (`opciones.js` y `functions/index.js`
 2. Las operaciones que no están en `operaciones` no se ofrecen en el chat. Una entidad sin `editar` no admite cambios desde el chat, aunque tenga campos en `editables`.
 3. Agrega sus pruebas en `pruebas-functions/escriturasAreas.test.js` (crear, editar, eliminar y permisos) y, si cambia el flujo, en `escriturasMotor.test.js`.
 
+## WhatsApp Login y Sesión Privada
+
+Orbit funciona con dos tipos de sesión, uno por canal (web y WhatsApp), para que quien tenga el celular de otra persona no pueda borrar ni cambiar datos del CRM:
+
+| Sesión | Qué permite | Cómo se abre |
+|---|---|---|
+| **Segura** (siempre) | Solo leer: consultar, buscar, listar. | No pide nada. |
+| **Privada** | Además crear, editar y eliminar. | Usuario y contraseña de **WhatsApp Login**. Se cierra sola tras **20 minutos sin escribir**. |
+
+- **Credenciales** (`sesionPrivada.js`, colección `whatsapp_login`): las pone la persona en *Orbit → Ajustes → WhatsApp Login Settings*. El usuario por defecto sale del correo (`gabriela.pedraza@…` → `GabrielaPedraza`). La contraseña debe llegar al máximo de seguridad (8+ caracteres, mayúscula, número y símbolo; el servidor lo vuelve a exigir). Se guarda con **hash scrypt y sal propia**: nadie puede verla. Tras guardarlas, el apartado queda bloqueado: para verlo o cambiarlo hay que ingresar de nuevo usuario y contraseña, y cambiarlas cierra las sesiones privadas abiertas.
+- **Dos puertas**: al proponer (los motores de `nucleo.js` y `techLeapAssistant.js` no llaman ninguna herramienta de crear, editar o eliminar sin `permisos.sesionPrivada`) y al confirmar (`resolverAccionChat` exige la sesión del canal de esa conversación; cancelar no la exige). Cada mensaje de la persona mantiene viva la sesión otros 20 minutos.
+- **Web**: la pantalla muestra «Sesión Segura» o «Sesión Privada» (con los minutos que faltan para que se cierre). Si se pide un cambio sin sesión, el servidor responde `requiereSesion` y la pantalla abre una ventana dentro del chat para iniciarla; al entrar, el mensaje se envía de nuevo.
+- **WhatsApp**: la contraseña **nunca se escribe en el chat de WhatsApp** (queda en el historial del teléfono). Si se pide un cambio sin sesión, el bot manda un enlace (`/orbit?sesion=whatsapp`) que abre la ventana en la web; al iniciarla, el bot avisa por WhatsApp. A los 20 minutos sin escribir, `orbitCerrarSesionesInactivas` (cada minuto) cierra la sesión y avisa por el mismo chat.
+- **Intentos fallidos**: 5 seguidos bloquean el WhatsApp Login 15 minutos, aunque después se escriba la contraseña correcta. Un DEV, CEO o Coordinador de Operaciones puede desbloquearlo.
+- **Olvidó las credenciales**: un DEV, CEO o Coordinador de Operaciones las **restablece** en *Configuración → Usuarios → WhatsApp Login Credenciales*. Esa pestaña muestra el usuario y el estado de cada persona, pero **no las contraseñas**: se guardan con hash, así que no se pueden ver ni siquiera por ellos. Restablecer borra las credenciales y cierra las sesiones; la persona pone unas nuevas.
+- **Funciones** (`index.js`): `orbitWhatsAppLoginEstado`, `orbitWhatsAppLoginVerificar`, `orbitWhatsAppLoginConfigurar`, `orbitIniciarSesionPrivada`, `orbitCerrarSesionPrivada` (de la persona) y `orbitWhatsAppLoginListar`, `orbitWhatsAppLoginRestablecer`, `orbitWhatsAppLoginDesbloquear` (solo esos tres roles, comprobado en el servidor). La identidad sale siempre del token.
+- **Reglas de Firestore**: `whatsapp_login`, `orbit_sesiones_privadas` y `whatsapp_login_auditoria` no tienen regla (solo las toca el servidor); una prueba estática lo fija. Cada alta, cambio, restablecimiento, desbloqueo, bloqueo e inicio de sesión queda en `whatsapp_login_auditoria`.
+- **Pruebas**: `sesionPrivada.test.js` (núcleo), `index.test.js` (puertas, avisos, administración) y, en el frontend, `OrbitPage.test.tsx`, `contrasena.test.ts` y `WhatsAppLoginAdminTab.test.tsx`.
+
 ## Cómo agregar una herramienta a un área de solo lectura
 
 1. En `areas/<área>.js`: agrégala a `HERRAMIENTAS` y al `switch` de `ejecutar`. Lee **solo** con `leer('<colección>')`.

@@ -21,6 +21,8 @@ const { ejecutarAccion, prepararConfirmacionFinal, MINUTOS_VIGENCIA_PROPUESTA } 
 const { tieneCelularRegistrado, MENSAJE_SIN_CELULAR, obtenerPreferencias } = require('./asistenteAreas/perfil');
 const escrituras = require('./asistenteAreas/escrituras');
 const opcionesElegir = require('./asistenteAreas/opciones');
+const sesionPrivada = require('./asistenteAreas/sesionPrivada');
+const { URL_CRM } = require('./asistenteAreas/escrituras/manual');
 const { resolverAccesoOrbit, resolverAccesoOrbitPorCelular, responderOrbit } = require('./asistenteAreas/orbit');
 
 initializeApp();
@@ -168,26 +170,46 @@ const motorTechLeap = ({ pregunta, historial, canal, prefs, permisos, apiKey }) 
   canal,
   prefs,
   historial,
-  permisos: { email: permisos.email, nombre: permisos.nombre, roles: permisos.roles, funcion: permisos.funcion },
+  permisos: { email: permisos.email, nombre: permisos.nombre, roles: permisos.roles, funcion: permisos.funcion, sesionPrivada: permisos.sesionPrivada },
   apiKey,
 });
 
+const ENLACE_SESION_WHATSAPP = `${URL_CRM}/orbit?sesion=whatsapp`;
+
+/** Lo que se le dice a la persona cuando pide crear, editar o eliminar sin Sesión Privada. Por WhatsApp la contraseña nunca se escribe en el chat. */
+function textoSesionRequerida(canal, configurado) {
+  if (canal === 'whatsapp') {
+    return configurado
+      ? `Para crear, editar o eliminar necesitas una *Sesión Privada*. Por seguridad la contraseña no se escribe en este chat: inicia sesión aquí y te aviso por este chat cuando esté activa.\n${ENLACE_SESION_WHATSAPP}`
+      : `Para crear, editar o eliminar necesitas una *Sesión Privada*, y todavía no configuraste tu WhatsApp Login. Configúralo en Orbit (${URL_CRM}/orbit → Ajustes → WhatsApp Login Settings) y luego inicia sesión aquí:\n${ENLACE_SESION_WHATSAPP}`;
+  }
+  return configurado
+    ? 'Para crear, editar o eliminar necesitas una Sesión Privada. Inicia sesión con tu WhatsApp Login en la ventana que se abrió; tu mensaje se enviará de nuevo al entrar.'
+    : 'Para crear, editar o eliminar necesitas una Sesión Privada, y todavía no configuraste tu WhatsApp Login. Hazlo en los Ajustes de Orbit (abajo, «WhatsApp Login Settings») y vuelve a pedirlo.';
+}
+
+/** Confirmar un cambio también exige la sesión abierta: si se cerró entre la propuesta y el botón, no se ejecuta. */
+const textoSesionCerrada = (canal) => `Tu Sesión Privada no está activa (se cierra tras 20 minutos sin escribir). Inicia una para confirmar este cambio.${canal === 'whatsapp' ? `\n${ENLACE_SESION_WHATSAPP}` : ''}`;
+
 /** Núcleo compartido por ambos canales: guarda la pregunta, arma el historial, llama al
  * asistente y guarda + devuelve la respuesta. */
-async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
+async function procesarPregunta({ sesionId, canal, permisos: permisosBase, pregunta }) {
   const historial = await obtenerHistorial(sesionId);
+  // Sesión Privada: solo con ella se puede crear, editar o eliminar. Cada mensaje la mantiene viva 20 minutos más; si no se puede saber, se asume cerrada.
+  const permisos = { ...permisosBase, sesionPrivada: await sesionPrivada.tocarSesion(permisosBase.email, canal).catch(() => false) };
   await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'usuario', texto: pregunta });
   let respuesta;
   let accion = null;
   let lista = null;
   let opciones = null;
+  let requiereSesion = false;
   try {
     // Preferencias de Orbit (nombre del agente, apodo y tono): son estilo; si no se pueden leer, se responde con el estándar.
     const prefs = await obtenerPreferencias('orbit', permisos.email).catch((err) => {
       logger.warn('No se pudieron leer las preferencias de Orbit', err);
       return null;
     });
-    ({ texto: respuesta, accion, lista, opciones } = await responderOrbit({
+    ({ texto: respuesta, accion, lista, opciones, requiereSesion } = await responderOrbit({
       pregunta,
       canal,
       prefs,
@@ -200,8 +222,18 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
     logger.error('Error de Orbit', err);
     respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
   }
+  // Pidió un cambio sin Sesión Privada: no hay propuesta; la persona recibe cómo abrirla (el texto lo arma el servidor, no el modelo).
+  let sesionRequerida = null;
+  if (requiereSesion) {
+    const { configurado } = await sesionPrivada.estado(permisos.email);
+    respuesta = textoSesionRequerida(canal, configurado);
+    sesionRequerida = { motivo: configurado ? 'requerida' : 'sin_configurar' };
+    accion = null;
+    lista = null;
+    opciones = null;
+  }
   const mensajeId = await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
-  return { respuesta, accion, lista, opciones, mensajeId };
+  return { respuesta, accion, lista, opciones, mensajeId, requiereSesion: sesionRequerida };
 }
 
 // --- Widget web (features/orbit/pages/OrbitPage.tsx) ---
@@ -223,8 +255,10 @@ exports.orbitEnviarMensaje = onCall({ secrets: [DEEPSEEK_API_KEY], cors: true, t
   // la persona ya se identifica con su número.
   if (!tieneCelularRegistrado(permisos.celular)) throw new HttpsError('failed-precondition', MENSAJE_SIN_CELULAR);
 
-  const { respuesta } = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
-  return { respuesta };
+  const { respuesta, requiereSesion } = await procesarPregunta({ sesionId: email.toLowerCase(), canal: 'web', permisos, pregunta });
+  // La pantalla muestra en qué sesión está (Segura o Privada) y, si el cambio pedido la exige, abre la ventana para iniciarla.
+  const sesion = await sesionPrivada.estadoSesion(email, 'web').catch(() => ({ activa: false, expiraEn: null }));
+  return { respuesta, sesion, ...(requiereSesion ? { requiereSesion } : {}) };
 });
 
 // Borra la conversación WEB de quien llama (la de WhatsApp es otra sesión y no se toca). Solo se
@@ -265,6 +299,15 @@ async function areaDeAccion(mensajeId) {
 
 async function resolverAccionChat({ mensajeId, decision, permisos, sesionEsperada }) {
   const ref = db.collection(CHATBOT_COLLECTION).doc(String(mensajeId || '_'));
+  // Confirmar un cambio exige la Sesión Privada del canal de esa conversación (cancelar no). Es la segunda puerta: la primera está al proponer.
+  if (decision === 'confirmar') {
+    const propuesta = await ref.get();
+    const datos = propuesta.exists ? propuesta.data() : null;
+    if (datos && datos.accion && datos.usuarioEmail === permisos.email.toLowerCase()) {
+      const activa = await sesionPrivada.tocarSesion(permisos.email, datos.canal).catch(() => false);
+      if (!activa) return { estado: 'rechazada', texto: textoSesionCerrada(datos.canal), nuevoMensaje: false, requiereSesion: true };
+    }
+  }
   const previo = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { error: 'No encontré esa propuesta.' };
@@ -353,7 +396,129 @@ exports.orbitResolverAccion = onCall({ cors: true }, async (request) => {
     throw new HttpsError('permission-denied', areaPropuesta === 'tech-leap' ? 'No tienes acceso al área Tech Leap.' : 'No tienes acceso a esa área.');
   }
   const r = await resolverAccionChat({ mensajeId, decision, permisos });
-  return { estado: r.estado, texto: r.texto };
+  return { estado: r.estado, texto: r.texto, ...(r.requiereSesion ? { requiereSesion: true } : {}) };
+});
+
+// --- WhatsApp Login y Sesión Privada (asistenteAreas/sesionPrivada.js) ---
+// Leer no pide nada (Sesión Segura). Crear, editar y eliminar exigen una Sesión Privada, que se abre con el usuario y la contraseña de
+// WhatsApp Login y se cierra tras 20 minutos sin escribir. Las credenciales solo se leen y se escriben aquí, con Admin SDK.
+const ROLES_ADMIN_LOGIN = ['dev', 'ceo', 'coordinador-operaciones'];
+const MENSAJE_SESION_ACTIVA = '✅ *Sesión Privada activa.* Ya puedes crear, editar y eliminar desde este chat. Se cierra sola si pasan 20 minutos sin que escribas.';
+const MENSAJE_SESION_TERMINADA = '🔒 Tu *Sesión Privada* terminó por inactividad (20 minutos). Volviste a la Sesión Segura: solo puedes consultar. Si necesitas crear, editar o eliminar, inicia otra sesión.';
+
+/** Traduce los errores de WhatsApp Login a errores de la función, con su código para que la pantalla los explique. */
+function traducirErrorLogin(err) {
+  if (!(err instanceof sesionPrivada.ErrorLogin)) throw err;
+  const codigos = { invalido: 'invalid-argument', credenciales: 'permission-denied', bloqueado: 'resource-exhausted', sin_configurar: 'failed-precondition' };
+  throw new HttpsError(codigos[err.codigo] || 'internal', err.message, { codigo: err.codigo, restantes: err.restantes, hasta: err.hasta });
+}
+
+/** Quien llama debe estar autenticada y usar Orbit. La identidad sale del token, nunca de lo que mande el cliente. */
+async function autorizarLogin(request, { soloAdmin = false } = {}) {
+  const email = request.auth && request.auth.token && request.auth.token.email;
+  if (!email) throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
+  const permisos = await resolverPermisosOrbit(email);
+  if (!permisos) throw new HttpsError('permission-denied', 'No tienes acceso a Orbit.');
+  if (soloAdmin && !permisos.roles.some((r) => ROLES_ADMIN_LOGIN.includes(r))) {
+    throw new HttpsError('permission-denied', 'Solo DEV, CEO y Coordinador de Operaciones pueden gestionar el WhatsApp Login de otras personas.');
+  }
+  return permisos;
+}
+
+const conLogin = (opciones, manejador) => onCall({ cors: true, ...opciones }, async (request) => {
+  try {
+    return await manejador(request);
+  } catch (err) {
+    return traducirErrorLogin(err);
+  }
+});
+
+// Estado de la persona: si ya configuró su WhatsApp Login y cómo van sus dos sesiones. Nunca devuelve el usuario ni el hash.
+exports.orbitWhatsAppLoginEstado = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request);
+  const [estado, web, whatsapp] = await Promise.all([
+    sesionPrivada.estado(permisos.email),
+    sesionPrivada.estadoSesion(permisos.email, 'web'),
+    sesionPrivada.estadoSesion(permisos.email, 'whatsapp'),
+  ]);
+  return { ...estado, sesiones: { web, whatsapp } };
+});
+
+// Desbloquea el apartado «WhatsApp Login Settings»: comprueba usuario y contraseña (cuenta los intentos fallidos).
+exports.orbitWhatsAppLoginVerificar = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request);
+  const datos = request.data || {};
+  await sesionPrivada.verificar({ email: permisos.email, usuario: datos.usuario, contrasena: datos.contrasena });
+  return { ok: true };
+});
+
+// Pone (la primera vez) o cambia (con las credenciales actuales) el WhatsApp Login. La contraseña debe ser de seguridad máxima.
+exports.orbitWhatsAppLoginConfigurar = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request);
+  const datos = request.data || {};
+  const actual = datos.actual && typeof datos.actual === 'object' ? { usuario: datos.actual.usuario, contrasena: datos.actual.contrasena } : null;
+  await sesionPrivada.configurar({ email: permisos.email, usuario: datos.usuario, contrasena: datos.contrasena, actual });
+  return { configurado: true };
+});
+
+// Abre la Sesión Privada de un canal. Por WhatsApp se abre desde la web (la contraseña nunca se escribe en el chat de WhatsApp) y el bot avisa.
+exports.orbitIniciarSesionPrivada = conLogin({ secrets: [WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID] }, async (request) => {
+  const permisos = await autorizarLogin(request);
+  const datos = request.data || {};
+  const sesion = await sesionPrivada.iniciarSesion({ email: permisos.email, canal: datos.canal, usuario: datos.usuario, contrasena: datos.contrasena });
+  if (datos.canal === 'whatsapp') {
+    const celular = soloDigitos(permisos.celular);
+    if (celular) {
+      await enviarWhatsApp(celular, MENSAJE_SESION_ACTIVA, WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value())
+        .catch((err) => logger.error('No se pudo avisar por WhatsApp que la Sesión Privada está activa', err));
+    }
+  }
+  return sesion;
+});
+
+exports.orbitCerrarSesionPrivada = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request);
+  const canal = request.data && request.data.canal;
+  if (!['web', 'whatsapp'].includes(canal)) throw new HttpsError('invalid-argument', 'El canal no es válido.');
+  await sesionPrivada.cerrarSesion(permisos.email, canal, 'manual');
+  return { activa: false };
+});
+
+// Administración (DEV, CEO y Coordinador de Operaciones). Las contraseñas no se pueden ver (se guardan con hash): se restablecen.
+exports.orbitWhatsAppLoginListar = conLogin({}, async (request) => {
+  await autorizarLogin(request, { soloAdmin: true });
+  return { registros: await sesionPrivada.listarAdmin() };
+});
+
+exports.orbitWhatsAppLoginRestablecer = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request, { soloAdmin: true });
+  const email = String((request.data && request.data.email) || '').trim().toLowerCase();
+  if (!email) throw new HttpsError('invalid-argument', 'Falta el correo de la persona.');
+  await sesionPrivada.restablecer({ email, actor: permisos.email });
+  return { ok: true };
+});
+
+exports.orbitWhatsAppLoginDesbloquear = conLogin({}, async (request) => {
+  const permisos = await autorizarLogin(request, { soloAdmin: true });
+  const email = String((request.data && request.data.email) || '').trim().toLowerCase();
+  if (!email) throw new HttpsError('invalid-argument', 'Falta el correo de la persona.');
+  await sesionPrivada.desbloquear({ email, actor: permisos.email });
+  return { ok: true };
+});
+
+// Cada minuto cierra las sesiones privadas sin actividad de 20 minutos y, si era la de WhatsApp, avisa por ese chat.
+exports.orbitCerrarSesionesInactivas = onSchedule({ schedule: 'every 1 minutes', secrets: [WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID] }, async () => {
+  const cerradas = await sesionPrivada.cerrarInactivas();
+  for (const { email, canal } of cerradas) {
+    if (canal !== 'whatsapp') continue;
+    try {
+      const permisos = await resolverPermisosOrbit(email);
+      const celular = soloDigitos(permisos && permisos.celular);
+      if (celular) await enviarWhatsApp(celular, MENSAJE_SESION_TERMINADA, WHATSAPP_ACCESS_TOKEN.value(), WHATSAPP_PHONE_NUMBER_ID.value());
+    } catch (err) {
+      logger.error('No se pudo avisar por WhatsApp que la Sesión Privada terminó', err);
+    }
+  }
 });
 
 // --- WhatsApp (Meta Cloud API) ---

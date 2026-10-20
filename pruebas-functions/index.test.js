@@ -12,8 +12,12 @@ const CORREO = 'ana@campuslands.test';
 const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undefined, data });
 const hace = (minutos) => Date.now() - minutos * 60_000;
 
-const sembrarUsuario = (email = CORREO, extra = {}) =>
+// Las personas de estas pruebas ya tienen su Sesión Privada abierta (en ambos canales), salvo que la prueba la cierre.
+const sembrarUsuario = (email = CORREO, extra = {}) => {
   env.ponerUsuario(email, { email, nombre: 'Ana Pérez', roles: ['tech-leap'], funcionTechLeap: 'Comercial', celular: '573119990000', ...extra });
+  env.abrirSesionPrivada(email, 'web');
+  env.abrirSesionPrivada(email, 'whatsapp');
+};
 
 /** Último código HTTP que devolvió el webhook a Meta (lo rellena `llamar`). Sirve para comprobar que el 200 sale ANTES de consultar a DeepSeek. */
 const estadoHttp = { codigo: null };
@@ -136,18 +140,18 @@ describe('orbitEnviarMensaje (web)', () => {
     // Una persona de otra área también entra (Orbit ya no es solo de Tech Leap): le responde el motor de SU área.
     sembrarUsuario('ia@x.co', { roles: ['ia-academy'] });
     red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola desde IA Academy'));
-    assert.deepEqual(await enviar('ia@x.co', '¿qué formaciones hay?'), { respuesta: 'Hola desde IA Academy' });
+    assert.equal((await enviar('ia@x.co', '¿qué formaciones hay?')).respuesta, 'Hola desde IA Academy');
     // Quien supervisa todo pasa por el enrutador: elige el área y la respuesta de esa área llega tal cual.
     sembrarUsuario('jefe@x.co', { roles: ['ceo'] });
     red.respuestasIA.push(herramienta('consultar_tech_leap', { pregunta: '¿cuántos candidatos hay?' }), herramienta('no_requiere_datos', {}), texto('Hola jefe'));
-    assert.deepEqual(await enviar('jefe@x.co', '¿cuántos candidatos hay?'), { respuesta: 'Hola jefe' });
+    assert.equal((await enviar('jefe@x.co', '¿cuántos candidatos hay?')).respuesta, 'Hola jefe');
   });
 
   test('guarda la pregunta y la respuesta en la conversación de esa persona (sesión = su correo en minúsculas)', async () => {
     sembrarUsuario();
     red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola, Ana'));
     const r = await enviar('ANA@Campuslands.test', '¿cuántos candidatos hay?');
-    assert.deepEqual(r, { respuesta: 'Hola, Ana' });
+    assert.equal(r.respuesta, 'Hola, Ana');
     const mensajes = env.todos('tech_leap_chatbot_mensajes');
     assert.deepEqual(mensajes.map((m) => [m.rol, m.texto, m.canal, m.sesionId, m.usuarioEmail]).sort(), [
       ['asistente', 'Hola, Ana', 'web', CORREO, CORREO],
@@ -350,6 +354,112 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
   const registrarCelular = (extra = {}) => sembrarUsuario(CORREO, { celular: '+57 300 123 4567', ...extra });
   /** Mensaje de WhatsApp en el que la persona elige una fila de una lista (un candidato o una página). */
   const filaElegida = (id, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { list_reply: { id, title: 'x' } } }] } }] }] });
+
+  describe('WhatsApp Login: sin Sesión Privada solo se consulta', () => {
+    const CLAVE = 'Segura#2026';
+    const cerrarSesiones = (email = CORREO) => ['web', 'whatsapp'].forEach((canal) => env.poner('orbit_sesiones_privadas', `${email}__${canal}`, { email, canal, activa: false, ultimaActividad: 0 }));
+    const configurarLogin = (email = CORREO) => env.cargar('asistenteAreas/sesionPrivada.js').configurar({ email, usuario: 'AnaPerez', contrasena: CLAVE });
+    const propuestaPendiente = () => env.poner('tech_leap_chatbot_mensajes', 'm1', {
+      sesionId: 'wa_573001234567', canal: 'whatsapp', usuarioEmail: CORREO, rol: 'asistente', texto: 'x',
+      accion: { estado: 'pendiente', creadaEn: Date.now(), tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Media', responsable: CORREO, fecha: '2026-10-12', exito: 'Listo, creé la tarea.' },
+    });
+
+    test('por WhatsApp, pedir un cambio sin sesión: no hay propuesta ni botones, solo el enlace para iniciar la Sesión Privada', async () => {
+      registrarCelular();
+      cerrarSesiones();
+      await configurarLogin();
+      red.respuestasIA.push(herramienta('crear_registro', { entidad: 'vacante', datos: '{}' }));
+      await llamar({ cuerpo: mensajeTexto('crea una vacante') });
+      const envio = red.whatsapp.at(-1).body;
+      assert.equal(envio.type, 'text', 'sin botones de confirmación');
+      assert.match(envio.text.body, /Sesión Privada/);
+      assert.match(envio.text.body, /fullservices-crm\.web\.app\/orbit\?sesion=whatsapp/);
+      assert.match(envio.text.body, /la contraseña no se escribe en este chat/);
+      assert.equal(red.deepseek.length, 1, 'el modelo no sigue trabajando en un cambio que no puede hacer');
+    });
+
+    test('sin WhatsApp Login configurado, se le dice que primero lo configure', async () => {
+      registrarCelular();
+      cerrarSesiones();
+      red.respuestasIA.push(herramienta('crear_registro', { entidad: 'vacante', datos: '{}' }));
+      await llamar({ cuerpo: mensajeTexto('crea una vacante') });
+      assert.match(red.whatsapp.at(-1).body.text.body, /todavía no configuraste tu WhatsApp Login/);
+    });
+
+    test('consultar sigue funcionando sin sesión (Sesión Segura)', async () => {
+      registrarCelular();
+      cerrarSesiones();
+      red.respuestasIA.push(herramienta('resumen_general', {}), texto('Hay 3 candidatos.'));
+      await llamar({ cuerpo: mensajeTexto('¿cuántos candidatos hay?') });
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Hay 3 candidatos.');
+    });
+
+    test('confirmar un cambio sin sesión no lo ejecuta; con la sesión abierta, sí', async () => {
+      registrarCelular();
+      cerrarSesiones();
+      propuestaPendiente();
+      await llamar({ cuerpo: mensajeBoton('acc_ok_m1') });
+      assert.match(red.whatsapp.at(-1).body.text.body, /Sesión Privada no está activa/);
+      assert.equal(env.todos('tech_leap_tareas').length, 0);
+      assert.equal(env.leer('tech_leap_chatbot_mensajes', 'm1').accion.estado, 'pendiente');
+      env.abrirSesionPrivada(CORREO, 'whatsapp');
+      await llamar({ cuerpo: mensajeBoton('acc_ok_m1') });
+      assert.equal(env.todos('tech_leap_tareas').length, 1);
+    });
+
+    test('en la web, pedir un cambio sin sesión avisa que hace falta (para abrir la ventana) y no deja propuesta', async () => {
+      sembrarUsuario();
+      cerrarSesiones();
+      red.respuestasIA.push(herramienta('crear_registro', { entidad: 'vacante', datos: '{}' }));
+      const r = await fn.orbitEnviarMensaje(solicitud(CORREO, { pregunta: 'crea una vacante' }));
+      assert.deepEqual(r.requiereSesion, { motivo: 'sin_configurar' });
+      assert.equal(r.sesion.activa, false);
+      assert.match(r.respuesta, /WhatsApp Login/);
+      assert.equal(env.todos('tech_leap_chatbot_mensajes').filter((m) => m.accion).length, 0);
+    });
+
+    test('escribir en una sesión abierta la mantiene viva (el cierre se cuenta desde el último mensaje)', async () => {
+      sembrarUsuario();
+      env.poner('orbit_sesiones_privadas', `${CORREO}__web`, { email: CORREO, canal: 'web', activa: true, inicio: 0, ultimaActividad: Date.now() - 15 * 60_000 });
+      red.respuestasIA.push(herramienta('resumen_general', {}), texto('ok'));
+      const r = await fn.orbitEnviarMensaje(solicitud(CORREO, { pregunta: 'hola equipo' }));
+      assert.equal(r.sesion.activa, true);
+      assert.ok(r.sesion.expiraEn - Date.now() > 19 * 60_000, 'la cuenta de 20 minutos vuelve a empezar');
+    });
+
+    test('iniciar la Sesión Privada de WhatsApp desde la web la abre y avisa por WhatsApp; con credenciales malas no', async () => {
+      sembrarUsuario();
+      cerrarSesiones();
+      await configurarLogin();
+      await assert.rejects(fn.orbitIniciarSesionPrivada(solicitud(CORREO, { canal: 'whatsapp', usuario: 'AnaPerez', contrasena: 'mal' })), /incorrectos/);
+      assert.equal(red.whatsapp.length, 0);
+      const r = await fn.orbitIniciarSesionPrivada(solicitud(CORREO, { canal: 'whatsapp', usuario: 'anaperez', contrasena: CLAVE }));
+      assert.equal(r.activa, true);
+      assert.equal(red.whatsapp.at(-1).body.to, '573119990000');
+      assert.match(red.whatsapp.at(-1).body.text.body, /Sesión Privada activa/);
+    });
+
+    test('a los 20 minutos sin escribir se cierra y se avisa por WhatsApp que volvió a la Sesión Segura', async () => {
+      sembrarUsuario();
+      env.poner('orbit_sesiones_privadas', `${CORREO}__whatsapp`, { email: CORREO, canal: 'whatsapp', activa: true, inicio: 0, ultimaActividad: Date.now() - 21 * 60_000 });
+      await fn.orbitCerrarSesionesInactivas();
+      assert.match(red.whatsapp.at(-1).body.text.body, /terminó por inactividad/);
+      assert.equal(env.leer('orbit_sesiones_privadas', `${CORREO}__whatsapp`).activa, false);
+    });
+
+    test('listar, restablecer y desbloquear son solo de DEV, CEO y Coordinador de Operaciones, y no muestran contraseñas', async () => {
+      sembrarUsuario();
+      await configurarLogin();
+      await assert.rejects(fn.orbitWhatsAppLoginListar(solicitud(CORREO, {})), /Solo DEV, CEO/);
+      await assert.rejects(fn.orbitWhatsAppLoginRestablecer(solicitud(CORREO, { email: CORREO })), /Solo DEV, CEO/);
+      env.ponerUsuario('ceo@x.co', { email: 'ceo@x.co', nombre: 'Jefe', roles: ['ceo'] });
+      const r = await fn.orbitWhatsAppLoginListar(solicitud('ceo@x.co', {}));
+      assert.equal(r.registros[0].usuario, 'AnaPerez');
+      assert.ok(!JSON.stringify(r).match(/hash|"sal"|Segura#2026/));
+      await fn.orbitWhatsAppLoginRestablecer(solicitud('ceo@x.co', { email: CORREO }));
+      assert.equal((await fn.orbitWhatsAppLoginEstado(solicitud(CORREO, {}))).configurado, false);
+    });
+  });
 
   // Elegir una opción de una lista de varias coincidencias (opciones.js): la lista sale interactiva y la elección llega al asistente.
   const elegirOpcion = (id, titulo, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { list_reply: { id: `opc:${id}`, title: titulo } } }] } }] }] });
@@ -985,6 +1095,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
     test('una propuesta de FullService sale por WhatsApp con botones Confirmar y Cancelar, no solo como texto', async () => {
       env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela Pedraza', roles: ['fullservice'] });
+      env.abrirSesionPrivada(GABRIELA, 'whatsapp');
       assert.deepEqual(await fn.orbitRegistrarCelular(solicitud(GABRIELA, { celular: '311 222 3344' })), { celular: NUMERO_GABRIELA });
       env.poner('empresas', 'e1', { nombre: 'Acme' });
       red.respuestasIA.push(herramienta('crear_registro', { entidad: 'proyecto', datos: '{"nombre":"Portal Demo","empresaId":"Acme"}' }), texto('Te propongo crear el proyecto. ¿Confirmas?'));
@@ -1151,7 +1262,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     test('por la web: quien no tiene Tech Leap conversa, borra su conversación y no puede resolver acciones de Tech Leap', async () => {
       env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela', roles: ['fullservice'], celular: NUMERO_GABRIELA });
       red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola desde FullService'));
-      assert.deepEqual(await fn.orbitEnviarMensaje(solicitud(GABRIELA, { pregunta: '¿cómo vamos?' })), { respuesta: 'Hola desde FullService' });
+      assert.equal((await fn.orbitEnviarMensaje(solicitud(GABRIELA, { pregunta: '¿cómo vamos?' }))).respuesta, 'Hola desde FullService');
       assert.equal(env.todos('tech_leap_chatbot_mensajes').filter((m) => m.usuarioEmail === GABRIELA && m.canal === 'web').length, 2);
       await assert.rejects(fn.orbitResolverAccion(solicitud(GABRIELA, { mensajeId: 'x', decision: 'confirmar' })), (err) => { assert.equal(err.code, 'permission-denied'); return true; });
       assert.deepEqual(await fn.orbitBorrarConversacion(solicitud(GABRIELA, {})), { eliminados: 2 });

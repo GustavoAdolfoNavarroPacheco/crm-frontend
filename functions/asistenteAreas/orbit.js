@@ -90,8 +90,8 @@ const motorNucleo = (area) => async ({ pregunta, historial, canal, prefs, permis
   const contexto = area.resolverContexto ? await area.resolverContexto(permisos.usuario, leer) : {};
   const vocabulario = area.vocabulario ? await area.vocabulario(leer) : null;
   // Una propuesta de escritura (crear, editar o eliminar) sale como accion: la pantalla la muestra con sus botones.
-  const { texto, accion, opciones } = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal, vocabulario });
-  return { texto, accion: accion || null, lista: null, opciones: opciones || null };
+  const { texto, accion, opciones, requiereSesion } = await nucleo.responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal, vocabulario });
+  return { texto, accion: accion || null, lista: null, opciones: opciones || null, requiereSesion: !!requiereSesion };
 };
 
 const motoresNucleo = Object.fromEntries(Object.values(AREAS).map((a) => [a.id, motorNucleo(a)]));
@@ -219,7 +219,7 @@ async function responderConEnrutador({ permisos, areas, historial, pregunta, can
     }));
 
     // Una propuesta de cambio o una lista de candidatos se entregan tal cual: llevan botones que arma el servidor.
-    const conBotones = resultados.find((r) => r.salida && (r.salida.accion || r.salida.lista || r.salida.opciones));
+    const conBotones = resultados.find((r) => r.salida && (r.salida.accion || r.salida.lista || r.salida.opciones || r.salida.requiereSesion));
     if (conBotones) return conBotones.salida;
     // Una sola área consultada: su respuesta va directa, sin una vuelta más al modelo.
     if (resultados.length === 1 && resultados[0].salida) return resultados[0].salida;

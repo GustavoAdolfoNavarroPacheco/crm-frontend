@@ -3,6 +3,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import type { PerfilOrbit } from '../data/orbitData';
 import { NOMBRE_AGENTE_ORBIT } from '../data/orbitData';
 import { PanelOrbit } from './PanelOrbit';
+import { WhatsAppLoginSettings } from './WhatsAppLoginSettings';
 
 interface ContenedorOrbitProps {
   perfil: PerfilOrbit;
@@ -22,6 +23,7 @@ export function ContenedorOrbit({ perfil, children }: ContenedorOrbitProps) {
       <div className="h-full min-w-0 flex-1">{children(() => setAbierto(true))}</div>
       <aside className="hidden h-full w-[21rem] shrink-0 overflow-y-auto overscroll-contain lg:block xl:w-[23rem]">
         <PanelOrbit perfil={perfil} />
+        <WhatsAppLoginSettings />
       </aside>
       <Sheet open={abierto} onOpenChange={setAbierto}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md lg:hidden">
@@ -31,6 +33,7 @@ export function ContenedorOrbit({ perfil, children }: ContenedorOrbitProps) {
           </SheetHeader>
           <div className="pt-6">
             <PanelOrbit perfil={perfil} />
+            <WhatsAppLoginSettings />
           </div>
         </SheetContent>
       </Sheet>

@@ -365,3 +365,12 @@ describe('firestore.rules — historial de Tech Leap (G-02)', () => {
     expect(m).not.toMatch(/allow (write|update|delete)(?!, delete: if false)/);
   });
 });
+
+describe('firestore.rules — WhatsApp Login y Sesión Privada de Orbit', () => {
+  it('las credenciales, las sesiones y su auditoría NO tienen regla: solo el servidor (Admin SDK) las lee y escribe, y lo demás se niega por defecto', () => {
+    for (const coleccion of ['whatsapp_login', 'orbit_sesiones_privadas', 'whatsapp_login_auditoria']) {
+      expect(reglas, `${coleccion} no debe aparecer en las reglas`).not.toContain(coleccion);
+    }
+    expect(reglas).toMatch(/match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}/);
+  });
+});

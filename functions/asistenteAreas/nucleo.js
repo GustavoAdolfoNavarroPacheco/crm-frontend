@@ -170,10 +170,12 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
   let propuesta = null;
   // Una lista para elegir entre varias coincidencias (ver opciones.js): por WhatsApp sale interactiva; en la web, dentro del texto.
   let listaOfrecida = null;
+  // Crear, editar o eliminar solo se propone en una Sesión Privada (WhatsApp Login). Sin ella, la persona recibe cómo abrirla.
+  let requiereSesion = false;
   const herramientas = [...area.herramientas, opciones.HERRAMIENTA];
   const salida = (texto, accion) => (canal === 'whatsapp'
-    ? { texto, accion, opciones: listaOfrecida }
-    : { texto: listaOfrecida ? `${texto}\n\n${opciones.textoDeLista(listaOfrecida)}` : texto, accion, opciones: null });
+    ? { texto, accion, opciones: listaOfrecida, requiereSesion }
+    : { texto: listaOfrecida ? `${texto}\n\n${opciones.textoDeLista(listaOfrecida)}` : texto, accion, opciones: null, requiereSesion });
   const inicio = Date.now();
   for (let turno = 0; turno < MAX_TURNOS_HERRAMIENTAS; turno += 1) {
     // Si ya casi no queda plazo, se responde con un aviso en vez de arriesgar que la función muera sin guardar nada.
@@ -194,9 +196,14 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
       try {
         let args;
         try { args = JSON.parse(llamada.function.arguments || '{}'); } catch { args = null; }
-        resultado = args === null
-          ? { error: 'Los argumentos no son válidos. Vuelve a llamar la herramienta con un JSON correcto.' }
-          : await ejecutarHerramienta(area, llamada.function.name, args, contexto, permisos);
+        if (args !== null && NOMBRES_ESCRITURA.includes(llamada.function.name) && !permisos.sesionPrivada) {
+          requiereSesion = true;
+          resultado = { error: 'Necesitas una Sesión Privada para crear, editar o eliminar.' };
+        } else {
+          resultado = args === null
+            ? { error: 'Los argumentos no son válidos. Vuelve a llamar la herramienta con un JSON correcto.' }
+            : await ejecutarHerramienta(area, llamada.function.name, args, contexto, permisos);
+        }
       } catch (err) {
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
       }
@@ -218,6 +225,7 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
       logger.info(`asistente-${area.id} herramienta ${llamada.function.name} ${resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`}`);
       return { tool_call_id: llamada.id, content: JSON.stringify(resultado) };
     }));
+    if (requiereSesion) return salida('Necesitas una Sesión Privada para crear, editar o eliminar.', null);
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
   return salida('No pude terminar de resolver tu pregunta con las herramientas disponibles. Intenta ser más específico.', propuesta);

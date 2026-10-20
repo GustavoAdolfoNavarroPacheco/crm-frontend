@@ -945,6 +945,9 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
   let accion = null;
   // Una lista para elegir entre varias coincidencias (ver opciones.js): en WhatsApp sale interactiva; en la web, en el texto.
   let opcionesOfrecidas = null;
+  // Crear, editar o eliminar solo se propone en una Sesión Privada (WhatsApp Login). Sin ella, la persona recibe cómo abrirla.
+  let requiereSesion = false;
+  const sinSesion = () => { requiereSesion = true; return { error: 'Necesitas una Sesión Privada para crear, editar o eliminar.' }; };
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
   // Última búsqueda de candidatos del turno (su criterio y cuántos coinciden). En WhatsApp, si hay varios, la respuesta
@@ -1046,7 +1049,9 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
       try {
         resultado = !argsValidos && llamada.function.name === 'buscar_candidatos'
           ? { error: 'Falta el criterio de búsqueda: indica el nombre, documento, correo, teléfono o habilidad de la persona.' }
-          : await ejecutarHerramienta(llamada.function.name, args, permisos);
+          : (ACCIONES_PROPUESTAS.includes(llamada.function.name) && !permisos.sesionPrivada)
+            ? sinSesion()
+            : await ejecutarHerramienta(llamada.function.name, args, permisos);
       } catch (err) {
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
       }
@@ -1082,6 +1087,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
     // La lista usa la última búsqueda que pidió el modelo en este turno, no la que terminó por último.
     const ultimaBusqueda = busquedasDelTurno.filter(Boolean).pop();
     if (ultimaBusqueda) busquedaCandidatos = ultimaBusqueda;
+    if (requiereSesion) return { texto: 'Necesitas una Sesión Privada para crear, editar o eliminar.', accion: null, lista: null, requiereSesion: true };
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
 

@@ -311,6 +311,11 @@ module.exports = {
   colaTareas,
   fallos,
   cargar,
+  /** Abre la Sesión Privada de una persona en un canal (lo que hace WhatsApp Login), para probar crear, editar y eliminar. */
+  abrirSesionPrivada(email, canal = 'web') {
+    const ahora = Date.now();
+    almacen.poner('orbit_sesiones_privadas', `${email.toLowerCase()}__${canal}`, { email: email.toLowerCase(), canal, activa: true, inicio: ahora, ultimaActividad: ahora });
+  },
   limpiarTodo() {
     almacen.limpiar();
     archivosBorrados.length = 0;

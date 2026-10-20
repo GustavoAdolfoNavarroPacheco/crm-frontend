@@ -6,7 +6,7 @@ const env = require('./_entorno');
 
 const { responderPregunta, ejecutarHerramienta, esSaludo, obtenerFichaCandidato } = env.cargar('techLeapAssistant.js');
 
-const persona = (funcion, extra = {}) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona Prueba', roles: ['tech-leap'], funcion, ...extra });
+const persona = (funcion, extra = {}) => ({ email: `${funcion || 'sin'}@campuslands.test`.toLowerCase(), nombre: 'Persona Prueba', roles: ['tech-leap'], funcion, sesionPrivada: true, ...extra });
 const COMERCIAL = persona('Comercial');
 const OPERATIVO = persona('Operativo');
 const FINANCIERA = persona('Financiera');
