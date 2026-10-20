@@ -1,26 +1,32 @@
 import { useState, type FormEvent } from 'react';
-import { KeyRound, Loader2, Lock, ShieldCheck, TriangleAlert, User } from 'lucide-react';
+import { KeyRound, Loader2, Lock, TriangleAlert, User } from 'lucide-react';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { esContrasenaFuerte, errorDeUsuario } from '../data/contrasena';
 import { configurarWhatsAppLogin, useWhatsAppLogin, verificarWhatsAppLogin } from '../data/whatsappLoginStore';
 import { CampoFlotanteOrbit } from './CampoFlotanteOrbit';
 import { FuerzaContrasenaOrbit } from './FuerzaContrasenaOrbit';
+import { OlvideCredencialesOrbit, PistaInfoOrbit } from './PistaOrbit';
 
 interface Credenciales { usuario: string; contrasena: string }
 
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 const mensajeDe = (err: unknown, porDefecto: string) => (err instanceof Error && err.message ? err.message : porDefecto);
 
-/** Usuario y contraseña nueva, con la animación de seguridad: solo se puede guardar al llegar al máximo (barras en verde). */
+/**
+ * Usuario y contraseña nueva. La seguridad de la contraseña aparece con una animación suave al tocar ese campo, y solo se puede guardar al
+ * llegar al máximo (barras en verde).
+ */
 function FormularioCredenciales({ usuarioInicial, textoBoton, onGuardar, onCancelar }: {
   usuarioInicial: string;
   textoBoton: string;
   onGuardar: (c: Credenciales) => Promise<void>;
-  onCancelar?: () => void;
+  onCancelar: () => void;
 }) {
   const [usuario, setUsuario] = useState(usuarioInicial);
   const [contrasena, setContrasena] = useState('');
+  const [verFuerza, setVerFuerza] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const errorUsuario = errorDeUsuario(usuario);
@@ -34,33 +40,43 @@ function FormularioCredenciales({ usuarioInicial, textoBoton, onGuardar, onCance
     try {
       await onGuardar({ usuario: usuario.trim(), contrasena });
     } catch (err) {
-      setError(mensajeDe(err, 'No se pudo guardar.'));
+      setError(mensajeDe(err, 'No pudimos guardar tus credenciales. Inténtalo de nuevo.'));
     } finally {
       setGuardando(false);
     }
   };
 
   return (
-    <form className="space-y-3" noValidate onSubmit={enviar}>
+    <form noValidate onSubmit={enviar}>
       <CampoFlotanteOrbit valor={usuario} onCambio={(v) => { setUsuario(v); setError(null); }} etiqueta="Usuario" icono={User} autoComplete="off" maxLength={40} disabled={guardando} error={usuario !== usuarioInicial ? errorUsuario : null} />
-      <CampoFlotanteOrbit valor={contrasena} onCambio={(v) => { setContrasena(v); setError(null); }} etiqueta="Contraseña" icono={Lock} secreto autoComplete="new-password" maxLength={128} disabled={guardando} />
-      <FuerzaContrasenaOrbit contrasena={contrasena} />
-      {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
-      <div className="flex gap-2 pt-1">
+      <div className="mt-3">
+        <CampoFlotanteOrbit valor={contrasena} onCambio={(v) => { setContrasena(v); setError(null); }} onEnfocar={() => setVerFuerza(true)} etiqueta="Contraseña" icono={Lock} secreto autoComplete="new-password" maxLength={128} disabled={guardando} />
+      </div>
+      <div
+        aria-hidden={!verFuerza}
+        className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', verFuerza ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+      >
+        <div className="overflow-hidden">
+          <div className="pt-3"><FuerzaContrasenaOrbit contrasena={contrasena} /></div>
+        </div>
+      </div>
+      {error && <p role="alert" className="mt-3 text-xs font-medium text-destructive">{error}</p>}
+      <div className="mt-4 flex gap-2">
         <Button type="submit" className="flex-1" disabled={!puede}>
           {guardando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {guardando ? 'Guardando…' : textoBoton}
         </Button>
-        {onCancelar && <Button type="button" variant="ghost" onClick={onCancelar} disabled={guardando}>Cancelar</Button>}
+        <Button type="button" variant="ghost" onClick={onCancelar} disabled={guardando}>Cancelar</Button>
       </div>
     </form>
   );
 }
 
-/** Para entrar a un apartado bloqueado hay que volver a poner el usuario y la contraseña. */
-function FormularioIngreso({ bloqueadoHasta, onIngresar }: {
+/** Para editar hay que volver a ingresar el usuario y la contraseña. */
+function FormularioIngreso({ bloqueadoHasta, onIngresar, onCancelar }: {
   bloqueadoHasta: number | null;
   onIngresar: (c: Credenciales) => Promise<void>;
+  onCancelar: () => void;
 }) {
   const [usuario, setUsuario] = useState('');
   const [contrasena, setContrasena] = useState('');
@@ -77,7 +93,7 @@ function FormularioIngreso({ bloqueadoHasta, onIngresar }: {
     try {
       await onIngresar({ usuario: usuario.trim(), contrasena });
     } catch (err) {
-      setError(mensajeDe(err, 'No se pudo verificar.'));
+      setError(mensajeDe(err, 'No pudimos verificar tus credenciales. Inténtalo de nuevo.'));
       setContrasena('');
     } finally {
       setIngresando(false);
@@ -85,46 +101,57 @@ function FormularioIngreso({ bloqueadoHasta, onIngresar }: {
   };
 
   return (
-    <form className="space-y-3" noValidate onSubmit={enviar}>
+    <form noValidate onSubmit={enviar}>
       {bloqueado && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+        <p role="alert" className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Demasiados intentos fallidos: bloqueado hasta las {hora(bloqueadoHasta)}. Un DEV, CEO o Coordinador de Operaciones puede desbloquearlo antes.
+          Por tu seguridad, tu WhatsApp Login está bloqueado hasta las {hora(bloqueadoHasta)} tras varios intentos fallidos. Un DEV, CEO o Coordinador de Operaciones puede desbloquearlo antes.
         </p>
       )}
       <CampoFlotanteOrbit valor={usuario} onCambio={(v) => { setUsuario(v); setError(null); }} etiqueta="Usuario" icono={User} autoComplete="off" disabled={ingresando || bloqueado} />
-      <CampoFlotanteOrbit valor={contrasena} onCambio={(v) => { setContrasena(v); setError(null); }} etiqueta="Contraseña" icono={Lock} secreto autoComplete="current-password" disabled={ingresando || bloqueado} />
-      {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
-      <Button type="submit" className="w-full" disabled={!puede}>
-        {ingresando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-        {ingresando ? 'Verificando…' : 'Ingresar'}
-      </Button>
-      <p className="text-xs text-muted-foreground">¿Olvidaste tus credenciales? Pídele a un DEV, CEO o Coordinador de Operaciones que las restablezca.</p>
+      <div className="mt-3">
+        <CampoFlotanteOrbit valor={contrasena} onCambio={(v) => { setContrasena(v); setError(null); }} etiqueta="Contraseña" icono={Lock} secreto autoComplete="current-password" disabled={ingresando || bloqueado} />
+      </div>
+      {error && <p role="alert" className="mt-3 text-xs font-medium text-destructive">{error}</p>}
+      <div className="mt-4 flex gap-2">
+        <Button type="submit" className="flex-1" disabled={!puede}>
+          {ingresando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {ingresando ? 'Verificando…' : 'Ingresar'}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancelar} disabled={ingresando}>Cancelar</Button>
+      </div>
+      <div className="mt-3"><OlvideCredencialesOrbit /></div>
     </form>
   );
 }
 
+type Modo = 'reposo' | 'alta' | 'ingreso' | 'edicion';
+
 /**
- * «WhatsApp Login Settings», al final de los ajustes de Orbit. El usuario y la contraseña abren la Sesión Privada, la única en la que Orbit puede
- * crear, editar o eliminar. La primera vez se configuran sin pedir nada; después el apartado queda bloqueado: para verlo o cambiarlo hay que volver
- * a ingresar el usuario y la contraseña. La contraseña se guarda con hash en el servidor: nadie, ni el equipo, puede verla.
+ * «WhatsApp Login Settings», al final de los ajustes de Orbit. En reposo solo muestra un botón: «Registrar» la primera vez y «Editar» después.
+ * Editar pide primero usuario y contraseña. El usuario y la contraseña abren la Sesión Privada (crear, editar y eliminar); la contraseña se guarda
+ * con hash en el servidor y nadie, ni el equipo, puede verla.
  */
 export function WhatsAppLoginSettings() {
   const { estado, cargando, refrescar } = useWhatsAppLogin();
-  // Las credenciales con que se desbloqueó el apartado (solo en memoria): hacen falta para guardar el cambio. Se pierden al cerrarlo.
+  const [modo, setModo] = useState<Modo>('reposo');
+  // Las credenciales con que se ingresó (solo en memoria): hacen falta para guardar el cambio. Se pierden al salir.
   const [actual, setActual] = useState<Credenciales | null>(null);
+
+  const volver = () => { setActual(null); setModo('reposo'); };
 
   const alta = async (c: Credenciales) => {
     await configurarWhatsAppLogin(c);
-    toast.success('WhatsApp Login guardado', { description: 'El apartado quedó bloqueado. Ya puedes iniciar una Sesión Privada.' });
+    toast.success('WhatsApp Login registrado', { description: 'Ya puedes iniciar una Sesión Privada cuando necesites crear, editar o eliminar.' });
+    volver();
     await refrescar();
   };
 
   const cambio = async (c: Credenciales) => {
     if (!actual) return;
     await configurarWhatsAppLogin({ ...c, actual });
-    toast.success('WhatsApp Login actualizado', { description: 'Las sesiones privadas abiertas se cerraron. El apartado volvió a bloquearse.' });
-    setActual(null);
+    toast.success('WhatsApp Login actualizado', { description: 'Cerramos tus sesiones privadas abiertas; inicia una nueva con tus credenciales actualizadas.' });
+    volver();
     await refrescar();
   };
 
@@ -136,53 +163,47 @@ export function WhatsAppLoginSettings() {
       throw err;
     }
     setActual(c);
+    setModo('edicion');
   };
 
   const configurado = estado?.configurado ?? false;
+  const listo = !cargando && estado !== null;
 
   return (
     <section aria-label="WhatsApp Login Settings" className="mt-4 flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
-      <header className="shrink-0 border-b border-border px-5 py-4">
+      <header className={cn('shrink-0 px-5 py-4', modo !== 'reposo' || listo ? 'border-b border-border' : '')}>
         <div className="flex items-center gap-3.5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <KeyRound className="h-5 w-5" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold leading-tight text-foreground">WhatsApp Login Settings</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">Para crear, editar y eliminar</p>
-          </div>
-          {configurado && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Protegido
-            </span>
-          )}
+          <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold leading-tight text-foreground">
+            <span className="truncate">WhatsApp Login Settings</span>
+            <PistaInfoOrbit
+              etiqueta="Qué es el WhatsApp Login"
+              titulo="Sesión Privada"
+              lineas={[
+                'Tu usuario y contraseña te permiten crear, editar y eliminar desde Orbit.',
+                'Para consultar no los necesitas.',
+                'Por tu seguridad, la sesión se cierra sola tras 20 minutos sin actividad.',
+              ]}
+            />
+          </h2>
         </div>
       </header>
 
-      <div className="space-y-4 p-5">
-        {cargando || !estado ? (
+      <div className="p-5">
+        {!listo ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
-        ) : !configurado ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Consultar no pide nada. Para <span className="font-medium text-foreground">crear, editar o eliminar</span> desde Orbit necesitas una Sesión Privada, que se abre con este usuario y contraseña
-              y se cierra sola tras 20 minutos sin escribir. Después de guardar, este apartado se bloquea.
-            </p>
-            <FormularioCredenciales usuarioInicial={estado.usuarioSugerido} textoBoton="Guardar WhatsApp Login" onGuardar={alta} />
-          </>
-        ) : actual ? (
-          <>
-            <p className="text-sm text-muted-foreground">Cambia tu usuario o tu contraseña. Al guardar, se cierran tus sesiones privadas abiertas.</p>
-            <FormularioCredenciales usuarioInicial={actual.usuario} textoBoton="Guardar cambios" onGuardar={cambio} onCancelar={() => setActual(null)} />
-          </>
+        ) : modo === 'alta' ? (
+          <FormularioCredenciales usuarioInicial={estado.usuarioSugerido} textoBoton="Guardar WhatsApp Login" onGuardar={alta} onCancelar={volver} />
+        ) : modo === 'ingreso' ? (
+          <FormularioIngreso bloqueadoHasta={estado.bloqueadoHasta} onIngresar={ingresar} onCancelar={volver} />
+        ) : modo === 'edicion' && actual ? (
+          <FormularioCredenciales usuarioInicial={actual.usuario} textoBoton="Guardar cambios" onGuardar={cambio} onCancelar={volver} />
         ) : (
-          <>
-            <p className="flex items-start gap-2 text-sm text-muted-foreground">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              Apartado bloqueado. Ingresa tu usuario y contraseña para editarlo.
-            </p>
-            <FormularioIngreso bloqueadoHasta={estado.bloqueadoHasta} onIngresar={ingresar} />
-          </>
+          <Button type="button" className="w-full" onClick={() => setModo(configurado ? 'ingreso' : 'alta')}>
+            {configurado ? 'Editar' : 'Registrar'}
+          </Button>
         )}
       </div>
     </section>

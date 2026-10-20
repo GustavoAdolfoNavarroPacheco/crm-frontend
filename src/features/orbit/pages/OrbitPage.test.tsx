@@ -104,7 +104,7 @@ describe('Orbit', () => {
     mocks.roles = ['hubux'];
     render(<OrbitPage />);
     expect(screen.getByRole('heading', { name: '¿Qué quieres saber de Hubux?' })).toBeInTheDocument();
-    expect(screen.getByText(/responde solo con datos reales de Hubux/)).toBeInTheDocument();
+    expect(screen.getByText('En línea')).toBeInTheDocument();
     expect(screen.queryByText(/^Vista /)).toBeNull();
     expect(screen.getByRole('button', { name: '¿Qué espacios están libres mañana?' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Tu pregunta para Orbit' })).toHaveAttribute('placeholder', 'Pregunta por un espacio, un agendamiento o una oportunidad…');
@@ -112,12 +112,11 @@ describe('Orbit', () => {
     expect(screen.getByText(/Los cambios solo se hacen si pulsas Confirmar/)).toBeInTheDocument();
   });
 
-  it('quien supervisa todas las áreas (CEO) lo ve: «Vista CEO», las 4 áreas y una pregunta de cada una', () => {
+  it('quien supervisa todas las áreas (CEO) ve las 4 áreas y una pregunta de cada una, sin etiqueta de vista en el encabezado', () => {
     mocks.roles = ['ceo'];
     render(<OrbitPage />);
-    expect(screen.getByText('Vista CEO')).toBeInTheDocument();
+    expect(screen.queryByText(/^Vista /)).toBeNull();
     expect(screen.getByText(/Te atiendo como CEO: puedo darte información de las 4 áreas actuales \(FullService, IA Academy, Tech Leap y Hubux\)/)).toBeInTheDocument();
-    expect(screen.getByText(/responde solo con datos reales de 4 áreas/)).toBeInTheDocument();
     for (const pregunta of ['¿Qué proyectos están activos?', '¿Qué formaciones están en curso?', '¿Qué vacantes siguen abiertas?', '¿Qué espacios están libres mañana?']) {
       expect(screen.getByRole('button', { name: pregunta })).toBeInTheDocument();
     }
@@ -125,14 +124,14 @@ describe('Orbit', () => {
     expect(screen.getByText(/Los cambios solo se hacen si pulsas Confirmar/)).toBeInTheDocument();
   });
 
-  it('el cargo cambia según el rol: DEV y Coordinador de Operaciones también lo dicen', () => {
+  it('el cargo cambia según el rol: DEV y Coordinador de Operaciones también lo dicen al saludar', () => {
     mocks.roles = ['dev'];
     const { unmount } = render(<OrbitPage />);
-    expect(screen.getByText('Vista DEV (desarrollo)')).toBeInTheDocument();
+    expect(screen.getByText(/Te atiendo como DEV/)).toBeInTheDocument();
     unmount();
     mocks.roles = ['coordinador-operaciones'];
     render(<OrbitPage />);
-    expect(screen.getByText('Vista Coordinador de Operaciones (CO)')).toBeInTheDocument();
+    expect(screen.getByText(/Te atiendo como Coordinador de Operaciones/)).toBeInTheDocument();
   });
 
   it('el nombre del agente elegido reemplaza al original', () => {
@@ -197,7 +196,7 @@ describe('Orbit: Sesión Segura y Sesión Privada (WhatsApp Login)', () => {
   it('por defecto está en Sesión Segura y lo dice: solo consultas', () => {
     render(<OrbitPage />);
     expect(screen.getByRole('button', { name: 'Sesión Segura' })).toBeInTheDocument();
-    expect(screen.getByText(/Sesión Segura · solo consultas/)).toBeInTheDocument();
+    expect(screen.queryByText(/solo consultas/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -207,8 +206,9 @@ describe('Orbit: Sesión Segura y Sesión Privada (WhatsApp Login)', () => {
     mocks.login = loginCon({ sesionWebActiva: true, expiraEnWeb: ahora + 12 * 60_000, ahora });
     render(<OrbitPage />);
     expect(screen.getByRole('button', { name: 'Sesión Privada' })).toBeInTheDocument();
-    expect(screen.getByText(/se cierra en 12 min sin actividad/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cerrar sesión privada' }));
+    expect(screen.getByText('Sesión Privada · 12 min')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Más opciones' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Cerrar sesión privada/ }));
     expect(mocks.cerrarSesion).toHaveBeenCalledWith('web');
   });
 
@@ -249,7 +249,7 @@ describe('Orbit: Sesión Segura y Sesión Privada (WhatsApp Login)', () => {
     render(<OrbitPage />);
     await escribir(user, 'crea una vacante');
     const dialogo = await screen.findByRole('dialog');
-    expect(within(dialogo).getByText(/Todavía no configuraste tu WhatsApp Login/)).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Aún no has registrado tu WhatsApp Login/)).toBeInTheDocument();
     expect(within(dialogo).queryByLabelText('Contraseña')).toBeNull();
     expect(within(dialogo).getByRole('button', { name: 'Abrir ajustes' })).toBeInTheDocument();
   });
@@ -272,6 +272,7 @@ describe('Orbit: WhatsApp Login Settings', () => {
     const user = userEvent.setup();
     mocks.login = loginCon({}, false);
     render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Registrar' }));
     const guardar = within(seccion()).getByRole('button', { name: 'Guardar WhatsApp Login' });
     expect(within(seccion()).getByLabelText('Usuario')).toHaveValue('AnaPerez');
     expect(within(seccion()).getByText('Escribe una contraseña')).toBeInTheDocument();
@@ -292,6 +293,7 @@ describe('Orbit: WhatsApp Login Settings', () => {
     const user = userEvent.setup();
     mocks.login = loginCon({}, false);
     render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Registrar' }));
     const campo = within(seccion()).getByLabelText('Contraseña');
     expect(campo).toHaveAttribute('type', 'password');
     await user.click(within(seccion()).getByRole('button', { name: 'Mostrar contraseña' }));
@@ -301,8 +303,9 @@ describe('Orbit: WhatsApp Login Settings', () => {
   it('una vez configurado el apartado está bloqueado: hay que ingresar usuario y contraseña, y entonces se puede editar', async () => {
     const user = userEvent.setup();
     render(<OrbitPage />);
-    expect(within(seccion()).getByText(/Apartado bloqueado/)).toBeInTheDocument();
+    expect(within(seccion()).queryByLabelText('Usuario')).toBeNull();
     expect(within(seccion()).queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+    await user.click(within(seccion()).getByRole('button', { name: 'Editar' }));
     await user.type(within(seccion()).getByLabelText('Usuario'), 'AnaPerez');
     await user.type(within(seccion()).getByLabelText('Contraseña'), 'Segura#2026');
     await user.click(within(seccion()).getByRole('button', { name: 'Ingresar' }));
@@ -314,16 +317,85 @@ describe('Orbit: WhatsApp Login Settings', () => {
     const user = userEvent.setup();
     mocks.verificarLogin.mockRejectedValue(new Error('Usuario o contraseña incorrectos. Te quedan 3 intentos.'));
     render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Editar' }));
     await user.type(within(seccion()).getByLabelText('Usuario'), 'AnaPerez');
     await user.type(within(seccion()).getByLabelText('Contraseña'), 'mala{Enter}');
     expect(await within(seccion()).findByRole('alert')).toHaveTextContent('Te quedan 3 intentos');
-    expect(within(seccion()).getByText(/Apartado bloqueado/)).toBeInTheDocument();
+    expect(within(seccion()).getByRole('button', { name: 'Ingresar' })).toBeInTheDocument();
   });
 
-  it('tras demasiados intentos avisa el bloqueo y quién puede desbloquearlo', () => {
+  it('tras demasiados intentos avisa el bloqueo y quién puede desbloquearlo', async () => {
+    const user = userEvent.setup();
     mocks.login = loginCon({ estado: { configurado: true, usuarioSugerido: 'AnaPerez', bloqueadoHasta: Date.now() + 10 * 60_000, sesiones: { web: { activa: false, expiraEn: null }, whatsapp: { activa: false, expiraEn: null } } } });
     render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Editar' }));
     expect(within(seccion()).getByRole('alert')).toHaveTextContent(/bloqueado hasta las .*DEV, CEO o Coordinador de Operaciones/);
     expect(within(seccion()).getByRole('button', { name: 'Ingresar' })).toBeDisabled();
+  });
+
+  it('en reposo solo hay un botón: «Registrar» si aún no hay credenciales, «Editar» si ya las hay; sin texto de apoyo ni etiqueta «Protegido»', () => {
+    mocks.login = loginCon({}, false);
+    const { unmount } = render(<OrbitPage />);
+    expect(within(seccion()).getByRole('button', { name: 'Registrar' })).toBeInTheDocument();
+    expect(within(seccion()).queryByLabelText('Usuario')).toBeNull();
+    unmount();
+    mocks.login = loginCon();
+    render(<OrbitPage />);
+    expect(within(seccion()).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(within(seccion()).queryByText('Protegido')).toBeNull();
+    expect(within(seccion()).queryByText(/Apartado bloqueado/)).toBeNull();
+  });
+
+  it('el validador de contraseña aparece solo al tocar ese campo', async () => {
+    const user = userEvent.setup();
+    mocks.login = loginCon({}, false);
+    render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Registrar' }));
+    const panel = () => within(seccion()).getByText('Escribe una contraseña').closest('[aria-hidden]');
+    expect(panel()).toHaveAttribute('aria-hidden', 'true');
+    await user.click(within(seccion()).getByLabelText('Contraseña'));
+    expect(panel()).toHaveAttribute('aria-hidden', 'false');
+  });
+
+  it('«¿Olvidaste tus credenciales?» es solo el enlace: la explicación sale al pasar el cursor', async () => {
+    const user = userEvent.setup();
+    render(<OrbitPage />);
+    await user.click(within(seccion()).getByRole('button', { name: 'Editar' }));
+    expect(within(seccion()).getByText('¿Olvidaste tus credenciales?')).toBeInTheDocument();
+    expect(screen.queryByText(/restablezca/)).toBeNull();
+  });
+});
+
+describe('Orbit: encabezado y menú', () => {
+  it('el borrado y la búsqueda están en el menú de tres puntos; ya no hay un botón «Eliminar chat» suelto', async () => {
+    const user = userEvent.setup();
+    mocks.mensajes = [mensaje('1', 'usuario', 'Hola equipo', 1)];
+    render(<OrbitPage />);
+    expect(screen.queryByRole('button', { name: 'Eliminar conversación' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Más opciones' }));
+    expect(await screen.findByRole('menuitem', { name: /Buscar/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Eliminar chat/ })).toBeInTheDocument();
+  });
+
+  it('Buscar filtra la conversación sin importar mayúsculas ni tildes, cuenta los resultados y se cierra', async () => {
+    const user = userEvent.setup();
+    mocks.mensajes = [mensaje('1', 'usuario', 'Hola equipo', 1), mensaje('2', 'asistente', 'Hay 3 vacantes abiertas, sí', 2)];
+    render(<OrbitPage />);
+    await user.click(screen.getByRole('button', { name: 'Más opciones' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Buscar/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Buscar en la conversación' }), 'SI');
+    expect(screen.getByText('1 resultado')).toBeInTheDocument();
+    expect(screen.getByText(/Hay 3 vacantes abiertas/)).toBeInTheDocument();
+    expect(screen.queryByText('Hola equipo')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cerrar búsqueda' }));
+    expect(screen.getByText('Hola equipo')).toBeInTheDocument();
+  });
+
+  it('el encabezado ya no lleva la etiqueta «Vista», ni «responde solo con…», ni el texto de la sesión', () => {
+    mocks.roles = ['ceo'];
+    render(<OrbitPage />);
+    expect(screen.queryByText(/^Vista /)).toBeNull();
+    expect(screen.queryByText(/responde solo con datos reales/)).toBeNull();
+    expect(screen.queryByText(/Para crear, editar o eliminar se pide/)).toBeNull();
   });
 });

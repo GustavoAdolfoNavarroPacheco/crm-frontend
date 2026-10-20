@@ -14,6 +14,8 @@ interface CampoFlotanteOrbitProps {
   autoFocus?: boolean;
   autoComplete?: string;
   maxLength?: number;
+  /** Se llama al tocar el campo (por ejemplo, para mostrar la ayuda que le corresponde). */
+  onEnfocar?: () => void;
 }
 
 /**
@@ -21,7 +23,7 @@ interface CampoFlotanteOrbitProps {
  * de la página. Con `secreto` el texto va oculto y un ojo lo muestra u oculta.
  */
 export function CampoFlotanteOrbit({
-  valor, onCambio, etiqueta, icono: Icono, secreto = false, error = null, disabled = false, autoFocus = false, autoComplete, maxLength,
+  valor, onCambio, etiqueta, icono: Icono, secreto = false, error = null, disabled = false, autoFocus = false, autoComplete, maxLength, onEnfocar,
 }: CampoFlotanteOrbitProps) {
   const id = useId();
   const [visible, setVisible] = useState(false);
@@ -54,7 +56,7 @@ export function CampoFlotanteOrbit({
             type={secreto && !visible ? 'password' : 'text'}
             value={valor}
             onChange={(e) => onCambio(e.target.value)}
-            onFocus={() => setEnfocado(true)}
+            onFocus={() => { setEnfocado(true); onEnfocar?.(); }}
             onBlur={() => setEnfocado(false)}
             disabled={disabled}
             autoFocus={autoFocus}

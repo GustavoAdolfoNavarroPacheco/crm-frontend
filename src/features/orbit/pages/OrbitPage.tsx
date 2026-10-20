@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { ArrowDown, ArrowUp, LockKeyhole, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, LockKeyhole, LockOpen, MoreVertical, Search, Settings2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   useMensajesOrbit, enviarMensajeOrbit, borrarConversacionOrbit, resolverAccionOrbit,
 } from '../data/orbitChatStore';
@@ -35,6 +36,9 @@ interface MensajePendiente {
 
 const ALTO_MAX_COMPOSER = 140;
 
+/** Para buscar sin importar tildes ni mayúsculas. */
+const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 /** Orbit, el asistente general: una sola conversación continua por persona (no un inbox de varios chats) y un solo apartado para todas las
  * áreas. Lo que cambia es la información que cada persona puede pedirle: sus áreas salen de sus roles, y quien supervisa todas (CEO, DEV,
  * Coordinador de Operaciones) las consulta todas. Eso lo decide el SERVIDOR (functions/asistenteAreas/orbit.js): aquí solo se muestra. El
@@ -56,6 +60,8 @@ export default function OrbitPage() {
   const sesionPrivada = login.sesionWebActiva;
   const minutosRestantes = login.expiraEnWeb ? Math.max(1, Math.ceil((login.expiraEnWeb - login.ahora) / 60_000)) : 0;
   /** Ventana para iniciar la Sesión Privada. `reenviar` es el mensaje que la pedía: se envía de nuevo al entrar. */
+  const [buscando, setBuscando] = useState(false);
+  const [consulta, setConsulta] = useState('');
   const [dialogoSesion, setDialogoSesion] = useState<{ canal: CanalSesion; reenviar?: string } | null>(null);
 
   const [texto, setTexto] = useState('');
@@ -229,16 +235,19 @@ export default function OrbitPage() {
   // Mensajes agrupados por día, con el separador "Hoy / Ayer / fecha" entre ellos.
   const grupos = useMemo(() => {
     const resultado: { dia: string; items: MensajeOrbit[] }[] = [];
-    mensajes.forEach((m) => {
+    const buscado = normalizar(consulta.trim());
+    const lista = buscado ? mensajes.filter((m) => normalizar(m.texto).includes(buscado)) : mensajes;
+    lista.forEach((m) => {
       const dia = etiquetaDia(m.createdAt);
       const ultimo = resultado[resultado.length - 1];
       if (ultimo && ultimo.dia === dia) ultimo.items.push(m);
       else resultado.push({ dia, items: [m] });
     });
     return resultado;
-  }, [mensajes]);
+  }, [mensajes, consulta]);
 
   const vacio = mensajes.length === 0 && !pendienteVisible;
+  const resultadosBusqueda = grupos.reduce((total, g) => total + g.items.length, 0);
   const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando && perfil.tieneCelular;
 
   return (
@@ -252,46 +261,31 @@ export default function OrbitPage() {
         <div className="relative flex items-center gap-3.5">
           <AuraAsistente activa={enviando || borrando} />
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-base font-semibold leading-tight text-foreground">
-              {nombreAgente}
-              {cargo && (
-                <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                  Vista {cargo}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => { if (!sesionPrivada) setDialogoSesion({ canal: 'web' }); }}
-                title={sesionPrivada ? 'Sesión Privada: puedes crear, editar y eliminar' : 'Sesión Segura: solo consultas. Haz clic para iniciar una Sesión Privada'}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors',
-                  sesionPrivada
-                    ? 'cursor-default border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                    : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400',
-                )}
-              >
-                {sesionPrivada ? <LockKeyhole className="h-3 w-3" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
-                {sesionPrivada ? 'Sesión Privada' : 'Sesión Segura'}
-              </button>
-            </h2>
+            <h2 className="text-base font-semibold leading-tight text-foreground">{nombreAgente}</h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60 motion-reduce:animate-none" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos…' : areas.length === 1 ? `En línea · responde solo con datos reales de ${areas[0].nombre}` : `En línea · responde solo con datos reales de ${areas.length} áreas`}
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              {sesionPrivada ? (
-                <>
-                  <span>Sesión Privada · puedes crear, editar y eliminar · se cierra en {minutosRestantes} min sin actividad</span>
-                  <button type="button" onClick={() => { void cerrarSesion(); }} className="font-medium text-primary hover:underline">Cerrar sesión privada</button>
-                </>
-              ) : (
-                <span>Sesión Segura · solo consultas. Para crear, editar o eliminar se pide tu WhatsApp Login.</span>
-              )}
+              {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos…' : 'En línea'}
             </p>
           </div>
+          {/* Tipo de sesión: Segura (solo consultas) o Privada (también crea, edita y elimina). En la Segura, un clic abre el inicio de la Privada. */}
+          <button
+            type="button"
+            onClick={() => { if (!sesionPrivada) setDialogoSesion({ canal: 'web' }); }}
+            aria-label={sesionPrivada ? 'Sesión Privada' : 'Sesión Segura'}
+            title={sesionPrivada ? 'Sesión Privada: puedes crear, editar y eliminar' : 'Sesión Segura: solo consultas. Toca para iniciar una Sesión Privada'}
+            className={cn(
+              'flex h-9 items-center gap-2 rounded-lg border px-3.5 text-xs font-medium shadow-xs transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-2 motion-reduce:transition-none',
+              sesionPrivada
+                ? 'cursor-default border-amber-500/40 bg-amber-500/10 text-amber-700 focus-visible:ring-amber-500/40 dark:text-amber-400'
+                : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:-translate-y-0.5 hover:bg-emerald-500/15 focus-visible:ring-emerald-500/40 active:translate-y-0 dark:text-emerald-400',
+            )}
+          >
+            {sesionPrivada ? <LockKeyhole className="h-4 w-4" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+            <span className="hidden sm:inline">{sesionPrivada ? `Sesión Privada · ${minutosRestantes} min` : 'Sesión Segura'}</span>
+          </button>
           {/* Los ajustes van al lado de la conversación en pantallas grandes; en las pequeñas se abren desde aquí. */}
           <button
             type="button"
@@ -303,19 +297,59 @@ export default function OrbitPage() {
             <Settings2 className="h-4 w-4" />
             <span className="hidden sm:inline">Ajustes</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setConfirmarBorrado(true)}
-            disabled={vacio || enviando || borrando}
-            aria-label="Eliminar conversación"
-            title="Eliminar conversación"
-            className="group/borrar flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-destructive/40 hover:text-destructive hover:shadow-lg hover:shadow-destructive/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-destructive/40 active:translate-y-0 active:scale-95 disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-40 disabled:shadow-none motion-reduce:transition-none"
-          >
-            <Trash2 className="h-4 w-4 transition-transform duration-200 group-hover/borrar:-rotate-12 group-hover/borrar:scale-110 motion-reduce:transition-none" />
-            <span className="hidden sm:inline">Eliminar chat</span>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Más opciones"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 active:scale-95 data-[state=open]:border-primary/40 data-[state=open]:text-primary motion-reduce:transition-none"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem onSelect={() => setBuscando(true)} disabled={vacio} className="gap-2.5">
+                <Search className="h-4 w-4" aria-hidden="true" /> Buscar
+              </DropdownMenuItem>
+              {sesionPrivada && (
+                <DropdownMenuItem onSelect={() => { void cerrarSesion(); }} className="gap-2.5">
+                  <LockOpen className="h-4 w-4" aria-hidden="true" /> Cerrar sesión privada
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onSelect={() => setConfirmarBorrado(true)}
+                disabled={vacio || enviando || borrando}
+                className="gap-2.5 text-destructive focus:bg-destructive/10 focus:text-destructive"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Eliminar chat
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
+
+      {buscando && (
+        <div className="flex items-center gap-2.5 border-b border-border bg-card px-5 py-2.5">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            autoFocus
+            value={consulta}
+            onChange={(e) => setConsulta(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setBuscando(false); setConsulta(''); } }}
+            placeholder="Buscar en la conversación…"
+            aria-label="Buscar en la conversación"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+          />
+          {consulta.trim() && (
+            <span role="status" className="shrink-0 text-xs text-muted-foreground">
+              {resultadosBusqueda === 0 ? 'Sin resultados' : `${resultadosBusqueda} ${resultadosBusqueda === 1 ? 'resultado' : 'resultados'}`}
+            </span>
+          )}
+          <button type="button" onClick={() => { setBuscando(false); setConsulta(''); }} aria-label="Cerrar búsqueda" className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Conversación */}
       <div className="relative flex-1 min-h-0">
