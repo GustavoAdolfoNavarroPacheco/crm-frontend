@@ -156,6 +156,7 @@ async function buscarProyectos({ texto, empresa, estado, comercial, etapa, valor
       && enRangoMonto(valorDeProyecto(p), valorMin, valorMax));
   const lista = ordenarLista(filtrados, orden, { fecha: (p) => rangoDeFecha(p.fechaInicio)?.inicio, valor: valorDeProyecto })
     .map((p) => ({
+      id: p.id,
       nombre: p.nombre,
       empresa: p._empresa,
       estado: p.estado,
@@ -188,6 +189,7 @@ async function buscarFacturas({ empresa, numero_factura: numero, comercial, line
       && enRangoMonto(f.valorTotal, valorMin, valorMax));
   const crudas = ordenarLista(filtradas, orden || 'mas_reciente', { fecha: (f) => rangoDeFecha(f.fecha)?.inicio, valor: (f) => numeroDeCampo(f.valorTotal) });
   const lista = crudas.map((f) => ({
+    id: f.id,
     numeroFactura: f.numeroFactura,
     fecha: comoFechaISO(f.fecha),
     empresa: f.empresaNombre,
@@ -210,6 +212,7 @@ async function buscarRecaudos({ empresa, numero_factura: numero, desde, hasta, v
       && enRangoMonto(r.valor, valorMin, valorMax));
   const crudos = ordenarLista(filtrados, orden || 'mas_reciente', { fecha: (r) => rangoDeFecha(r.fecha)?.inicio, valor: (r) => numeroDeCampo(r.valor) });
   const lista = crudos.map((r) => ({
+    id: r.id,
     numeroRecaudo: r.numeroRecaudo,
     numeroFactura: r.numeroFactura,
     fecha: comoFechaISO(r.fecha),
@@ -223,7 +226,7 @@ async function buscarRecaudos({ empresa, numero_factura: numero, desde, hasta, v
 async function buscarEmpresas({ texto }, leer) {
   const lista = (await leer('empresas'))
     .filter((e) => !texto || contiene(e.nombre, texto) || contiene(e.razonSocial, texto) || contiene(e.nit, texto) || contiene(e.sector, texto))
-    .map((e) => ({ nombre: e.nombre, razonSocial: e.razonSocial, nit: e.nit, sector: e.sector, ciudad: e.ciudad, pais: e.pais }));
+    .map((e) => ({ id: e.id, nombre: e.nombre, razonSocial: e.razonSocial, nit: e.nit, sector: e.sector, ciudad: e.ciudad, pais: e.pais }));
   return limitar(lista, { sector: (e) => e.sector });
 }
 

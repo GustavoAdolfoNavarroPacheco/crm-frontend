@@ -153,6 +153,7 @@ async function buscarFormaciones({ texto, estado, trainer, empresa, modalidad, d
       && enRangoMonto(f.dinero, valorMin, valorMax));
   const lista = ordenarLista(filtradas, orden, { fecha: (f) => rangoDeFecha(f.fechaInicio)?.inicio, valor: (f) => numeroDeCampo(f.dinero) })
     .map((f) => ({
+      id: f.id,
       nombre: f.nombre,
       estado: f.estado,
       tipo: f.tipoOrganizacion,
@@ -185,6 +186,7 @@ async function buscarSesiones({ formacion, estado, responsable, fecha, desde, ha
       && enRangoFechas(rangoDeFecha(s.fecha), fechas.desde, fechas.hasta));
   const lista = ordenarLista(filtradas, orden, { fecha: (s) => rangoDeFecha(s.fecha)?.inicio })
     .map((s) => ({
+      id: s.id,
       nombre: s.nombre,
       formacion: s._formacion,
       estado: s.estado,
@@ -215,6 +217,7 @@ async function buscarEstudiantes({ texto, formacion, estado, empresa, estado_pag
       && enRangoFechas(rangoDeFecha(e.inscritoDesde), fechas.desde, fechas.hasta));
   const lista = ordenarLista(filtrados, orden, { fecha: (e) => rangoDeFecha(e.inscritoDesde)?.inicio })
     .map((e) => ({
+      id: e.id,
       nombre: e.nombre,
       empresa: e.empresa || null,
       subCompania: e.subCompania || null,

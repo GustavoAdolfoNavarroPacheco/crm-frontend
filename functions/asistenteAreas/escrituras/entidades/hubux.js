@@ -125,7 +125,7 @@ registrarEntidad({
   etiqueta: 'el agendamiento',
   coleccion: 'hubux_agendamientos',
   campos: {
-    espacioId: { tipo: 'texto', etiqueta: 'El espacio', obligatorio: true },
+    espacioId: { tipo: 'referencia', etiqueta: 'El espacio', obligatorio: true, coleccion: 'hubux_espacios', nombreDe: (e) => e.nombre },
     fecha: { tipo: 'fecha', etiqueta: 'La fecha', obligatorio: true },
     horaInicio: { tipo: 'enum', etiqueta: 'La hora de inicio', valores: HORAS_INICIO, obligatorio: true },
     horaFin: { tipo: 'enum', etiqueta: 'La hora de fin', valores: HORAS_FIN, obligatorio: true },

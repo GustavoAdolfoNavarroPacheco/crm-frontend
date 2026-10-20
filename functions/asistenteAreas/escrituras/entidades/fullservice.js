@@ -29,7 +29,7 @@ registrarEntidad({
   coleccion: 'proyectos',
   campos: {
     nombre: { tipo: 'texto', etiqueta: 'El nombre', obligatorio: true, min: 3, max: 150 },
-    empresaId: { tipo: 'texto', etiqueta: 'La empresa', obligatorio: true },
+    empresaId: { tipo: 'referencia', etiqueta: 'La empresa', obligatorio: true, coleccion: 'empresas', nombreDe: (e) => e.nombre, nitDe: (e) => e.nit },
     estado: { tipo: 'enum', etiqueta: 'El estado', valores: ESTADOS_PROYECTO, obligatorio: false },
     valorAproximado: { tipo: 'monto', etiqueta: 'El valor aproximado', obligatorio: false },
     porcentajeCierre: { ...PORCENTAJE, obligatorio: false },
@@ -119,7 +119,7 @@ registrarEntidad({
   coleccion: 'facturas',
   campos: {
     numeroFactura: { tipo: 'texto', etiqueta: 'El número de factura', obligatorio: true, min: 1, max: 40 },
-    empresaId: { tipo: 'texto', etiqueta: 'La empresa', obligatorio: true },
+    empresaId: { tipo: 'referencia', etiqueta: 'La empresa', obligatorio: true, coleccion: 'empresas', nombreDe: (e) => e.nombre, nitDe: (e) => e.nit },
     fecha: { tipo: 'fecha', etiqueta: 'La fecha', obligatorio: true },
     descripcion: { tipo: 'texto_largo', etiqueta: 'La descripción', obligatorio: false, max: 300 },
     cantidad: { tipo: 'entero', etiqueta: 'La cantidad', obligatorio: true, min: 1, max: 100000 },

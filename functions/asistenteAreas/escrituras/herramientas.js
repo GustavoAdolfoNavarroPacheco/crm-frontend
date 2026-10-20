@@ -8,6 +8,7 @@ const CAMPO_TEXTO = (campo) => `${campo.etiqueta || campo.nombre}${campo.obligat
 
 function descripcionTipo(campo) {
   if (campo.tipo === 'enum') return `uno de ${campo.valores.join(', ')}`;
+  if (campo.tipo === 'referencia') return 'nombre, NIT o id del registro, tal como lo dio la persona o la búsqueda';
   if (campo.tipo === 'fecha') return 'fecha YYYY-MM-DD';
   if (campo.tipo === 'monto') return 'número en pesos, sin texto';
   if (campo.tipo === 'correo') return 'correo';

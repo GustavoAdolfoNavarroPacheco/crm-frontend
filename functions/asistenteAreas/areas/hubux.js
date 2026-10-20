@@ -113,7 +113,7 @@ async function buscarEspacios({ texto, tipo, solo_activos: soloActivos }, leer) 
     .filter((e) => (!texto || contiene(e.nombre, texto) || contiene(e.ubicacion, texto))
       && (!tipo || contiene(e.tipo, tipo))
       && (!soloActivos || e.activo !== false))
-    .map((e) => ({ nombre: e.nombre, tipo: e.tipo, capacidad: e.capacidad, ubicacion: e.ubicacion, activo: e.activo !== false, observaciones: e.observaciones || null }));
+    .map((e) => ({ id: e.id, nombre: e.nombre, tipo: e.tipo, capacidad: e.capacidad, ubicacion: e.ubicacion, activo: e.activo !== false, observaciones: e.observaciones || null }));
   return limitar(lista, { tipo: (e) => e.tipo });
 }
 
@@ -130,6 +130,7 @@ async function buscarAgendamientos({ fecha, desde, hasta, espacio, estado, clien
       && (!cliente || contiene(a.cliente, cliente)))
     .sort((a, b) => `${a.fecha} ${a.horaInicio}`.localeCompare(`${b.fecha} ${b.horaInicio}`))
     .map((a) => ({
+      id: a.id,
       fecha: a.fecha,
       horaInicio: hora(a.horaInicio),
       horaFin: hora(a.horaFin),
@@ -179,6 +180,7 @@ async function buscarOportunidades({
       && enRangoMonto(o.valor, valorMin, valorMax));
   const crudas = ordenarLista(filtradas, orden, { fecha: (o) => rangoDeFecha(o.fechaEvento)?.inicio, valor: (o) => numeroDeCampo(o.valor) });
   const lista = crudas.map((o) => ({
+    id: o.id,
     cliente: o.cliente,
     contacto: o.contacto || null,
     tipoEspacio: o.tipoEspacio,

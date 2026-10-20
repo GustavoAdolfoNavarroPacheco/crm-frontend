@@ -351,6 +351,27 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
   /** Mensaje de WhatsApp en el que la persona elige una fila de una lista (un candidato o una página). */
   const filaElegida = (id, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { list_reply: { id, title: 'x' } } }] } }] }] });
 
+  // Elegir una opción de una lista de varias coincidencias (opciones.js): la lista sale interactiva y la elección llega al asistente.
+  const elegirOpcion = (id, titulo, desde = '573001234567') => ({ entry: [{ changes: [{ value: { messages: [{ from: desde, type: 'interactive', interactive: { list_reply: { id: `opc:${id}`, title: titulo } } }] } }] }] });
+
+  test('varias coincidencias: la pregunta sale como lista interactiva; al elegir una, su elección llega al asistente como mensaje de la persona', async () => {
+    registrarCelular();
+    red.respuestasIA.push(
+      herramienta('ofrecer_opciones', { pregunta: '¿Cuál empresa?', opciones: [{ id: 'e1', titulo: 'Acme Norte' }, { id: 'e2', titulo: 'Acme Sur' }] }),
+      texto('Hay dos empresas. Elige una en la lista.'),
+    );
+    await llamar({ cuerpo: mensajeTexto('empresa acme') });
+    const lista = red.whatsapp.at(-1).body;
+    assert.equal(lista.type, 'interactive');
+    assert.equal(lista.interactive.type, 'list');
+    assert.deepEqual(lista.interactive.action.sections[0].rows.map((fila) => fila.id), ['opc:e1', 'opc:e2']);
+
+    red.respuestasIA.push(texto('Listo, trabajamos con Acme Norte.'));
+    await llamar({ cuerpo: elegirOpcion('e1', 'Acme Norte') });
+    const pedidoTras = red.deepseek.at(-1);
+    assert.ok(pedidoTras.messages.some((m) => m.role === 'user' && m.content === 'Elijo la opción «Acme Norte» (id: e1).'));
+  });
+
   test('GET: verificación de Meta con el token correcto devuelve el desafío; con otro, 403', async () => {
     const bueno = await llamar({ method: 'GET', query: { 'hub.mode': 'subscribe', 'hub.verify_token': env.secretos.WHATSAPP_VERIFY_TOKEN, 'hub.challenge': '12345' } });
     assert.deepEqual([bueno.codigo, bueno.enviado], [200, '12345']);
@@ -961,6 +982,18 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
       };
       return { peticiones, restaurar: () => { globalThis.fetch = base; } };
     }
+
+    test('una propuesta de FullService sale por WhatsApp con botones Confirmar y Cancelar, no solo como texto', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela Pedraza', roles: ['fullservice'] });
+      assert.deepEqual(await fn.orbitRegistrarCelular(solicitud(GABRIELA, { celular: '311 222 3344' })), { celular: NUMERO_GABRIELA });
+      env.poner('empresas', 'e1', { nombre: 'Acme' });
+      red.respuestasIA.push(herramienta('crear_registro', { entidad: 'proyecto', datos: '{"nombre":"Portal Demo","empresaId":"Acme"}' }), texto('Te propongo crear el proyecto. ¿Confirmas?'));
+      await llamar({ cuerpo: mensajeTexto('crea el proyecto Portal Demo de Acme', NUMERO_GABRIELA) });
+      const envio = red.whatsapp.at(-1).body;
+      assert.equal(envio.type, 'interactive');
+      assert.equal(envio.interactive.type, 'button');
+      assert.deepEqual(envio.interactive.action.buttons.map((b) => b.reply.title), ['Confirmar creación', 'Cancelar']);
+    });
 
     test('el caso de Gabriela: registra su número en Orbit (cuenta de FullService) y por WhatsApp recibe la respuesta de su área, no «no está autorizado»', async () => {
       env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela Pedraza', roles: ['fullservice'] });

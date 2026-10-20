@@ -12,6 +12,8 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { crearLector } = require('./comun');
 const { tieneAcceso } = require('./registro');
 const escrituras = require('./escrituras');
+const opciones = require('./opciones');
+const { lineasManual } = require('./escrituras/manual');
 const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./personalidad');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
@@ -68,6 +70,7 @@ function limpiarArgumentos(args, maximo = MAX_LARGO_ARGUMENTO) {
 const NOMBRES_ESCRITURA = ['crear_registro', 'editar_registro', 'eliminar_registro'];
 
 async function ejecutarHerramienta(area, nombre, args, contexto, permisos) {
+  if (nombre === opciones.NOMBRE) return opciones.preparar(args);
   if (!area.herramientas.some((h) => h.function.name === nombre)) return { error: `Herramienta desconocida: ${nombre}` };
   if (NOMBRES_ESCRITURA.includes(nombre)) {
     return escrituras.ejecutarHerramientaEscritura({ area: area.id, nombre, args: limpiarArgumentos(args, MAX_LARGO_DATOS), permisos, contexto });
@@ -113,7 +116,9 @@ function reglaEscritura(area, permisos, contexto) {
    · Crear: reúne los campos obligatorios; si falta alguno, pregúntalo antes de proponer. Muestra los datos y deja que el sistema proponga.
    · Editar: primero identifica el registro con la búsqueda y llama editar_registro sin campo: la persona confirma que es ese. Después pregunta qué campo cambiar y a qué valor, y llama editar_registro con campo y valor.
    · Eliminar: identifica el registro y confirma que es el correcto. Avisa antes de proponer que la eliminación es definitiva: el sistema pedirá dos confirmaciones.
-   · Si el sistema devuelve un error (un dato inválido, un registro que ya existe o un permiso), explícalo con tus palabras y pide el dato corregido o las opciones válidas.`;
+   · Si un campo pide otro registro (la empresa, el espacio, la formación), pasa el nombre o el NIT tal como lo dio la persona, o el id de la búsqueda.
+   · Si una búsqueda encuentra VARIAS coincidencias, no elijas tú: llama ofrecer_opciones con esas opciones (con sus ids) y la persona elige en una lista.
+   · Si el sistema devuelve un error (un dato inválido, un registro que ya existe o un permiso), explícalo con tus palabras y pide el dato corregido o las opciones válidas.${lineasManual(area.id)}`;
 }
 
 function construirPrompt(area, permisos, prefs, canal, vocabulario, contexto) {
@@ -163,18 +168,24 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
 
   // Una pregunta propone como mucho una escritura: la primera que el modelo pida con datos válidos.
   let propuesta = null;
+  // Una lista para elegir entre varias coincidencias (ver opciones.js): por WhatsApp sale interactiva; en la web, dentro del texto.
+  let listaOfrecida = null;
+  const herramientas = [...area.herramientas, opciones.HERRAMIENTA];
+  const salida = (texto, accion) => (canal === 'whatsapp'
+    ? { texto, accion, opciones: listaOfrecida }
+    : { texto: listaOfrecida ? `${texto}\n\n${opciones.textoDeLista(listaOfrecida)}` : texto, accion, opciones: null });
   const inicio = Date.now();
   for (let turno = 0; turno < MAX_TURNOS_HERRAMIENTAS; turno += 1) {
     // Si ya casi no queda plazo, se responde con un aviso en vez de arriesgar que la función muera sin guardar nada.
     const restante = PLAZO_TOTAL_MS - (Date.now() - inicio);
-    if (restante < TIEMPO_MINIMO_PARA_LLAMAR_MS) return { texto: 'Tardé demasiado en consultar la información. Intenta de nuevo con una pregunta más específica.', accion: propuesta };
+    if (restante < TIEMPO_MINIMO_PARA_LLAMAR_MS) return salida('Tardé demasiado en consultar la información. Intenta de nuevo con una pregunta más específica.', propuesta);
     // En el primer turno el modelo está OBLIGADO a llamar una herramienta (de consulta, o no_requiere_datos): con 'auto' a veces
     // contestaba "no existe" sin haber consultado nada. Desde el segundo turno decide libremente.
-    const respuesta = await llamarDeepSeek(mensajes, apiKey, turno === 0 ? 'required' : 'auto', area.herramientas, Math.min(TIEMPO_MAX_POR_LLAMADA_MS, restante));
+    const respuesta = await llamarDeepSeek(mensajes, apiKey, turno === 0 ? 'required' : 'auto', herramientas, Math.min(TIEMPO_MAX_POR_LLAMADA_MS, restante));
     const mensaje = respuesta.choices && respuesta.choices[0] && respuesta.choices[0].message;
     if (!mensaje) throw new Error('Respuesta vacía de DeepSeek.');
     if (!mensaje.tool_calls || mensaje.tool_calls.length === 0) {
-      return { texto: mensaje.content || 'No obtuve una respuesta clara. Intenta reformular la pregunta.', accion: propuesta };
+      return salida(mensaje.content || 'No obtuve una respuesta clara. Intenta reformular la pregunta.', propuesta);
     }
 
     mensajes.push({ role: 'assistant', content: mensaje.content || null, tool_calls: mensaje.tool_calls });
@@ -188,6 +199,11 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
           : await ejecutarHerramienta(area, llamada.function.name, args, contexto, permisos);
       } catch (err) {
         resultado = { error: err instanceof Error ? err.message : 'Error al consultar el dato.' };
+      }
+      // Una lista para elegir: la pantalla la muestra; el modelo solo recibe que ya está a la vista de la persona.
+      if (llamada.function.name === opciones.NOMBRE && resultado && resultado.lista) {
+        listaOfrecida = listaOfrecida || resultado.lista;
+        resultado = { ok: true, instruccion: 'La lista ya está a la vista de la persona. Dile en una frase que elija una opción.' };
       }
       // Una propuesta de escritura: el modelo recibe solo su resumen; la propuesta completa (con sus datos internos) va a la pantalla.
       if (NOMBRES_ESCRITURA.includes(llamada.function.name) && resultado && resultado.ok && resultado.accion) {
@@ -204,7 +220,7 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
     }));
     resultados.forEach((r) => mensajes.push({ role: 'tool', tool_call_id: r.tool_call_id, content: r.content }));
   }
-  return { texto: 'No pude terminar de resolver tu pregunta con las herramientas disponibles. Intenta ser más específico.', accion: propuesta };
+  return salida('No pude terminar de resolver tu pregunta con las herramientas disponibles. Intenta ser más específico.', propuesta);
 }
 
 module.exports = {

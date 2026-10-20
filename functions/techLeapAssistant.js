@@ -16,6 +16,8 @@ const { prepararAccion, textoMasivoWeb } = require('./techLeapAcciones');
 const { aFormatoWhatsApp, cuerpoListaDesdeRespuesta } = require('./whatsappFormato');
 const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./asistenteAreas/personalidad');
 const escrituras = require('./asistenteAreas/escrituras');
+const opcionesElegir = require('./asistenteAreas/opciones');
+const { lineasManual } = require('./asistenteAreas/escrituras/manual');
 const {
   numeroDeCampo, limiteDeMonto, enRangoMonto, rangoDeFecha, limitesDeFecha, enRangoFechas, ordenarLista, parametroOrden, ordenaPorValor,
 } = require('./asistenteAreas/comun');
@@ -354,7 +356,7 @@ const HERRAMIENTAS_CONSULTA = [
 ];
 
 // Consultas, propuestas de cambio y escrituras por entidad (crear, editar, eliminar): las escrituras solo PROPONEN.
-const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...escrituras.herramientasDeEscritura('tech-leap')];
+const HERRAMIENTAS = [...HERRAMIENTAS_CONSULTA, ...escrituras.herramientasDeEscritura('tech-leap'), opcionesElegir.HERRAMIENTA];
 
 // --- Ejecución de herramientas (Admin SDK — ignora firestore.rules, así que la restricción de
 // valores comerciales se aplica aquí explícitamente, no delegada a las reglas). ---
@@ -766,6 +768,7 @@ function sinDatosDeContactoEnAccion(resultado) {
 async function ejecutarHerramienta(nombre, args, permisos) {
   switch (nombre) {
     case 'no_requiere_datos': return { ok: true };
+    case opcionesElegir.NOMBRE: return opcionesElegir.preparar(args);
     case 'proponer_accion': return herramientaProponerAccion(args, permisos);
     case 'crear_registro': case 'editar_registro': case 'eliminar_registro':
       return escrituras.ejecutarHerramientaEscritura({ area: 'tech-leap', nombre, args, permisos, contexto: {} });
@@ -811,7 +814,7 @@ const reglasRazonamiento = (permisos) => `
   b) CAMBIO en el CRM (crear, editar, eliminar, mover de etapa, crear una tarea…) → revisa los permisos de abajo y, si procede: crear_registro, editar_registro o eliminar_registro para fichas; proponer_accion para etapas, estados y tareas. Un cambio se PROPONE: la persona lo confirma con botones.
   c) Sobre TI o sobre la persona: qué puedes o no puedes hacer, si ella tiene permiso para algo, cómo funcionas, ayuda, opiniones, redacción, charla → NO hay dato que consultar: llama no_requiere_datos y responde con tu propio criterio. La regla 1 (solo datos de herramientas) rige para los datos del área, no para explicar lo que haces ni para conversar.
   Si de verdad es ambiguo y consultar no cuesta nada, consulta. Si te falta un dato que solo la persona tiene, pregúntalo.
-14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: crear vacantes y postulaciones; editar oportunidades, vacantes, el perfil de candidatos y tareas; eliminar oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas (siempre con dos confirmaciones); cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear candidatos ni vinculaciones, editar vinculaciones, cambiar salarios, valores económicos ni datos personales (documento, correo, teléfono), aprobar documentos ni facturar: eso se hace desde el CRM. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar.
+14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: crear vacantes y postulaciones; editar oportunidades, vacantes, el perfil de candidatos y tareas; eliminar oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas (siempre con dos confirmaciones); cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear candidatos ni vinculaciones, editar vinculaciones, cambiar salarios, valores económicos ni datos personales (documento, correo, teléfono), aprobar documentos ni facturar: eso se hace a mano desde el CRM: si lo piden, dales el enlace de la lista de abajo. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar. Si una búsqueda encuentra varias coincidencias, no elijas tú: llama ofrecer_opciones y la persona elige en una lista.
 Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
 ${resumenPermisos(permisos)}
 15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Si la persona busca por documento, correo o teléfono y sus permisos reales (arriba) no incluyen ver datos personales, esa búsqueda no los cubre: díselo ("con tus permisos no puedo buscar por ese dato") en vez de afirmar que nadie existe con él. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
@@ -940,6 +943,8 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
   // función de confirmación.
   const herramientas = herramientasConRazonamiento([...HERRAMIENTAS, HERRAMIENTA_PROPONER_ACCION]);
   let accion = null;
+  // Una lista para elegir entre varias coincidencias (ver opciones.js): en WhatsApp sale interactiva; en la web, en el texto.
+  let opcionesOfrecidas = null;
   let reintentoPropuesta = false;
   let forzarPropuesta = false;
   // Última búsqueda de candidatos del turno (su criterio y cuántos coinciden). En WhatsApp, si hay varios, la respuesta
@@ -947,7 +952,7 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
   let busquedaCandidatos = null;
   // Cierra la respuesta. En WhatsApp le da el formato propio y, si hubo varios candidatos, arma la lista con todos los
   // coincidentes. El texto deja de enumerarlos: la lista ya los muestra.
-  const cerrar = async (texto, accionFinal) => {
+  const cerrarSinOpciones = async (texto, accionFinal) => {
     // La web no tiene lista interactiva: los candidatos los enumera el modelo. En la eliminación en masa el texto lo arma el
     // sistema: la lista completa de tareas y el resumen, en un mismo mensaje con sus botones.
     if (canal !== 'whatsapp') return { texto: accionFinal && accionFinal.masiva ? textoMasivoWeb(accionFinal) : texto, accion: accionFinal, lista: null };
@@ -983,9 +988,16 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
       lista: { candidatos, total: todos.length, cuerpo: cuerpoListaDesdeRespuesta(formateado, todos, todos.length) },
     };
   };
+  // Añade la lista para elegir (si la hubo) a cualquier cierre: en WhatsApp como lista interactiva; en la web, dentro del texto.
+  const conOpciones = (respuesta) => {
+    if (!opcionesOfrecidas) return respuesta;
+    if (canal === 'whatsapp') return { ...respuesta, opciones: opcionesOfrecidas };
+    return { ...respuesta, texto: `${respuesta.texto}\n\n${opcionesElegir.textoDeLista(opcionesOfrecidas)}` };
+  };
+  const cerrar = async (texto, accionFinal) => conOpciones(await cerrarSinOpciones(texto, accionFinal));
   const instruccionWhatsApp = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas. Empieza cada bloque con un emoji sobrio: 📌 resumen o cifras, 👤 personas, 🏢 empresas, 💼 vacantes, 🤝 vinculaciones, 📅 fechas, ✅ completado, ⚠️ pendiente o vencido. Si encontraste varios candidatos, no los enumeres: se mostrarán en una lista para elegir; di cuántos encontraste y por qué criterio.';
   const mensajes = [
-    { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + bloquePersonalidad({ nombreArea: 'Tech Leap', prefs, nombreRegistrado: permisos.nombre }) + contextoDelMomento(permisos) },
+    { role: 'system', content: PROMPT_BASE + REGLA_CONTINUIDAD + reglasRazonamiento(permisos) + (canal === 'whatsapp' ? instruccionWhatsApp : '') + lineasManual('tech-leap') + bloquePersonalidad({ nombreArea: 'Tech Leap', prefs, nombreRegistrado: permisos.nombre }) + contextoDelMomento(permisos) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({
       role: m.rol === 'usuario' ? 'user' : 'assistant',
       // Todo el historial se redacta, también lo que escribió la persona: el sistema guarda nombres de candidatos en esas filas
@@ -1044,6 +1056,11 @@ async function responderPregunta({ pregunta, historial, permisos, apiKey, canal,
         resultado && resultado.error ? `ERROR: ${resultado.error}` : `total=${resultado && resultado.total}`);
       if (llamada.function.name === 'buscar_candidatos' && resultado && resultado.total === 0 && args.texto) {
         resultado = { ...resultado, aviso: 'Sin coincidencias para ese texto. Si no es un dato real de una ficha (p. ej. "disponible"), vuelve a llamar buscar_candidatos sin texto o con una palabra más amplia antes de responder.' };
+      }
+      // Una lista para elegir: la pantalla la muestra; el modelo solo recibe que ya está a la vista de la persona.
+      if (llamada.function.name === opcionesElegir.NOMBRE && resultado && resultado.lista) {
+        opcionesOfrecidas = opcionesOfrecidas || resultado.lista;
+        resultado = { ok: true, instruccion: 'La lista ya está a la vista de la persona. Dile en una frase que elija una opción.' };
       }
       if (ACCIONES_PROPUESTAS.includes(llamada.function.name) && resultado && resultado.ok) accion = resultado.accion;
       if (llamada.function.name === 'buscar_candidatos' && resultado && Array.isArray(resultado.mostrados)) {

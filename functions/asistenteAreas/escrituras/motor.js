@@ -9,6 +9,8 @@
 const crypto = require('node:crypto');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { validarRegistro, validarValor } = require('./validar');
+const { resolverReferencias } = require('./referencias');
+const { mensajeManual } = require('./manual');
 const { normalizarTexto } = require('../comun');
 
 const db = () => getFirestore();
@@ -28,6 +30,7 @@ function registrarEntidad(spec) {
   if (spec.operaciones.some((o) => !['crear', 'editar', 'eliminar'].includes(o))) throw new Error(`Operación no válida en ${spec.area}:${spec.id}.`);
   const faltan = obligatorios.filter((k) => spec[k] === undefined);
   if (faltan.length) throw new Error(`Entidad ${spec.area}:${spec.id} sin ${faltan.join(', ')}.`);
+  if ((spec.editables || []).some((c) => (spec.campos[c] || {}).tipo === 'referencia')) throw new Error(`Entidad ${spec.area}:${spec.id} no puede editar una referencia.`);
   ENTIDADES.set(`${spec.area}:${spec.id}`, { ...spec, editables: spec.editables || [], sensibles: spec.sensibles || [] });
   // Sin `editar`, las entidades no admiten cambios desde el chat (aunque tengan campos editables).
 }
@@ -111,7 +114,10 @@ async function auditar(spec, { operacion, id, actor, cambios, antes, despues }) 
 function errorEntidad(area, entidad, operacion) {
   const spec = entidadDe(area, entidad);
   if (!spec) return { error: `Desde el chat no se puede trabajar con «${entidad}» en esta área.` };
-  if (!spec.operaciones.includes(operacion)) return { error: `Desde el chat no se puede ${operacion} ${spec.etiqueta}.` };
+  if (!spec.operaciones.includes(operacion)) {
+    const manual = mensajeManual(area, entidad, operacion);
+    return { error: `Desde el chat no se puede ${operacion} ${spec.etiqueta}.${manual ? ` ${manual}` : ''}` };
+  }
   return { spec };
 }
 
@@ -135,6 +141,7 @@ async function prepararCrear({ area, entidad, datos }, permisos, contexto) {
   const entrada = leerDatos(datos);
   if (entrada.error) return { error: entrada.error };
   const { valores, errores } = validarRegistro(spec.campos, entrada.datos);
+  errores.push(...await resolverReferencias(spec.campos, valores));
   errores.push(...await validarNegocio(spec, valores, { id: null, contexto }));
   if (errores.length) return { error: `Antes de crear ${spec.etiqueta} hay que corregir: ${errores.join(' ')} Pregúntale a la persona.` };
   const repetidos = await spec.duplicados(valores, { id: null, contexto });
@@ -191,7 +198,11 @@ async function prepararEditarCambio({ area, entidad, id, campo, valor }, permiso
   const permisoError = spec.permiso('editar', permisos, lectura.doc, contexto);
   if (permisoError) return { error: permisoError };
   const clave = spec.editables.find((c) => c === campo || normalizarTexto(spec.campos[c].etiqueta) === normalizarTexto(campo));
-  if (!clave) return { error: `No se puede cambiar «${campo}». Campos que sí puedes cambiar: ${spec.editables.map((c) => spec.campos[c].etiqueta || c).join(', ')}.` };
+  if (!clave) {
+    // Un campo que el chat no cambia (p. ej. el monto de una factura) se dice con la pantalla donde sí se cambia.
+    const manual = mensajeManual(area, entidad, 'editar');
+    return { error: `No se puede cambiar «${campo}». Campos que sí puedes cambiar: ${spec.editables.map((c) => spec.campos[c].etiqueta || c).join(', ')}.${manual ? ` ${manual}` : ''}` };
+  }
   const def = spec.campos[clave];
   const validado = validarValor(def, valor);
   if (!validado.ok) return { error: `${validado.error} Pregúntale a la persona el valor correcto.` };
@@ -260,7 +271,7 @@ async function avanzar(accion, permisos, contexto) {
       texto: null,
       siguiente: propuesta({
         area: accion.area, entidad: accion.entidad, operacion: 'eliminar', etapa: 'confirmar_2', id: accion.id, peligrosa: true,
-        botonOk: 'Sí, eliminar definitivamente', huella: accion.huella,
+        botonOk: 'Sí, eliminar', huella: accion.huella,
         resumen: `ÚLTIMA CONFIRMACIÓN: vas a eliminar ${spec.etiqueta} ${accion.id}. Esto no tiene vuelta atrás: no puedo deshacerlo desde el chat. ¿Confirmas la eliminación definitiva?`,
         exito: accion.exito,
       }),

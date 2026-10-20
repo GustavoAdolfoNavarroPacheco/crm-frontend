@@ -20,6 +20,7 @@ const { LIMITES, recortar, fichaCandidatoWhatsApp, textoRespaldoLista, listaCand
 const { ejecutarAccion, prepararConfirmacionFinal, MINUTOS_VIGENCIA_PROPUESTA } = require('./techLeapAcciones');
 const { tieneCelularRegistrado, MENSAJE_SIN_CELULAR, obtenerPreferencias } = require('./asistenteAreas/perfil');
 const escrituras = require('./asistenteAreas/escrituras');
+const opcionesElegir = require('./asistenteAreas/opciones');
 const { resolverAccesoOrbit, resolverAccesoOrbitPorCelular, responderOrbit } = require('./asistenteAreas/orbit');
 
 initializeApp();
@@ -179,13 +180,14 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
   let respuesta;
   let accion = null;
   let lista = null;
+  let opciones = null;
   try {
     // Preferencias de Orbit (nombre del agente, apodo y tono): son estilo; si no se pueden leer, se responde con el estándar.
     const prefs = await obtenerPreferencias('orbit', permisos.email).catch((err) => {
       logger.warn('No se pudieron leer las preferencias de Orbit', err);
       return null;
     });
-    ({ texto: respuesta, accion, lista } = await responderOrbit({
+    ({ texto: respuesta, accion, lista, opciones } = await responderOrbit({
       pregunta,
       canal,
       prefs,
@@ -199,7 +201,7 @@ async function procesarPregunta({ sesionId, canal, permisos, pregunta }) {
     respuesta = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
   }
   const mensajeId = await guardarMensaje({ sesionId, canal, usuarioEmail: permisos.email, rol: 'asistente', texto: respuesta, accion });
-  return { respuesta, accion, lista, mensajeId };
+  return { respuesta, accion, lista, opciones, mensajeId };
 }
 
 // --- Widget web (features/orbit/pages/OrbitPage.tsx) ---
@@ -524,8 +526,12 @@ async function procesarMensaje(mensaje, inicio) {
     const phoneId = WHATSAPP_PHONE_NUMBER_ID.value();
     pendiente = { desde, token, phoneId };
 
+    // Una opción de una lista para elegir (opciones.js): su elección es un mensaje más de la persona y sigue por el flujo normal.
+    const elegida = mensaje.type === 'interactive' && mensaje.interactive && mensaje.interactive.list_reply
+      ? opcionesElegir.idDeFila(mensaje.interactive.list_reply.id)
+      : null;
     // Elegir un candidato de la lista: se responde con su ficha, armada aquí y sin pasar por el modelo.
-    if (mensaje.type === 'interactive' && mensaje.interactive && mensaje.interactive.list_reply) {
+    if (mensaje.type === 'interactive' && mensaje.interactive && mensaje.interactive.list_reply && !elegida) {
       const idFila = String(mensaje.interactive.list_reply.id || '');
       // «Ver más candidatos» / «Candidatos anteriores»: otra página de la misma lista.
       const pag = idFila.match(/^pag:([a-f0-9]{16}):(\d{1,3})$/);
@@ -580,7 +586,7 @@ async function procesarMensaje(mensaje, inicio) {
     }
 
     // Toque de un botón Confirmar/Cancelar de una propuesta del asistente.
-    if (mensaje.type === 'interactive') {
+    if (mensaje.type === 'interactive' && !elegida) {
       const boton = mensaje.interactive && mensaje.interactive.button_reply;
       const partes = boton && String(boton.id || '').match(/^acc_(ok|no)_(.+)$/);
       if (!partes) return;
@@ -608,7 +614,7 @@ async function procesarMensaje(mensaje, inicio) {
       return;
     }
 
-    const texto = (mensaje.text && mensaje.text.body || '').trim();
+    const texto = elegida ? opcionesElegir.textoDeEleccion(mensaje.interactive.list_reply.title, elegida) : (mensaje.text && mensaje.text.body || '').trim();
     if (!texto) return;
     // Como en la web, un mensaje demasiado largo se rechaza con un aviso: nunca se recorta en silencio.
     if (texto.length > CHATBOT_MAX_PREGUNTA) {
@@ -625,13 +631,16 @@ async function procesarMensaje(mensaje, inicio) {
     }
 
     const inicioAsistente = Date.now();
-    const { respuesta, accion, lista, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
+    const { respuesta, accion, lista, opciones, mensajeId } = await procesarPregunta({ sesionId: `wa_${soloDigitos(desde)}`, canal: 'whatsapp', permisos, pregunta: texto });
     if (accion) {
       // Eliminación en masa: primero la lista COMPLETA de lo que se borraría (armada por el servidor), luego los botones.
       if (accion.masiva) {
         for (const parte of listaTareasEliminacion(accion.tareas)) await enviarWhatsApp(desde, parte, token, phoneId);
       }
       await enviarWhatsAppBotones(desde, respuesta, mensajeId, accion.peligrosa, token, phoneId, accion.botonOk);
+    } else if (opciones) {
+      // Varias coincidencias: la persona elige en una lista interactiva. Su elección vuelve como un mensaje suyo (ver el webhook).
+      await enviarWhatsAppInteractivo(desde, opcionesElegir.listaWhatsApp(opciones), opcionesElegir.textoDeLista(opciones), token, phoneId);
     } else if (lista) {
       // La lista se guarda para que sus páginas («Ver más candidatos») se pidan después, desde esta misma conversación.
       const tokenLista = await guardarListaCandidatos(`wa_${soloDigitos(desde)}`, lista);

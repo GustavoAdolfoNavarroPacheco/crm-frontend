@@ -139,7 +139,7 @@ registrarEntidad({
   etiqueta: 'la sesión',
   coleccion: 'ia_academy_sesiones',
   campos: {
-    formacionId: { tipo: 'texto', etiqueta: 'La formación', obligatorio: true },
+    formacionId: { tipo: 'referencia', etiqueta: 'La formación', obligatorio: true, coleccion: 'ia_academy_formaciones', nombreDe: (f) => f.nombre },
     nombre: { tipo: 'texto', etiqueta: 'El nombre', obligatorio: true, min: 3, max: 150 },
     fecha: { tipo: 'fecha', etiqueta: 'La fecha', obligatorio: true },
     horaInicio: { tipo: 'texto', etiqueta: 'La hora de inicio', obligatorio: true, min: 5, max: 5 },

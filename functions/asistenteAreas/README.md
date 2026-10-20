@@ -101,6 +101,22 @@ Tech Leap crea tareas con su acción de siempre (`crear_tarea`), y su eliminaci�
 - **Auditoría**: cada ejecución queda en `chatbot_auditoria` (quién, entidad, operación y valores antes y después, sin campos sensibles). `chatbot_selecciones` guarda la selección de un registro. Ambas son solo del servidor: las reglas no permiten leerlas ni escribirlas desde el cliente.
 - **Lo que el chat todavía no hace**: no actualiza los eventos de Outlook (una sesión editada queda con `outlookSincronizado: false`), no recalcula las métricas derivadas de una formación (sesiones realizadas, etc.), y el choque de sesiones solo mira al trainer, no a los permisos de calendario.
 
+### Campos que piden otro registro
+
+La empresa de un proyecto o de una factura, el espacio de un agendamiento, la formación de una sesión, la oportunidad de una vacante y el candidato o la vacante de una postulación son campos de tipo `referencia`. La persona puede decir el **nombre**, el **NIT** o el **id** que vio en la búsqueda, y el servidor guarda el id del registro (`escrituras/referencias.js`):
+
+- Si hay un solo registro que coincide (primero por id, después por nombre o NIT exacto, y si no, por un nombre que lo contenga), se usa ese y la vista previa muestra su nombre real.
+- Si coinciden varios, no se elige: el modelo llama `ofrecer_opciones` (ver abajo). Para candidatos el error no lista los nombres, porque son datos personales (G-04).
+- Si no coincide ninguno, no se propone nada y se pregunta a la persona.
+
+### Mensajes interactivos de WhatsApp
+
+Las cuatro áreas usan los mismos mensajes (`opciones.js` y `functions/index.js`):
+
+- **Propuestas** (crear, editar, eliminar): botones **Confirmar** y **Cancelar**. En eliminar, el primer botón es **Sí, continuar** y el segundo, **Sí, eliminar**: WhatsApp corta los botones a 20 caracteres, por eso el último no dice «definitivamente» (el texto de la pantalla sí lo dice).
+- **Elegir entre varias coincidencias**: el modelo llama `ofrecer_opciones` (2 a 10 opciones) y WhatsApp muestra una lista interactiva. Al elegir, la elección vuelve al asistente como mensaje de la persona con el id exacto (`Elijo la opción «…» (id: …).`), así que no adivina. En la web, la misma pregunta va numerada en el texto, y la persona responde con el nombre completo.
+- **Enlaces a la pantalla**: lo que el chat no hace (p. ej. editar una empresa, crear clientes, registrar candidatos) se dice con el enlace para hacerlo a mano. La lista está en `escrituras/manual.js`, que usa `URL_CRM` (`https://fullservices-crm.web.app`, el sitio de Hosting en `firebase.json`). Si el CRM se publica en otro dominio, cambia esa constante.
+
 ### Cómo agregar una entidad con escritura
 
 1. En `escrituras/entidades/<área>.js`, llama a `registrarEntidad` con `area`, `id`, `etiqueta`, `coleccion`, `campos`, `editables`, `operaciones`, `permiso`, `duplicados`, `dependencias`, `etiquetaRegistro` y `resumenRegistro`, más la función de cada operación que declares (`crear`, `editar`, `eliminar`). `duplicados` y `dependencias` pueden ser `async () => []`. Si falta algo, el módulo no arranca: es intencional.
@@ -137,4 +153,4 @@ El webhook de WhatsApp conserva su nombre (`techLeapChatbotWebhook`) porque su U
 
 ## Pruebas
 
-`npm run test:functions` desde `crm-frontend/`. Las de Orbit general están en `pruebas-functions/index.test.js` (web y WhatsApp, incluido el caso de una persona de FullService que registra su número y escribe por WhatsApp), `orbit.test.js` (número y preferencias) y `asistenteAreas.test.js` (aislamiento de los motores de cada área) y las de escritura: `escriturasValidar.test.js` (valores y campos), `escriturasMotor.test.js` (propuesta, confirmación y ejecución) y `escriturasAreas.test.js` (entidades de cada área y sus permisos). DeepSeek, Firestore y Meta están simulados (`_entorno.js`).
+`npm run test:functions` desde `crm-frontend/`. Las de Orbit general están en `pruebas-functions/index.test.js` (web y WhatsApp, incluido el caso de una persona de FullService que registra su número y escribe por WhatsApp), `orbit.test.js` (número y preferencias) y `asistenteAreas.test.js` (aislamiento de los motores de cada área) y las de escritura: `escriturasValidar.test.js` (valores y campos), `escriturasMotor.test.js` (propuesta, confirmación y ejecución) `escriturasAreas.test.js` (entidades de cada área y sus permisos), `escriturasReferencias.test.js` (campos que piden otro registro, búsquedas con id y enlaces a mano) y `opciones.test.js` (listas para elegir). El webhook de WhatsApp (botones, listas y la elección) está en `index.test.js`. DeepSeek, Firestore y Meta están simulados (`_entorno.js`).

@@ -23,6 +23,7 @@ function validarValor(def, valor) {
   if (vacio) return { ok: false, error: `${etiqueta} no puede quedar vacío.` };
 
   switch (def.tipo) {
+    case 'referencia':
     case 'texto':
     case 'texto_largo': {
       const texto = limpiarTexto(valor);

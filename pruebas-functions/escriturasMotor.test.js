@@ -223,7 +223,9 @@ describe('eliminar: dos confirmaciones, la segunda con la advertencia de que no 
     const primera = (await motor.ejecutarHerramientaEscritura({ area: 'prueba', nombre: 'eliminar_registro', args: { entidad: 'proyecto', id: 'p1' }, permisos: EDITOR, contexto: ctx })).accion;
     const paso = await motor.avanzar(primera, EDITOR, ctx);
     assert.equal(paso.siguiente.etapa, 'confirmar_2');
-    assert.equal(paso.siguiente.botonOk, 'Sí, eliminar definitivamente');
+    // Cabe en los 20 caracteres de un botón de WhatsApp (si no, Meta lo corta y queda «Sí, eliminar definit»).
+    assert.equal(paso.siguiente.botonOk, 'Sí, eliminar');
+    assert.ok(paso.siguiente.botonOk.length <= 20);
     assert.match(paso.siguiente.resumen, /ÚLTIMA CONFIRMACIÓN/);
     assert.match(paso.siguiente.resumen, /no tiene vuelta atrás/);
     assert.equal(proyectos().length, 1, 'todavía no se borra');

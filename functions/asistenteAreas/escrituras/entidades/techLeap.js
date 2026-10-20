@@ -84,7 +84,7 @@ registrarEntidad({
   etiqueta: 'la vacante',
   coleccion: 'tech_leap_vacantes',
   campos: {
-    oportunidadId: { tipo: 'texto', etiqueta: 'La oportunidad de origen', obligatorio: true },
+    oportunidadId: { tipo: 'referencia', etiqueta: 'La oportunidad de origen', obligatorio: true, coleccion: 'tech_leap_oportunidades', nombreDe: (o) => o.nombre },
     titulo: { tipo: 'texto', etiqueta: 'El título del cargo', obligatorio: true, min: 3, max: 150 },
     perfilRequerido: { tipo: 'texto_largo', etiqueta: 'El perfil requerido', obligatorio: true, min: 3, max: 1000 },
     modalidadTrabajo: { tipo: 'enum', etiqueta: 'La modalidad de trabajo', valores: MODALIDADES_TRABAJO, obligatorio: true },
@@ -257,8 +257,8 @@ registrarEntidad({
   etiqueta: 'la postulación',
   coleccion: 'tech_leap_postulaciones',
   campos: {
-    candidatoId: { tipo: 'texto', etiqueta: 'El candidato', obligatorio: true },
-    vacanteId: { tipo: 'texto', etiqueta: 'La vacante', obligatorio: true },
+    candidatoId: { tipo: 'referencia', etiqueta: 'El candidato', obligatorio: true, coleccion: 'tech_leap_candidatos', nombreDe: (c) => c.nombreCompleto, mostrarOpciones: false },
+    vacanteId: { tipo: 'referencia', etiqueta: 'La vacante', obligatorio: true, coleccion: 'tech_leap_vacantes', nombreDe: (v) => v.titulo },
     estado: { tipo: 'enum', etiqueta: 'El estado', valores: ESTADOS_POSTULACION, obligatorio: false },
   },
   editables: [],
