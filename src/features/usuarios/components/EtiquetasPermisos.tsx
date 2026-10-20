@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AREAS_USUARIOS, ROLE_LABELS } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import type { UserPermission } from '@/contexts/DataContext';
@@ -25,16 +26,30 @@ export function EtiquetasPermisos({ usuario }: { usuario: UserPermission }) {
           <span className="truncate">{ROLE_LABELS[r]}</span>
         </Badge>
       ))}
-      {/* Líder: solo el ícono (con su nombre accesible y en el título), para no ocupar el ancho de la columna. */}
-      {lidera.map((a) => (
-        <span key={a.id} role="img" aria-label={`Líder de ${a.nombre}`} title={`Líder de ${a.nombre}`} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-      ))}
       {usuario.isCotizador && (
         <Badge variant="outline" className={cn('shrink-0', COLOR_COTIZADOR)}>Cotizador</Badge>
       )}
       {sinPermisos && <Badge variant="outline" className="shrink-0 text-muted-foreground">Sin permisos</Badge>}
+      {/* Líder: solo el ícono (con su nombre accesible y en el título), pegado a la derecha de la columna; el rol queda a la izquierda. */}
+      {lidera.map((a, i) => (
+        <TooltipProvider key={a.id} delayDuration={80}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                role="img"
+                aria-label={`Líder de ${a.nombre}`}
+                className={cn('flex h-6 w-6 shrink-0 cursor-default items-center justify-center rounded-md border border-amber-400/40 bg-amber-500/10 text-amber-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-500/70 hover:bg-amber-500/20 hover:shadow-md hover:shadow-amber-500/20 motion-reduce:transition-none dark:text-amber-300', i === 0 && 'ml-auto')}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="px-3 py-2 text-left">
+              <p className="text-xs font-semibold text-foreground">Líder de {a.nombre}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Gestiona el apartado Usuarios del área</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ))}
     </div>
   );
 }

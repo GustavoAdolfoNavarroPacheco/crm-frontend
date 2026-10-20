@@ -1,5 +1,5 @@
 // WhatsApp Login y Sesión Privada (asistenteAreas/sesionPrivada.js): usuario por defecto, contraseña de seguridad máxima con hash,
-// bloqueo tras 5 intentos, sesión que se cierra a los 20 minutos sin escribir y restablecimiento por un administrador.
+// bloqueo tras 5 intentos, sesión que se cierra a los 10 minutos sin escribir y restablecimiento por un administrador.
 const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const env = require('./_entorno');
@@ -82,12 +82,12 @@ describe('credenciales', () => {
 describe('sesión privada', () => {
   beforeEach(configurar);
 
-  test('se abre con las credenciales y se cierra a los 20 minutos sin escribir', async () => {
+  test('se abre con las credenciales y se cierra a los 10 minutos sin escribir', async () => {
     assert.equal((await sp.estadoSesion(EMAIL, 'web')).activa, false);
     await sp.iniciarSesion({ email: EMAIL, canal: 'web', usuario: 'GabrielaPedraza', contrasena: CLAVE });
     assert.equal((await sp.estadoSesion(EMAIL, 'web')).activa, true);
-    assert.equal((await sp.estadoSesion(EMAIL, 'web', Date.now() + 19 * 60_000)).activa, true);
-    assert.equal((await sp.estadoSesion(EMAIL, 'web', Date.now() + 21 * 60_000)).activa, false);
+    assert.equal((await sp.estadoSesion(EMAIL, 'web', Date.now() + 9 * 60_000)).activa, true);
+    assert.equal((await sp.estadoSesion(EMAIL, 'web', Date.now() + 11 * 60_000)).activa, false);
   });
 
   test('cada canal tiene su propia sesión', async () => {
@@ -104,9 +104,9 @@ describe('sesión privada', () => {
   test('escribir mantiene viva la sesión; cerrarInactivas cierra solo las vencidas y dice cuáles', async () => {
     await sp.iniciarSesion({ email: EMAIL, canal: 'whatsapp', usuario: 'GabrielaPedraza', contrasena: CLAVE });
     await sp.iniciarSesion({ email: EMAIL, canal: 'web', usuario: 'GabrielaPedraza', contrasena: CLAVE });
-    assert.deepEqual(await sp.cerrarInactivas(Date.now() + 10 * 60_000), []);
+    assert.deepEqual(await sp.cerrarInactivas(Date.now() + 5 * 60_000), []);
     assert.equal(await sp.tocarSesion(EMAIL, 'web'), true);
-    const cerradas = await sp.cerrarInactivas(Date.now() + 25 * 60_000);
+    const cerradas = await sp.cerrarInactivas(Date.now() + 15 * 60_000);
     assert.deepEqual(cerradas.map((c) => c.canal).sort(), ['web', 'whatsapp']);
     assert.equal((await sp.estadoSesion(EMAIL, 'whatsapp')).activa, false);
     assert.equal(await sp.tocarSesion(EMAIL, 'whatsapp'), false);

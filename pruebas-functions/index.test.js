@@ -420,11 +420,11 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
     test('escribir en una sesión abierta la mantiene viva (el cierre se cuenta desde el último mensaje)', async () => {
       sembrarUsuario();
-      env.poner('orbit_sesiones_privadas', `${CORREO}__web`, { email: CORREO, canal: 'web', activa: true, inicio: 0, ultimaActividad: Date.now() - 15 * 60_000 });
+      env.poner('orbit_sesiones_privadas', `${CORREO}__web`, { email: CORREO, canal: 'web', activa: true, inicio: 0, ultimaActividad: Date.now() - 5 * 60_000 });
       red.respuestasIA.push(herramienta('resumen_general', {}), texto('ok'));
       const r = await fn.orbitEnviarMensaje(solicitud(CORREO, { pregunta: 'hola equipo' }));
       assert.equal(r.sesion.activa, true);
-      assert.ok(r.sesion.expiraEn - Date.now() > 19 * 60_000, 'la cuenta de 20 minutos vuelve a empezar');
+      assert.ok(r.sesion.expiraEn - Date.now() > 9 * 60_000, 'la cuenta de 10 minutos vuelve a empezar');
     });
 
     test('iniciar la Sesión Privada de WhatsApp desde la web la abre y avisa por WhatsApp; con credenciales malas no', async () => {
@@ -439,9 +439,9 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
       assert.match(red.whatsapp.at(-1).body.text.body, /Sesión Privada activa/);
     });
 
-    test('a los 20 minutos sin escribir se cierra y se avisa por WhatsApp que volvió a la Sesión Segura', async () => {
+    test('a los 10 minutos sin escribir se cierra y se avisa por WhatsApp que volvió a la Sesión Segura', async () => {
       sembrarUsuario();
-      env.poner('orbit_sesiones_privadas', `${CORREO}__whatsapp`, { email: CORREO, canal: 'whatsapp', activa: true, inicio: 0, ultimaActividad: Date.now() - 21 * 60_000 });
+      env.poner('orbit_sesiones_privadas', `${CORREO}__whatsapp`, { email: CORREO, canal: 'whatsapp', activa: true, inicio: 0, ultimaActividad: Date.now() - 11 * 60_000 });
       await fn.orbitCerrarSesionesInactivas();
       assert.match(red.whatsapp.at(-1).body.text.body, /terminó por inactividad/);
       assert.equal(env.leer('orbit_sesiones_privadas', `${CORREO}__whatsapp`).activa, false);

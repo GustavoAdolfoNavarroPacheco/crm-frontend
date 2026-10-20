@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Loader2, Pencil, UserCog, MoreVertical, Check } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,8 @@ import { CampoFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { AREAS_USUARIOS, MAX_LIDERES_POR_AREA, RoleSlug, ROLE_LABELS, ALL_ROLES, canEditUser, isCoordinadorOperacionesOnly } from '@/lib/permissions';
 import { BarraUsuarios } from '@/features/usuarios/components/BarraUsuarios';
 import { columnasEstandarUsuarios, columnasParaVista, columnasQueSeVen } from '@/features/usuarios/components/columnasUsuarios';
+import { CeldaBotCredenciales } from '@/features/usuarios/components/CeldaBotCredenciales';
+import { listarWhatsAppLogin, type RegistroWhatsAppLogin } from '@/features/orbit/data/whatsappLoginStore';
 import { TablaUsuarios } from '@/features/usuarios/components/TablaUsuarios';
 import { descargarUsuariosCsv } from '@/features/usuarios/data/exportarUsuarios';
 import { EMAIL_DOMAIN, correoPropuesto, nombreDeUsuario } from '@/features/usuarios/data/formatoUsuarios';
@@ -226,7 +228,30 @@ export function UsuariosTab() {
   const sortedUsers = useMemo(() => ordenarUsuarios(filteredUsers, sortOption), [filteredUsers, sortOption]);
 
   // Vista elegida: qué columnas se dibujan y cuánto relleno llevan las filas.
-  const todasLasColumnas = useMemo(() => columnasEstandarUsuarios(allowedUsers), [allowedUsers]);
+  // «Bot Credenciales»: solo para quien gestiona usuarios (DEV, CEO y Coordinador de Operaciones; el servidor lo vuelve a exigir).
+  const [credenciales, setCredenciales] = useState<Map<string, RegistroWhatsAppLogin>>(new Map());
+  const cargarCredenciales = useCallback(async () => {
+    try {
+      setCredenciales(new Map((await listarWhatsAppLogin()).registros.map((r) => [r.email.toLowerCase(), r])));
+    } catch (err) {
+      console.error('No se pudieron leer las credenciales de WhatsApp Login', err);
+    }
+  }, []);
+  useEffect(() => { if (canManageUsers) void cargarCredenciales(); }, [canManageUsers, cargarCredenciales]);
+
+  const todasLasColumnas = useMemo(() => columnasEstandarUsuarios(
+    allowedUsers,
+    [],
+    canManageUsers
+      ? [{
+        key: 'botCredenciales',
+        header: 'Bot Credenciales',
+        ancho: 170,
+        centrada: true,
+        render: (u) => <CeldaBotCredenciales nombre={nombreDeUsuario(u)} registro={credenciales.get((u.email || u.id).toLowerCase())} onCambio={cargarCredenciales} />,
+      }]
+      : [],
+  ), [allowedUsers, canManageUsers, credenciales, cargarCredenciales]);
   const columnas = columnasQueSeVen(todasLasColumnas, vista.ocultas);
 
   const acciones = canManageUsers

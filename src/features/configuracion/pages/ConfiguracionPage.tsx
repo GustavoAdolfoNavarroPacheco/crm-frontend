@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { CatalogManager } from '@/features/configuracion/components/CatalogManager';
 import { GestorCatalogo } from '@/components/shared/catalogo/GestorCatalogo';
 import { usoPorId } from '@/components/shared/catalogo/usoCatalogo';
-import { UsuariosConCredencialesTab } from '../components/UsuariosConCredencialesTab';
+import { UsuariosTab } from '../components/UsuariosTab';
 
 // Categorías, Comerciales, Líneas y Metas se trasladaron a FullService (/fullservice/...).
 const VALID_TABS = ['sectores', 'ciudades', 'estados', 'usuarios'] as const;
@@ -97,7 +97,7 @@ export default function ConfiguracionPage() {
           </TabsContent>
 
           <TabsContent value="usuarios" className="h-full m-0">
-            <UsuariosConCredencialesTab />
+            <UsuariosTab />
           </TabsContent>
         </div>
       </Tabs>

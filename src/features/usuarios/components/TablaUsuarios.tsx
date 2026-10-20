@@ -16,6 +16,8 @@ export interface ColumnaTablaUsuarios {
   header: string;
   /** Ancho fijo en px. Sin ancho, la columna se estira con el espacio que sobre (solo una: la de «Usuario»). */
   ancho?: number;
+  /** Centra el encabezado y el contenido de la columna (por ejemplo, las etiquetas de estado). */
+  centrada?: boolean;
   /** El contenido de la celda. `compacta` avisa si la densidad es la compacta (filas más bajas). */
   render: (usuario: UserPermission, compacta: boolean) => ReactNode;
 }
@@ -90,7 +92,7 @@ export function TablaUsuarios({ usuarios, columnas, densidad, acciones, textoVac
           <thead className="bg-card">
             <tr className="border-b border-border" style={{ height: alto.encabezado }}>
               {columnas.map((c) => (
-                <th key={c.key} scope="col" className={cn(celda, 'text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground')}>
+                <th key={c.key} scope="col" className={cn(celda, c.centrada ? 'text-center' : 'text-left', 'text-xs font-semibold uppercase tracking-wide text-muted-foreground')}>
                   <span className="block truncate">{c.header}</span>
                 </th>
               ))}
@@ -106,7 +108,7 @@ export function TablaUsuarios({ usuarios, columnas, densidad, acciones, textoVac
             {visibles.map((u) => (
               <tr key={u.id} className="border-b border-border/60 transition-colors even:bg-muted/30 hover:bg-muted/50" style={{ height: alto.fila }}>
                 {columnas.map((c) => (
-                  <td key={c.key} className={cn(celda, 'overflow-hidden')}>{c.render(u, compacta)}</td>
+                  <td key={c.key} className={cn(celda, 'overflow-hidden', c.centrada && 'text-center')}>{c.render(u, compacta)}</td>
                 ))}
                 {acciones && <td className={cn(celda, 'text-center')}>{acciones(u)}</td>}
               </tr>

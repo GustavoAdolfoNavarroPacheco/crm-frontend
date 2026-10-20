@@ -55,7 +55,7 @@ export default function OrbitPage() {
   const conCambios = areas.length > 0;
   // Sin número de WhatsApp registrado no se puede enviar: en su lugar sale el registro. Mientras llegan los datos no se muestra nada (sin parpadeo).
   const sinNumero = !perfil.cargando && !perfil.tieneCelular;
-  // Sesión Segura (solo consultas) o Sesión Privada (también crea, edita y elimina; se cierra a los 20 minutos sin escribir).
+  // Sesión Segura (solo consultas) o Sesión Privada (también crea, edita y elimina; se cierra a los 10 minutos sin escribir).
   const login = useWhatsAppLogin();
   const sesionPrivada = login.sesionWebActiva;
   const minutosRestantes = login.expiraEnWeb ? Math.max(1, Math.ceil((login.expiraEnWeb - login.ahora) / 60_000)) : 0;
@@ -206,7 +206,7 @@ export default function OrbitPage() {
       return;
     }
     login.aplicarSesionWeb(sesion);
-    toast.success('Sesión Privada iniciada', { description: 'Ya puedes crear, editar y eliminar. Se cierra tras 20 minutos sin escribir.' });
+    toast.success('Sesión Privada iniciada', { description: 'Ya puedes crear, editar y eliminar. Se cierra tras 10 minutos sin escribir.' });
     if (dialogo?.reenviar) void handleEnviar(dialogo.reenviar);
   };
 

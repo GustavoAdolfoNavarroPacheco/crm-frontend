@@ -75,7 +75,7 @@ export const sesionVigente = (sesion: EstadoSesion, ahora: number): boolean => s
 
 /**
  * Estado de WhatsApp Login de la persona: si ya lo configuró y cómo van sus sesiones. Se actualiza solo cada 30 s y con `refrescar`;
- * `aplicarSesionWeb` toma la sesión que devolvió el servidor al enviar un mensaje (así el contador de 20 minutos se reinicia sin otra llamada).
+ * `aplicarSesionWeb` toma la sesión que devolvió el servidor al enviar un mensaje (así el contador de 10 minutos se reinicia sin otra llamada).
  */
 export function useWhatsAppLogin(habilitado = true) {
   const [estado, setEstado] = useState<EstadoWhatsAppLogin | null>(null);

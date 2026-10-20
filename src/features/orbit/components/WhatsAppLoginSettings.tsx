@@ -205,7 +205,7 @@ export function WhatsAppLoginSettings() {
               lineas={[
                 'Tu usuario y contraseña te permiten crear, editar y eliminar desde Orbit.',
                 'Para consultar no los necesitas.',
-                'Por tu seguridad, la sesión se cierra sola tras 20 minutos sin actividad.',
+                'Por tu seguridad, la sesión se cierra sola tras 10 minutos sin actividad.',
               ]}
             />
           </h2>

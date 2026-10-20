@@ -8,9 +8,9 @@ import { CeldaUsuario, type ColumnaTablaUsuarios } from './TablaUsuarios';
 /**
  * Las columnas de «Usuarios», las mismas en Configuración y en las cuatro áreas: Usuario, Permisos, Asignado por, Fecha de asignación y
  * Último ingreso. Las áreas que tienen datos propios (la función en Tech Leap o en IA Academy, el celular) agregan las suyas con `extras`,
- * que van antes de «Asignado por».
+ * que van antes de «Asignado por»; `finales` van después de «Último ingreso» (en Configuración, «Bot Credenciales»).
  */
-export function columnasEstandarUsuarios(todos: UserPermission[], extras: ColumnaTablaUsuarios[] = []): ColumnaTablaUsuarios[] {
+export function columnasEstandarUsuarios(todos: UserPermission[], extras: ColumnaTablaUsuarios[] = [], finales: ColumnaTablaUsuarios[] = []): ColumnaTablaUsuarios[] {
   return [
     { key: 'usuario', header: 'Usuario', render: (u, compacta) => <CeldaUsuario usuario={u} compacta={compacta} /> },
     { key: 'permisos', header: 'Permisos', ancho: 250, render: (u) => <EtiquetasPermisos usuario={u} /> },
@@ -18,6 +18,7 @@ export function columnasEstandarUsuarios(todos: UserPermission[], extras: Column
     { key: 'asignadoPor', header: 'Asignado por', ancho: 180, render: (u) => <TextoCelda apagado>{nombreDeQuienAsigno(u, todos)}</TextoCelda> },
     { key: 'fechaAsignacion', header: 'Fecha de asignación', ancho: 160, render: (u) => <TextoCelda apagado>{formatearFecha(u.createdAt)}</TextoCelda> },
     { key: 'ultimoIngreso', header: 'Último ingreso', ancho: 200, render: (u) => <TextoCelda apagado>{formatearIngreso(u.ultimoIngreso)}</TextoCelda> },
+    ...finales,
   ];
 }
 

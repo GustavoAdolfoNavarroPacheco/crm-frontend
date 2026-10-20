@@ -3,7 +3,7 @@
 // Orbit tiene dos tipos de sesión, uno por canal (web y WhatsApp):
 //   · Sesión Segura: siempre está. Solo consulta (leer). No pide nada.
 //   · Sesión Privada: la única que puede crear, editar o eliminar. Se abre con el usuario y la contraseña de WhatsApp Login y se cierra
-//     sola tras 20 minutos sin que la persona escriba.
+//     sola tras 10 minutos sin que la persona escriba.
 //
 // Las credenciales las pone la persona. La contraseña se guarda con hash (scrypt, con sal propia): nadie puede verla, ni el equipo de
 // desarrollo. Si se olvida, un DEV, CEO o Coordinador de Operaciones restablece las credenciales y la persona pone unas nuevas.
@@ -16,7 +16,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const COLECCION_LOGIN = 'whatsapp_login';
 const COLECCION_SESIONES = 'orbit_sesiones_privadas';
 const COLECCION_AUDITORIA = 'whatsapp_login_auditoria';
-const MINUTOS_INACTIVIDAD = 20;
+const MINUTOS_INACTIVIDAD = 10;
 const MAX_FALLOS = 5;
 const MINUTOS_BLOQUEO = 15;
 const CANALES = ['web', 'whatsapp'];
@@ -208,7 +208,7 @@ async function iniciarSesion({ email, canal, usuario, contrasena }) {
   return { activa: true, expiraEn: ahora + MINUTOS_INACTIVIDAD * MS_MINUTO };
 }
 
-/** La sesión del canal está abierta y la persona escribió en los últimos 20 minutos. */
+/** La sesión del canal está abierta y la persona escribió en los últimos 10 minutos. */
 async function estadoSesion(email, canal, ahora = Date.now()) {
   validarCanal(canal);
   const snap = await refSesion(email, canal).get();
@@ -217,7 +217,7 @@ async function estadoSesion(email, canal, ahora = Date.now()) {
   return { activa, expiraEn: activa ? datos.ultimaActividad + MINUTOS_INACTIVIDAD * MS_MINUTO : null };
 }
 
-/** Cada mensaje de la persona en una sesión abierta la mantiene viva otros 20 minutos. */
+/** Cada mensaje de la persona en una sesión abierta la mantiene viva otros 10 minutos. */
 async function tocarSesion(email, canal) {
   const { activa } = await estadoSesion(email, canal);
   if (activa) await refSesion(email, canal).update({ ultimaActividad: Date.now() });
@@ -233,7 +233,7 @@ async function cerrarSesiones(email, motivo) {
   await Promise.all(CANALES.map((canal) => cerrarSesion(email, canal, motivo)));
 }
 
-/** Cierra las sesiones sin actividad de más de 20 minutos y devuelve cuáles se cerraron (para avisar a quien escribía por WhatsApp). */
+/** Cierra las sesiones sin actividad de más de 10 minutos y devuelve cuáles se cerraron (para avisar a quien escribía por WhatsApp). */
 async function cerrarInactivas(ahora = Date.now()) {
   const snap = await db().collection(COLECCION_SESIONES).where('activa', '==', true).get();
   const cerradas = [];

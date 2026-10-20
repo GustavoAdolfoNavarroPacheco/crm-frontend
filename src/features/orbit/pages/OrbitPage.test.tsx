@@ -203,10 +203,10 @@ describe('Orbit: Sesión Segura y Sesión Privada (WhatsApp Login)', () => {
   it('con la Sesión Privada abierta lo informa, dice cuánto falta para que se cierre y permite cerrarla', async () => {
     const user = userEvent.setup();
     const ahora = Date.now();
-    mocks.login = loginCon({ sesionWebActiva: true, expiraEnWeb: ahora + 12 * 60_000, ahora });
+    mocks.login = loginCon({ sesionWebActiva: true, expiraEnWeb: ahora + 7 * 60_000, ahora });
     render(<OrbitPage />);
     expect(screen.getByRole('button', { name: 'Sesión Privada' })).toBeInTheDocument();
-    expect(screen.getByText('Sesión Privada · 12 min')).toBeInTheDocument();
+    expect(screen.getByText('Sesión Privada · 7 min')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Más opciones' }));
     await user.click(await screen.findByRole('menuitem', { name: /Cerrar sesión privada/ }));
     expect(mocks.cerrarSesion).toHaveBeenCalledWith('web');
