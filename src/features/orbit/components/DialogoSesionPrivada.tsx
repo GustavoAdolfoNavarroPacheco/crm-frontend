@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Lock, LockKeyhole, User, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { iniciarSesionPrivada, type CanalSesion, type EstadoSesion } from '../data/whatsappLoginStore';
 import { CampoFlotanteOrbit } from './CampoFlotanteOrbit';
@@ -28,6 +29,13 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
   const [error, setError] = useState<string | null>(null);
   const [iniciando, setIniciando] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
+  const [cerrando, setCerrando] = useState(false);
+  /** Se cierra con una animación de salida (el aviso a quien la abrió llega al terminar). */
+  const cerrar = (despues?: () => void) => {
+    if (cerrando || iniciando) return;
+    setCerrando(true);
+    window.setTimeout(() => { onCerrar(); despues?.(); }, 200);
+  };
   const esWhatsApp = canal === 'whatsapp';
   const puede = usuario.trim().length > 0 && contrasena.length > 0 && !iniciando;
 
@@ -53,8 +61,8 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
 
   return (
     <div
-      className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm"
-      onMouseDown={(e) => { if (e.target === e.currentTarget && !iniciando) onCerrar(); }}
+      className={cn('absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm duration-200 motion-reduce:animate-none', cerrando ? 'animate-out fade-out fill-mode-forwards' : 'animate-in fade-in')}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) cerrar(); }}
     >
       <div
         ref={raiz}
@@ -62,8 +70,8 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
         aria-modal="true"
         aria-labelledby={`${id}-titulo`}
         tabIndex={-1}
-        onKeyDown={(e) => { if (e.key === 'Escape' && !iniciando) onCerrar(); }}
-        className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl outline-hidden"
+        onKeyDown={(e) => { if (e.key === 'Escape') cerrar(); }}
+        className={cn('w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl outline-hidden motion-reduce:animate-none', cerrando ? 'animate-out fade-out zoom-out-95 duration-200 fill-mode-forwards' : 'animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-300')}
       >
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -77,7 +85,7 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
           </div>
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={() => cerrar()}
             disabled={iniciando}
             aria-label="Cerrar"
             className="-mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
@@ -86,17 +94,15 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
           </button>
         </div>
 
-        <p className="mt-4 text-sm text-muted-foreground">Ingresa tu WhatsApp Login para continuar. Se cierra sola tras 20 minutos sin actividad.</p>
-
         {configurado === false ? (
-          <div className="mt-4 space-y-3">
+          <div className="mt-5 space-y-3">
             <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
               Aún no has registrado tu WhatsApp Login. Regístralo en los ajustes de Orbit y vuelve a intentarlo.
             </p>
-            <Button type="button" className="w-full" onClick={() => { onCerrar(); onAbrirAjustes(); }}>Abrir ajustes</Button>
+            <Button type="button" className="w-full" onClick={() => cerrar(onAbrirAjustes)}>Abrir ajustes</Button>
           </div>
         ) : (
-          <form className="mt-4" noValidate onSubmit={iniciar}>
+          <form className="mt-5" noValidate onSubmit={iniciar}>
             <CampoFlotanteOrbit valor={usuario} onCambio={(v) => { setUsuario(v); setError(null); }} etiqueta="Usuario" icono={User} autoComplete="username" disabled={iniciando} />
             <div className="mt-3">
               <CampoFlotanteOrbit valor={contrasena} onCambio={(v) => { setContrasena(v); setError(null); }} etiqueta="Contraseña" icono={Lock} secreto autoComplete="current-password" autoFocus disabled={iniciando} />
@@ -106,7 +112,7 @@ export function DialogoSesionPrivada({ canal, configurado, usuarioSugerido, onIn
               {iniciando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {iniciando ? 'Iniciando…' : 'Iniciar Sesión Privada'}
             </Button>
-            <div className="mt-3"><OlvideCredencialesOrbit /></div>
+            <div className="mt-3 flex justify-center"><OlvideCredencialesOrbit /></div>
           </form>
         )}
       </div>

@@ -5,10 +5,13 @@ import { NOMBRE_AGENTE_ORBIT } from '../data/orbitData';
 import { PanelOrbit } from './PanelOrbit';
 import { WhatsAppLoginSettings } from './WhatsAppLoginSettings';
 
+/** Aviso para que el apartado de WhatsApp Login se muestre y abra su registro (lo escuchan los ajustes). */
+export const EVENTO_ABRIR_WHATSAPP_LOGIN = 'orbit:abrir-whatsapp-login';
+
 interface ContenedorOrbitProps {
   perfil: PerfilOrbit;
-  /** La conversación. Recibe la función que abre los ajustes (para el botón de la cabecera en pantallas pequeñas). */
-  children: (abrirAjustes: () => void) => ReactNode;
+  /** La conversación. Recibe la función que abre los ajustes (botón de la cabecera en pantallas pequeñas) y la que lleva al apartado de WhatsApp Login. */
+  children: (abrirAjustes: () => void, abrirWhatsAppLogin: () => void) => ReactNode;
 }
 
 /**
@@ -18,9 +21,21 @@ interface ContenedorOrbitProps {
  */
 export function ContenedorOrbit({ perfil, children }: ContenedorOrbitProps) {
   const [abierto, setAbierto] = useState(false);
+
+  // En pantallas grandes los ajustes ya están a la vista: solo se lleva a la persona al apartado. En las pequeñas se abre primero el panel.
+  const abrirWhatsAppLogin = () => {
+    const avisar = () => window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_WHATSAPP_LOGIN));
+    const grande = typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
+    if (grande) {
+      avisar();
+      return;
+    }
+    setAbierto(true);
+    window.setTimeout(avisar, 400);
+  };
   return (
     <div className="flex h-[calc(100vh-5.5rem)] min-h-0 gap-4 md:h-[calc(100vh-6.5rem)]">
-      <div className="h-full min-w-0 flex-1">{children(() => setAbierto(true))}</div>
+      <div className="h-full min-w-0 flex-1">{children(() => setAbierto(true), abrirWhatsAppLogin)}</div>
       <aside className="hidden h-full w-[21rem] shrink-0 overflow-y-auto overscroll-contain lg:block xl:w-[23rem]">
         <PanelOrbit perfil={perfil} />
         <WhatsAppLoginSettings />

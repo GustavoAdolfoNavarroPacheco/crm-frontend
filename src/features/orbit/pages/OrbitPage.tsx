@@ -61,6 +61,8 @@ export default function OrbitPage() {
   const minutosRestantes = login.expiraEnWeb ? Math.max(1, Math.ceil((login.expiraEnWeb - login.ahora) / 60_000)) : 0;
   /** Ventana para iniciar la Sesión Privada. `reenviar` es el mensaje que la pedía: se envía de nuevo al entrar. */
   const [buscando, setBuscando] = useState(false);
+  const buscadorRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (buscando) buscadorRef.current?.focus(); }, [buscando]);
   const [consulta, setConsulta] = useState('');
   const [dialogoSesion, setDialogoSesion] = useState<{ canal: CanalSesion; reenviar?: string } | null>(null);
 
@@ -252,7 +254,7 @@ export default function OrbitPage() {
 
   return (
     <ContenedorOrbit perfil={perfil}>
-      {(abrirAjustes) => (
+      {(abrirAjustes, abrirWhatsAppLogin) => (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
       {/* Encabezado: fondo con resplandor suave y el "aura" del asistente */}
       <header className="relative shrink-0 overflow-hidden border-b border-border px-5 py-4">
@@ -328,11 +330,17 @@ export default function OrbitPage() {
         </div>
       </header>
 
-      {buscando && (
+      {/* La barra de búsqueda se despliega y se pliega con suavidad (sin montarse y desmontarse de golpe). */}
+      <div
+        aria-hidden={!buscando}
+        className={cn('grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out motion-reduce:transition-none', buscando ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0')}
+      >
+        <div className="overflow-hidden">
         <div className="flex items-center gap-2.5 border-b border-border bg-card px-5 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
-            autoFocus
+            ref={buscadorRef}
+            tabIndex={buscando ? 0 : -1}
             value={consulta}
             onChange={(e) => setConsulta(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { setBuscando(false); setConsulta(''); } }}
@@ -349,7 +357,8 @@ export default function OrbitPage() {
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-      )}
+        </div>
+      </div>
 
       {/* Conversación */}
       <div className="relative flex-1 min-h-0">
@@ -445,7 +454,7 @@ export default function OrbitPage() {
           configurado={login.estado ? login.estado.configurado : null}
           usuarioSugerido={login.estado?.usuarioSugerido ?? ''}
           onCerrar={cerrarDialogoSesion}
-          onAbrirAjustes={abrirAjustes}
+          onAbrirAjustes={abrirWhatsAppLogin}
           onIniciada={sesionIniciada}
         />
       )}

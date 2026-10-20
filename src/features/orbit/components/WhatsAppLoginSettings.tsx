@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { KeyRound, Loader2, Lock, TriangleAlert, User } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { esContrasenaFuerte, errorDeUsuario } from '../data/contrasena';
 import { configurarWhatsAppLogin, useWhatsAppLogin, verificarWhatsAppLogin } from '../data/whatsappLoginStore';
 import { CampoFlotanteOrbit } from './CampoFlotanteOrbit';
+import { EVENTO_ABRIR_WHATSAPP_LOGIN } from './ContenedorOrbit';
 import { FuerzaContrasenaOrbit } from './FuerzaContrasenaOrbit';
 import { OlvideCredencialesOrbit, PistaInfoOrbit } from './PistaOrbit';
 
@@ -120,7 +121,7 @@ function FormularioIngreso({ bloqueadoHasta, onIngresar, onCancelar }: {
         </Button>
         <Button type="button" variant="ghost" onClick={onCancelar} disabled={ingresando}>Cancelar</Button>
       </div>
-      <div className="mt-3"><OlvideCredencialesOrbit /></div>
+      <div className="mt-3 flex justify-center"><OlvideCredencialesOrbit /></div>
     </form>
   );
 }
@@ -135,6 +136,8 @@ type Modo = 'reposo' | 'alta' | 'ingreso' | 'edicion';
 export function WhatsAppLoginSettings() {
   const { estado, cargando, refrescar } = useWhatsAppLogin();
   const [modo, setModo] = useState<Modo>('reposo');
+  const [resaltado, setResaltado] = useState(false);
+  const seccion = useRef<HTMLElement>(null);
   // Las credenciales con que se ingresó (solo en memoria): hacen falta para guardar el cambio. Se pierden al salir.
   const [actual, setActual] = useState<Credenciales | null>(null);
 
@@ -169,8 +172,26 @@ export function WhatsAppLoginSettings() {
   const configurado = estado?.configurado ?? false;
   const listo = !cargando && estado !== null;
 
+  // «Abrir ajustes» desde la ventana de la Sesión Privada: se muestra este apartado, se resalta un momento y, si aún no hay credenciales, se abre el registro.
+  useEffect(() => {
+    let temporizador: number | undefined;
+    const abrir = () => {
+      seccion.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      if (!configurado) setModo('alta');
+      setResaltado(true);
+      window.clearTimeout(temporizador);
+      temporizador = window.setTimeout(() => setResaltado(false), 1800);
+    };
+    window.addEventListener(EVENTO_ABRIR_WHATSAPP_LOGIN, abrir);
+    return () => { window.removeEventListener(EVENTO_ABRIR_WHATSAPP_LOGIN, abrir); window.clearTimeout(temporizador); };
+  }, [configurado]);
+
   return (
-    <section aria-label="WhatsApp Login Settings" className="mt-4 flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
+    <section
+      ref={seccion}
+      aria-label="WhatsApp Login Settings"
+      className={cn('mt-4 flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xl shadow-primary/10 transition-[border-color,box-shadow] duration-500 motion-reduce:transition-none', resaltado ? 'border-primary ring-2 ring-primary/40' : 'border-border')}
+    >
       <header className={cn('shrink-0 px-5 py-4', modo !== 'reposo' || listo ? 'border-b border-border' : '')}>
         <div className="flex items-center gap-3.5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -191,7 +212,8 @@ export function WhatsAppLoginSettings() {
         </div>
       </header>
 
-      <div className="p-5">
+      {/* Cada paso (Registrar, Editar, Cancelar…) entra con un desvanecido y un leve deslizamiento. */}
+      <div key={listo ? modo : 'cargando'} className="p-5 animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none">
         {!listo ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
         ) : modo === 'alta' ? (
