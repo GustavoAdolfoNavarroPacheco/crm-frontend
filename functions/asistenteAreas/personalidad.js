@@ -57,7 +57,8 @@ function normalizarPreferencias(crudo) {
 }
 
 /** «Orbit Hubux», «Orbit Tech Leap»… */
-const nombreAgentePorDefecto = (nombreArea) => `Orbit ${nombreArea}`;
+/** «Orbit» mientras la persona no lo cambie. `nombreArea` solo se usa si un área necesita un nombre propio. */
+const nombreAgentePorDefecto = (nombreArea) => (nombreArea ? `Orbit ${nombreArea}` : 'Orbit');
 
 const nombreDelAgente = (prefs, nombreArea) => (prefs && prefs.nombreAgente) || nombreAgentePorDefecto(nombreArea);
 

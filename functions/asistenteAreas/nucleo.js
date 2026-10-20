@@ -1,26 +1,17 @@
-// Núcleo del asistente por áreas: lo que es IGUAL para FullService, IA Academy y Hubux.
+// Motor de consulta de las áreas FullService, IA Academy y Hubux: lo que es IGUAL para las tres. Lo usa Orbit (orbit.js), el asistente
+// general, que decide qué área consulta según los roles de quien escribe.
 //
-//  · Aislamiento: cada petición trabaja con UNA sola área (ya validada contra los roles de quien escribe). El modelo recibe solo las
+//  · Aislamiento: cada consulta trabaja con UNA sola área (ya validada contra los roles de quien escribe). El modelo recibe solo las
 //    herramientas de esa área, y estas solo leen su lista cerrada de colecciones (ver crearLector en comun.js). Nada del prompt es
 //    la barrera: aunque el modelo pidiera otra herramienta o otra colección, el servidor la rechaza.
-//  · Una conversación por persona Y por área (`sesionId = área__correo`): el historial de un área nunca llega a otra.
-//  · Concurrencia: varias personas, y varias áreas, pueden preguntar a la vez sin tocarse (cada petición es independiente). Para la
-//    MISMA conversación se toma un bloqueo, de modo que dos mensajes seguidos no lean el mismo historial ni guarden respuestas
-//    cruzadas; si hay uno en curso, el segundo recibe un aviso para esperar.
-//  · Idempotencia: cada mensaje lleva un id del cliente. Un reintento o un doble clic con el mismo id devuelve la respuesta ya
-//    guardada en vez de volver a consultar al modelo.
+//  · Solo lectura: no crea, edita ni elimina nada.
+//  · La conversación (guardar mensajes, historial, acciones) la maneja index.js para todos los canales.
 
-const crypto = require('node:crypto');
 const logger = require('firebase-functions/logger');
-const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { getFirestore } = require('firebase-admin/firestore');
 const { crearLector } = require('./comun');
 const { tieneAcceso } = require('./registro');
 const { bloquePersonalidad, nombreDelAgente, nombreParaDirigirse } = require('./personalidad');
-const { tieneCelularRegistrado, MENSAJE_SIN_CELULAR, obtenerPreferencias } = require('./perfil');
-
-const COLECCION_MENSAJES = 'chatbot_areas_mensajes';
-// Solo la escribe el servidor (Admin SDK); firestore.rules la deja denegada para los clientes.
-const COLECCION_BLOQUEOS = 'chatbot_areas_bloqueos';
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat';
@@ -33,31 +24,8 @@ const MAX_LARGO_ARGUMENTO = 200;
 const PLAZO_TOTAL_MS = 100_000;
 const TIEMPO_MINIMO_PARA_LLAMAR_MS = 5_000;
 const TIEMPO_MAX_POR_LLAMADA_MS = 90_000;
-const TAMANO_LOTE_BORRADO = 400;
-/** Mayor que el tiempo máximo de la función (120 s): un bloqueo solo vence si la función murió sin liberarlo. */
-const VIGENCIA_BLOQUEO_MS = 150_000;
-
-const MENSAJE_ERROR_ASISTENTE = 'Tuve un problema para consultar la información. Intenta de nuevo en un momento.';
 
 const db = () => getFirestore();
-
-/** Ya hay una pregunta en curso de esta misma persona y área. */
-class SesionOcupadaError extends Error {
-  constructor() {
-    super('Todavía estoy respondiendo tu mensaje anterior. Espera un momento y vuelve a intentarlo.');
-    this.name = 'SesionOcupadaError';
-  }
-}
-
-/** La persona todavía no registró su número de WhatsApp: sin él no se le responde (se registra en la misma pantalla de Orbit). */
-class CelularNoRegistradoError extends Error {
-  constructor() {
-    super(MENSAJE_SIN_CELULAR);
-    this.name = 'CelularNoRegistradoError';
-  }
-}
-
-const idSesion = (areaId, email) => `${areaId}__${String(email).toLowerCase()}`;
 
 /**
  * Confirma que `email` puede usar el asistente de `area` y devuelve sus datos de acceso; `null` si no.
@@ -75,75 +43,6 @@ async function resolverAcceso(area, email) {
   const privado = await db().collection('allowed_users_privado').doc(String(email).toLowerCase()).get();
   const celular = privado.exists ? privado.data().celular : undefined;
   return { email: correo, nombre: data.nombre, celular, roles, usuario: { ...data, email: correo, roles } };
-}
-
-// ---------------------------------------------------------------------------------------------
-// Bloqueo por conversación
-// ---------------------------------------------------------------------------------------------
-
-const yaExiste = (err) => Boolean(err) && (err.code === 6 || err.code === 'already-exists');
-
-/** Intenta reservar la conversación. Devuelve un token (para liberarla después) o `null` si ya hay otra pregunta en curso. */
-async function tomarBloqueo(sesion) {
-  const ref = db().collection(COLECCION_BLOQUEOS).doc(sesion);
-  const token = crypto.randomUUID();
-  const datos = () => ({ token, tomadoEn: Date.now(), venceEn: Date.now() + VIGENCIA_BLOQUEO_MS });
-  for (let intento = 0; intento < 3; intento += 1) {
-    try {
-      // `create` es atómico: de dos peticiones simultáneas, solo una lo consigue.
-      await ref.create(datos());
-      return token;
-    } catch (err) {
-      if (!yaExiste(err)) throw err;
-    }
-    // Ya existe: solo se toma si venció (la función que lo tenía murió sin liberarlo).
-    const resultado = await db().runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) return 'reintentar';
-      if (snap.data().venceEn > Date.now()) return 'ocupado';
-      tx.update(ref, datos());
-      return 'tomado';
-    });
-    if (resultado === 'tomado') return token;
-    if (resultado === 'ocupado') return null;
-  }
-  return null;
-}
-
-/** Libera la conversación solo si el bloqueo sigue siendo el nuestro (no el de otra petición que lo tomó al vencer). */
-async function liberarBloqueo(sesion, token) {
-  const ref = db().collection(COLECCION_BLOQUEOS).doc(sesion);
-  await db().runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (snap.exists && snap.data().token === token) tx.delete(ref);
-  });
-}
-
-// ---------------------------------------------------------------------------------------------
-// Historial
-// ---------------------------------------------------------------------------------------------
-
-const comoMs = (valor) => (valor && typeof valor.toMillis === 'function' ? valor.toMillis() : 0);
-
-async function obtenerHistorial(sesion, idExcluido) {
-  const snap = await db().collection(COLECCION_MENSAJES).where('sesionId', '==', sesion).get();
-  return snap.docs
-    .filter((d) => d.id !== idExcluido)
-    .map((d) => d.data())
-    .sort((a, b) => comoMs(a.createdAt) - comoMs(b.createdAt))
-    .slice(-MAX_MENSAJES_HISTORIAL)
-    .map((m) => ({ rol: m.rol, texto: m.texto }));
-}
-
-/** Guarda un mensaje con id fijo. Si ya existe (reintento de una petición que se cortó a medias) se deja como está. */
-async function guardarMensaje(id, { sesion, area, email, rol, texto, mensajeId }) {
-  try {
-    await db().collection(COLECCION_MENSAJES).doc(id).create({
-      sesionId: sesion, area: area.id, canal: 'web', usuarioEmail: String(email).toLowerCase(), rol, texto, mensajeId, createdAt: Timestamp.now(),
-    });
-  } catch (err) {
-    if (!yaExiste(err)) throw err;
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -186,7 +85,10 @@ Quién te escribe: ${permisos.nombre || permisos.email} (correo: ${permisos.emai
 Fecha de hoy: ${largo} (${iso}).`;
 }
 
-function construirPrompt(area, permisos, prefs) {
+/** Instrucción de formato del canal WhatsApp: no admite Markdown (ni tablas ni encabezados) y las respuestas deben ser cortas. */
+const INSTRUCCION_WHATSAPP = '\n\nCanal: WhatsApp. Escribe con el formato de WhatsApp y NO con Markdown: negrita con UN solo asterisco (*así*, nunca **así**), viñetas con «• », sin tablas y sin encabezados con «#». Respuestas cortas.';
+
+function construirPrompt(area, permisos, prefs, canal) {
   return `Eres el asistente interno del área ${area.nombre} del CRM de Campuslands.
 
 REGLAS ESTRICTAS:
@@ -202,7 +104,7 @@ REGLAS ESTRICTAS:
 10. CIFRAS: para responder cuántos hay, usa "total", "conteos_sobre_todos_los_resultados" o resumen_general. NUNCA cuentes a mano las filas de "mostrados": son solo una muestra.
 11. Ya sabes quién te escribe (abajo): nunca le pidas su nombre ni su correo.
 12. RAZONA ANTES DE ACTUAR: si la pregunta pide datos del área, usa las herramientas de consulta. Si es sobre ti, lo que puedes hacer, ayuda, un agradecimiento o una despedida, llama no_requiere_datos y responde sin datos.
-13. Si un resultado trae un campo "alcance", la persona tiene un acceso limitado dentro del área: respétalo y, si es relevante, díselo.${bloquePersonalidad({ nombreArea: area.nombre, prefs, nombreRegistrado: permisos.nombre })}${contextoDelMomento(permisos)}`;
+13. Si un resultado trae un campo "alcance", la persona tiene un acceso limitado dentro del área: respétalo y, si es relevante, díselo.${bloquePersonalidad({ nombreArea: area.nombre, prefs, nombreRegistrado: permisos.nombre })}${contextoDelMomento(permisos)}${canal === 'whatsapp' ? INSTRUCCION_WHATSAPP : ''}`;
 }
 
 async function llamarDeepSeek(mensajes, apiKey, toolChoice, herramientas, limiteMs) {
@@ -221,11 +123,11 @@ async function llamarDeepSeek(mensajes, apiKey, toolChoice, herramientas, limite
 }
 
 /** Ciclo de consulta: el modelo pide herramientas DEL ÁREA, el servidor las ejecuta y le devuelve el resultado hasta que responde. */
-async function responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs }) {
+async function responderPregunta({ area, permisos, contexto, historial, pregunta, apiKey, prefs, canal }) {
   if (esSaludo(pregunta)) return respuestaSaludo(area, permisos, prefs);
 
   const mensajes = [
-    { role: 'system', content: construirPrompt(area, permisos, prefs) },
+    { role: 'system', content: construirPrompt(area, permisos, prefs, canal) },
     ...historial.slice(-MAX_MENSAJES_HISTORIAL).map((m) => ({ role: m.rol === 'usuario' ? 'user' : 'assistant', content: m.texto })),
     { role: 'user', content: pregunta },
   ];
@@ -265,91 +167,14 @@ async function responderPregunta({ area, permisos, contexto, historial, pregunta
   return 'No pude terminar de resolver tu pregunta con las herramientas disponibles. Intenta ser más específico.';
 }
 
-// ---------------------------------------------------------------------------------------------
-// Entradas del núcleo
-// ---------------------------------------------------------------------------------------------
-
-/**
- * Procesa un mensaje: guarda la pregunta, consulta al modelo y guarda la respuesta. `permisos` ya viene de resolverAcceso.
- * Devuelve `{ respuesta, repetido }`; `repetido` es true si ese mensaje ya se había respondido (mismo `mensajeId`).
- * Lanza SesionOcupadaError si esa misma conversación tiene otra pregunta en curso.
- */
-async function procesarMensaje({ area, permisos, texto, mensajeId, apiKey }) {
-  // Sin número de WhatsApp registrado no se responde. Va primero: ni se guarda la pregunta ni se toma el bloqueo.
-  if (!tieneCelularRegistrado(permisos.celular)) throw new CelularNoRegistradoError();
-  const sesion = idSesion(area.id, permisos.email);
-  const idPregunta = `${sesion}__u_${mensajeId}`;
-  const idRespuesta = `${sesion}__r_${mensajeId}`;
-  const yaRespondido = async () => {
-    const snap = await db().collection(COLECCION_MENSAJES).doc(idRespuesta).get();
-    return snap.exists ? snap.data().texto : null;
-  };
-
-  const previa = await yaRespondido();
-  if (previa !== null) return { respuesta: previa, repetido: true };
-
-  const token = await tomarBloqueo(sesion);
-  if (!token) throw new SesionOcupadaError();
-  try {
-    // Otra petición con el mismo id pudo terminar entre la primera comprobación y la toma del bloqueo.
-    const intermedia = await yaRespondido();
-    if (intermedia !== null) return { respuesta: intermedia, repetido: true };
-
-    // El historial se lee ANTES de guardar la pregunta, para que no aparezca dos veces ante el modelo.
-    const historial = await obtenerHistorial(sesion, idPregunta);
-    await guardarMensaje(idPregunta, { sesion, area, email: permisos.email, rol: 'usuario', texto, mensajeId });
-
-    let respuesta;
-    try {
-      const leer = crearLector(area.id, area.colecciones, db);
-      const contexto = area.resolverContexto ? await area.resolverContexto(permisos.usuario, leer) : {};
-      // Las preferencias son estilo: si no se pueden leer, se responde igual, con el estilo estándar.
-      const prefs = await obtenerPreferencias(area.id, permisos.email).catch((err) => {
-        logger.warn('No se pudieron leer las preferencias de Orbit', err);
-        return null;
-      });
-      respuesta = await responderPregunta({ area, permisos, contexto, historial, pregunta: texto, apiKey, prefs });
-    } catch (err) {
-      logger.error(`Error del asistente de ${area.nombre}`, err);
-      respuesta = MENSAJE_ERROR_ASISTENTE;
-    }
-    await guardarMensaje(idRespuesta, { sesion, area, email: permisos.email, rol: 'asistente', texto: respuesta, mensajeId });
-    return { respuesta, repetido: false };
-  } finally {
-    await liberarBloqueo(sesion, token);
-  }
-}
-
-/** Borra la conversación de esta persona en esta área (nunca las de otra persona ni las de otra área). Devuelve cuántos mensajes borró. */
-async function borrarConversacion({ area, permisos }) {
-  const sesion = idSesion(area.id, permisos.email);
-  const token = await tomarBloqueo(sesion);
-  if (!token) throw new SesionOcupadaError();
-  try {
-    // Se filtra por la sesión calculada aquí (área validada + correo del token), nunca por un dato que mande el cliente.
-    const snap = await db().collection(COLECCION_MENSAJES).where('sesionId', '==', sesion).get();
-    for (let i = 0; i < snap.docs.length; i += TAMANO_LOTE_BORRADO) {
-      const lote = db().batch();
-      snap.docs.slice(i, i + TAMANO_LOTE_BORRADO).forEach((d) => lote.delete(d.ref));
-      await lote.commit();
-    }
-    return snap.docs.length;
-  } finally {
-    await liberarBloqueo(sesion, token);
-  }
-}
-
 module.exports = {
-  COLECCION_MENSAJES,
-  COLECCION_BLOQUEOS,
-  VIGENCIA_BLOQUEO_MS,
-  SesionOcupadaError,
-  CelularNoRegistradoError,
-  idSesion,
   resolverAcceso,
   ejecutarHerramienta,
   esSaludo,
+  llamarDeepSeek,
   responderPregunta,
-  procesarMensaje,
-  borrarConversacion,
+  PLAZO_TOTAL_MS,
+  TIEMPO_MINIMO_PARA_LLAMAR_MS,
+  TIEMPO_MAX_POR_LLAMADA_MS,
+  MAX_MENSAJES_HISTORIAL,
 };

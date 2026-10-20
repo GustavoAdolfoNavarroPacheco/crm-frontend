@@ -103,10 +103,18 @@ describe('canAccessModule', () => {
     }
   });
 
+  it('Orbit: lo usa quien tiene el rol de alguna de las cuatro áreas o las supervisa; los demás roles, no', () => {
+    for (const rol of ['fullservice', 'ia-academy', 'tech-leap', 'hubux', ...FULL_ACCESS_ROLES] as RoleSlug[]) expect(acceso([rol], 'orbit')).toBe(true);
+    for (const rol of ['formacion', 'area-ti', 'area-cartera', 'area-gerencia', 'fullservice-desarrollo'] as RoleSlug[]) expect(acceso([rol], 'orbit')).toBe(false);
+    // Con varios roles basta uno de área; sin roles, nada.
+    expect(acceso(['area-ti', 'hubux'], 'orbit')).toBe(true);
+    expect(acceso([], 'orbit')).toBe(false);
+  });
+
   it('Tech Leap: sus módulos sí; los de otras áreas, FullService y «Usuarios» general no', () => {
     const roles: RoleSlug[] = ['tech-leap'];
     expect(acceso(roles, 'oportunidades-tech-leap')).toBe(true);
-    expect(acceso(roles, 'chatbot-tech-leap')).toBe(true);
+    expect(acceso(roles, 'orbit')).toBe(true);
     expect(acceso(roles, 'empresas')).toBe(true);
     expect(acceso(roles, 'metricas-empresas')).toBe(true);
     expect(acceso(roles, 'proyectos')).toBe(false);

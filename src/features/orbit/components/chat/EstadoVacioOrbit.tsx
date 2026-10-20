@@ -1,10 +1,30 @@
 import { CalendarClock, ListChecks, Sparkles, TrendingUp, UserSearch, type LucideIcon } from 'lucide-react';
-import { PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP } from '../../data/chatbotTechLeapData';
+import { listaDeAreasOrbit, sugerenciasOrbit, type AreaConsultaOrbit } from '../../data/orbitData';
 
-/** Ícono de cada pregunta sugerida, en el mismo orden que PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP. */
+/** Ícono de cada pregunta sugerida, en el mismo orden que las sugerencias (se repiten si hay más preguntas que íconos). */
 const ICONOS_SUGERENCIAS: LucideIcon[] = [TrendingUp, UserSearch, CalendarClock, ListChecks];
 
-export function EstadoVacio({ nombreAgente, onElegir }: { nombreAgente: string; onElegir: (pregunta: string) => void }) {
+interface EstadoVacioOrbitProps {
+  /** Cómo se llama el agente (el original, «Orbit», o el que eligió la persona). */
+  nombreAgente: string;
+  /** Las áreas que Orbit consulta para esta persona. */
+  areas: AreaConsultaOrbit[];
+  /** Cargo de quien supervisa todas las áreas (CEO, DEV, CO), o null. */
+  cargo: string | null;
+  onElegir: (pregunta: string) => void;
+}
+
+/** Texto que dice qué puede consultar Orbit: lo de su única área, o las áreas de quien tiene varias (con su cargo si supervisa todas). */
+function descripcion(nombreAgente: string, areas: AreaConsultaOrbit[], cargo: string | null): string {
+  const cierre = 'Si algo no está registrado, te lo digo — no invento datos.';
+  if (areas.length === 1) return `Soy ${nombreAgente}: consulto ${areas[0].alcance} de ${areas[0].nombre}. ${cierre}`;
+  if (cargo) return `Soy ${nombreAgente}. Te atiendo como ${cargo}: puedo darte información de las ${areas.length} áreas actuales (${listaDeAreasOrbit(areas)}). ${cierre}`;
+  return `Soy ${nombreAgente}: puedo darte información de ${listaDeAreasOrbit(areas)}. ${cierre}`;
+}
+
+/** Pantalla inicial de la conversación: dice qué puede consultar Orbit y ofrece preguntas de arranque sobre las áreas de la persona. */
+export function EstadoVacioOrbit({ nombreAgente, areas, cargo, onElegir }: EstadoVacioOrbitProps) {
+  const sugeridas = sugerenciasOrbit(areas);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-7 py-6 text-center">
       <div className="flex flex-col items-center gap-4 animate-in fade-in-0 zoom-in-95 duration-500 motion-reduce:animate-none">
@@ -15,15 +35,13 @@ export function EstadoVacio({ nombreAgente, onElegir }: { nombreAgente: string; 
           </span>
         </span>
         <div>
-          <h3 className="text-lg font-semibold text-foreground">¿Qué quieres saber de Tech Leap?</h3>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
-            Soy {nombreAgente}: consulto tus empresas, oportunidades, vacantes, candidatos y tareas. Si algo no está registrado, te lo digo — no invento datos.
-          </p>
+          <h3 className="text-lg font-semibold text-foreground">{areas.length === 1 ? `¿Qué quieres saber de ${areas[0].nombre}?` : '¿Qué quieres saber?'}</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">{descripcion(nombreAgente, areas, cargo)}</p>
         </div>
       </div>
 
       <div className="grid w-full gap-3 sm:grid-cols-2">
-        {PREGUNTAS_SUGERIDAS_CHATBOT_TECH_LEAP.map((pregunta, i) => {
+        {sugeridas.map((pregunta, i) => {
           const Icono = ICONOS_SUGERENCIAS[i % ICONOS_SUGERENCIAS.length];
           return (
             <button

@@ -3,7 +3,7 @@
 //  · El número lo registra SOLO la propia persona, desde Orbit. Se escribe aquí, con Admin SDK y con el correo del token, así que nadie
 //    puede poner ni cambiar el de otra persona (ni siquiera quien administra usuarios: firestore.rules ya no le deja tocar `celular`).
 //  · Un número no puede estar en dos cuentas: el bot de WhatsApp identifica a la persona por su número.
-//  · Las preferencias son por persona y por área (un documento por área), y el servidor las limpia al guardarlas y al leerlas.
+//  · Las preferencias son por persona y de Orbit, el asistente general (un solo documento por persona), y el servidor las limpia al guardarlas y al leerlas.
 
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { normalizarPreferencias } = require('./personalidad');

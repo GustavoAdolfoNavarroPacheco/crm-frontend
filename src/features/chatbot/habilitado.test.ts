@@ -22,12 +22,12 @@ afterEach(() => {
 });
 
 describe('ChatBot de FullService — oculto', () => {
-  it('no aparece en la barra lateral, y el resto de FullService sigue igual (más el asistente de IA nuevo, que es otro módulo)', async () => {
+  it('no aparece en la barra lateral, y el resto de FullService sigue igual', async () => {
     const { navegacion } = await cargar(false);
     const claves = navegacion.fullServiceMainItems.map((i) => i.key);
     expect(claves).not.toContain('chatbot');
     expect(navegacion.fullServiceMainItems.map((i) => i.url)).not.toContain('/fullservice/chatbot');
-    expect(claves).toEqual(['dashboard-fullservice', 'proyectos', 'facturacion', 'cartera', 'proyeccion', 'chatbot-fullservice']);
+    expect(claves).toEqual(['dashboard-fullservice', 'proyectos', 'facturacion', 'cartera', 'proyeccion']);
   });
 
   it('la documentación conserva la parte de Clientes y ya no presenta el ChatBot', async () => {
@@ -48,8 +48,8 @@ describe('ChatBot de FullService — al volver a habilitarlo', () => {
     const { navegacion } = await cargar(true);
     const ultimo = navegacion.fullServiceMainItems.at(-1)!;
     expect(ultimo).toMatchObject({ key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot' });
-    // Los 5 de siempre, el asistente de IA nuevo (`chatbot-fullservice`) y, al final, este.
-    expect(navegacion.fullServiceMainItems).toHaveLength(7);
+    // Los 5 de siempre y, al final, este. (Orbit ya no es un ítem de FullService: es un apartado general.)
+    expect(navegacion.fullServiceMainItems).toHaveLength(6);
   });
 
   it('reaparece en la documentación, con su subsección', async () => {

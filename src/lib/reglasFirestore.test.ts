@@ -320,37 +320,38 @@ describe('firestore.rules — número de WhatsApp y preferencias de Orbit', () =
   });
 });
 
-describe('firestore.rules — asistente por áreas (FullService, IA Academy y Hubux)', () => {
+describe('firestore.rules — Orbit, el asistente general', () => {
   const bloque = (coleccion: string) => {
     const m = reglas.match(new RegExp(`match /${coleccion}/\\{docId\\} \\{([\\s\\S]*?)\\n {4}\\}`));
     if (!m) throw new Error(`No se encontró match /${coleccion}/{docId} en firestore.rules`);
     return m[1];
   };
 
-  it('cada área solo se lee con el acceso de SU área, y el correo del mensaje debe ser el de quien lo lee', () => {
-    const cuerpo = cuerpoDeFuncion('hasAsistenteAreaAccess');
-    expect(cuerpo).toContain("area == 'fullservice' && hasFullServiceAccess()");
-    expect(cuerpo).toContain("area == 'ia-academy' && hasIaAcademyAccess()");
-    expect(cuerpo).toContain("area == 'hubux' && hasHubuxAccess()");
-    expect(bloque('chatbot_areas_mensajes')).toContain('allow read: if hasAsistenteAreaAccess(resource.data.area) && resource.data.usuarioEmail == requesterEmail();');
+  it('la conversación se lee con el acceso a CUALQUIERA de las cuatro áreas, y el correo del mensaje debe ser el de quien lo lee', () => {
+    const cuerpo = cuerpoDeFuncion('hasOrbitAccess');
+    for (const acceso of ['hasTechLeapAccess()', 'hasFullServiceAccess()', 'hasIaAcademyAccess()', 'hasHubuxAccess()']) expect(cuerpo).toContain(acceso);
+    expect(bloque('tech_leap_chatbot_mensajes')).toContain('allow read: if hasOrbitAccess() && resource.data.usuarioEmail == requesterEmail();');
   });
 
-  it('el cliente nunca escribe: solo hay `allow read` en las conversaciones y no hay regla para los bloqueos del servidor', () => {
-    expect(bloque('chatbot_areas_mensajes')).not.toMatch(/allow (write|create|update|delete)/);
+  it('el cliente nunca escribe: solo hay `allow read` en las conversaciones, y las colecciones de los asistentes por área ya no tienen regla', () => {
+    expect(bloque('tech_leap_chatbot_mensajes')).not.toMatch(/allow (write|create|update|delete)/);
+    expect(reglas).not.toMatch(/match \/chatbot_areas_mensajes/);
     expect(reglas).not.toMatch(/match \/chatbot_areas_bloqueos/);
-    // Tampoco la cuela la regla genérica de colecciones: no está en ninguna de sus listas.
-    expect(reglas.split('\n').filter((linea) => !linea.trim().startsWith('//') && linea.includes('chatbot_areas_bloqueos'))).toEqual([]);
+    // Tampoco las cuela la regla genérica de colecciones: no están en ninguna de sus listas.
+    expect(reglas.split('\n').filter((linea) => !linea.trim().startsWith('//') && /chatbot_areas_(mensajes|bloqueos)/.test(linea))).toEqual([]);
   });
 
-  it('las áreas de las reglas son exactamente las del servidor (functions/asistenteAreas/areas): si se agrega una, se agrega en los dos lados', () => {
+  it('las áreas de las reglas son exactamente las del servidor (functions/asistenteAreas): si se agrega una, se agrega en los dos lados', () => {
     const dirAreas = join(RAIZ, 'functions', 'asistenteAreas', 'areas');
-    const idsServidor = readdirSync(dirAreas)
-      .filter((nombre) => nombre.endsWith('.js'))
-      .map((nombre) => /const ID = '([^']+)'/.exec(readFileSync(join(dirAreas, nombre), 'utf-8'))?.[1])
-      .sort();
-    const idsReglas = [...cuerpoDeFuncion('hasAsistenteAreaAccess').matchAll(/area == '([^']+)'/g)].map((m) => m[1]).sort();
-    expect(idsServidor).toEqual(['fullservice', 'hubux', 'ia-academy']);
-    expect(idsReglas).toEqual(idsServidor);
+    const idsServidor = [
+      'tech-leap',
+      ...readdirSync(dirAreas)
+        .filter((nombre) => nombre.endsWith('.js'))
+        .map((nombre) => /const ID = '([^']+)'/.exec(readFileSync(join(dirAreas, nombre), 'utf-8'))?.[1]),
+    ].sort();
+    const accesosEnReglas = [...cuerpoDeFuncion('hasOrbitAccess').matchAll(/has(\w+)Access\(\)/g)].map((m) => m[1]).sort();
+    expect(idsServidor).toEqual(['fullservice', 'hubux', 'ia-academy', 'tech-leap']);
+    expect(accesosEnReglas).toEqual(['FullService', 'Hubux', 'IaAcademy', 'TechLeap']);
   });
 });
 

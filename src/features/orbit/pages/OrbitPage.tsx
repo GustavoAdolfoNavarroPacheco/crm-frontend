@@ -6,20 +6,19 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import {
-  useMensajesChatbotTechLeap, enviarMensajeChatbotTechLeap, borrarConversacionChatbotTechLeap,
-  resolverAccionChatbotTechLeap,
-} from '../data/chatbotTechLeapStore';
-import type { MensajeChatbotTechLeap } from '../data/chatbotTechLeapData';
-import { etiquetaDia, formatoHora } from '../data/chatbotTechLeapFormato';
-import { AuraAsistente } from '../components/chatbot/AuraAsistente';
-import { BurbujaEscribiendo, BurbujaMensaje } from '../components/chatbot/BurbujasChat';
-import { DURACION_SALIDA_MS, MAX_ESCALONADOS, PASO_SALIDA_MS } from '../components/chatbot/constantesChat';
-import { EstadoVacio } from '../components/chatbot/EstadoVacio';
-import { SeparadorDia } from '../components/chatbot/SeparadorDia';
-import { ContenedorOrbit } from '@/features/orbit/components/ContenedorOrbit';
-import { RegistroCelularOrbit } from '@/features/orbit/components/RegistroCelularOrbit';
-import { nombreAgentePorDefecto } from '@/features/orbit/data/orbitData';
-import { usePerfilOrbit } from '@/features/orbit/data/orbitStore';
+  useMensajesOrbit, enviarMensajeOrbit, borrarConversacionOrbit, resolverAccionOrbit,
+} from '../data/orbitChatStore';
+import type { MensajeOrbit } from '../data/orbitChatData';
+import { etiquetaDia, formatoHora } from '../data/formatoChat';
+import { AuraAsistente } from '../components/chat/AuraAsistente';
+import { BurbujaEscribiendo, BurbujaMensaje } from '../components/chat/BurbujasChat';
+import { DURACION_SALIDA_MS, MAX_ESCALONADOS, PASO_SALIDA_MS } from '../components/chat/constantesChat';
+import { EstadoVacioOrbit } from '../components/chat/EstadoVacioOrbit';
+import { SeparadorDia } from '../components/chat/SeparadorDia';
+import { ContenedorOrbit } from '../components/ContenedorOrbit';
+import { RegistroCelularOrbit } from '../components/RegistroCelularOrbit';
+import { NOMBRE_AGENTE_ORBIT, areasDeOrbit, cargoDeOrbit, placeholderOrbit } from '../data/orbitData';
+import { usePerfilOrbit } from '../data/orbitStore';
 
 /** Mensaje que el propio usuario acaba de enviar, mostrado optimistamente mientras el servidor
  * lo confirma — sin esto, el mensaje solo aparecería tras el viaje completo (Cloud Function +
@@ -34,16 +33,19 @@ interface MensajePendiente {
 
 const ALTO_MAX_COMPOSER = 140;
 
-/** ChatBot del área Tech Leap: una sola conversación continua por persona (no un inbox de
- * varios chats, a diferencia de features/chatbot) — cada quien le pregunta al asistente sobre
- * SU propio trabajo del día a día, así que no hay nada que elegir entre "conversaciones". El
- * mismo asistente (techLeapAssistant.js) responde igual por la web y por WhatsApp. */
-export default function ChatBotTechLeapPage() {
-  const { currentUser } = useAuth();
+/** Orbit, el asistente general: una sola conversación continua por persona (no un inbox de varios chats) y un solo apartado para todas las
+ * áreas. Lo que cambia es la información que cada persona puede pedirle: sus áreas salen de sus roles, y quien supervisa todas (CEO, DEV,
+ * Coordinador de Operaciones) las consulta todas. Eso lo decide el SERVIDOR (functions/asistenteAreas/orbit.js): aquí solo se muestra. El
+ * mismo asistente responde igual por la web y por WhatsApp. */
+export default function OrbitPage() {
+  const { currentUser, roles } = useAuth();
   const email = currentUser?.email?.toLowerCase();
-  const mensajes = useMensajesChatbotTechLeap(email);
-  const perfil = usePerfilOrbit('tech-leap', email);
-  const nombreAgente = perfil.preferencias.nombreAgente || nombreAgentePorDefecto('tech-leap');
+  const mensajes = useMensajesOrbit(email);
+  const perfil = usePerfilOrbit(email);
+  const nombreAgente = perfil.preferencias.nombreAgente || NOMBRE_AGENTE_ORBIT;
+  const areas = useMemo(() => areasDeOrbit(roles), [roles]);
+  const cargo = useMemo(() => cargoDeOrbit(roles), [roles]);
+  const conTechLeap = areas.some((a) => a.id === 'tech-leap');
   // Sin número de WhatsApp registrado no se puede enviar: en su lugar sale el registro. Mientras llegan los datos no se muestra nada (sin parpadeo).
   const sinNumero = !perfil.cargando && !perfil.tieneCelular;
 
@@ -108,7 +110,7 @@ export default function ChatBotTechLeapPage() {
     setPendiente({ texto: pregunta, creadoEn: Date.now(), idsAntes: new Set(mensajes.map((m) => m.id)) });
     setEnviando(true);
     try {
-      await enviarMensajeChatbotTechLeap(pregunta);
+      await enviarMensajeOrbit(pregunta);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('No se pudo enviar el mensaje', { description: message });
@@ -129,7 +131,7 @@ export default function ChatBotTechLeapPage() {
     const pausa = Math.min(mensajes.length, MAX_ESCALONADOS) * PASO_SALIDA_MS + DURACION_SALIDA_MS;
     try {
       await Promise.all([
-        borrarConversacionChatbotTechLeap(),
+        borrarConversacionOrbit(),
         new Promise((resolver) => window.setTimeout(resolver, pausa)),
       ]);
       toast.success('Conversación eliminada');
@@ -144,11 +146,11 @@ export default function ChatBotTechLeapPage() {
   // Confirmar o cancelar un cambio que propuso el asistente. La ejecución la hace el servidor (la
   // misma función que usa WhatsApp): aquí solo se envía la decisión y se avisa si no prosperó.
   // El resultado llega a la conversación por el listener, como un mensaje más del asistente.
-  const handleAccion = async (m: MensajeChatbotTechLeap, decision: 'confirmar' | 'cancelar') => {
+  const handleAccion = async (m: MensajeOrbit, decision: 'confirmar' | 'cancelar') => {
     if (!m.accion || resolviendoId) return;
     setResolviendoId(m.id);
     try {
-      const r = await resolverAccionChatbotTechLeap(m.id, decision);
+      const r = await resolverAccionOrbit(m.id, decision);
       if (r.estado === 'error' || r.estado === 'rechazada') toast.error('No se pudo completar la acción', { description: r.texto });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -174,7 +176,7 @@ export default function ChatBotTechLeapPage() {
 
   // Mensajes agrupados por día, con el separador "Hoy / Ayer / fecha" entre ellos.
   const grupos = useMemo(() => {
-    const resultado: { dia: string; items: MensajeChatbotTechLeap[] }[] = [];
+    const resultado: { dia: string; items: MensajeOrbit[] }[] = [];
     mensajes.forEach((m) => {
       const dia = etiquetaDia(m.createdAt);
       const ultimo = resultado[resultado.length - 1];
@@ -188,7 +190,7 @@ export default function ChatBotTechLeapPage() {
   const puedeEnviar = texto.trim().length > 0 && !enviando && !borrando && perfil.tieneCelular;
 
   return (
-    <ContenedorOrbit area="tech-leap" perfil={perfil}>
+    <ContenedorOrbit perfil={perfil}>
       {(abrirAjustes) => (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/10">
       {/* Encabezado: fondo con resplandor suave y el "aura" del asistente */}
@@ -198,13 +200,20 @@ export default function ChatBotTechLeapPage() {
         <div className="relative flex items-center gap-3.5">
           <AuraAsistente activa={enviando || borrando} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold leading-tight text-foreground">{nombreAgente}</h2>
+            <h2 className="flex items-center gap-2 text-base font-semibold leading-tight text-foreground">
+              {nombreAgente}
+              {cargo && (
+                <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                  Vista {cargo}
+                </span>
+              )}
+            </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60 motion-reduce:animate-none" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos del área…' : 'En línea · responde solo con datos reales del área'}
+              {borrando ? 'Limpiando la conversación…' : enviando ? 'Consultando los datos…' : areas.length === 1 ? `En línea · responde solo con datos reales de ${areas[0].nombre}` : `En línea · responde solo con datos reales de ${areas.length} áreas`}
             </p>
           </div>
           {/* Los ajustes van al lado de la conversación en pantallas grandes; en las pequeñas se abren desde aquí. */}
@@ -243,7 +252,7 @@ export default function ChatBotTechLeapPage() {
           {vacio && sinNumero ? (
             <div className="flex flex-1 items-center justify-center py-6"><RegistroCelularOrbit nombreAgente={nombreAgente} /></div>
           ) : vacio ? (
-            <EstadoVacio nombreAgente={nombreAgente} onElegir={(p) => handleEnviar(p)} />
+            <EstadoVacioOrbit nombreAgente={nombreAgente} areas={areas} cargo={cargo} onElegir={(p) => handleEnviar(p)} />
           ) : (
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
               {grupos.map((grupo) => (
@@ -294,8 +303,8 @@ export default function ChatBotTechLeapPage() {
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={handleTecla}
               rows={1}
-              placeholder="Pregunta por una empresa, vacante, candidato o tarea…"
-              aria-label="Tu pregunta para el asistente"
+              placeholder={placeholderOrbit(areas)}
+              aria-label="Tu pregunta para Orbit"
               disabled={enviando}
               className="max-h-[140px] min-h-[36px] flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground disabled:opacity-60"
             />
@@ -314,7 +323,7 @@ export default function ChatBotTechLeapPage() {
             </button>
           </div>
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            Enter para enviar · Shift + Enter para salto de línea · Los cambios solo se hacen si pulsas Confirmar
+            Enter para enviar · Shift + Enter para salto de línea{conTechLeap ? ' · Los cambios solo se hacen si pulsas Confirmar' : ''}
           </p>
         </div>
       </div>
@@ -324,7 +333,7 @@ export default function ChatBotTechLeapPage() {
         open={confirmarBorrado}
         onOpenChange={setConfirmarBorrado}
         title="Eliminar conversación"
-        description="Se borrarán todos los mensajes de este chat. Los datos del área y tu chat de WhatsApp no se tocan. Esta acción no se puede deshacer."
+        description="Se borrarán todos los mensajes de este chat. Los datos de las áreas y tu chat de WhatsApp no se tocan. Esta acción no se puede deshacer."
         confirmLabel="Eliminar chat"
         destructive
         onConfirm={() => { void handleBorrar(); }}

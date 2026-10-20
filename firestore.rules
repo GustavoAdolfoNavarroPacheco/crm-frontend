@@ -649,33 +649,20 @@ service cloud.firestore {
                     || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoPor', 'updatedAt']))));
     }
 
-    // Conversaciones del ChatBot de Tech Leap (ver ChatBotTechLeapPage.tsx y
-    // functions/index.js): cada quien solo puede LEER su propia conversación (nunca la de un
-    // compañero, ni por WhatsApp que no tiene sesión de cliente ni la necesita). No hay `write`
-    // desde el cliente a propósito — solo las Cloud Functions (Admin SDK, que ignora estas
-    // reglas) escriben aquí, porque cada mensaje del usuario dispara una llamada a DeepSeek que
-    // debe correr en el servidor, nunca en el navegador (expondría la API key).
+    // Conversaciones de Orbit, el asistente general (web y WhatsApp; ver features/orbit/pages/OrbitPage.tsx y functions/index.js). La
+    // colección conserva su nombre de cuando Orbit era solo de Tech Leap. Cada quien solo puede LEER su propia conversación (nunca la de
+    // un compañero, ni por WhatsApp que no tiene sesión de cliente ni la necesita), y solo si tiene acceso a alguna de las cuatro áreas.
+    // No hay `write` desde el cliente a propósito — solo las Cloud Functions (Admin SDK, que ignora estas reglas) escriben aquí, porque
+    // cada mensaje del usuario dispara una llamada a DeepSeek que debe correr en el servidor, nunca en el navegador (expondría la API key).
+    function hasOrbitAccess() {
+      return hasTechLeapAccess() || hasFullServiceAccess() || hasIaAcademyAccess() || hasHubuxAccess();
+    }
+
     match /tech_leap_chatbot_mensajes/{docId} {
-      allow read: if hasTechLeapAccess() && resource.data.usuarioEmail == requesterEmail();
+      allow read: if hasOrbitAccess() && resource.data.usuarioEmail == requesterEmail();
     }
 
-    // Conversaciones del asistente por áreas (FullService, IA Academy y Hubux; ver
-    // features/asistente-areas y functions/asistenteAreas): mismo criterio que arriba. Cada quien
-    // solo LEE su propia conversación, y solo del área de la que tiene acceso (`area` es el campo
-    // del mensaje: un mensaje de otra área no se puede leer aunque sea suyo). Tampoco hay `write`
-    // desde el cliente: lo escribe la Cloud Function con Admin SDK. La colección de bloqueos
-    // (chatbot_areas_bloqueos, que solo usa el servidor) queda sin regla a propósito: denegada.
-    function hasAsistenteAreaAccess(area) {
-      return (area == 'fullservice' && hasFullServiceAccess())
-        || (area == 'ia-academy' && hasIaAcademyAccess())
-        || (area == 'hubux' && hasHubuxAccess());
-    }
-
-    match /chatbot_areas_mensajes/{docId} {
-      allow read: if hasAsistenteAreaAccess(resource.data.area) && resource.data.usuarioEmail == requesterEmail();
-    }
-
-    // Preferencias de Orbit (nombre del agente, apodo y tono), una por persona y por área, en las cuatro áreas (también Tech Leap).
+    // Preferencias de Orbit (nombre del agente, apodo y tono), una por persona: son del asistente general, no de un área.
     // Cada quien lee solo las suyas. No hay `write` desde el cliente: las guarda orbitGuardarPreferencias (Cloud Function), que
     // limpia el texto antes de que llegue a un prompt.
     match /chatbot_preferencias/{docId} {

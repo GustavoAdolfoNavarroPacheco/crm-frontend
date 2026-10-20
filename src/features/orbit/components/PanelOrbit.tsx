@@ -5,18 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AuraAsistente } from '@/features/tech-leap/components/chatbot/AuraAsistente';
+import { AuraAsistente } from './chat/AuraAsistente';
 import { formatearCelular, normalizarCelular, soloDigitos } from '../data/celular';
 import {
-  MAX_APODO_ORBIT, MAX_NOMBRE_AGENTE_ORBIT, TONOS_ORBIT, nombreAgentePorDefecto, primerNombre,
-  type AreaOrbit, type PerfilOrbit, type PreferenciasOrbit, type TonoOrbit,
+  MAX_APODO_ORBIT, MAX_NOMBRE_AGENTE_ORBIT, NOMBRE_AGENTE_ORBIT, TONOS_ORBIT, primerNombre,
+  type PerfilOrbit, type PreferenciasOrbit, type TonoOrbit,
 } from '../data/orbitData';
 import { guardarPreferenciasOrbit, registrarCelularOrbit } from '../data/orbitStore';
 import { CampoCelularOrbit } from './CampoCelularOrbit';
 import { CLASE_CAMPO_ORBIT } from './estilosOrbit';
 
 interface PanelOrbitProps {
-  area: AreaOrbit;
   perfil: PerfilOrbit;
 }
 
@@ -33,11 +32,11 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 }
 
 /**
- * Ajustes de Orbit de la persona en esta área. Por defecto es informativo (solo lectura); con «Editar» los datos pasan a campos y el
+ * Ajustes de Orbit de la persona. Por defecto es informativo (solo lectura); con «Editar» los datos pasan a campos y el
  * botón cambia a «Guardar cambios». Todo es opcional salvo el número de WhatsApp; lo que se deja vacío vuelve a su valor original.
  * El número es de la persona: solo ella lo cambia, y aquí solo puede cambiar el suyo.
  */
-export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
+export function PanelOrbit({ perfil }: PanelOrbitProps) {
   const id = useId();
   const guardadas = perfil.preferencias;
   const [editando, setEditando] = useState(false);
@@ -49,7 +48,7 @@ export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
   // Fuera de la edición, el formulario sigue a lo guardado (por ejemplo, si otra pestaña lo cambia).
   useEffect(() => { if (!editando) setBorrador(guardadas); }, [guardadas, editando]);
 
-  const nombreOriginal = nombreAgentePorDefecto(area);
+  const nombreOriginal = NOMBRE_AGENTE_ORBIT;
   const nombreRegistrado = primerNombre(perfil.nombre);
   const tonoGuardado = TONOS_ORBIT.find((t) => t.id === guardadas.tono);
 
@@ -91,7 +90,7 @@ export function PanelOrbit({ area, perfil }: PanelOrbitProps) {
       }
       if (!mismas(borrador, guardadas)) {
         try {
-          await guardarPreferenciasOrbit(area, borrador);
+          await guardarPreferenciasOrbit(borrador);
         } catch (err) {
           toast.error('No se pudieron guardar los cambios', { description: err instanceof Error ? err.message : 'Error desconocido' });
           return;

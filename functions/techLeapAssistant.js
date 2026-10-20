@@ -6,8 +6,8 @@
 // devuelven — así se cumple "que no se invente nada" sin depender de que el modelo se porte bien
 // por sí solo.
 //
-// Usado por los dos canales (ver index.js): el widget web del CRM (techLeapChatbotEnviarMensaje,
-// onCall) y el webhook de WhatsApp (techLeapChatbotWebhook, onRequest). Ambos comparten esta
+// Es el motor de Tech Leap dentro de Orbit, el asistente general (ver asistenteAreas/orbit.js). Lo usan los dos canales (ver index.js): el
+// widget web del CRM (orbitEnviarMensaje, onCall) y el webhook de WhatsApp (techLeapChatbotWebhook, onRequest). Ambos comparten esta
 // misma lógica — un solo lugar donde vive el prompt, las herramientas y la restricción de
 // valores comerciales, para que las dos vías respondan exactamente igual.
 

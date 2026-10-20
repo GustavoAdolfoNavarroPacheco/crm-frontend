@@ -150,8 +150,8 @@ export const MODULE_KEYS = [
   'cartera',
   'proyeccion',
   'clientes',
+  'orbit',
   'chatbot',
-  'chatbot-fullservice',
   'metricas-proyectos',
   'metricas-empresas',
   'metricas-cartera',
@@ -163,7 +163,6 @@ export const MODULE_KEYS = [
   'estudiantes-ia-academy',
   'solicitudes-ia-academy',
   'oportunidades-ia-academy',
-  'chatbot-ia-academy',
   'herramientas-ia',
   'config-categorias',
   'config-comerciales',
@@ -182,7 +181,6 @@ export const MODULE_KEYS = [
   'vinculaciones-tech-leap',
   'reportes-tech-leap',
   'tareas-tech-leap',
-  'chatbot-tech-leap',
   'usuarios-tech-leap',
   'usuarios-fullservice',
   'usuarios-hubux',
@@ -192,7 +190,6 @@ export const MODULE_KEYS = [
   'agendamiento-hubux',
   'facturacion-hubux',
   'reportes-hubux',
-  'chatbot-hubux',
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -204,6 +201,9 @@ export type ModuleKey = (typeof MODULE_KEYS)[number];
  * (ver canAccessModule). */
 const RESTRICTED_VIEW_MODULES: ModuleKey[] = ['empresas', 'clientes', 'metricas-empresas'];
 
+/** Roles de las cuatro áreas que tiene Orbit (FullService, IA Academy, Tech Leap y Hubux): con uno de ellos, o supervisando todas, se usa Orbit. */
+const ROLES_DE_AREA_CON_ORBIT: RoleSlug[] = ['fullservice', 'ia-academy', 'tech-leap', 'hubux'];
+
 /** Módulos propios del área FullService (no acceso total): Proyectos, Facturación, Cartera,
  * Proyección, ChatBot, sus métricas y sus catálogos de Configuración. */
 const FULLSERVICE_MODULES: ModuleKey[] = [
@@ -213,7 +213,6 @@ const FULLSERVICE_MODULES: ModuleKey[] = [
   'cartera',
   'proyeccion',
   'chatbot',
-  'chatbot-fullservice',
   'metricas-proyectos',
   'metricas-cartera',
   'metricas-comercial',
@@ -303,7 +302,6 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
     module === 'estudiantes-ia-academy' ||
     module === 'solicitudes-ia-academy' ||
     module === 'oportunidades-ia-academy' ||
-    module === 'chatbot-ia-academy' ||
     module === 'herramientas-ia'
   ) {
     return roles.includes('ia-academy') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
@@ -320,15 +318,19 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
     module === 'candidatos-tech-leap' ||
     module === 'vinculaciones-tech-leap' ||
     module === 'reportes-tech-leap' ||
-    module === 'tareas-tech-leap' ||
-    module === 'chatbot-tech-leap'
+    module === 'tareas-tech-leap'
   ) {
     return roles.includes('tech-leap') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de Hubux (Comercial · espacios del ecosistema): mismo criterio que el bloque
   // de Tech Leap justo arriba — exclusivos del rol 'hubux' o de quien supervisa todas las áreas.
-  if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux' || module === 'chatbot-hubux') {
+  if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux') {
     return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
+  }
+  // Orbit, el asistente general: lo usa cualquiera que tenga acceso a alguna de las cuatro áreas (el rol propio de la área, o supervisarla).
+  // Mismo criterio que el servidor: functions/asistenteAreas/registro.js (tieneAcceso) y hasOrbitAccess() en firestore.rules.
+  if (module === 'orbit') {
+    return roles.some((r) => ROLES_DE_AREA_CON_ORBIT.includes(r)) || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de FullService: para el rol fullservice o para quien supervisa todas las
   // áreas (DEV/CEO/Coordinador de Operaciones) — mismo criterio que hasFullServiceAccess().

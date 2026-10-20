@@ -182,18 +182,18 @@ describe('allowed_users — gestión de usuarios', () => {
   });
 
   it('Orbit — preferencias: cada persona lee solo las suyas y nadie escribe desde el cliente', async () => {
-    await sembrar('chatbot_preferencias/hubux__a', { usuarioEmail: correo('hubux'), area: 'hubux', nombreAgente: 'Nova', tono: 'directo' });
-    await sembrar('chatbot_preferencias/tech-leap__b', { usuarioEmail: correo('tlCom'), area: 'tech-leap', tono: 'amigable' });
-    await assertSucceeds(getDoc(doc(como('hubux'), 'chatbot_preferencias', 'hubux__a')));
-    await assertSucceeds(getDoc(doc(como('tlCom'), 'chatbot_preferencias', 'tech-leap__b')));
+    await sembrar('chatbot_preferencias/orbit__a', { usuarioEmail: correo('hubux'), area: 'orbit', nombreAgente: 'Nova', tono: 'directo' });
+    await sembrar('chatbot_preferencias/orbit__b', { usuarioEmail: correo('tlCom'), area: 'orbit', tono: 'amigable' });
+    await assertSucceeds(getDoc(doc(como('hubux'), 'chatbot_preferencias', 'orbit__a')));
+    await assertSucceeds(getDoc(doc(como('tlCom'), 'chatbot_preferencias', 'orbit__b')));
     // Ni siquiera quien supervisa todas las áreas lee las de otra persona.
-    await assertFails(getDoc(doc(como('ceo'), 'chatbot_preferencias', 'hubux__a')));
-    await assertFails(getDoc(doc(como('tlCom'), 'chatbot_preferencias', 'hubux__a')));
-    await assertFails(getDoc(doc(anonimo(), 'chatbot_preferencias', 'hubux__a')));
+    await assertFails(getDoc(doc(como('ceo'), 'chatbot_preferencias', 'orbit__a')));
+    await assertFails(getDoc(doc(como('tlCom'), 'chatbot_preferencias', 'orbit__a')));
+    await assertFails(getDoc(doc(anonimo(), 'chatbot_preferencias', 'orbit__a')));
     // Escribir, ni las propias (las guarda la Cloud Function, que limpia el texto).
-    await assertFails(setDoc(doc(como('hubux'), 'chatbot_preferencias', 'hubux__a'), { usuarioEmail: correo('hubux'), area: 'hubux', nombreAgente: 'Otro' }));
-    await assertFails(setDoc(doc(como('hubux'), 'chatbot_preferencias', 'nuevo'), { usuarioEmail: correo('hubux'), area: 'hubux' }));
-    await assertFails(deleteDoc(doc(como('hubux'), 'chatbot_preferencias', 'hubux__a')));
+    await assertFails(setDoc(doc(como('hubux'), 'chatbot_preferencias', 'orbit__a'), { usuarioEmail: correo('hubux'), area: 'orbit', nombreAgente: 'Otro' }));
+    await assertFails(setDoc(doc(como('hubux'), 'chatbot_preferencias', 'nuevo'), { usuarioEmail: correo('hubux'), area: 'orbit' }));
+    await assertFails(deleteDoc(doc(como('hubux'), 'chatbot_preferencias', 'orbit__a')));
   });
 
   it('administrador de Tech Leap: nadie cambia su propia función, y solo asigna funciones del área (o quita la función), en el documento privado', async () => {
@@ -695,44 +695,31 @@ describe('Tech Leap — permisos por función', () => {
     await assertSucceeds(updateDoc(ref('tlSin'), { tipo: 'Contrato', nombre: 'Contrato renombrado' }));
   });
 
-  it('ChatBot: cada persona lee solo su conversación y nadie escribe desde el cliente', async () => {
+  it('Orbit: cada persona lee solo SU conversación, con acceso a cualquiera de las áreas, y nadie escribe desde el cliente', async () => {
     await sembrar('tech_leap_chatbot_mensajes/m1', { usuarioEmail: correo('tlCom'), texto: 'hola' });
-    await assertSucceeds(getDoc(doc(como('tlCom'), 'tech_leap_chatbot_mensajes', 'm1')));
+    await sembrar('tech_leap_chatbot_mensajes/hubux1', { usuarioEmail: correo('hubux'), texto: 'hola' });
+    await sembrar('tech_leap_chatbot_mensajes/fs1', { usuarioEmail: correo('fs'), texto: 'hola' });
+    await sembrar('tech_leap_chatbot_mensajes/ia1', { usuarioEmail: correo('ia'), texto: 'hola' });
+    await sembrar('tech_leap_chatbot_mensajes/ceo1', { usuarioEmail: correo('ceo'), texto: 'x' });
+    // Cada quien lee lo suyo, sea de la área que sea (Orbit ya no es solo de Tech Leap).
+    for (const [quien, id] of [['tlCom', 'm1'], ['hubux', 'hubux1'], ['fs', 'fs1'], ['ia', 'ia1'], ['ceo', 'ceo1']] as const) {
+      await assertSucceeds(getDoc(doc(como(quien), 'tech_leap_chatbot_mensajes', id)));
+    }
+    // Nunca la de otra persona, ni siquiera quien supervisa todas las áreas.
     await assertFails(getDoc(doc(como('tlLider'), 'tech_leap_chatbot_mensajes', 'm1')));
     await assertFails(getDoc(doc(como('ceo'), 'tech_leap_chatbot_mensajes', 'm1')));
-    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_chatbot_mensajes', 'm2'), { usuarioEmail: correo('tlCom'), texto: 'x' }));
-  });
-
-  it('Asistente por áreas: cada persona lee solo SU conversación y solo del área a la que tiene acceso; nadie escribe desde el cliente', async () => {
-    await sembrar('chatbot_areas_mensajes/hubux1', { area: 'hubux', usuarioEmail: correo('hubux'), texto: 'hola' });
-    await sembrar('chatbot_areas_mensajes/fs1', { area: 'fullservice', usuarioEmail: correo('fs'), texto: 'hola' });
-    await sembrar('chatbot_areas_mensajes/ia1', { area: 'ia-academy', usuarioEmail: correo('ia'), texto: 'hola' });
-    // Cada quien lee lo suyo, en su área.
-    await assertSucceeds(getDoc(doc(como('hubux'), 'chatbot_areas_mensajes', 'hubux1')));
-    await assertSucceeds(getDoc(doc(como('fs'), 'chatbot_areas_mensajes', 'fs1')));
-    await assertSucceeds(getDoc(doc(como('ia'), 'chatbot_areas_mensajes', 'ia1')));
-    // Nunca la conversación de otra persona, ni siquiera quien supervisa todas las áreas.
-    await assertFails(getDoc(doc(como('ceo'), 'chatbot_areas_mensajes', 'hubux1')));
-    await assertFails(getDoc(doc(como('dev'), 'chatbot_areas_mensajes', 'fs1')));
-    await assertFails(getDoc(doc(como('fs'), 'chatbot_areas_mensajes', 'hubux1')));
-    // Quien supervisa todas las áreas sí lee SUS PROPIOS mensajes, en cualquiera de ellas.
-    await sembrar('chatbot_areas_mensajes/ceo-hubux', { area: 'hubux', usuarioEmail: correo('ceo'), texto: 'x' });
-    await assertSucceeds(getDoc(doc(como('ceo'), 'chatbot_areas_mensajes', 'ceo-hubux')));
-    // Quien no tiene acceso a esa área no la lee aunque el mensaje lleve su correo (p. ej. un rol que luego perdió el acceso).
-    await sembrar('chatbot_areas_mensajes/ti-hubux', { area: 'hubux', usuarioEmail: correo('ti'), texto: 'x' });
-    await assertFails(getDoc(doc(como('ti'), 'chatbot_areas_mensajes', 'ti-hubux')));
-    // Un mensaje con un área inventada no lo lee nadie.
-    await sembrar('chatbot_areas_mensajes/raro', { area: 'otra', usuarioEmail: correo('ceo'), texto: 'x' });
-    await assertFails(getDoc(doc(como('ceo'), 'chatbot_areas_mensajes', 'raro')));
+    await assertFails(getDoc(doc(como('dev'), 'tech_leap_chatbot_mensajes', 'fs1')));
+    await assertFails(getDoc(doc(como('fs'), 'tech_leap_chatbot_mensajes', 'hubux1')));
+    // Quien no tiene acceso a ninguna área no la lee aunque el mensaje lleve su correo (p. ej. un rol que luego perdió el acceso).
+    await sembrar('tech_leap_chatbot_mensajes/ti1', { usuarioEmail: correo('ti'), texto: 'x' });
+    await assertFails(getDoc(doc(como('ti'), 'tech_leap_chatbot_mensajes', 'ti1')));
     // Sin sesión o sin documento en allowed_users, nada.
-    await assertFails(getDoc(doc(forastero(), 'chatbot_areas_mensajes', 'hubux1')));
-    await assertFails(getDoc(doc(anonimo(), 'chatbot_areas_mensajes', 'hubux1')));
-    // Escribir, ni lo propio; y los bloqueos del servidor no se leen ni se escriben.
-    await assertFails(setDoc(doc(como('hubux'), 'chatbot_areas_mensajes', 'nuevo'), { area: 'hubux', usuarioEmail: correo('hubux'), texto: 'x' }));
-    await assertFails(deleteDoc(doc(como('hubux'), 'chatbot_areas_mensajes', 'hubux1')));
-    await sembrar('chatbot_areas_bloqueos/hubux__x', { token: 't', venceEn: 1 });
-    await assertFails(getDoc(doc(como('ceo'), 'chatbot_areas_bloqueos', 'hubux__x')));
-    await assertFails(setDoc(doc(como('ceo'), 'chatbot_areas_bloqueos', 'otro'), { token: 'y' }));
+    await assertFails(getDoc(doc(forastero(), 'tech_leap_chatbot_mensajes', 'm1')));
+    await assertFails(getDoc(doc(anonimo(), 'tech_leap_chatbot_mensajes', 'm1')));
+    // Escribir, ni lo propio.
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_chatbot_mensajes', 'm2'), { usuarioEmail: correo('tlCom'), texto: 'x' }));
+    await assertFails(setDoc(doc(como('hubux'), 'tech_leap_chatbot_mensajes', 'nuevo'), { usuarioEmail: correo('hubux'), texto: 'x' }));
+    await assertFails(deleteDoc(doc(como('hubux'), 'tech_leap_chatbot_mensajes', 'hubux1')));
   });
 
   it('Actividades y Tareas: cualquiera de Tech Leap y acceso total; no otras áreas', async () => {

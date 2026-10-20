@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { Ban, Check, CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { AccionChatbotTechLeap } from '../../data/chatbotTechLeapData';
+import type { AccionOrbit } from '../../data/orbitChatData';
 
 /** Botones Confirmar / Cancelar bajo una propuesta del asistente. Solo la propuesta más reciente
  * está viva: si la conversación siguió, la anterior pasa a "Expirada" para no ejecutar por error
  * un cambio pedido hace rato. Ya resuelta, muestra cómo terminó. */
 export function BarraAccion({ accion, vigente, resolviendo, onAccion }: {
-  accion: AccionChatbotTechLeap; vigente: boolean; resolviendo: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
+  accion: AccionOrbit; vigente: boolean; resolviendo: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
 }) {
   const insignia = (icono: ReactNode, texto: string, clases: string) => (
     <span className={cn('inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-medium animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none', clases)}>

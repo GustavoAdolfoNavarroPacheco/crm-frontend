@@ -1,23 +1,19 @@
-// Asistente por áreas (functions/asistenteAreas/): aislamiento entre áreas, alcance de los trainers, acceso por rol y
-// concurrencia (varias áreas, varias personas y varios mensajes de la misma persona a la vez). DeepSeek está simulado.
-const { test, describe, beforeEach, afterEach } = require('node:test');
+// Motores de las áreas (functions/asistenteAreas/): aislamiento entre áreas, alcance de los trainers y acceso por rol. El asistente general
+// (Orbit) está en orbitGeneral.test.js.
+const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const env = require('./_entorno');
 
-const fn = env.cargar('index.js');
 const { AREAS, areaPorId, tieneAcceso } = env.cargar('asistenteAreas/registro.js');
 const { crearLector } = env.cargar('asistenteAreas/comun.js');
-const { ejecutarHerramienta, resolverAcceso, idSesion } = env.cargar('asistenteAreas/nucleo.js');
+const { ejecutarHerramienta, resolverAcceso } = env.cargar('asistenteAreas/nucleo.js');
 
-const solicitud = (email, data) => ({ auth: email ? { token: { email } } : undefined, data });
 // Cada persona de prueba tiene su propio número de WhatsApp registrado (sin él, Orbit no responde).
 let consecutivoCelular = 0;
 const usuario = (email, roles, extra = {}) => {
   consecutivoCelular += 1;
   env.ponerUsuario(email, { email, nombre: 'Persona Prueba', roles, celular: `57300${String(1000000 + consecutivoCelular)}`, ...extra });
 };
-const enviar = (email, area, mensaje, mensajeId) => fn.asistenteAreaEnviarMensaje(solicitud(email, { area, mensaje, mensajeId }));
-const mensajesDe = (sesion) => env.todos('chatbot_areas_mensajes').filter((m) => m.sesionId === sesion);
 
 const FS = 'fs@campuslands.test';
 const IA = 'ia@campuslands.test';
@@ -47,28 +43,6 @@ function sembrarDatos() {
   env.poner('hubux_oportunidades', 'o1', { cliente: 'Cliente Hubux', etapa: 'Cotizado', valor: 2000000, tipoEspacio: 'Sala' });
 }
 
-/** DeepSeek simulado, enrutado por el área que dice el prompt del sistema. Primer turno: pide una herramienta (la que fije `herramientaPor`);
- * segundo turno: responde con un texto que incluye el resultado de la herramienta. Guarda cada petición para inspeccionarla. */
-function simularDeepSeek({ herramientaPor = () => 'resumen_general', retrasoMs = 0 } = {}) {
-  const red = { peticiones: [], fallar: false };
-  const original = globalThis.fetch;
-  globalThis.fetch = async (url, init) => {
-    const body = JSON.parse(init.body);
-    red.peticiones.push(body);
-    if (red.fallar) return { ok: false, status: 500, text: async () => 'boom', json: async () => ({}) };
-    const nombreArea = /área (.+?) del CRM/.exec(body.messages[0].content)[1];
-    const ultimo = body.messages[body.messages.length - 1];
-    const json = (message) => ({ ok: true, status: 200, json: async () => ({ choices: [{ message }] }) });
-    if (ultimo.role === 'tool') return json({ content: `[${nombreArea}] ${ultimo.content}` });
-    if (retrasoMs) await new Promise((resolver) => setTimeout(resolver, retrasoMs));
-    const pregunta = ultimo.content;
-    return json({ content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: herramientaPor(nombreArea, pregunta), arguments: '{}' } }] });
-  };
-  red.restaurar = () => { globalThis.fetch = original; };
-  return red;
-}
-
-let red;
 beforeEach(() => {
   env.limpiarTodo();
   sembrarDatos();
@@ -77,9 +51,7 @@ beforeEach(() => {
   usuario(HUBUX, ['hubux']);
   usuario(CEO, ['ceo']);
   usuario(TRAINER, ['ia-academy'], { nombre: 'Jorge Cristancho' });
-  red = simularDeepSeek();
 });
-afterEach(() => red.restaurar());
 
 const FS_AREA = areaPorId('fullservice');
 const IA_AREA = areaPorId('ia-academy');
@@ -241,210 +213,5 @@ describe('Hubux', () => {
     assert.equal(a.mostrados[0].espacio, 'Sala 1');
     const o = await ejecutarHerramienta(HUBUX_AREA, 'buscar_oportunidades', {}, {});
     assert.equal(o.suma_valor_de_todos_los_resultados, '$2.000.000');
-  });
-});
-
-describe('asistenteAreaEnviarMensaje: autenticación y validación', () => {
-  const caso = (titulo, correo, data, codigo) => test(titulo, async () => {
-    await assert.rejects(fn.asistenteAreaEnviarMensaje(solicitud(correo, data)), (err) => { assert.equal(err.code, codigo); return true; });
-    assert.equal(red.peticiones.length, 0, 'no se consulta al modelo');
-    assert.equal(env.todos('chatbot_areas_mensajes').length, 0, 'no se guarda nada');
-  });
-  caso('sin sesión iniciada', undefined, { area: 'hubux', mensaje: 'hola', mensajeId: 'msg-00000001' }, 'unauthenticated');
-  caso('un área inventada', HUBUX, { area: 'contabilidad', mensaje: 'hola', mensajeId: 'msg-00000001' }, 'invalid-argument');
-  caso('sin indicar el área', HUBUX, { mensaje: 'hola', mensajeId: 'msg-00000001' }, 'invalid-argument');
-  caso('una persona de Hubux pidiendo el área FullService', HUBUX, { area: 'fullservice', mensaje: '¿Cuánto facturamos?', mensajeId: 'msg-00000001' }, 'permission-denied');
-  caso('una persona de FullService pidiendo IA Academy', FS, { area: 'ia-academy', mensaje: 'estudiantes', mensajeId: 'msg-00000001' }, 'permission-denied');
-  caso('un correo que no está en allowed_users', 'intruso@campuslands.test', { area: 'hubux', mensaje: 'hola', mensajeId: 'msg-00000001' }, 'permission-denied');
-  caso('un mensaje vacío', HUBUX, { area: 'hubux', mensaje: '   ', mensajeId: 'msg-00000001' }, 'invalid-argument');
-  caso('un mensaje demasiado largo', HUBUX, { area: 'hubux', mensaje: 'a'.repeat(1001), mensajeId: 'msg-00000001' }, 'invalid-argument');
-  caso('un id de mensaje con caracteres no permitidos', HUBUX, { area: 'hubux', mensaje: 'hola', mensajeId: '../otro/doc' }, 'invalid-argument');
-  caso('un id de mensaje demasiado corto', HUBUX, { area: 'hubux', mensaje: 'hola', mensajeId: 'abc' }, 'invalid-argument');
-});
-
-describe('asistenteAreaEnviarMensaje: respuesta y aislamiento', () => {
-  test('flujo completo: guarda pregunta y respuesta en la sesión del área, y el modelo solo recibe las herramientas de esa área', async () => {
-    const { respuesta, repetido } = await enviar(HUBUX, 'hubux', '¿Cómo vamos?', 'msg-hubux-001');
-    assert.equal(repetido, false);
-    assert.match(respuesta, /^\[Hubux\] /);
-    const guardados = mensajesDe(idSesion('hubux', HUBUX));
-    assert.deepEqual(guardados.map((m) => m.rol).sort(), ['asistente', 'usuario']);
-    assert.ok(guardados.every((m) => m.area === 'hubux' && m.usuarioEmail === HUBUX && m.canal === 'web'));
-    assert.equal(env.todos('chatbot_areas_bloqueos').length, 0, 'el bloqueo se libera al terminar');
-    for (const peticion of red.peticiones) {
-      assert.deepEqual(peticion.tools.map((t) => t.function.name), nombresHerramientas(HUBUX_AREA));
-      assert.match(peticion.messages[0].content, /área Hubux/);
-    }
-    assert.ok(!respuesta.includes('Portal Acme') && !respuesta.includes('IA para gerentes'));
-  });
-
-  test('DOS ÁREAS A LA VEZ con la misma persona: conversaciones, herramientas y datos separados', async () => {
-    red.restaurar();
-    red = simularDeepSeek({ retrasoMs: 30 });
-    const [a, b, c] = await Promise.all([
-      enviar(CEO, 'fullservice', 'dame el resumen', 'msg-ceo-fs-01'),
-      enviar(CEO, 'ia-academy', 'dame el resumen', 'msg-ceo-ia-01'),
-      enviar(CEO, 'hubux', 'dame el resumen', 'msg-ceo-hu-01'),
-    ]);
-    assert.match(a.respuesta, /^\[FullService\] /);
-    assert.match(b.respuesta, /^\[IA Academy\] /);
-    assert.match(c.respuesta, /^\[Hubux\] /);
-    assert.ok(a.respuesta.includes('facturas_total') && !a.respuesta.includes('formaciones_total') && !a.respuesta.includes('espacios_activos'));
-    assert.ok(b.respuesta.includes('formaciones_total') && !b.respuesta.includes('facturas_total') && !b.respuesta.includes('espacios_activos'));
-    assert.ok(c.respuesta.includes('espacios_activos') && !c.respuesta.includes('facturas_total') && !c.respuesta.includes('formaciones_total'));
-    for (const area of ['fullservice', 'ia-academy', 'hubux']) {
-      const guardados = mensajesDe(idSesion(area, CEO));
-      assert.equal(guardados.length, 2, area);
-      assert.ok(guardados.every((m) => m.area === area), `ningún mensaje de otra área en ${area}`);
-    }
-    // El historial de un área no viaja al modelo de otra: la 2.ª pregunta de FullService no ve lo de las otras áreas.
-    await enviar(CEO, 'fullservice', 'otra pregunta', 'msg-ceo-fs-02');
-    const ultima = red.peticiones.filter((p) => /área FullService/.test(p.messages[0].content)).pop();
-    const texto = JSON.stringify(ultima.messages);
-    assert.ok(!texto.includes('formaciones_total') && !texto.includes('espacios_activos'));
-  });
-
-  test('DOS PERSONAS DEL MISMO ÁREA a la vez: ambas responden, cada una en su propia conversación', async () => {
-    usuario('otra@campuslands.test', ['hubux'], { nombre: 'Otra Persona' });
-    red.restaurar();
-    red = simularDeepSeek({ retrasoMs: 30 });
-    const [a, b] = await Promise.all([
-      enviar(HUBUX, 'hubux', 'pregunta uno', 'msg-uno-0001'),
-      enviar('otra@campuslands.test', 'hubux', 'pregunta dos', 'msg-dos-0001'),
-    ]);
-    assert.ok(a.respuesta && b.respuesta);
-    assert.equal(mensajesDe(idSesion('hubux', HUBUX)).length, 2);
-    assert.equal(mensajesDe(idSesion('hubux', 'otra@campuslands.test')).length, 2);
-    assert.equal(mensajesDe(idSesion('hubux', HUBUX)).filter((m) => m.texto === 'pregunta dos').length, 0);
-  });
-
-  test('DOS MENSAJES SEGUIDOS de la misma persona y área: el segundo espera (no se cruzan), y al terminar el primero se puede seguir', async () => {
-    red.restaurar();
-    red = simularDeepSeek({ retrasoMs: 60 });
-    const primero = enviar(HUBUX, 'hubux', 'primera', 'msg-seg-0001');
-    await new Promise((resolver) => setTimeout(resolver, 10));
-    await assert.rejects(enviar(HUBUX, 'hubux', 'segunda', 'msg-seg-0002'), (err) => {
-      assert.equal(err.code, 'resource-exhausted');
-      assert.match(err.message, /Espera un momento/);
-      return true;
-    });
-    await primero;
-    assert.equal(mensajesDe(idSesion('hubux', HUBUX)).length, 2, 'la segunda no dejó nada guardado');
-    const tercero = await enviar(HUBUX, 'hubux', 'tercera', 'msg-seg-0003');
-    assert.ok(tercero.respuesta);
-    // Orden: pregunta, respuesta, pregunta, respuesta — nunca cruzadas.
-    const orden = mensajesDe(idSesion('hubux', HUBUX)).sort((x, y) => x.createdAt.toMillis() - y.createdAt.toMillis()).map((m) => `${m.rol}:${m.texto.startsWith('[') ? 'r' : m.texto}`);
-    assert.deepEqual(orden.map((o) => o.split(':')[0]), ['usuario', 'asistente', 'usuario', 'asistente']);
-  });
-
-  test('IDEMPOTENCIA: el mismo mensaje enviado dos veces devuelve la respuesta ya guardada y no vuelve a consultar al modelo', async () => {
-    const primera = await enviar(HUBUX, 'hubux', '¿Cómo vamos?', 'msg-idem-001');
-    const llamadas = red.peticiones.length;
-    const segunda = await enviar(HUBUX, 'hubux', '¿Cómo vamos?', 'msg-idem-001');
-    assert.equal(segunda.repetido, true);
-    assert.equal(segunda.respuesta, primera.respuesta);
-    assert.equal(red.peticiones.length, llamadas);
-    assert.equal(mensajesDe(idSesion('hubux', HUBUX)).length, 2, 'no se duplican los mensajes');
-  });
-
-  test('el mismo id de mensaje en OTRA persona u otra área es un mensaje distinto, no un reintento', async () => {
-    await enviar(HUBUX, 'hubux', 'uno', 'msg-comun-01');
-    const deCeo = await enviar(CEO, 'hubux', 'uno', 'msg-comun-01');
-    assert.equal(deCeo.repetido, false);
-    const enOtraArea = await enviar(CEO, 'fullservice', 'uno', 'msg-comun-01');
-    assert.equal(enOtraArea.repetido, false);
-  });
-
-  test('BLOQUEOS: uno vigente rechaza; uno vencido (la función murió sin liberarlo) se toma y se libera', async () => {
-    const sesion = idSesion('hubux', HUBUX);
-    env.poner('chatbot_areas_bloqueos', sesion, { token: 'ajeno', tomadoEn: Date.now(), venceEn: Date.now() + 60_000 });
-    await assert.rejects(enviar(HUBUX, 'hubux', 'hola', 'msg-blq-0001'), (err) => err.code === 'resource-exhausted');
-    assert.equal(env.leer('chatbot_areas_bloqueos', sesion).token, 'ajeno', 'no se toca el bloqueo ajeno');
-
-    env.poner('chatbot_areas_bloqueos', sesion, { token: 'ajeno', tomadoEn: Date.now() - 400_000, venceEn: Date.now() - 1000 });
-    const r = await enviar(HUBUX, 'hubux', 'hola', 'msg-blq-0002');
-    assert.ok(r.respuesta);
-    assert.equal(env.leer('chatbot_areas_bloqueos', sesion), undefined, 'queda liberado');
-  });
-
-  test('si DeepSeek falla, se guarda una disculpa, no se pierde la pregunta y el bloqueo se libera', async () => {
-    red.fallar = true;
-    const r = await enviar(FS, 'fullservice', '¿Cuántos proyectos hay?', 'msg-err-0001');
-    assert.match(r.respuesta, /Tuve un problema/);
-    const guardados = mensajesDe(idSesion('fullservice', FS));
-    assert.deepEqual(guardados.map((m) => m.rol).sort(), ['asistente', 'usuario']);
-    assert.equal(env.todos('chatbot_areas_bloqueos').length, 0);
-    red.fallar = false;
-    assert.match((await enviar(FS, 'fullservice', 'otra vez', 'msg-err-0002')).respuesta, /^\[FullService\] /);
-  });
-
-  test('PLAZO TOTAL: si el modelo tarda demasiado, no se hace otra llamada, se avisa y la conversación queda libre', async () => {
-    let adelanto = 0;
-    const real = Date.now;
-    Date.now = () => real() + adelanto;
-    try {
-      const original = globalThis.fetch;
-      globalThis.fetch = async (url, init) => {
-        const respuesta = await original(url, init);
-        // Tras la primera respuesta (la que pide la herramienta) pasan 101 s: ya no queda plazo para otra llamada.
-        adelanto = 101_000;
-        return respuesta;
-      };
-      const r = await enviar(HUBUX, 'hubux', '¿Cómo vamos?', 'msg-plazo-01');
-      assert.match(r.respuesta, /Tardé demasiado/);
-      assert.equal(red.peticiones.length, 1, 'no hubo una segunda llamada al modelo');
-      assert.equal(mensajesDe(idSesion('hubux', HUBUX)).length, 2, 'pregunta y aviso guardados');
-      assert.equal(env.todos('chatbot_areas_bloqueos').length, 0);
-    } finally {
-      Date.now = real;
-    }
-  });
-
-  test('un saludo se responde sin consultar al modelo', async () => {
-    const r = await enviar(HUBUX, 'hubux', 'Hola', 'msg-hola-001');
-    assert.match(r.respuesta, /Soy Orbit Hubux, el asistente de Hubux/);
-    assert.equal(red.peticiones.length, 0);
-  });
-
-  test('si el modelo pide una herramienta de otra área, recibe el error y no obtiene ningún dato', async () => {
-    red.restaurar();
-    red = simularDeepSeek({ herramientaPor: () => 'buscar_facturas' });
-    const r = await enviar(HUBUX, 'hubux', 'dame las facturas', 'msg-cruz-001');
-    assert.match(r.respuesta, /Herramienta desconocida: buscar_facturas/);
-    assert.ok(!r.respuesta.includes('F-001'));
-  });
-
-  test('el contexto IA Academy restringe al trainer de verdad (extremo a extremo)', async () => {
-    red.restaurar();
-    red = simularDeepSeek({ herramientaPor: () => 'buscar_formaciones' });
-    const r = await enviar(TRAINER, 'ia-academy', 'mis formaciones', 'msg-trn-0001');
-    assert.ok(r.respuesta.includes('IA para gerentes'));
-    assert.ok(!r.respuesta.includes('IA para ventas'));
-    const admin = await enviar(IA, 'ia-academy', 'todas', 'msg-adm-0001');
-    assert.ok(admin.respuesta.includes('IA para ventas'));
-  });
-});
-
-describe('asistenteAreaBorrarConversacion', () => {
-  const borrar = (email, area) => fn.asistenteAreaBorrarConversacion(solicitud(email, { area }));
-
-  test('borra SOLO la conversación de esa persona en esa área', async () => {
-    await enviar(CEO, 'hubux', 'a', 'msg-bor-0001');
-    await enviar(CEO, 'fullservice', 'b', 'msg-bor-0002');
-    await enviar(HUBUX, 'hubux', 'c', 'msg-bor-0003');
-    const { eliminados } = await borrar(CEO, 'hubux');
-    assert.equal(eliminados, 2);
-    assert.equal(mensajesDe(idSesion('hubux', CEO)).length, 0);
-    assert.equal(mensajesDe(idSesion('fullservice', CEO)).length, 2, 'la de otra área sigue');
-    assert.equal(mensajesDe(idSesion('hubux', HUBUX)).length, 2, 'la de otra persona sigue');
-    assert.equal(env.todos('chatbot_areas_bloqueos').length, 0);
-  });
-
-  test('exige sesión, un área válida y acceso a ella; y no borra mientras hay una respuesta en curso', async () => {
-    await assert.rejects(borrar(undefined, 'hubux'), (err) => err.code === 'unauthenticated');
-    await assert.rejects(borrar(HUBUX, 'nada'), (err) => err.code === 'invalid-argument');
-    await assert.rejects(borrar(HUBUX, 'fullservice'), (err) => err.code === 'permission-denied');
-    env.poner('chatbot_areas_bloqueos', idSesion('hubux', HUBUX), { token: 'ajeno', tomadoEn: Date.now(), venceEn: Date.now() + 60_000 });
-    await assert.rejects(borrar(HUBUX, 'hubux'), (err) => err.code === 'resource-exhausted');
   });
 });

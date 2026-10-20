@@ -8,7 +8,7 @@ import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/firebase';
 import { tieneCelularRegistrado, soloDigitos } from './celular';
-import { PREFERENCIAS_ORBIT_VACIAS, TONOS_ORBIT, type AreaOrbit, type PerfilOrbit, type PreferenciasOrbit } from './orbitData';
+import { ID_PREFERENCIAS_ORBIT, PREFERENCIAS_ORBIT_VACIAS, TONOS_ORBIT, type PerfilOrbit, type PreferenciasOrbit } from './orbitData';
 
 const COLECCION_PREFERENCIAS = 'chatbot_preferencias';
 
@@ -24,8 +24,8 @@ function preferenciasDe(datos: Record<string, unknown> | undefined): Preferencia
   };
 }
 
-/** Datos de Orbit de la persona autenticada en UN área. `cargando` es true hasta que llegan las lecturas (o fallan). */
-export function usePerfilOrbit(area: AreaOrbit, email: string | undefined): PerfilOrbit {
+/** Datos de Orbit de la persona autenticada: su nombre, su número y sus preferencias. `cargando` es true hasta que llegan las lecturas (o fallan). */
+export function usePerfilOrbit(email: string | undefined): PerfilOrbit {
   const [nombre, setNombre] = useState<string | null>(null);
   const [celular, setCelular] = useState<string | null>(null);
   const [preferencias, setPreferencias] = useState<PreferenciasOrbit | null>(null);
@@ -54,7 +54,7 @@ export function usePerfilOrbit(area: AreaOrbit, email: string | undefined): Perf
       },
     );
     const cancelarPreferencias = onSnapshot(
-      query(collection(db, COLECCION_PREFERENCIAS), where('usuarioEmail', '==', correo), where('area', '==', area)),
+      query(collection(db, COLECCION_PREFERENCIAS), where('usuarioEmail', '==', correo), where('area', '==', ID_PREFERENCIAS_ORBIT)),
       (snap) => setPreferencias(preferenciasDe(snap.docs[0]?.data())),
       (error) => {
         console.error('No se pudieron leer las preferencias de Orbit', error);
@@ -66,7 +66,7 @@ export function usePerfilOrbit(area: AreaOrbit, email: string | undefined): Perf
       cancelarPrivado();
       cancelarPreferencias();
     };
-  }, [area, email]);
+  }, [email]);
 
   return useMemo(() => ({
     cargando: Boolean(email) && (nombre === null || celular === null || preferencias === null),
@@ -84,9 +84,9 @@ export async function registrarCelularOrbit(celular: string): Promise<string> {
   return resultado.data.celular;
 }
 
-/** Guarda las preferencias de la persona autenticada en esa área. Lo que se deja vacío vuelve a su valor original. */
-export async function guardarPreferenciasOrbit(area: AreaOrbit, preferencias: PreferenciasOrbit): Promise<PreferenciasOrbit> {
-  const llamar = httpsCallable<{ area: AreaOrbit } & PreferenciasOrbit, { preferencias: PreferenciasOrbit }>(functions, 'orbitGuardarPreferencias');
-  const resultado = await llamar({ area, ...preferencias });
+/** Guarda las preferencias de la persona autenticada. Lo que se deja vacío vuelve a su valor original. */
+export async function guardarPreferenciasOrbit(preferencias: PreferenciasOrbit): Promise<PreferenciasOrbit> {
+  const llamar = httpsCallable<{ area: string } & PreferenciasOrbit, { preferencias: PreferenciasOrbit }>(functions, 'orbitGuardarPreferencias');
+  const resultado = await llamar({ area: ID_PREFERENCIAS_ORBIT, ...preferencias });
   return resultado.data.preferencias;
 }

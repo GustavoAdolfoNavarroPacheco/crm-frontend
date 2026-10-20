@@ -1,83 +1,83 @@
-# Orbit: el asistente de IA de cada área
+# Orbit: el asistente de IA de Campuslands
 
-Orbit Tech Leap, Orbit FullService, Orbit IA Academy y Orbit Hubux. Un mismo asistente, con comportamiento y datos distintos según el área desde la que se le escribe. Los tres últimos (este módulo) son **solo lectura**: no crean, editan ni eliminan nada. Orbit Tech Leap vive en `techLeapAssistant.js` y comparte con los otros el número de WhatsApp y las preferencias.
+Orbit es UN solo asistente, un solo apartado del CRM (`/orbit`) y un solo número de WhatsApp para las cuatro áreas: FullService, IA Academy, Tech Leap y Hubux. Lo que cambia es la información que cada persona puede pedirle: sale de sus roles. FullService, IA Academy y Hubux son de **solo lectura**; Tech Leap además propone cambios que se ejecutan solo si la persona pulsa Confirmar.
 
 ## Cómo está armado
 
 | Pieza | Qué hace |
 |---|---|
-| `registro.js` | Lista de áreas y quién puede usar cada una (rol propio, o DEV/CEO/Coordinador de Operaciones). |
-| `areas/<área>.js` | Para cada área: su **lista cerrada de colecciones**, sus herramientas, su alcance y su texto. |
-| `nucleo.js` | Lo común: acceso, bloqueo por conversación, idempotencia, historial y el ciclo con DeepSeek. |
+| `orbit.js` | El asistente general: acceso por correo o por celular, cargo de quien supervisa, saludo y **enrutador** entre áreas. |
+| `registro.js` | Las cuatro áreas, su alcance y qué rol da acceso a cada una (o DEV/CEO/Coordinador de Operaciones, que las supervisan todas). |
+| `areas/<área>.js` | Para FullService, IA Academy y Hubux: su **lista cerrada de colecciones**, sus herramientas, su alcance y su texto. |
+| `nucleo.js` | El motor de consulta de esas tres áreas: acceso, prompt, herramientas y el ciclo con DeepSeek. |
+| `../techLeapAssistant.js` | El motor de Tech Leap: herramientas, acciones con confirmación, listas de candidatos y formato de WhatsApp. |
 | `comun.js` | Filtros, recortes con totales exactos y el **lector de colecciones** que impone el aislamiento. |
 | `perfil.js` | El número de WhatsApp (validación, unicidad, escritura) y las preferencias guardadas. |
 | `personalidad.js` | Los tonos, el nombre del agente y cómo se llama a la persona; arma el bloque de identidad del prompt. |
-| `funciones.js` | Las funciones que ve el cliente: `asistenteAreaEnviarMensaje`, `asistenteAreaBorrarConversacion`, `orbitRegistrarCelular` y `orbitGuardarPreferencias`. |
+| `funciones.js` | `orbitRegistrarCelular` y `orbitGuardarPreferencias`. |
+| `../index.js` | La conversación, para web y WhatsApp: `orbitEnviarMensaje`, `orbitBorrarConversacion`, `orbitResolverAccion` y el webhook de WhatsApp. |
 
-Cliente: `src/features/asistente-areas/` (pantalla de las tres áreas) y `src/features/orbit/` (número, ajustes y perfil, también para Tech Leap). Reglas: `chatbot_areas_mensajes` y `chatbot_preferencias` en `firestore.rules`.
+Cliente: `src/features/orbit/` (página, conversación, número, ajustes y perfil). Reglas: `tech_leap_chatbot_mensajes` (la conversación; conserva el nombre de cuando Orbit era solo de Tech Leap) y `chatbot_preferencias` en `firestore.rules`.
+
+## Cómo decide qué área consulta
+
+1. **El servidor calcula las áreas de la persona** (`resolverAccesoOrbit` / `resolverAccesoOrbitPorCelular`): salen de los roles de `allowed_users`, nunca de lo que mande el cliente. Una persona con acceso a alguna área entra; sin ninguna, `permission-denied`.
+2. **Una sola área** (la mayoría: un rol de área): la pregunta va directo al motor de esa área, igual que antes de que Orbit fuera general.
+3. **Varias áreas** (DEV, CEO, Coordinador de Operaciones, o una persona con varios roles): pasa por el **enrutador**. El modelo recibe una herramienta `consultar_<área>` por cada área a la que la persona tiene acceso (y ninguna más), elige cuáles consultar y cada consulta la responde el motor del área. Con una sola área consultada, su respuesta va directa; con varias, el enrutador las compone. Una propuesta de cambio o una lista de candidatos de Tech Leap se entregan tal cual, con sus botones.
+4. **Orbit sabe con quién habla**: a DEV, CEO y Coordinador de Operaciones los trata con su cargo («Te atiendo como CEO») y les dice que puede dar información de las 4 áreas actuales; a quien tiene dos áreas, solo las suyas.
 
 ## Número de WhatsApp
 
-- **Sin número registrado no se responde.** La pantalla no deja escribir y muestra el aviso con el formulario para registrarlo ahí mismo; el servidor también lo exige (`failed-precondition`), en las cuatro áreas por la web.
-- **Lo registra solo la propia persona**, desde su Orbit (`orbitRegistrarCelular`). La función escribe en el documento del correo del **token** y no recibe ningún correo del cliente, así que nadie puede poner ni cambiar el número de otra persona. `firestore.rules` cierra también el campo `celular` para quien gestiona usuarios y para los administradores de Tech Leap (antes lo podían editar), y Usuarios de Tech Leap lo muestra en solo lectura.
-- **Un número no puede estar en dos cuentas** (el bot de WhatsApp identifica a la persona por su número). Se compara sin el indicativo 57, porque los números anteriores pueden no traerlo.
-- Los números que ya estaban registrados siguen valiendo; cada persona puede cambiar el suyo desde «Editar» en el panel de ajustes (que muestra los datos como texto hasta que se pulsa y entonces cambia a «Guardar cambios»).
+- **Sin número registrado no se responde por la web.** La pantalla no deja escribir y muestra el registro ahí mismo; el servidor también lo exige (`failed-precondition`).
+- **Es de la persona, no de un área**: lo registra ella desde Orbit (`orbitRegistrarCelular`), con el correo del **token**. Nadie puede poner ni cambiar el de otra persona; `firestore.rules` cierra el campo `celular` también para quien gestiona usuarios.
+- **Por WhatsApp, el número identifica a la persona en cualquier área.** El webhook busca el número (solo dígitos, exacto) en `allowed_users_privado` y de ahí sale el acceso a las áreas. Un número guardado sin indicativo de país no se acepta por parecido: hay que volver a registrarlo (se guarda con el 57 delante).
+- **Un número no puede estar en dos cuentas.** Se compara sin el indicativo 57 al registrar, porque los números anteriores pueden no traerlo.
 - Un celular colombiano se escribe con sus 10 dígitos (empieza por 3); cualquier otro lleva su indicativo de país. La validación del cliente (`src/features/orbit/data/celular.ts`) es un espejo de `normalizarCelular()` de `perfil.js`.
 
 ## Preferencias (nombre del agente, apodo y tono)
 
-Por persona **y por área** (`chatbot_preferencias/<área>__<correo>`), todas opcionales: lo que se deja vacío vuelve a su valor original («Orbit <área>», el primer nombre registrado y el estilo estándar). Las guarda `orbitGuardarPreferencias`, que limpia el texto (sin comillas, llaves, saltos de línea ni caracteres de control, con tope de largo) porque llega a un prompt; allí se presenta entre comillas como un dato, no como una instrucción.
+Una por persona (`chatbot_preferencias/orbit__<correo>`), todas opcionales: lo que se deja vacío vuelve a su valor original («Orbit», el primer nombre registrado y el estilo estándar). Las guarda `orbitGuardarPreferencias`, que limpia el texto (sin comillas, llaves, saltos de línea ni caracteres de control, con tope de largo) porque llega a un prompt; allí se presenta entre comillas como un dato, no como una instrucción. Las preferencias guardadas cuando Orbit era una por área (`<área>__<correo>`) ya no se usan: cada persona las elige de nuevo.
 
-Los tonos (Directo, Amigable, Profesional, Argumentativo) cambian **cómo** habla Orbit, nunca las reglas ni los datos que puede ver; «Argumentativo» solo razona con lo que devolvieron las herramientas. Los ids y los límites están duplicados en `src/features/orbit/data/orbitData.ts`, y una prueba falla si dejan de coincidir con `personalidad.js`.
+Los tonos (Directo, Amigable, Profesional, Argumentativo) cambian **cómo** habla Orbit, nunca las reglas ni los datos que puede ver. Los ids y los límites están duplicados en `src/features/orbit/data/orbitData.ts`, y una prueba falla si dejan de coincidir con `personalidad.js` (también las áreas, su alcance y los cargos).
 
 ## Por qué un área no puede ver datos de otra
 
-El prompt **no** es la barrera (un prompt se puede sortear). Lo es el código, en tres capas:
+El prompt **no** es la barrera (un prompt se puede sortear). Lo es el código:
 
-1. **El área sale del servidor.** El cliente manda `area`, pero se comprueba contra los roles de `allowed_users` de quien llama (por su token, no por lo que diga el cliente). Sin acceso: `permission-denied`.
-2. **Cada área solo tiene sus herramientas.** El modelo recibe únicamente las de su área; si pidiera el nombre de otra, el servidor responde «Herramienta desconocida» sin ejecutar nada.
-3. **El lector rechaza colecciones ajenas.** Toda lectura pasa por `crearLector`, que solo admite las colecciones de `areas/<área>.js`. (Con el Admin SDK las reglas de Firestore no aplican: esta es la única barrera del lado del servidor.)
-
-Además, cada conversación es por persona **y** por área (`sesionId = área__correo`), así que el historial de un área nunca llega a otra.
+1. **Las áreas salen del servidor**, de los roles de `allowed_users`.
+2. **El enrutador solo ofrece las áreas de la persona.** Si el modelo pidiera otra, el servidor responde «Herramienta desconocida» sin consultar nada, y el prompt ni siquiera nombra las áreas que la persona no tiene.
+3. **Cada motor solo tiene sus herramientas**, y estas solo leen su lista cerrada de colecciones (`crearLector`). Con el Admin SDK las reglas de Firestore no aplican: esta es la única barrera del lado del servidor.
 
 Dentro de IA Academy, un Trainer solo ve sus formaciones (con sus sesiones y estudiantes), igual que en la pantalla. Los datos personales de los estudiantes (cédula, teléfono, correo, pagos) nunca llegan al modelo.
 
-## Varias consultas al mismo tiempo
-
-- **Personas distintas, o la misma persona en áreas distintas:** cada petición es independiente; no se tocan.
-- **La misma persona, la misma área, dos mensajes seguidos:** se toma un bloqueo (`chatbot_areas_bloqueos`, solo servidor). El segundo recibe «Todavía estoy respondiendo tu mensaje anterior». El bloqueo vence a los 150 s por si la función muere sin liberarlo.
-- **Reintentos y dobles clics:** cada mensaje lleva un id (`mensajeId`). Repetirlo devuelve la respuesta ya guardada sin volver a consultar al modelo.
-- **Plazo:** una pregunta tiene 100 s en total (la función permite 120), para que siempre quede margen de guardar la respuesta.
-
-## Cómo agregar una herramienta a un área
+## Cómo agregar una herramienta a un área de solo lectura
 
 1. En `areas/<área>.js`: agrégala a `HERRAMIENTAS` y al `switch` de `ejecutar`. Lee **solo** con `leer('<colección>')`.
 2. Si la colección es nueva para el área, agrégala a `COLECCIONES` de ese archivo (y a `firestore.rules` si el cliente también la lee).
 3. Datos sensibles: descártalos **antes** de devolver el resultado (no confíes en que el modelo no los muestre).
 4. Agrega su prueba en `pruebas-functions/asistenteAreas.test.js` (y la de «no aparece en otra área» si corresponde).
 
-## Cómo agregar un área nueva (los cuatro lugares que deben cambiar juntos)
+## Cómo agregar un área nueva (los lugares que deben cambiar juntos)
 
-1. `areas/<área>.js` + `registro.js` (servidor).
-2. `hasAsistenteAreaAccess` en `firestore.rules` (hay una prueba que falla si el servidor y las reglas no tienen las mismas áreas).
-3. `AreaAsistente` y `CONFIG_ASISTENTE_AREAS` en `src/features/asistente-areas/data/asistenteAreasData.ts`.
-4. Módulo de permisos (`MODULE_KEYS`, `canAccessModule`, `modulosDocumentados.ts`), ruta en `App.tsx` y ítem en `navegacionSidebar.ts`. Después, regenerar la matriz: `ACTUALIZAR_MATRIZ=1 npx vitest run src/lib/permissions.matriz.test.ts`.
+1. `areas/<área>.js` + `registro.js` (servidor), con su alcance.
+2. `hasOrbitAccess` en `firestore.rules` (hay una prueba que falla si el servidor y las reglas no tienen las mismas áreas).
+3. `AREAS_CONSULTA_ORBIT` en `src/features/orbit/data/orbitData.ts` (una prueba comprueba que coincide con el servidor) y el rol en `ROLES_DE_AREA_CON_ORBIT` de `src/lib/permissions.ts`.
+4. Después, regenerar la matriz: `ACTUALIZAR_MATRIZ=1 npx vitest run src/lib/permissions.matriz.test.ts`.
 
 ## Puesta en marcha
 
-Usa el mismo secreto `DEEPSEEK_API_KEY` que el asistente de Tech Leap (ya configurado). Desde la carpeta del frontend (`crm-frontend/`, donde está `firebase.json`):
+Usa el mismo secreto `DEEPSEEK_API_KEY` y los de WhatsApp (ya configurados). Desde la carpeta del frontend (`crm-frontend/`, donde está `firebase.json`):
 
 ```bash
 firebase deploy --only firestore:rules
-firebase deploy --only functions:asistenteAreaEnviarMensaje,functions:asistenteAreaBorrarConversacion,functions:orbitRegistrarCelular,functions:orbitGuardarPreferencias,functions:techLeapChatbotEnviarMensaje,functions:techLeapChatbotWebhook,functions:techLeapChatbotProcesarWhatsApp
+firebase deploy --only functions:orbitEnviarMensaje,functions:orbitBorrarConversacion,functions:orbitResolverAccion,functions:orbitRegistrarCelular,functions:orbitGuardarPreferencias,functions:techLeapChatbotWebhook,functions:techLeapChatbotProcesarWhatsApp
 npm run build && firebase deploy --only hosting
 ```
 
-Primero las reglas y las funciones, y al final el hosting: así la pantalla nueva nunca llama a una función que aún no existe. Las funciones de Tech Leap se despliegan también porque ahora exigen el número y respetan las preferencias.
+Primero las reglas y las funciones, y al final el hosting: así la pantalla nueva nunca llama a una función que aún no existe. Las funciones por área (`asistenteAreaEnviarMensaje`, `asistenteAreaBorrarConversacion`, `techLeapChatbotEnviarMensaje`, `techLeapChatbotBorrarConversacion` y `techLeapChatbotResolverAccion`) ya no existen: se pueden borrar de Firebase cuando el hosting nuevo esté publicado (`firebase functions:delete <nombre>`).
 
-**Antes de desplegar:** con las reglas nuevas, quien gestiona usuarios deja de poder editar el celular de otras personas. Quien aún no lo tenga registrado debe hacerlo desde su Orbit para poder escribirle al asistente por la web.
+El webhook de WhatsApp conserva su nombre (`techLeapChatbotWebhook`) porque su URL está configurada en Meta: no se renombra.
 
 ## Pruebas
 
-- Funciones: `npm run test:functions` (Firestore en memoria y DeepSeek simulado).
-- Reglas con emulador: `npm run test:reglas` (necesita Java 21).
+`npm run test:functions` desde `crm-frontend/`. Las de Orbit general están en `pruebas-functions/index.test.js` (web y WhatsApp, incluido el caso de una persona de FullService que registra su número y escribe por WhatsApp), `orbit.test.js` (número y preferencias) y `asistenteAreas.test.js` (aislamiento de los motores de cada área). DeepSeek, Firestore y Meta están simulados (`_entorno.js`).

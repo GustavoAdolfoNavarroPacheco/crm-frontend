@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
-import { AREAS_USUARIOS, ROLE_LABELS, RoleSlug, hasFullAccess } from '@/lib/permissions';
-import { NavItem, empresasItem, clientesItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
+import { AREAS_USUARIOS, ROLE_LABELS, RoleSlug, canAccessModule, hasFullAccess } from '@/lib/permissions';
+import { NavItem, empresasItem, clientesItem, orbitItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
 import { SlidingIndicator, NavMenuItem } from './IndicadorSidebar';
 import { AcordeonArea } from './AcordeonAreaSidebar';
 import { useIndicatorGeometry } from './useIndicadorSidebar';
@@ -47,6 +47,8 @@ export function AppSidebar() {
   // con acceso (fullservice incluido) ve su propia área aplanada bajo su propia sección.
   const isAdminSupervisor = hasFullAccess(roles);
   const hasAnyAccess = canModify || hasRestrictedView;
+  // Apartados Generales: Orbit solo aparece para quien tiene acceso a alguna de las cuatro áreas.
+  const apartadosGenerales: NavItem[] = [empresasItem, clientesItem, ...(canAccessModule(roles, 'orbit') ? [orbitItem] : [])];
   // Vista propia del rol fullservice (no supervisor): sus 3 métricas van en su propio
   // desplegable anidado "Métricas ▾" — para DEV/CEO/Coordinador de Operaciones no cambia nada.
   const isFullServiceOwnView = !isAdminSupervisor && roles.includes('fullservice');
@@ -172,8 +174,7 @@ export function AppSidebar() {
   const areaItems = areaRolesWithItems.flatMap((r) => dynamicAreaItemsByRole[r] ?? []);
   const areaLabel = areaRolesWithItems.map((r) => ROLE_LABELS[r]).join(' · ');
   const generalMatchItems = [
-    empresasItem,
-    clientesItem,
+    ...apartadosGenerales,
     ...areaItems,
     ...(isFullServiceOwnView ? fullServiceOwnMetricasItems : []),
     metricasGeneralesItem,
@@ -219,7 +220,7 @@ export function AppSidebar() {
         return sub ? sub.key : 'fullservice';
       }
       if (isMetricasEmpresasRoute) return metricasGeneralesItem.key;
-      const gen = [empresasItem, clientesItem].find((i) => isActivePath(i.url));
+      const gen = apartadosGenerales.find((i) => isActivePath(i.url));
       return gen ? gen.key : null;
     }
     if (hasAnyAccess) {
@@ -300,7 +301,7 @@ export function AppSidebar() {
                   <SidebarGroupLabel>Apartados Generales</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
-                      {[empresasItem, clientesItem].map((item) => (
+                      {apartadosGenerales.map((item) => (
                         <NavMenuItem
                           key={item.key}
                           item={item}

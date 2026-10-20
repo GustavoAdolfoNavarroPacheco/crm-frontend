@@ -1,4 +1,7 @@
-# ChatBot de Tech Leap — guía de puesta en marcha
+# Orbit (WhatsApp y web) — guía de puesta en marcha
+
+> Orbit es ahora UN solo asistente para todas las áreas (ver `asistenteAreas/README.md`). Este documento conserva el nombre de cuando era
+> solo de Tech Leap: la guía de Meta, los secretos y el despliegue siguen siendo estos, y el motor de Tech Leap vive en `techLeapAssistant.js`.
 
 Este apartado ya está construido (widget web + webhook de WhatsApp + el "cerebro" que consulta
 Firestore). Lo único que falta para que funcione en producción son credenciales externas que
@@ -6,14 +9,15 @@ solo tú puedes crear (Meta y DeepSeek) y dos comandos de despliegue.
 
 ## 1. Cómo funciona (resumen)
 
-- **Widget web** (`/tech-leap/chatbot` en el CRM): llama a la Cloud Function `techLeapChatbotEnviarMensaje`.
+- **Widget web** (`/orbit` en el CRM, un solo apartado para todas las áreas): llama a la Cloud Function `orbitEnviarMensaje`.
 - **WhatsApp**: Meta le pega al webhook `techLeapChatbotWebhook` cada vez que alguien le escribe al número del bot.
 - Ambos caminos terminan en el mismo lugar (`functions/techLeapAssistant.js`): arma el historial reciente de esa persona, se lo manda a DeepSeek junto con un set de "herramientas" (funciones que consultan Firestore: buscar oportunidades, vacantes, candidatos, vinculaciones, tareas, empresas, postulaciones y un resumen general), y DeepSeek solo puede responder con lo que esas herramientas le devuelven — nunca con lo que "sepa" de memoria.
 - Los valores comerciales (valor estimado de una Oportunidad, valor acordado de una Vinculación) se ocultan ANTES de llegar al modelo si quien pregunta no tiene función Comercial/Líderes (u otras según el caso) — mismo criterio que ya existe en el resto del CRM (`puedeVerValoresComercialesTechLeap`/`puedeVerValoresVinculacionTechLeap`), pero aplicado en el servidor, no solo en la pantalla.
 - Los campos de documento, correo, teléfono, observaciones y resultados de evaluación de un candidato no van en los resultados que recibe el modelo, ni siquiera a quien tiene permiso (G-04). Buscar por ellos sí funciona: la búsqueda se hace en el servidor. La ficha completa la ve la persona en el CRM y, en WhatsApp, al elegir un candidato de la lista. Pendiente (G-04, sin resolver): datos de contacto escritos en campos de texto libre (experiencia, habilidades, disponibilidad, títulos de tareas), los conteos por disponibilidad, el historial guardado antes del cambio y la pregunta de la propia persona.
 - Quién puede usarlo:
-  - Web: cualquiera con rol `tech-leap` o acceso total (DEV/CEO/Coordinador de Operaciones), igual que el resto del área.
-  - WhatsApp: solo los números registrados en **Tech Leap > Usuarios**, columna "Celular (WhatsApp)" — cualquier otro número recibe un mensaje de "no autorizado" y no se procesa.
+  - Web: cualquiera con acceso a alguna de las cuatro áreas (FullService, IA Academy, Tech Leap, Hubux) o que las supervise (DEV/CEO/Coordinador de Operaciones). Cada persona consulta lo de SUS áreas; quien las supervisa consulta las cuatro.
+  - WhatsApp: cualquier persona que haya **registrado su número en Orbit** (columna «Celular» de `allowed_users_privado`, se escribe con `orbitRegistrarCelular`) y tenga acceso a alguna área. El número se compara en dígitos, exacto: se guarda con el indicativo de país (un celular colombiano de 10 dígitos recibe el 57). Cualquier otro número recibe «no está registrado en Orbit» y no se procesa.
+  - Las listas de candidatos y los botones de Confirmar/Cancelar son de Tech Leap: quien no tiene esa área y toca uno recibe «Eso es de Tech Leap y tu cuenta no tiene acceso a esa área».
 
 ## 2. Crear la App de Meta (una sola vez)
 
@@ -55,7 +59,7 @@ Cada comando pide pegar el valor y lo guarda cifrado en Secret Manager de Google
 ```bash
 cd crm/frontend
 firebase deploy --only firestore:rules
-firebase deploy --only functions:techLeapChatbotEnviarMensaje,functions:techLeapChatbotWebhook
+firebase deploy --only functions:orbitEnviarMensaje,functions:orbitBorrarConversacion,functions:orbitResolverAccion,functions:orbitRegistrarCelular,functions:orbitGuardarPreferencias,functions:techLeapChatbotWebhook,functions:techLeapChatbotProcesarWhatsApp
 ```
 
 (La primera vez que despliegues funciones con `defineSecret`, la CLI te pregunta si quieres darles acceso a esos secretos — responde que sí.)
@@ -74,8 +78,8 @@ En el CRM: **Tech Leap > Usuarios**, columna "Celular (WhatsApp)" — cada perso
 
 ## 8. Probar
 
-- **Web**: entra a `/tech-leap/chatbot` con un usuario que tenga rol `tech-leap` y pregúntale algo.
-- **WhatsApp**: desde un celular ya registrado, escríbele al número de prueba (o al productivo) del bot.
+- **Web**: entra a `/orbit` con un usuario de cualquier área y pregúntale algo.
+- **WhatsApp**: registra tu número en Orbit (pantalla `/orbit`) y, desde ese celular, escríbele al número de prueba (o al productivo) del bot. Funciona con cualquier área, no solo con Tech Leap.
 
 ## Limitaciones conocidas de esta primera versión
 

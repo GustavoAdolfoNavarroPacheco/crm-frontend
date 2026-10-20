@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analizarTexto } from './analizarTextoAsistente';
-import { etiquetaDia } from '../../data/chatbotTechLeapFormato';
+import { etiquetaDia } from '../../data/formatoChat';
 
 describe('analizarTexto', () => {
   it('reconoce títulos, viñetas y listas numeradas', () => {

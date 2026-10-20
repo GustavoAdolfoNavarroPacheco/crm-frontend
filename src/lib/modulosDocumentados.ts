@@ -5,6 +5,7 @@ import type { ModuleKey } from './permissions';
 export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: string }> = {
   empresas: { area: 'General', nombre: 'Empresas' },
   clientes: { area: 'General', nombre: 'Clientes' },
+  orbit: { area: 'General', nombre: 'Orbit | Chatbot' },
   'metricas-empresas': { area: 'General', nombre: 'Métricas · Empresas' },
 
   'dashboard-fullservice': { area: 'FullService', nombre: 'Dashboard' },
@@ -13,7 +14,6 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   cartera: { area: 'FullService', nombre: 'Cartera' },
   proyeccion: { area: 'FullService', nombre: 'Proyección' },
   chatbot: { area: 'FullService', nombre: 'ChatBot' },
-  'chatbot-fullservice': { area: 'FullService', nombre: 'Orbit | Chatbot' },
   'metricas-proyectos': { area: 'FullService', nombre: 'Métricas · Proyectos' },
   'metricas-cartera': { area: 'FullService', nombre: 'Métricas · Cartera' },
   'metricas-comercial': { area: 'FullService', nombre: 'Métricas · Comercial' },
@@ -31,7 +31,6 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'estudiantes-ia-academy': { area: 'IA Academy', nombre: 'Estudiantes' },
   'solicitudes-ia-academy': { area: 'IA Academy', nombre: 'Solicitudes' },
   'oportunidades-ia-academy': { area: 'IA Academy', nombre: 'Oportunidades' },
-  'chatbot-ia-academy': { area: 'IA Academy', nombre: 'Orbit | Chatbot' },
   'herramientas-ia': { area: 'IA Academy', nombre: 'Herramientas IA' },
   'config-permisos': { area: 'IA Academy', nombre: 'Permisos' },
   'usuarios-ia-academy': { area: 'IA Academy', nombre: 'Usuarios del área' },
@@ -44,7 +43,6 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'vinculaciones-tech-leap': { area: 'Tech Leap', nombre: 'Vinculaciones' },
   'reportes-tech-leap': { area: 'Tech Leap', nombre: 'Reportes' },
   'tareas-tech-leap': { area: 'Tech Leap', nombre: 'Tareas' },
-  'chatbot-tech-leap': { area: 'Tech Leap', nombre: 'Orbit | Chatbot' },
   'usuarios-tech-leap': { area: 'Tech Leap', nombre: 'Usuarios del área' },
 
   'guia-hubux': { area: 'Hubux', nombre: 'Guía' },
@@ -53,7 +51,6 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'agendamiento-hubux': { area: 'Hubux', nombre: 'Agendamiento' },
   'facturacion-hubux': { area: 'Hubux', nombre: 'Facturación' },
   'reportes-hubux': { area: 'Hubux', nombre: 'Reportes' },
-  'chatbot-hubux': { area: 'Hubux', nombre: 'Orbit | Chatbot' },
   'usuarios-hubux': { area: 'Hubux', nombre: 'Usuarios del área' },
 
   'config-shell': { area: 'Configuración', nombre: 'Configuración (entrada)' },

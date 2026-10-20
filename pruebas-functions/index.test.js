@@ -118,8 +118,8 @@ describe('alertasTechLeap (programada)', () => {
   });
 });
 
-describe('techLeapChatbotEnviarMensaje (web)', () => {
-  const enviar = (email, pregunta) => fn.techLeapChatbotEnviarMensaje(solicitud(email, { pregunta }));
+describe('orbitEnviarMensaje (web)', () => {
+  const enviar = (email, pregunta) => fn.orbitEnviarMensaje(solicitud(email, { pregunta }));
   const codigo = async (promesa) => { try { await promesa; } catch (e) { return e.code; } return null; };
 
   test('exige sesión, mensaje no vacío y no más de 1000 caracteres', async () => {
@@ -129,12 +129,17 @@ describe('techLeapChatbotEnviarMensaje (web)', () => {
     assert.equal(await codigo(enviar(CORREO, 'x'.repeat(1001))), 'invalid-argument');
   });
 
-  test('solo entra quien tiene el rol de Tech Leap o acceso total', async () => {
+  test('entra quien tiene acceso a alguna de las áreas de Orbit; quien no tiene ninguna, no', async () => {
     assert.equal(await codigo(enviar('forastero@x.co', 'hola')), 'permission-denied'); // sin documento
+    sembrarUsuario('sinarea@x.co', { roles: ['rol-sin-area'] });
+    assert.equal(await codigo(enviar('sinarea@x.co', 'hola')), 'permission-denied');
+    // Una persona de otra área también entra (Orbit ya no es solo de Tech Leap): le responde el motor de SU área.
     sembrarUsuario('ia@x.co', { roles: ['ia-academy'] });
-    assert.equal(await codigo(enviar('ia@x.co', 'hola')), 'permission-denied');
+    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola desde IA Academy'));
+    assert.deepEqual(await enviar('ia@x.co', '¿qué formaciones hay?'), { respuesta: 'Hola desde IA Academy' });
+    // Quien supervisa todo pasa por el enrutador: elige el área y la respuesta de esa área llega tal cual.
     sembrarUsuario('jefe@x.co', { roles: ['ceo'] });
-    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefe'));
+    red.respuestasIA.push(herramienta('consultar_tech_leap', { pregunta: '¿cuántos candidatos hay?' }), herramienta('no_requiere_datos', {}), texto('Hola jefe'));
     assert.deepEqual(await enviar('jefe@x.co', '¿cuántos candidatos hay?'), { respuesta: 'Hola jefe' });
   });
 
@@ -153,7 +158,7 @@ describe('techLeapChatbotEnviarMensaje (web)', () => {
   test('un saludo suelto se contesta al instante, igual que en WhatsApp: sin consultar al modelo, y queda guardado en la conversación', async () => {
     sembrarUsuario();
     const r = await enviar(CORREO, 'Buenos días');
-    assert.match(r.respuesta, /^Hola Ana, soy Orbit Tech Leap, el asistente de Tech Leap/);
+    assert.match(r.respuesta, /^Hola Ana, soy Orbit, el asistente de Tech Leap/);
     assert.equal(red.deepseek.length, 0);
     assert.deepEqual(env.todos('tech_leap_chatbot_mensajes').map((m) => m.rol).sort(), ['asistente', 'usuario']);
   });
@@ -175,7 +180,7 @@ describe('techLeapChatbotEnviarMensaje (web)', () => {
   });
 });
 
-describe('techLeapChatbotBorrarConversacion', () => {
+describe('orbitBorrarConversacion', () => {
   test('borra solo la conversación WEB de quien llama (no la de WhatsApp ni la de otra persona)', async () => {
     sembrarUsuario();
     const m = (id, email, canal) => env.poner('tech_leap_chatbot_mensajes', id, { usuarioEmail: email, canal, sesionId: email, rol: 'usuario', texto: id });
@@ -183,7 +188,7 @@ describe('techLeapChatbotBorrarConversacion', () => {
     m('web2', CORREO, 'web');
     m('wa1', CORREO, 'whatsapp');
     m('ajena', 'otra@x.co', 'web');
-    const r = await fn.techLeapChatbotBorrarConversacion(solicitud(CORREO, {}));
+    const r = await fn.orbitBorrarConversacion(solicitud(CORREO, {}));
     assert.deepEqual(r, { eliminados: 2 });
     assert.deepEqual(env.todos('tech_leap_chatbot_mensajes').map((x) => x.id).sort(), ['ajena', 'wa1']);
   });
@@ -191,19 +196,19 @@ describe('techLeapChatbotBorrarConversacion', () => {
   test('borra en lotes cuando hay más de 400 mensajes', async () => {
     sembrarUsuario();
     for (let i = 0; i < 450; i += 1) env.poner('tech_leap_chatbot_mensajes', `m${i}`, { usuarioEmail: CORREO, canal: 'web' });
-    const r = await fn.techLeapChatbotBorrarConversacion(solicitud(CORREO, {}));
+    const r = await fn.orbitBorrarConversacion(solicitud(CORREO, {}));
     assert.equal(r.eliminados, 450);
     assert.equal(env.todos('tech_leap_chatbot_mensajes').length, 0);
   });
 
   test('exige sesión y acceso al área', async () => {
-    await assert.rejects(() => fn.techLeapChatbotBorrarConversacion(solicitud(undefined, {})), { code: 'unauthenticated' });
-    await assert.rejects(() => fn.techLeapChatbotBorrarConversacion(solicitud('nadie@x.co', {})), { code: 'permission-denied' });
+    await assert.rejects(() => fn.orbitBorrarConversacion(solicitud(undefined, {})), { code: 'unauthenticated' });
+    await assert.rejects(() => fn.orbitBorrarConversacion(solicitud('nadie@x.co', {})), { code: 'permission-denied' });
   });
 });
 
-describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
-  const resolver = (email, mensajeId, decision) => fn.techLeapChatbotResolverAccion(solicitud(email, { mensajeId, decision }));
+describe('orbitResolverAccion (confirmar / cancelar)', () => {
+  const resolver = (email, mensajeId, decision) => fn.orbitResolverAccion(solicitud(email, { mensajeId, decision }));
   const propuesta = (extra = {}) => ({
     sesionId: CORREO, canal: 'web', usuarioEmail: CORREO, rol: 'asistente', texto: 'Voy a crear la tarea',
     accion: { estado: 'pendiente', creadaEn: Date.now(), tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Alta', responsable: CORREO, fecha: '2026-10-12', exito: 'Listo, creé la tarea "Llamar".', ...extra },
@@ -275,7 +280,7 @@ describe('techLeapChatbotResolverAccion (confirmar / cancelar)', () => {
     env.poner('tech_leap_tareas', 't2', { titulo: 'Llamar a Acme', estado: 'En progreso', fechaVencimiento: '2020-10-01', responsable: CORREO });
     env.poner('tech_leap_tareas', 't3', { titulo: 'Futura', estado: 'Pendiente', fechaVencimiento: '2099-01-01', responsable: CORREO });
     red.respuestasIA.push(herramienta('proponer_accion', { tipo: 'eliminar_tareas_vencidas', cantidad_esperada: 2 }), texto('Texto del modelo que NO debe verse'));
-    const { respuesta } = await fn.techLeapChatbotEnviarMensaje(solicitud(CORREO, { pregunta: 'Elimina las 2 vencidas' }));
+    const { respuesta } = await fn.orbitEnviarMensaje(solicitud(CORREO, { pregunta: 'Elimina las 2 vencidas' }));
     // 1.ª confirmación: la lista completa y el resumen, armados por el servidor, en el mismo mensaje.
     assert.match(respuesta, /Tareas vencidas que se eliminarían \(2\)[\s\S]*1\. Confirmar sala — vence 25\/09\/2020[\s\S]*2\. Llamar a Acme[\s\S]*1\.ª de 2 confirmaciones/);
     assert.doesNotMatch(respuesta, /NO debe verse|Futura/);
@@ -368,7 +373,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal(r.codigo, 200);
     assert.equal(red.deepseek.length, 0);
     assert.equal(red.whatsapp.length, 1);
-    assert.match(red.whatsapp[0].body.text.body, /no está autorizado para consultar a Orbit Tech Leap/);
+    assert.match(red.whatsapp[0].body.text.body, /no está registrado en Orbit/);
     assert.equal(red.whatsapp[0].body.to, '573001234567');
     assert.equal(red.whatsapp[0].headers.Authorization, `Bearer ${env.secretos.WHATSAPP_ACCESS_TOKEN}`);
     assert.match(red.whatsapp[0].url, /\/555000111\/messages$/);
@@ -393,7 +398,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal(r.codigo, 200);
     assert.equal(red.deepseek.length, 0);
     assert.equal(red.whatsapp.length, 1);
-    assert.match(red.whatsapp[0].body.text.body, /soy Orbit Tech Leap, el asistente de Tech Leap/);
+    assert.match(red.whatsapp[0].body.text.body, /soy Orbit, el asistente de Tech Leap/);
   });
 
   test('el 200 a Meta sale ANTES de consultar a DeepSeek (si no, Meta reintenta y el trabajo puede cortarse)', async () => {
@@ -549,14 +554,14 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
 
   test('también escribe al bot el acceso total (dev/ceo/coordinador) con su celular registrado', async () => {
     sembrarUsuario(CORREO, { roles: ['ceo'], celular: '3001234567' });
-    red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola jefa'));
     // El celular guardado no trae código de país: no coincide con 57300…, así que NO se autoriza por parecido.
     await llamar({ cuerpo: mensajeTexto('hola') });
-    assert.match(red.whatsapp[0].body.text.body, /no está autorizado/);
+    assert.match(red.whatsapp[0].body.text.body, /no está registrado en Orbit/);
     env.limpiarTodo();
     sembrarUsuario(CORREO, { roles: ['ceo'], celular: '57 300 123 4567' });
     red.whatsapp.length = 0;
-    red.respuestasIA.push(herramienta('resumen_general', {}), texto('Hola jefa'));
+    // El acceso total pasa por el enrutador de Orbit: elige Tech Leap y la respuesta de esa área llega tal cual.
+    red.respuestasIA.push(herramienta('consultar_tech_leap', { pregunta: '¿cuántos candidatos hay?' }), herramienta('resumen_general', {}), texto('Hola jefa'));
     await llamar({ cuerpo: mensajeTexto('¿cuántos candidatos hay?') });
     assert.equal(red.whatsapp.at(-1).body.text.body, 'Hola jefa');
   });
@@ -609,7 +614,7 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.equal((await llamar({ cuerpo: mensajeBoton('acc_ok_m1', '573000000000') })).codigo, 200);
     // Un número sin registro que toca un botón recibe el aviso de no autorizado, igual que al escribir texto.
     assert.equal(red.whatsapp.length, 1);
-    assert.match(red.whatsapp[0].body.text.body, /no está autorizado/);
+    assert.match(red.whatsapp[0].body.text.body, /no está registrado en Orbit/);
     assert.equal((await llamar({ cuerpo: mensajeTexto('   ') })).codigo, 200);
     assert.equal(red.deepseek.length + red.whatsapp.length, 1);
   });
@@ -919,5 +924,177 @@ describe('techLeapChatbotWebhook (WhatsApp)', () => {
     assert.ok(env.logs.some((l) => l.nivel === 'error' && /Error procesando mensaje de WhatsApp/.test(String(l.args[0]))));
     // A quien escribió no se le deja solo con el acuse: recibe un aviso de que algo falló.
     assert.match(red.whatsapp.at(-1).body.text.body, /Tuve un problema para procesar tu mensaje/);
+  });
+
+  // --- Orbit general: un solo asistente, con la información que corresponde a cada persona ---
+  describe('Orbit general (todas las áreas, web y WhatsApp)', () => {
+    const GABRIELA = 'gabriela.pedraza@campuslands.com';
+    const NUMERO_GABRIELA = '573112223344';
+    const consulta = (nombre, pregunta) => ({ id: `c_${nombre}`, type: 'function', function: { name: nombre, arguments: JSON.stringify({ pregunta }) } });
+    const llamadas = (...tools) => ({ choices: [{ message: { content: null, tool_calls: tools } }] });
+
+    /** DeepSeek simulado por el prompt: el enrutador de Orbit y el motor de cada área responden según quién pregunta. Guarda cada petición. */
+    function simularPorPrompt() {
+      const base = globalThis.fetch; // El de simularRed: lo que no es DeepSeek (WhatsApp) sigue yendo ahí.
+      const peticiones = [];
+      const respuesta = (message) => ({ ok: true, status: 200, json: async () => ({ choices: [{ message }] }) });
+      globalThis.fetch = async (url, init) => {
+        if (!String(url).startsWith('https://api.deepseek.com')) return base(url, init);
+        const body = JSON.parse(init.body);
+        peticiones.push(body);
+        const sistema = body.messages[0].content;
+        const ultimo = body.messages[body.messages.length - 1];
+        if (/No tienes datos propios/.test(sistema)) {
+          if (ultimo.role === 'tool') return respuesta({ content: 'Resumen combinado de las áreas' });
+          return respuesta({ content: null, tool_calls: [consulta('consultar_fullservice', '¿cuántos proyectos hay?'), consulta('consultar_hubux', '¿cuántas oportunidades hay?')] });
+        }
+        const area = /área (FullService|Hubux|IA Academy) del CRM/.exec(sistema)[1];
+        if (ultimo.role === 'tool') return respuesta({ content: `[${area}] listo` });
+        return respuesta({ content: null, tool_calls: [{ id: 'm1', type: 'function', function: { name: 'resumen_general', arguments: '{}' } }] });
+      };
+      return { peticiones, restaurar: () => { globalThis.fetch = base; } };
+    }
+
+    test('el caso de Gabriela: registra su número en Orbit (cuenta de FullService) y por WhatsApp recibe la respuesta de su área, no «no está autorizado»', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela Pedraza', roles: ['fullservice'] });
+      assert.deepEqual(await fn.orbitRegistrarCelular(solicitud(GABRIELA, { celular: '311 222 3344' })), { celular: NUMERO_GABRIELA });
+      red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola Gabriela, aquí FullService'));
+      await llamar({ cuerpo: mensajeTexto('¿cómo vamos?', NUMERO_GABRIELA) });
+      assert.equal(red.whatsapp.length, 1);
+      assert.equal(red.whatsapp[0].body.to, NUMERO_GABRIELA);
+      assert.equal(red.whatsapp[0].body.text.body, 'Hola Gabriela, aquí FullService');
+      const mensajes = env.todos('tech_leap_chatbot_mensajes');
+      assert.ok(mensajes.length === 2 && mensajes.every((m) => m.canal === 'whatsapp' && m.sesionId === `wa_${NUMERO_GABRIELA}` && m.usuarioEmail === GABRIELA));
+    });
+
+    for (const [titulo, roles] of [['IA Academy', ['ia-academy']], ['Hubux', ['hubux']], ['Tech Leap', ['tech-leap']]]) {
+      test(`${titulo}: con el número registrado en Orbit, por WhatsApp responde SU área`, async () => {
+        const correo = 'persona@campuslands.test';
+        env.ponerUsuario(correo, { email: correo, nombre: 'Persona Prueba', roles });
+        await fn.orbitRegistrarCelular(solicitud(correo, { celular: '311 222 3344' }));
+        red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto(`Respuesta de ${titulo}`));
+        await llamar({ cuerpo: mensajeTexto('hola equipo', NUMERO_GABRIELA) });
+        assert.equal(red.whatsapp.at(-1).body.text.body, `Respuesta de ${titulo}`);
+      });
+    }
+
+    test('el número funciona sin importar cómo se escribió al registrarlo (con símbolos, con +57, sin indicativo)', async () => {
+      for (const escrito of ['+57 (311) 222-3344', '311 222 3344', '3112223344', '57 311 222 3344']) {
+        env.limpiarTodo();
+        red.whatsapp.length = 0;
+        env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela', roles: ['fullservice'] });
+        await fn.orbitRegistrarCelular(solicitud(GABRIELA, { celular: escrito }));
+        assert.equal(env.leer('allowed_users_privado', GABRIELA).celular, NUMERO_GABRIELA, escrito);
+        red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('ok'));
+        await llamar({ cuerpo: mensajeTexto('hola equipo', NUMERO_GABRIELA) });
+        assert.equal(red.whatsapp.at(-1).body.text.body, 'ok', escrito);
+      }
+    });
+
+    test('un número que nadie registró recibe el aviso de registrarlo en Orbit, aunque esté escribiendo desde otra cuenta con rol de área', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela', roles: ['fullservice'] });
+      await llamar({ cuerpo: mensajeTexto('hola', '573009998877') });
+      assert.match(red.whatsapp[0].body.text.body, /no está registrado en Orbit/);
+      assert.equal(red.deepseek.length, 0);
+    });
+
+    for (const [roles, cargo] of [[['ceo'], 'CEO'], [['dev'], 'DEV \\(desarrollo\\)'], [['coordinador-operaciones'], 'Coordinador de Operaciones \\(CO\\)']]) {
+      test(`quien es ${cargo.replace(/\\/g, '')} recibe un saludo que dice su cargo y las 4 áreas que puede consultar, sin llamar al modelo`, async () => {
+        sembrarUsuario(CORREO, { roles, celular: '573001234567', nombre: 'Luis Gómez' });
+        await llamar({ cuerpo: mensajeTexto('hola') });
+        const saludo = red.whatsapp[0].body.text.body;
+        assert.match(saludo, new RegExp(`Te atiendo como ${cargo}`));
+        assert.match(saludo, /las 4 áreas actuales/);
+        for (const area of ['FullService', 'IA Academy', 'Tech Leap', 'Hubux']) assert.match(saludo, new RegExp(area));
+        assert.equal(red.deepseek.length, 0);
+      });
+    }
+
+    test('el enrutador sabe con qué cargo habla y ofrece una herramienta por cada una de las 4 áreas', async () => {
+      sembrarUsuario(CORREO, { roles: ['coordinador-operaciones'], celular: '573001234567', nombre: 'Luis Gómez' });
+      red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Puedo ayudarte con las 4 áreas'));
+      await llamar({ cuerpo: mensajeTexto('¿qué puedes hacer por mí?') });
+      const peticion = red.deepseek[0];
+      assert.match(peticion.messages[0].content, /es Coordinador de Operaciones \(CO\)/);
+      assert.match(peticion.messages[0].content, /las 4 áreas actuales/);
+      assert.match(peticion.messages[0].content, /Canal: WhatsApp/);
+      assert.deepEqual(peticion.tools.map((t) => t.function.name).sort(), ['consultar_fullservice', 'consultar_hubux', 'consultar_ia_academy', 'consultar_tech_leap', 'no_requiere_datos']);
+      assert.equal(red.whatsapp[0].body.text.body, 'Puedo ayudarte con las 4 áreas');
+    });
+
+    test('una pregunta que abarca dos áreas: el enrutador consulta cada una con su motor, solo con sus herramientas, y compone la respuesta', async () => {
+      sembrarUsuario(CORREO, { roles: ['ceo'], celular: '573001234567' });
+      env.poner('proyectos', 'p1', { nombre: 'Portal', estado: 'activo' });
+      env.poner('hubux_oportunidades', 'o1', { cliente: 'Acme', etapa: 'Cotizado', valor: 1000 });
+      const sim = simularPorPrompt();
+      try {
+        await llamar({ cuerpo: mensajeTexto('Dame cómo van FullService y Hubux') });
+      } finally {
+        sim.restaurar();
+      }
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'Resumen combinado de las áreas');
+      const motores = sim.peticiones.filter((b) => !/No tienes datos propios/.test(b.messages[0].content));
+      for (const area of ['FullService', 'Hubux']) {
+        const propias = motores.filter((b) => b.messages[0].content.includes(`área ${area} del CRM`));
+        assert.equal(propias.length, 2, `el motor de ${area} hizo su consulta y su respuesta`);
+        const nombres = propias[0].tools.map((t) => t.function.name);
+        assert.ok(nombres.includes('resumen_general'));
+        assert.ok(!nombres.some((n) => ['consultar_fullservice', 'consultar_hubux', 'consultar_ia_academy', 'consultar_tech_leap'].includes(n)), 'un motor de área no ve las herramientas del enrutador');
+      }
+      const final = sim.peticiones.at(-1);
+      const resultados = final.messages.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content));
+      assert.deepEqual(resultados.map((r) => r.area).sort(), ['FullService', 'Hubux']);
+      assert.ok(resultados.every((r) => /listo/.test(r.respuesta)));
+    });
+
+    test('quien tiene dos áreas (FullService y Hubux) solo ve esas dos: el prompt no nombra las otras y pedir otra no consulta nada', async () => {
+      sembrarUsuario(CORREO, { roles: ['fullservice', 'hubux'], celular: '573001234567' });
+      env.poner('tech_leap_candidatos', 'c1', { nombreCompleto: 'Persona Secreta' });
+      red.respuestasIA.push(llamadas(consulta('consultar_tech_leap', 'dame los candidatos')), texto('No tengo acceso a Tech Leap'));
+      await llamar({ cuerpo: mensajeTexto('dame los candidatos') });
+      const [primera, segunda] = red.deepseek;
+      assert.deepEqual(primera.tools.map((t) => t.function.name).sort(), ['consultar_fullservice', 'consultar_hubux', 'no_requiere_datos']);
+      assert.match(primera.messages[0].content, /FullService/);
+      assert.match(primera.messages[0].content, /Hubux/);
+      assert.ok(!/IA Academy|Tech Leap/.test(primera.messages[0].content));
+      assert.ok(!/cargo:/.test(primera.messages[0].content), 'sin cargo de supervisión');
+      const tool = JSON.parse(segunda.messages.find((m) => m.role === 'tool').content);
+      assert.match(tool.error, /Herramienta desconocida/);
+      assert.ok(!JSON.stringify(red.deepseek).includes('Persona Secreta'));
+      assert.equal(red.whatsapp.at(-1).body.text.body, 'No tengo acceso a Tech Leap');
+    });
+
+    test('una acción de Tech Leap pedida por el CEO llega con sus botones de confirmar, por el enrutador', async () => {
+      sembrarUsuario(CORREO, { roles: ['ceo'], celular: '573001234567' });
+      env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', responsable: CORREO });
+      red.respuestasIA.push(
+        llamadas(consulta('consultar_tech_leap', 'elimina la tarea Llamar')),
+        herramienta('proponer_accion', { tipo: 'eliminar_tarea', id: 't1' }),
+        texto('Voy a eliminar la tarea. ¿Confirmas?'),
+      );
+      await llamar({ cuerpo: mensajeTexto('elimina la tarea Llamar') });
+      assert.equal(red.whatsapp.length, 1);
+      assert.equal(red.whatsapp[0].body.type, 'interactive');
+      assert.equal(env.todos('tech_leap_tareas').length, 1, 'todavía no se borra nada');
+      const propuesta = env.todos('tech_leap_chatbot_mensajes').find((m) => m.accion);
+      assert.equal(propuesta.accion.tipo, 'eliminar_tarea');
+    });
+
+    test('quien no tiene Tech Leap y toca una lista o un botón de Tech Leap recibe un aviso claro, no el de «número no registrado»', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela', roles: ['fullservice'], celular: NUMERO_GABRIELA });
+      await llamar({ cuerpo: mensajeBoton('acc_ok_m1', NUMERO_GABRIELA) });
+      await llamar({ cuerpo: { entry: [{ changes: [{ value: { messages: [{ from: NUMERO_GABRIELA, type: 'interactive', interactive: { list_reply: { id: 'cand:c1', title: 'X' } } }] } }] }] } });
+      assert.deepEqual(red.whatsapp.map((m) => m.body.text.body), ['Eso es de Tech Leap y tu cuenta no tiene acceso a esa área.', 'Eso es de Tech Leap y tu cuenta no tiene acceso a esa área.']);
+    });
+
+    test('por la web: quien no tiene Tech Leap conversa, borra su conversación y no puede resolver acciones de Tech Leap', async () => {
+      env.ponerUsuario(GABRIELA, { email: GABRIELA, nombre: 'Gabriela', roles: ['fullservice'], celular: NUMERO_GABRIELA });
+      red.respuestasIA.push(herramienta('no_requiere_datos', {}), texto('Hola desde FullService'));
+      assert.deepEqual(await fn.orbitEnviarMensaje(solicitud(GABRIELA, { pregunta: '¿cómo vamos?' })), { respuesta: 'Hola desde FullService' });
+      assert.equal(env.todos('tech_leap_chatbot_mensajes').filter((m) => m.usuarioEmail === GABRIELA && m.canal === 'web').length, 2);
+      await assert.rejects(fn.orbitResolverAccion(solicitud(GABRIELA, { mensajeId: 'x', decision: 'confirmar' })), (err) => { assert.equal(err.code, 'permission-denied'); return true; });
+      assert.deepEqual(await fn.orbitBorrarConversacion(solicitud(GABRIELA, {})), { eliminados: 2 });
+      assert.equal(env.todos('tech_leap_chatbot_mensajes').length, 0);
+    });
   });
 });

@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BarraAccion } from './BarraAccion';
 import { BurbujaMensaje } from './BurbujasChat';
-import type { AccionChatbotTechLeap } from '../../data/chatbotTechLeapData';
+import type { AccionOrbit } from '../../data/orbitChatData';
 
-const accion = (p: Partial<AccionChatbotTechLeap> = {}): AccionChatbotTechLeap => ({ tipo: 'crear_tarea', id: 'a1', estado: 'pendiente', peligrosa: false, resumen: 'Crear tarea', ...p });
+const accion = (p: Partial<AccionOrbit> = {}): AccionOrbit => ({ tipo: 'crear_tarea', id: 'a1', estado: 'pendiente', peligrosa: false, resumen: 'Crear tarea', ...p });
 
 describe('BarraAccion', () => {
   it('una propuesta vigente permite confirmar o cancelar', async () => {

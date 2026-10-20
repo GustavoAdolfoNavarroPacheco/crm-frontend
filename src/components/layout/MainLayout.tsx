@@ -86,9 +86,8 @@ export function MainLayout({ children }: MainLayoutProps) {
     /^\/ia-academy\/estudiantes\/[^/]+\/editar$/.test(pathname) ||
     pathname.startsWith('/fullservice/chatbot') ||
     pathname === '/tech-leap/tareas' ||
-    pathname === '/tech-leap/chatbot' ||
-    // Orbit de FullService, IA Academy y Hubux: la conversación y sus ajustes ocupan exactamente la ventana.
-    /^\/(fullservice|ia-academy|hubux)\/asistente$/.test(pathname) ||
+    // Orbit: la conversación y sus ajustes ocupan exactamente la ventana.
+    pathname === '/orbit' ||
     esUsuariosDeArea;
 
   // Páginas que ocupan EXACTAMENTE la ventana, sin scroll de página (sus tarjetas se adaptan al alto que les toca). `min-h-full`

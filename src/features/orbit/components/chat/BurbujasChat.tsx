@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Check, Copy, User, Zap } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import type { AccionChatbotTechLeap } from '../../data/chatbotTechLeapData';
+import type { AccionOrbit } from '../../data/orbitChatData';
 import { AuraAsistente } from './AuraAsistente';
 import { BarraAccion } from './BarraAccion';
 import { DURACION_SALIDA_MS } from './constantesChat';
@@ -10,7 +10,7 @@ import { ContenidoAsistente } from './ContenidoAsistente';
 
 export function BurbujaMensaje({ rol, texto, hora, indice, pendiente = false, saliendo = false, retrasoSalida = 0, sinEntrada = false, accion, esUltimo = false, resolviendo = false, onAccion }: {
   rol: 'usuario' | 'asistente'; texto: string; hora: string; indice: number; pendiente?: boolean; saliendo?: boolean; retrasoSalida?: number; sinEntrada?: boolean;
-  accion?: AccionChatbotTechLeap; esUltimo?: boolean; resolviendo?: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
+  accion?: AccionOrbit; esUltimo?: boolean; resolviendo?: boolean; onAccion?: (decision: 'confirmar' | 'cancelar') => void;
 }) {
   const esUsuario = rol === 'usuario';
   const [copiado, setCopiado] = useState(false);
