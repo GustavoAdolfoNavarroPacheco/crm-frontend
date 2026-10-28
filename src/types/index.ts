@@ -1,5 +1,18 @@
 import { ContactoSeguimiento, DocumentoAdjunto, NotaEtapaEntry } from './etapa';
 
+/** Lo que un proyecto cambia de los parámetros de cotización. Cada número es null cuando ese valor sigue al de por defecto (null y no ausente: al guardar con `merge`, null sobrescribe un valor propio anterior). */
+export interface ParametrosPropiosCotizacion {
+  cargaLaboral?: number | null;
+  horasMensuales?: number | null;
+  jornada?: number | null;
+  costosFijos?: number | null;
+  salarioMinimo?: number | null;
+  auxilioTransporte?: number | null;
+  aiu?: number | null;
+  /** Solo los perfiles con algún monto propio, y en cada uno solo los montos que cambian. */
+  roles?: { id: string; basico?: number; bono?: number; otros?: number }[];
+}
+
 // Tipos base
 export interface Empresa {
   id: string;
@@ -203,6 +216,12 @@ export interface Proyecto {
   valorFinal: number;
   porcentajeCierre?: number;
   margenCotizacion?: number;
+  /**
+   * Parámetros propios de la cotización de este proyecto (salario mínimo, AIU, salarios por perfil…). Guarda SOLO lo que difiere de los
+   * valores por defecto; lo que no está (o es null) sigue a los valores por defecto. null o ausente = el proyecto usa los de por defecto.
+   * Ver `combinarParametrosCotizacion` y `diferenciasParametrosCotizacion` (features/proyectos/data/parametrosCotizacionData.ts).
+   */
+  parametrosCotizacion?: ParametrosPropiosCotizacion | null;
   trmCotizacion?: number;
   observacionesCotizacion?: string;
   fasesOrden?: {

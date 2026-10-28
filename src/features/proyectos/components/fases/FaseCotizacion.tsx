@@ -34,7 +34,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { CONTROL_AREA } from '@/components/shared/formulario/estilos';
-import { valorHoraRol } from '../../data/parametrosCotizacionData';
+import { combinarParametrosCotizacion, diferenciasParametrosCotizacion, valorHoraRol } from '../../data/parametrosCotizacionData';
 import { useParametrosCotizacion } from '../../data/parametrosCotizacionStore';
 import { ParametrosCotizacionDialog } from '../ParametrosCotizacionDialog';
 import { HOUR_FACTOR, aplanarFilas, formatCurrency } from './cotizacionFormato';
@@ -49,11 +49,15 @@ const MONTH_COLS = Array.from({ length: 12 }, (_, i) => `M${i + 1}`);
 export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
   const { updateProyecto, empresas } = useData();
   const { isCotizador, canModify } = useAuth();
-  // Parámetros vigentes (Firestore, con respaldo en los valores que antes estaban escritos aquí).
-  const { parametros, guardados: parametrosGuardados } = useParametrosCotizacion();
+  // Valores por defecto vigentes (Firestore, con respaldo en los del código) y, encima, lo que este proyecto cambie: cada proyecto
+  // tiene su propia cotización personalizable, y lo que no cambia sigue a los valores por defecto.
+  const { parametros: parametrosPorDefecto, guardados: parametrosGuardados } = useParametrosCotizacion();
+  const parametros = useMemo(() => combinarParametrosCotizacion(proyecto.parametrosCotizacion, parametrosPorDefecto), [proyecto.parametrosCotizacion, parametrosPorDefecto]);
+  const tieneParametrosPropios = useMemo(() => diferenciasParametrosCotizacion(parametrosPorDefecto, parametros) !== null, [parametrosPorDefecto, parametros]);
   const rolesCotizacion = parametros.roles;
   const jornada = parametros.jornada;
-  const [parametrosOpen, setParametrosOpen] = useState(false);
+  // Qué diálogo de parámetros está abierto: los de este proyecto o los valores por defecto de todos.
+  const [parametrosOpen, setParametrosOpen] = useState<'proyecto' | 'global' | null>(null);
 
   const canEditRolesAndPhases = canModify || isCotizador;
   const [items, setItems] = useState<CotizacionItem[]>(() => {
@@ -301,14 +305,22 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
             <div className="min-w-0">
               <h2 className="text-base font-semibold leading-tight text-foreground">Cotizador</h2>
               <p className="mt-1 text-[13px] text-muted-foreground">Calcula el costo por especialidad y el precio final según el margen.</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {tieneParametrosPropios ? 'Este proyecto usa parámetros propios.' : 'Este proyecto usa los valores por defecto.'}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canModify && (
-              <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => setParametrosOpen(true)} title="Salario mínimo, cargas y salarios por perfil que usa el cálculo">
-                <SlidersHorizontal className="h-4 w-4" />
-                Parámetros
-              </Button>
+              <>
+                <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => setParametrosOpen('proyecto')} title="Salario mínimo, AIU y salarios por perfil que usa la cotización de este proyecto">
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Parámetros
+                </Button>
+                <Button variant="ghost" className="h-10 px-3 text-muted-foreground" onClick={() => setParametrosOpen('global')} title="Los valores que usan todos los proyectos que no tienen parámetros propios">
+                  Valores por defecto
+                </Button>
+              </>
             )}
             <Button variant="outline" className="h-10 gap-2 bg-card" onClick={() => openExportModal()}>
               <FileDown className="h-4 w-4" />
@@ -780,7 +792,23 @@ export function FaseCotizacion({ proyecto }: FaseCotizacionProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ParametrosCotizacionDialog open={parametrosOpen} onOpenChange={setParametrosOpen} parametros={parametros} guardados={parametrosGuardados} />
+      {/* Parámetros de ESTE proyecto: se guarda en el proyecto solo lo que difiere de los valores por defecto. */}
+      <ParametrosCotizacionDialog
+        open={parametrosOpen === 'proyecto'}
+        onOpenChange={(abierto) => setParametrosOpen(abierto ? 'proyecto' : null)}
+        alcance="proyecto"
+        parametros={parametros}
+        referencia={parametrosPorDefecto}
+        guardados={tieneParametrosPropios}
+        onGuardar={(editados) => updateProyecto(proyecto.id, { parametrosCotizacion: diferenciasParametrosCotizacion(parametrosPorDefecto, editados) })}
+      />
+      {/* Valores por defecto de todos los proyectos. */}
+      <ParametrosCotizacionDialog
+        open={parametrosOpen === 'global'}
+        onOpenChange={(abierto) => setParametrosOpen(abierto ? 'global' : null)}
+        parametros={parametrosPorDefecto}
+        guardados={parametrosGuardados}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PARAMETROS_COTIZACION_POR_DEFECTO as DEFECTO,
   combinarParametrosCotizacion,
+  diferenciasParametrosCotizacion,
   valorHoraRol,
   type ParametrosCotizacion,
 } from './parametrosCotizacionData';
@@ -96,5 +97,51 @@ describe('combinarParametrosCotizacion', () => {
     const r = combinarParametrosCotizacion({ roles: [{ id: 'NUEVO', basico: 1, bono: 1, otros: 1 }, { id: 'IA', basico: 5000000 }] });
     expect(r.roles.map((x) => x.id)).toEqual(DEFECTO.roles.map((x) => x.id));
     expect(r.roles.find((x) => x.id === 'IA')?.basico).toBe(5000000);
+  });
+});
+
+describe('parámetros por proyecto', () => {
+  const porDefecto: ParametrosCotizacion = { ...DEFECTO, aiu: 0.4, salarioMinimo: 2000000 };
+
+  it('combinar usa como base los valores por defecto vigentes, no los del código', () => {
+    expect(combinarParametrosCotizacion(null, porDefecto)).toBe(porDefecto);
+    const r = combinarParametrosCotizacion({ aiu: 0.1 }, porDefecto);
+    expect(r.aiu).toBe(0.1);
+    expect(r.salarioMinimo).toBe(2000000);
+    expect(r.roles).toEqual(porDefecto.roles);
+  });
+
+  it('un valor null (vuelto al por defecto) sigue a la base', () => {
+    expect(combinarParametrosCotizacion({ aiu: null, cargaLaboral: null }, porDefecto)).toEqual(porDefecto);
+  });
+
+  it('sin cambios no hay nada que guardar (null): el proyecto usa los valores por defecto', () => {
+    expect(diferenciasParametrosCotizacion(porDefecto, porDefecto)).toBeNull();
+    expect(diferenciasParametrosCotizacion(porDefecto, { ...porDefecto, roles: porDefecto.roles.map((r) => ({ ...r })) })).toBeNull();
+  });
+
+  it('guarda solo lo que cambia: escalares distintos y, de los perfiles, solo los montos distintos', () => {
+    const editados: ParametrosCotizacion = {
+      ...porDefecto,
+      aiu: 0.15,
+      roles: porDefecto.roles.map((r) => (r.id === 'BS' ? { ...r, basico: 5000000 } : r)),
+    };
+    const d = diferenciasParametrosCotizacion(porDefecto, editados);
+    expect(d).toMatchObject({ aiu: 0.15, cargaLaboral: null, salarioMinimo: null, roles: [{ id: 'BS', basico: 5000000 }] });
+    expect(d?.roles).toHaveLength(1);
+    expect(d?.roles?.[0]).not.toHaveProperty('bono');
+  });
+
+  it('ida y vuelta: diferencias + combinar reconstruye exactamente los parámetros editados', () => {
+    const editados: ParametrosCotizacion = { ...porDefecto, aiu: 0.15, jornada: 7, roles: porDefecto.roles.map((r) => (r.id === 'QA' ? { ...r, otros: 99000, bono: 1 } : r)) };
+    expect(combinarParametrosCotizacion(diferenciasParametrosCotizacion(porDefecto, editados), porDefecto)).toEqual(editados);
+  });
+
+  it('si luego cambian los valores por defecto, el proyecto conserva solo lo propio y sigue al resto', () => {
+    const propios = diferenciasParametrosCotizacion(porDefecto, { ...porDefecto, aiu: 0.15 });
+    const nuevosPorDefecto = { ...porDefecto, salarioMinimo: 2100000, aiu: 0.5 };
+    const r = combinarParametrosCotizacion(propios, nuevosPorDefecto);
+    expect(r.aiu).toBe(0.15);
+    expect(r.salarioMinimo).toBe(2100000);
   });
 });

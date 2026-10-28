@@ -26,14 +26,14 @@ describe('ParametrosCotizacionDialog', () => {
     montar();
     expect(screen.getByLabelText(/Carga laboral/)).toHaveValue('1.405');
     expect(screen.getByLabelText(/Horas por jornada/)).toHaveValue('8');
-    expect(screen.getByText('Aún no hay valores guardados: se muestran los de por defecto.')).toBeInTheDocument();
+    expect(screen.getByText('Aún no hay valores guardados: se muestran los del código.')).toBeInTheDocument();
     expect(screen.getByLabelText('Básico de BackEnd Senior')).toBeInTheDocument();
     expect(screen.getAllByRole('row').length).toBe(DEFECTO.roles.length + 1); // + encabezado
   });
 
   it('indica cuando los valores ya están guardados', () => {
     montar(vi.fn(), true);
-    expect(screen.getByText('Valores guardados en el CRM.')).toBeInTheDocument();
+    expect(screen.getByText(/Valores guardados en el CRM/)).toBeInTheDocument();
   });
 
   it('guarda los cambios (decimales con coma incluidos) con el correo de quien los hizo y cierra', async () => {
@@ -78,6 +78,48 @@ describe('ParametrosCotizacionDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
     expect(await screen.findByText(/porcentaje entre 0 y 100/)).toBeInTheDocument();
     expect(guardar).not.toHaveBeenCalled();
+  });
+
+  describe('de un proyecto', () => {
+    const montarProyecto = (onGuardar = vi.fn().mockResolvedValue(undefined), guardados = false) => {
+      const referencia = { ...DEFECTO, aiu: 0.4 };
+      render(<ParametrosCotizacionDialog open onOpenChange={vi.fn()} alcance="proyecto" parametros={referencia} referencia={referencia} guardados={guardados} onGuardar={onGuardar} />);
+      return onGuardar;
+    };
+
+    it('dice que usa los valores por defecto mientras no tenga propios, y parte de ellos', () => {
+      montarProyecto();
+      expect(screen.getByText('Parámetros de este proyecto')).toBeInTheDocument();
+      expect(screen.getByText(/usa los valores por defecto/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/AIU/)).toHaveValue('40');
+    });
+
+    it('guarda en el proyecto (no en los valores por defecto globales) lo que se edita', async () => {
+      const user = userEvent.setup();
+      const onGuardar = montarProyecto();
+      const aiu = screen.getByLabelText(/AIU/);
+      await user.clear(aiu);
+      await user.type(aiu, '25');
+      await user.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+
+      await waitFor(() => expect(onGuardar).toHaveBeenCalledTimes(1));
+      expect(onGuardar.mock.calls[0][0].aiu).toBeCloseTo(0.25, 10);
+      expect(guardar).not.toHaveBeenCalled();
+      expect(toastOk).toHaveBeenCalledWith('Parámetros del proyecto guardados', expect.anything());
+    });
+
+    it('«Usar los por defecto» devuelve el formulario a los valores por defecto vigentes (no a los del código)', async () => {
+      const user = userEvent.setup();
+      const onGuardar = montarProyecto(undefined, true);
+      const aiu = screen.getByLabelText(/AIU/);
+      await user.clear(aiu);
+      await user.type(aiu, '5');
+      await user.click(screen.getByRole('button', { name: /Usar los por defecto/ }));
+      expect(screen.getByLabelText(/AIU/)).toHaveValue('40');
+      await user.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+      await waitFor(() => expect(onGuardar).toHaveBeenCalledTimes(1));
+      expect(onGuardar.mock.calls[0][0].aiu).toBe(0.4);
+    });
   });
 
   it('un monto editado de un perfil llega al guardado', async () => {

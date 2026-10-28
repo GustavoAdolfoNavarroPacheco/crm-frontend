@@ -3,6 +3,8 @@
 // nómina), así que viven en Firestore y se editan desde la propia fase. Los valores de aquí son el RESPALDO: lo que se
 // usa mientras no haya nada guardado (o si la lectura falla) — son exactamente los que tenía el código.
 
+import type { ParametrosPropiosCotizacion } from '@/types';
+
 export interface RolCotizacion {
   /** Identificador estable: las cotizaciones guardadas lo usan como clave de los días por perfil. No se edita. */
   id: string;
@@ -74,12 +76,11 @@ const esMonto = (v: unknown): v is number => typeof v === 'number' && Number.isF
 const esPositivo = (v: unknown): v is number => esMonto(v) && v > 0;
 
 /**
- * Mezcla lo guardado con el respaldo: cada valor inválido, ausente o de un perfil que ya no existe se descarta y se
- * usa el de respaldo, de modo que un documento incompleto o dañado nunca deja el cotizador con NaN. Los perfiles
- * siempre son los del respaldo (mismos ids y orden): lo guardado solo cambia sus montos.
+ * Mezcla lo guardado con una base (por defecto, el respaldo del código; en un proyecto, los valores por defecto vigentes): cada valor
+ * inválido, ausente (o null) o de un perfil que ya no existe se descarta y se usa el de la base, de modo que un documento incompleto o
+ * dañado nunca deja el cotizador con NaN. Los perfiles siempre son los de la base (mismos ids y orden): lo guardado solo cambia sus montos.
  */
-export function combinarParametrosCotizacion(guardados: unknown): ParametrosCotizacion {
-  const base = PARAMETROS_COTIZACION_POR_DEFECTO;
+export function combinarParametrosCotizacion(guardados: unknown, base: ParametrosCotizacion = PARAMETROS_COTIZACION_POR_DEFECTO): ParametrosCotizacion {
   if (!guardados || typeof guardados !== 'object') return base;
   const g = guardados as Partial<Record<keyof ParametrosCotizacion, unknown>>;
 
@@ -103,4 +104,39 @@ export function combinarParametrosCotizacion(guardados: unknown): ParametrosCoti
       };
     }),
   };
+}
+
+const CAMPOS_NUMERICOS = ['cargaLaboral', 'horasMensuales', 'jornada', 'costosFijos', 'salarioMinimo', 'auxilioTransporte', 'aiu'] as const;
+
+/**
+ * Lo que `editados` cambia respecto de `base`, para guardarlo en un proyecto; null si no cambia nada (el proyecto usa los valores por
+ * defecto). Cada número escalar va siempre —con null cuando coincide con la base—: al guardar con `merge` el null sobrescribe un valor propio
+ * anterior, así volver al valor por defecto no deja restos. De los perfiles solo van los que difieren, y de cada uno solo sus montos distintos.
+ */
+export function diferenciasParametrosCotizacion(base: ParametrosCotizacion, editados: ParametrosCotizacion): ParametrosPropiosCotizacion | null {
+  const resultado: ParametrosPropiosCotizacion = {};
+  let hayCambios = false;
+
+  for (const campo of CAMPOS_NUMERICOS) {
+    const cambia = editados[campo] !== base[campo];
+    resultado[campo] = cambia ? editados[campo] : null;
+    if (cambia) hayCambios = true;
+  }
+
+  const roles: NonNullable<ParametrosPropiosCotizacion['roles']> = [];
+  for (const rolBase of base.roles) {
+    const rol = editados.roles.find((r) => r.id === rolBase.id);
+    if (!rol) continue;
+    const propio: { id: string; basico?: number; bono?: number; otros?: number } = { id: rolBase.id };
+    for (const monto of ['basico', 'bono', 'otros'] as const) {
+      if (rol[monto] !== rolBase[monto]) propio[monto] = rol[monto];
+    }
+    if (Object.keys(propio).length > 1) roles.push(propio);
+  }
+  if (roles.length > 0) {
+    resultado.roles = roles;
+    hayCambios = true;
+  }
+
+  return hayCambios ? resultado : null;
 }

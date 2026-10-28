@@ -19,8 +19,14 @@ interface ParametrosCotizacionDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Valores vigentes (los guardados o, si no hay, los de respaldo). */
   parametros: ParametrosCotizacion;
-  /** ¿Los vigentes ya están guardados en Firestore? Solo cambia el texto de ayuda del encabezado. */
+  /** ¿Los vigentes ya están guardados (en Firestore, o en el proyecto si `alcance` es 'proyecto')? Solo cambia el texto de ayuda del encabezado. */
   guardados: boolean;
+  /** 'global' (por defecto): los valores por defecto de todos los proyectos. 'proyecto': solo la cotización de un proyecto. */
+  alcance?: 'global' | 'proyecto';
+  /** Valores a los que vuelve «Valores por defecto»: en un proyecto, los valores por defecto vigentes; en el global, los del código. */
+  referencia?: ParametrosCotizacion;
+  /** Qué hacer al guardar. Sin esto se guardan como valores por defecto globales (Firestore, `parametros_cotizacion/vigente`). */
+  onGuardar?: (parametros: ParametrosCotizacion) => Promise<void>;
 }
 
 /** Los decimales se editan como texto: así se puede teclear «1,» o «1.4» sin que el campo reescriba el valor. El AIU se muestra en porcentaje (10), no como fracción (0,1). */
@@ -54,7 +60,8 @@ function validar(t: TextosDecimales): Errores {
  * Edición de los parámetros del Cotizador: salario mínimo, auxilio, cargas y salarios por perfil. Los perfiles (ids y
  * orden) son fijos —las cotizaciones guardadas los usan como clave—; aquí solo se cambian sus montos.
  */
-export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, guardados }: ParametrosCotizacionDialogProps) {
+export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, guardados, alcance = 'global', referencia = PARAMETROS_COTIZACION_POR_DEFECTO, onGuardar }: ParametrosCotizacionDialogProps) {
+  const esProyecto = alcance === 'proyecto';
   const { currentUser } = useAuth();
   const [montos, setMontos] = useState<ParametrosCotizacion>(parametros);
   const [textos, setTextos] = useState<TextosDecimales>(aTexto(parametros));
@@ -72,8 +79,8 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
   const errores = intentado ? validar(textos) : {};
 
   const restablecer = () => {
-    setMontos(PARAMETROS_COTIZACION_POR_DEFECTO);
-    setTextos(aTexto(PARAMETROS_COTIZACION_POR_DEFECTO));
+    setMontos(referencia);
+    setTextos(aTexto(referencia));
     setIntentado(false);
   };
 
@@ -89,11 +96,13 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
     }
     setGuardando(true);
     try {
-      await guardarParametrosCotizacion(
-        { ...montos, cargaLaboral: aNumero(textos.cargaLaboral), horasMensuales: aNumero(textos.horasMensuales), jornada: aNumero(textos.jornada), aiu: aNumero(textos.aiu) / 100 },
-        currentUser?.email || 'Sistema',
+      const editados = { ...montos, cargaLaboral: aNumero(textos.cargaLaboral), horasMensuales: aNumero(textos.horasMensuales), jornada: aNumero(textos.jornada), aiu: aNumero(textos.aiu) / 100 };
+      if (onGuardar) await onGuardar(editados);
+      else await guardarParametrosCotizacion(editados, currentUser?.email || 'Sistema');
+      toast.success(
+        esProyecto ? 'Parámetros del proyecto guardados' : 'Valores por defecto guardados',
+        { description: esProyecto ? 'La cotización de este proyecto usa estos valores.' : 'Los proyectos sin parámetros propios se recalculan con estos valores al abrirlos.' },
       );
-      toast.success('Parámetros de cotización guardados', { description: 'Las cotizaciones se recalculan con estos valores al abrirlas.' });
       onOpenChange(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -127,8 +136,10 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
       open={open}
       onOpenChange={onOpenChange}
       minimo
-      titulo="Parámetros de cotización"
-      descripcion={guardados ? 'Valores guardados en el CRM.' : 'Aún no hay valores guardados: se muestran los de por defecto.'}
+      titulo={esProyecto ? 'Parámetros de este proyecto' : 'Valores por defecto de la cotización'}
+      descripcion={esProyecto
+        ? (guardados ? 'Este proyecto usa valores propios; lo que no cambies sigue a los valores por defecto.' : 'Este proyecto usa los valores por defecto. Cambia solo lo que necesite distinto.')
+        : (guardados ? 'Valores guardados en el CRM. Los usan todos los proyectos que no tengan parámetros propios.' : 'Aún no hay valores guardados: se muestran los del código.')}
       tamano="lg"
       onSubmit={handleSubmit}
       textoEnviar="Guardar parámetros"
@@ -137,7 +148,7 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
       acciones={
         <>
           <Button type="button" variant="ghost" onClick={restablecer} disabled={guardando} className="mr-2 h-10 gap-2 px-3 text-muted-foreground">
-            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Valores por defecto
+            <RotateCcw className="h-4 w-4" aria-hidden="true" /> {esProyecto ? 'Usar los por defecto' : 'Valores por defecto'}
           </Button>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={guardando} className="h-10 px-4">Cancelar</Button>
           <Button type="submit" disabled={guardando} className="h-10 min-w-[150px] px-5 shadow-xs">{guardando ? 'Guardando…' : 'Guardar parámetros'}</Button>
