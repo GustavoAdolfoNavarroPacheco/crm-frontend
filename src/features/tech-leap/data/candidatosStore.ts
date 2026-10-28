@@ -18,6 +18,7 @@ import { combinarValores, separarCampos, valoresComoMapa, type ValoresPorId } fr
 import { CAMPOS_DATOS_CANDIDATO, COLECCION_CEDULAS_CANDIDATO, COLECCION_DATOS_CANDIDATO } from './coleccionesSensibles';
 import { normalizarDocumentoCandidato } from '../reglas/candidatos';
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_candidatos';
 
 /** Compatibilidad: quien ya importaba `normalizeDocumento` sigue funcionando. */
@@ -134,20 +135,22 @@ export async function crearCandidatoTechLeap(data: NuevoCandidatoTechLeap, respo
 
 /** Actualiza el candidato: los datos personales van a su documento de datos y el resto al perfil, en un solo lote. El
  * documento no se puede cambiar: es la clave del índice. */
-export async function actualizarCandidatoTechLeap(id: string, updates: Partial<Candidato>, responsable: string): Promise<void> {
+export async function actualizarCandidatoTechLeap(anterior: Candidato, updates: Partial<Candidato>, responsable: string): Promise<void> {
   if (updates.documento !== undefined) throw new Error('El documento no se puede cambiar');
+  const id = anterior.id;
   const { principal, sensible } = separarCampos({ ...updates, updatedAt: new Date().toISOString() }, CAMPOS_DATOS_CANDIDATO);
 
   const operaciones: OperacionLote[] = [{ tipo: 'actualizar', coleccion: COLLECTION, id, data: principal }];
   if (Object.keys(sensible).length > 0) operaciones.push({ tipo: 'fusionar', coleccion: COLECCION_DATOS_CANDIDATO, id, data: sensible });
+  // G-05: un evento por cada campo que cambió (los datos personales dicen que cambiaron, sin copiar el valor), en el mismo lote.
+  operaciones.push(...operacionesAuditoria('Candidato', id, diferenciasAuditadas('Candidato', anterior, updates), responsable, { accion: 'Actualización de datos' }));
   await escribirLote(operaciones);
-  await registrarEventoHistorial({ entidadTipo: 'Candidato', entidadId: id, accion: 'Actualización de datos', responsable });
 }
 
 /** Elimina el candidato y, en cascada, sus postulaciones y sus archivos en Storage (hoja de vida y soportes); si no,
  * quedan huérfanos. El índice del documento y los datos personales se borran en el mismo lote que el perfil. Exige el
  * documento: quien no ve datos personales no puede eliminar (el documento sale de los datos). */
-export async function eliminarCandidatoTechLeap(candidato: Candidato): Promise<void> {
+export async function eliminarCandidatoTechLeap(candidato: Candidato, responsable: string): Promise<void> {
   // Se valida antes de cualquier efecto: sin documento normalizado no hay índice que comprobar.
   const clave = normalizarDocumentoCandidato(candidato.documento || '');
   if (!clave) throw new Error('Sin permiso para eliminar este candidato');
@@ -162,6 +165,8 @@ export async function eliminarCandidatoTechLeap(candidato: Candidato): Promise<v
   operaciones.push(
     { tipo: 'eliminar', coleccion: COLECCION_DATOS_CANDIDATO, id: candidato.id },
     { tipo: 'eliminar', coleccion: COLLECTION, id: candidato.id },
+    // G-05: el borrado queda registrado (quién y cuándo); sus postulaciones se borran con él.
+    operacionEliminacion('Candidato', candidato.id, candidato.nombreCompleto, responsable),
   );
   await escribirLote(operaciones);
 }

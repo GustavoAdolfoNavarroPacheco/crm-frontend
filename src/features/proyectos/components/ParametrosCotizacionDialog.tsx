@@ -23,14 +23,15 @@ interface ParametrosCotizacionDialogProps {
   guardados: boolean;
 }
 
-/** Los tres decimales se editan como texto: así se puede teclear «1,» o «1.4» sin que el campo reescriba el valor. */
-type TextosDecimales = { cargaLaboral: string; horasMensuales: string; jornada: string };
+/** Los decimales se editan como texto: así se puede teclear «1,» o «1.4» sin que el campo reescriba el valor. El AIU se muestra en porcentaje (10), no como fracción (0,1). */
+type TextosDecimales = { cargaLaboral: string; horasMensuales: string; jornada: string; aiu: string };
 type CampoRol = 'basico' | 'bono' | 'otros';
 
 const aTexto = (p: ParametrosCotizacion): TextosDecimales => ({
   cargaLaboral: String(p.cargaLaboral),
   horasMensuales: String(p.horasMensuales),
   jornada: String(p.jornada),
+  aiu: String(Number((p.aiu * 100).toFixed(4))),
 });
 const aNumero = (texto: string) => Number(texto.replace(',', '.').trim());
 
@@ -41,6 +42,8 @@ function validar(t: TextosDecimales): Errores {
   const carga = aNumero(t.cargaLaboral);
   const horas = aNumero(t.horasMensuales);
   const jornada = aNumero(t.jornada);
+  const aiu = aNumero(t.aiu);
+  if (!Number.isFinite(aiu) || aiu < 0 || aiu > 100) errores.aiu = 'Un porcentaje entre 0 y 100 (p. ej. 10).';
   if (!Number.isFinite(carga) || carga < 1 || carga > 3) errores.cargaLaboral = 'Un número entre 1 y 3 (p. ej. 1,405).';
   if (!Number.isFinite(horas) || horas <= 0 || horas > 744) errores.horasMensuales = 'Un número de horas entre 1 y 744.';
   if (!Number.isFinite(jornada) || jornada < 1 || jornada > 24) errores.jornada = 'Horas por día, entre 1 y 24.';
@@ -87,7 +90,7 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
     setGuardando(true);
     try {
       await guardarParametrosCotizacion(
-        { ...montos, cargaLaboral: aNumero(textos.cargaLaboral), horasMensuales: aNumero(textos.horasMensuales), jornada: aNumero(textos.jornada) },
+        { ...montos, cargaLaboral: aNumero(textos.cargaLaboral), horasMensuales: aNumero(textos.horasMensuales), jornada: aNumero(textos.jornada), aiu: aNumero(textos.aiu) / 100 },
         currentUser?.email || 'Sistema',
       );
       toast.success('Parámetros de cotización guardados', { description: 'Las cotizaciones se recalculan con estos valores al abrirlas.' });
@@ -151,6 +154,9 @@ export function ParametrosCotizacionDialog({ open, onOpenChange, parametros, gua
           {monto('costosFijos', 'Costos fijos mensuales', 'Por persona.')}
           {monto('salarioMinimo', 'Salario mínimo', 'Cambia cada año.')}
           {monto('auxilioTransporte', 'Auxilio de transporte', 'Quien gana hasta 2 salarios mínimos.')}
+        </FilaFormulario>
+        <FilaFormulario columnas={3}>
+          {decimal('aiu', 'AIU (%)', 'Administración, imprevistos y utilidad sobre el valor hora.')}
         </FilaFormulario>
       </SeccionFormulario>
 

@@ -67,10 +67,27 @@ function propuesta(base) {
   return { ...limpiar({ estado: 'pendiente', creadaEn: Date.now(), escritura: true, tipo, ...base }) };
 }
 
-async function leerRegistro(spec, id) {
+const CAMPOS_NOMBRE = ['nombre', 'titulo', 'nombreCompleto', 'numeroFactura', 'numeroRecaudo'];
+
+/**
+ * Lee el registro por su id. Si no hay uno con ese id (el modelo pasó el nombre en vez del id, o un id mal copiado), se busca por nombre
+ * EXACTO: solo se sigue si coincide un único registro; si coinciden varios, se pide elegir. El registro que se propone y se confirma
+ * siempre lleva su id real, y la vista previa muestra sus datos para que la persona compruebe que es el que quiere.
+ */
+async function leerRegistro(spec, id, { porNombre = true } = {}) {
   const snap = await db().collection(spec.coleccion).doc(String(id || '_')).get();
-  if (!snap.exists) return { error: `No existe ${spec.etiqueta} con ese id.` };
-  return { id: snap.id, doc: snap.data(), ref: snap.ref };
+  if (snap.exists) return { id: snap.id, doc: snap.data(), ref: snap.ref };
+  const buscado = porNombre ? normalizarTexto(id) : '';
+  if (buscado) {
+    const todos = await db().collection(spec.coleccion).get();
+    const iguales = todos.docs.filter((d) => CAMPOS_NOMBRE.some((c) => normalizarTexto(d.data()[c]) === buscado));
+    if (iguales.length === 1) return { id: iguales[0].id, doc: iguales[0].data(), ref: iguales[0].ref };
+    if (iguales.length > 1) {
+      const lista = iguales.slice(0, 6).map((d) => `«${spec.etiquetaRegistro(d.data())}» (id: ${d.id})`).join(', ');
+      return { error: `Hay varios registros con ese nombre: ${lista}. Pregúntale a la persona cuál es (puedes ofrecerle las opciones) y usa su id.` };
+    }
+  }
+  return { error: `No existe ${spec.etiqueta} con ese id. Usa el id que devolvió la búsqueda; si no lo tienes, busca primero el registro.` };
 }
 
 // ----------------------------------------------------------------------------------------
@@ -259,7 +276,7 @@ async function avanzar(accion, permisos, contexto) {
   if (!spec) throw new Error('Esa propuesta ya no es válida.');
   if (accion.operacion === 'editar' && accion.etapa === 'seleccion') {
     await guardarSeleccion(permisos.email, accion.area, accion.entidad, accion.id);
-    const lectura = await leerRegistro(spec, accion.id);
+    const lectura = await leerRegistro(spec, accion.id, { porNombre: false });
     const nombre = lectura.error ? spec.etiqueta : spec.etiquetaRegistro(lectura.doc);
     return {
       texto: `Confirmado: trabajaremos con ${nombre}. ¿Qué campo quieres cambiar y a qué valor?`,
@@ -295,7 +312,7 @@ async function ejecutar(accion, permisos, contexto, spec = entidadDe(accion.area
     await auditar(spec, { operacion: 'crear', id, actor, despues: accion.datos });
     return accion.exito;
   }
-  const lectura = await leerRegistro(spec, accion.id);
+  const lectura = await leerRegistro(spec, accion.id, { porNombre: false });
   if (lectura.error) throw new Error(`${spec.etiqueta} ya no existe.`);
   // El permiso se mira con el registro delante: en IA Academy un trainer solo puede tocar sus formaciones.
   const permisoError = spec.permiso(accion.operacion, permisos, lectura.doc, contexto);

@@ -7,11 +7,12 @@
 // Leap) nunca escribe aquí — su relación con Tech Leap vive en la Oportunidad, no en la
 // ficha de Empresa.
 //
-// Postulación y Vinculación no escriben aquí: ya tienen su propio `historialEstados`
-// embebido (mismo propósito, modelado antes de que este mecanismo genérico existiera) — no se
-// migran en este cambio para no arriesgar los datos ya guardados de producción.
+// Postulación y Vinculación conservan su `historialEstados` embebido para los cambios de ESTADO (modelado antes de que
+// este mecanismo existiera; no se migra para no arriesgar los datos de producción). Todo lo demás —campos que cambian,
+// reprogramaciones de entrevistas, estados de documentos y borrados— se registra aquí (G-05), por campo y en el mismo lote
+// que el cambio (ver auditoriaTechLeap.ts).
 
-export type EntidadHistorialTechLeap = 'Oportunidad' | 'Vacante' | 'Candidato';
+export type EntidadHistorialTechLeap = 'Oportunidad' | 'Vacante' | 'Candidato' | 'Postulacion' | 'Vinculacion' | 'Documento';
 
 export interface EventoHistorialTechLeap {
   id: string;

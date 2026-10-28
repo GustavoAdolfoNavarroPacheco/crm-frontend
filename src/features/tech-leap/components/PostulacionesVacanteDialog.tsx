@@ -1,3 +1,4 @@
+import { motivoValido } from '../reglas/requisitos';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -131,12 +132,12 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
     // La fecha es obligatoria en entrevista/prueba: sin ella no hay recordatorio previo.
     if (requiereAgenda && !fechaEntrevista) return;
     // Cambiar el estado exige motivo (queda en el historial); solo reagendar, no.
-    if (nuevoEstado !== postulacion.estado && !motivo.trim()) return;
+    if (nuevoEstado !== postulacion.estado && !motivoValido(motivo)) return;
     const agenda = requiereAgenda ? { fecha: fechaEntrevista, hora: horaEntrevista || undefined } : undefined;
     setGuardandoEstado(true);
     try {
       if (nuevoEstado === postulacion.estado && agenda) {
-        await actualizarAgendaPostulacionTechLeap(postulacion, agenda);
+        await actualizarAgendaPostulacionTechLeap(postulacion, agenda, currentUser?.email || 'Sistema');
         toast.success(`${nuevoEstado === 'En prueba técnica' ? 'Prueba técnica' : 'Entrevista'} agendada`);
       } else {
         await cambiarEstadoPostulacionTechLeap(postulacion, nuevoEstado, currentUser?.email || 'Sistema', motivo, agenda, { omitirRequisitos: omitir });
@@ -188,7 +189,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
   const confirmEliminar = async () => {
     if (!eliminarTarget) return;
     try {
-      await eliminarPostulacionTechLeap(eliminarTarget.id);
+      await eliminarPostulacionTechLeap(eliminarTarget, currentUser?.email || 'Sistema');
       toast.success('Postulación eliminada');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
@@ -388,11 +389,11 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
                             onChange={(e) => setMotivo(e.target.value)}
                             placeholder="Por qué cambia el estado; queda en el historial."
                             maxLength={TEXT_LIMITS.comentarioCorto}
-                            aria-invalid={intentado && nuevoEstado !== p.estado && !motivo.trim()}
+                            aria-invalid={intentado && nuevoEstado !== p.estado && !motivoValido(motivo)}
                             className="min-h-[56px] bg-card text-xs aria-invalid:border-destructive"
                           />
-                          {intentado && nuevoEstado !== p.estado && !motivo.trim() && (
-                            <p role="alert" className="text-xs text-destructive">El motivo es obligatorio para cambiar el estado.</p>
+                          {intentado && nuevoEstado !== p.estado && !motivoValido(motivo) && (
+                            <p role="alert" className="text-xs text-destructive">El motivo es obligatorio para cambiar el estado (mínimo 3 caracteres).</p>
                           )}
                         </div>
 

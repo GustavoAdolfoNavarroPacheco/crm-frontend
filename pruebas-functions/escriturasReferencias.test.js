@@ -130,3 +130,40 @@ describe('lo que el chat no hace: se dice y se da el enlace', () => {
     assert.equal(manual.lineasManual('hubux'), '');
   });
 });
+
+describe('eliminar y editar localizan el registro aunque el dato venga imperfecto', () => {
+  const eliminar = (id) => proponer(FS, 'eliminar_registro', { entidad: 'proyecto', id }, PERM_FS);
+
+  test('un proyecto que guardó dentro un campo «id» distinto del real: la búsqueda devuelve el id REAL y eliminarlo funciona', async () => {
+    env.poner('proyectos', 'p-real', { id: 'otro-id-viejo', nombre: 'Test Project', estado: 'activo', valorAproximado: 100000000 });
+    const lista = await nucleo.ejecutarHerramienta(FS, 'buscar_proyectos', { texto: 'Test Project' }, {}, PERM_FS);
+    assert.equal(lista.mostrados[0].id, 'p-real');
+    const r = await eliminar(lista.mostrados[0].id);
+    assert.ok(r.accion, r.error);
+    assert.equal(r.accion.id, 'p-real');
+  });
+
+  test('si el modelo pasa el nombre en vez del id y hay un solo proyecto con ese nombre, se usa ese (con su id real)', async () => {
+    env.poner('proyectos', 'p1', { nombre: 'Test Project', estado: 'activo' });
+    const r = await eliminar('Test Project');
+    assert.ok(r.accion, r.error);
+    assert.equal(r.accion.id, 'p1');
+    assert.equal(r.accion.etapa, 'confirmar_1');
+  });
+
+  test('si el nombre coincide con varios proyectos no elige: pide cuál, con sus ids', async () => {
+    env.poner('proyectos', 'p1', { nombre: 'Test Project' });
+    env.poner('proyectos', 'p2', { nombre: 'test project' });
+    const r = await eliminar('Test Project');
+    assert.equal(r.accion, undefined);
+    assert.match(r.error, /Hay varios registros con ese nombre/);
+    assert.match(r.error, /\(id: p1\)/);
+  });
+
+  test('un id que no existe y no es un nombre conocido se explica sin proponer nada', async () => {
+    env.poner('proyectos', 'p1', { nombre: 'Portal' });
+    const r = await eliminar('xyz-inventado');
+    assert.equal(r.accion, undefined);
+    assert.match(r.error, /No existe el proyecto con ese id\. Usa el id que devolvió la búsqueda/);
+  });
+});

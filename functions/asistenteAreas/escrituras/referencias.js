@@ -10,7 +10,7 @@ const soloDigitos = (valor) => String(valor || '').replace(/\D/g, '');
 /** Todos los documentos de la colección, con su id. Son catálogos chicos, y la búsqueda debe ver el registro completo. */
 async function documentos(coleccion) {
   const snap = await getFirestore().collection(coleccion).get();
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 
 /**

@@ -4,7 +4,7 @@ import { crearNotificacion } from '@/services/notificationService';
 import { registrarEventoHistorial } from './historialStore';
 import { crearTareaTechLeap } from './tareasTechLeapStore';
 import { csvSafe, descargarCSV } from './csvUtils';
-import { aplicarRequisitos, requisitosOportunidad, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { aplicarRequisitos, exigirMotivo, requisitosOportunidad, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import {
   OportunidadTechLeap,
   EtapaOportunidadTechLeap,
@@ -18,6 +18,7 @@ import { useValoresSensibles } from './valoresSensiblesStore';
 import { combinarValores, separarCampos } from './valoresSensibles';
 import { CAMPOS_VALORES_OPORTUNIDAD, COLECCION_VALORES_OPORTUNIDAD } from './coleccionesSensibles';
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_oportunidades';
 
 /** Operación que guarda los campos sensibles en su documento de valores. Sin campos definidos no hay operación: sin permiso
@@ -119,11 +120,14 @@ export async function crearOportunidadTechLeap(data: NuevaOportunidadTechLeap, r
 
 /** Guarda los cambios en un solo lote: los campos sensibles (`valorEstimado`) van a su documento de valores, el resto al
  * principal. Quien no puede ver valores comerciales no debe incluir `valorEstimado` en `updates`. */
-export async function actualizarOportunidadTechLeap(id: string, updates: Partial<OportunidadTechLeap>): Promise<void> {
+export async function actualizarOportunidadTechLeap(anterior: OportunidadTechLeap, updates: Partial<OportunidadTechLeap>, responsable: string): Promise<void> {
   const { principal, sensible } = separarCampos(updates, CAMPOS_VALORES_OPORTUNIDAD);
+  const id = anterior.id;
   await escribirLote([
     { tipo: 'actualizar', coleccion: COLLECTION, id, data: { ...principal, updatedAt: new Date().toISOString() } },
     ...operacionValores(id, sensible),
+    // G-05: un evento por cada campo auditado que cambió (valor, modalidad, responsable, canal, observaciones), en el mismo lote.
+    ...operacionesAuditoria('Oportunidad', id, diferenciasAuditadas('Oportunidad', anterior, updates), responsable),
   ]);
 }
 
@@ -136,6 +140,8 @@ export async function cambiarEtapaOportunidadTechLeap(
   motivo?: string,
   opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
+  // Cambiar de etapa exige un motivo válido (si solo se actualiza otra cosa de la oportunidad, no).
+  if (oportunidad.etapa !== nuevaEtapa) exigirMotivo(motivo);
   // Requisitos para avanzar (requisitosEtapaTechLeap.ts): lanza si faltan, salvo excepción de Líderes.
   const motivoHistorial = aplicarRequisitos(oportunidad.etapa !== nuevaEtapa ? requisitosOportunidad(oportunidad, nuevaEtapa) : [], opciones, motivo);
   const updates: Partial<OportunidadTechLeap> = { etapa: nuevaEtapa, updatedAt: new Date().toISOString() };
@@ -205,10 +211,13 @@ export async function agregarNotaBitacoraTechLeap(
   await updateItem(COLLECTION, oportunidad.id, { bitacora: updatedBitacora, updatedAt: new Date().toISOString() });
 }
 
-export async function eliminarOportunidadTechLeap(id: string): Promise<void> {
+export async function eliminarOportunidadTechLeap(oportunidad: OportunidadTechLeap, responsable: string): Promise<void> {
+  const id = oportunidad.id;
   await escribirLote([
     { tipo: 'eliminar', coleccion: COLLECTION, id },
     { tipo: 'eliminar', coleccion: COLECCION_VALORES_OPORTUNIDAD, id },
+    // G-05: el borrado queda registrado (quién, cuándo y qué oportunidad era).
+    operacionEliminacion('Oportunidad', id, `${oportunidad.nombre} (${oportunidad.empresaNombre})`, responsable),
   ]);
 }
 

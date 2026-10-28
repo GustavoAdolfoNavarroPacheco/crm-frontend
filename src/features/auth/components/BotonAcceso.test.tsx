@@ -72,12 +72,14 @@ describe('BotonAcceso', () => {
     expect((otro.firstElementChild as HTMLElement).style.animationDelay).toBe('0ms');
   });
 
-  it('no lleva borde ni sombras en ningún estado (reposo, cursor encima y presionado)', () => {
+  it('no lleva borde y tiene relieve: sombra en reposo y más marcada con el cursor encima', () => {
     dibujar();
     const clases = screen.getByRole('button').className.split(/\s+/);
-    // Ninguna clase de borde ni de sombra, ni en reposo ni con el cursor encima (el botón base `outline` sí trae `border border-input`).
+    // Sin ninguna clase de borde (el botón base `outline` sí trae `border border-input`).
     expect(clases.filter((c) => /(^|:)border(-|$)/.test(c))).toEqual([]);
-    expect(clases.filter((c) => /(^|:)shadow(-|\[|$)/.test(c))).toEqual([]);
+    expect(clases.some((c) => /^shadow-\[/.test(c)), 'sombra en reposo').toBe(true);
+    expect(clases.some((c) => /^hover:enabled:shadow-\[/.test(c)), 'sombra con el cursor encima').toBe(true);
+    expect(clases.some((c) => /^bg-gradient-to-/.test(c)), 'degradado').toBe(true);
   });
 
   it('por dentro lleva el ícono a la izquierda, un separador fino, el texto y una flecha a la derecha', () => {
@@ -99,7 +101,7 @@ describe('BotonAcceso', () => {
     dibujar();
     const clases = screen.getByRole('button').className;
     for (const esperada of [
-      'hover:enabled:-translate-y-0.5',
+      'hover:enabled:-translate-y-1',
       'active:enabled:scale-[0.985]',
       'hover:enabled:after:animate-destello-acceso',
     ]) expect(clases, esperada).toContain(esperada);

@@ -1,3 +1,5 @@
+import { clienteEsFormal, faltaClienteFormal, motivoValido } from '../reglas/requisitos';
+import { HistorialTimeline } from './HistorialTimeline';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -87,7 +89,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const { manejarRequisitos, dialogoRequisitos } = useRequisitosPendientes();
   const permisos = usePermisosEscrituraTechLeap();
   const [guardando, setGuardando] = useState(false);
-  const [crearClienteOpen, setCrearClienteOpen] = useState(false);
+  // Diálogo del cliente: crearlo, o completar su RUT y Cámara de Comercio (G-10).
+  const [clienteDialogo, setClienteDialogo] = useState<'crear' | 'completar' | null>(null);
   const [eliminarOpen, setEliminarOpen] = useState(false);
   const contenidoRef = useRef<HTMLDivElement>(null);
 
@@ -110,10 +113,14 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
     return () => cancelAnimationFrame(id);
   }, [editando, tab]);
 
-  const clienteDeLaEmpresa = useMemo(
-    () => (actual ? getClientesByEmpresa(actual.empresaId)[0] : undefined),
+  // El Cliente formal es el que tiene el RUT y la Cámara de Comercio adjuntos (clienteEsFormal). Si la empresa tiene un Cliente pero sin ellos,
+  // se le pide completarlos en vez de crear otro.
+  const clientesDeLaEmpresa = useMemo(
+    () => (actual ? getClientesByEmpresa(actual.empresaId) : []),
     [actual, getClientesByEmpresa],
   );
+  const clienteFormal = clientesDeLaEmpresa.find((c) => clienteEsFormal(c));
+  const clienteDeLaEmpresa = clienteFormal ?? clientesDeLaEmpresa[0];
 
   if (!vinculacion || !actual) return null;
 
@@ -126,8 +133,8 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   // Comercio) — ver especificación §5.6/§6.2. Se bloquea el guardado en vez de crear el
   // Cliente automáticamente, porque `addCliente()` requiere datos de contacto (nombre, cédula,
   // celular) que esta pantalla no captura.
-  const requiereClienteYNoExiste = form.estado === 'Listo para vinculación' && !clienteDeLaEmpresa;
-  const faltaMotivo = cambioDeEstadoPendiente && !motivo.trim();
+  const requiereClienteYNoExiste = faltaClienteFormal(form.estado, !!clienteFormal);
+  const faltaMotivo = cambioDeEstadoPendiente && !motivoValido(motivo);
 
   const hayCambiosSinGuardar = (() => {
     if (!editando) return false;
@@ -160,14 +167,16 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   const handleGuardarCambios = async (omitir = false) => {
     if (requiereClienteYNoExiste) {
-      toast.error('Esta empresa todavía no tiene un Cliente formal registrado.', {
-        description: 'Créalo primero (RUT / Cámara de Comercio) para poder avanzar a "Listo para vinculación".',
+      toast.error(clienteDeLaEmpresa ? 'El Cliente de esta empresa todavía no tiene el RUT y la Cámara de Comercio adjuntos.' : 'Esta empresa todavía no tiene un Cliente formal registrado.', {
+        description: clienteDeLaEmpresa
+          ? 'Adjúntalos en el Cliente para poder avanzar a "Listo para vinculación".'
+          : 'Créalo primero, con su RUT y su Cámara de Comercio, para poder avanzar a "Listo para vinculación".',
       });
       return;
     }
     if (faltaMotivo) {
       setIntentadoMotivo(true);
-      toast.error('Escribe el motivo del cambio de estado.');
+      toast.error('Escribe el motivo del cambio de estado (mínimo 3 caracteres).');
       return;
     }
 
@@ -176,7 +185,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       const camposFormulario: Partial<Vinculacion> = {
         observaciones: form.observaciones.trim() || undefined,
         fechaFin: form.fechaFin || undefined,
-        clienteId: clienteDeLaEmpresa?.id ?? actual.clienteId,
+        clienteId: clienteFormal?.id ?? clienteDeLaEmpresa?.id ?? actual.clienteId,
         // Las condiciones económicas solo se envían a quien puede verlas: viven en un documento de valores aparte.
         ...(esStaffing && puedeVerValores
           ? {
@@ -192,7 +201,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         // van en el mismo updateItem (ver cambiarEstadoVinculacionTechLeap).
         await cambiarEstadoVinculacionTechLeap(actual, form.estado, responsable, motivo, camposFormulario, { omitirRequisitos: omitir });
       } else {
-        await actualizarVinculacionTechLeap(actual.id, camposFormulario);
+        await actualizarVinculacionTechLeap(actual, camposFormulario, responsable);
       }
 
       toast.success('Vinculación actualizada');
@@ -215,7 +224,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   const confirmEliminar = async () => {
     try {
-      await eliminarVinculacionTechLeap(actual.id);
+      await eliminarVinculacionTechLeap(actual, responsable);
       toast.success('Proceso de vinculación eliminado');
       onOpenChange(false);
     } catch (err) {
@@ -227,7 +236,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
 
   // ── Campos ──
   const fEstado = (
-    <CampoFormulario id="vin-estado" label="Estado" error={requiereClienteYNoExiste && 'No se puede guardar hasta crear el Cliente de esta empresa.'}>
+    <CampoFormulario id="vin-estado" label="Estado" error={requiereClienteYNoExiste && (clienteDeLaEmpresa ? 'No se puede guardar hasta adjuntar el RUT y la Cámara de Comercio al Cliente de esta empresa.' : 'No se puede guardar hasta crear el Cliente de esta empresa.')}>
       <Select value={form.estado} onValueChange={(v) => setForm((f) => ({ ...f, estado: v as EstadoVinculacion }))}>
         <SelectTrigger id="vin-estado" className={CONTROL_SELECT}><SelectValue /></SelectTrigger>
         <SelectContent>
@@ -242,7 +251,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       id="vin-motivo"
       label={`Motivo del cambio a «${form.estado}»`}
       requerido
-      error={intentadoMotivo && faltaMotivo && 'El motivo es obligatorio para cambiar el estado.'}
+      error={intentadoMotivo && faltaMotivo && 'El motivo es obligatorio para cambiar el estado (mínimo 3 caracteres).'}
       className="animate-in fade-in-0 slide-in-from-top-1 duration-200"
     >
       <Textarea
@@ -346,14 +355,26 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
   const columnaLateral = (
     <>
       <SeccionFormulario titulo="Cliente formal">
-        {clienteDeLaEmpresa ? (
+        {clienteFormal ? (
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>
-              <span className="font-medium text-foreground">{actual.empresaNombre}</span> ya tiene un Cliente registrado
-              (contacto: {clienteDeLaEmpresa.nombre || clienteDeLaEmpresa.contacto || '—'}).
+              <span className="font-medium text-foreground">{actual.empresaNombre}</span> ya tiene un Cliente formal, con RUT y Cámara de Comercio
+              (contacto: {clienteFormal.nombre || clienteFormal.contacto || '—'}).
             </span>
           </p>
+        ) : clienteDeLaEmpresa ? (
+          <>
+            <p className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              El Cliente de esta empresa (contacto: {clienteDeLaEmpresa.nombre || clienteDeLaEmpresa.contacto || '—'}) aún no tiene el RUT y la Cámara de Comercio adjuntos.
+            </p>
+            {permisos.vinculaciones && (
+              <Button type="button" variant="outline" size="sm" className="h-8 self-start text-xs" onClick={() => setClienteDialogo('completar')}>
+                Adjuntar documentos
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <p className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
@@ -361,7 +382,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
               Esta empresa aún no tiene Cliente (RUT / Cámara de Comercio) registrado.
             </p>
             {permisos.vinculaciones && (
-              <Button type="button" variant="outline" size="sm" className="h-8 self-start text-xs" onClick={() => setCrearClienteOpen(true)}>
+              <Button type="button" variant="outline" size="sm" className="h-8 self-start text-xs" onClick={() => setClienteDialogo('crear')}>
                 Crear Cliente
               </Button>
             )}
@@ -442,6 +463,13 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
         ) : (
           <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay cambios de estado registrados.</p>
         )
+      )}
+      {/* G-05: los cambios de datos (condiciones de facturación, fecha de fin, observaciones) quedan en el historial general, junto a los de estado. */}
+      {tab === 'historial' && (
+        <section aria-label="Cambios de datos">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cambios de datos</h3>
+          <HistorialTimeline entidadId={actual.id} emptyMessage="Todavía no hay cambios de datos registrados." />
+        </section>
       )}
     </div>
   );
@@ -541,7 +569,7 @@ export function VinculacionDetalleDialog({ open, onOpenChange, vinculacion }: Vi
       </FormularioDialogo>
 
       {/* Fuera del diálogo: tiene su propio formulario y, anidado, su envío se propagaría al formulario de este. */}
-      <ClienteDialog open={crearClienteOpen} onClose={() => setCrearClienteOpen(false)} cliente={null} empresaId={actual.empresaId} />
+      <ClienteDialog open={clienteDialogo !== null} onClose={() => setClienteDialogo(null)} cliente={clienteDialogo === 'completar' ? clienteDeLaEmpresa ?? null : null} empresaId={actual.empresaId} />
     </>
   );
 }

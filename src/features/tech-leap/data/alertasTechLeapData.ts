@@ -3,6 +3,8 @@
 
 export {
   alertasTareasTechLeap,
+  alertasEscalamientoTareasTechLeap,
+  DIAS_ESCALAMIENTO_TAREA_VENCIDA,
   alertasInicioVinculacionTechLeap,
   alertasEntrevistasTechLeap,
   alertasDocumentosTechLeap,

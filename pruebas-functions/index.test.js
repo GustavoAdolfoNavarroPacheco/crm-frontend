@@ -81,6 +81,20 @@ describe('alertasTechLeap (programada)', () => {
     assert.match(n.mensaje, /Tarea vencida: Llamar a Acme/);
   });
 
+  test('una tarea vencida hace más de 3 días escala a los Líderes (una vez, sin repetirse) y el responsable sigue con su aviso (G-11)', async () => {
+    sembrarUsuario('lider@campuslands.test', { funcionTechLeap: 'Líderes' });
+    sembrarUsuario();
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar a Acme', estado: 'Pendiente', fechaVencimiento: '2000-01-01', responsable: 'Ana@Campuslands.test' });
+    await fn.alertasTechLeap();
+    const escaladas = env.todos('notificaciones').filter((n) => n.tipo === 'tech_leap_tarea_escalada');
+    assert.equal(escaladas.length, 1);
+    assert.equal(escaladas[0].visibilidad, 'lider@campuslands.test');
+    assert.match(escaladas[0].mensaje, /Tarea vencida hace \d+ días sin resolver: Llamar a Acme/);
+    assert.ok(env.leer('notificaciones', 'tl_tarea_vencida_t1'), 'el responsable conserva su aviso');
+    await fn.alertasTechLeap();
+    assert.equal(env.todos('notificaciones').filter((n) => n.tipo === 'tech_leap_tarea_escalada').length, 1, 'no se repite');
+  });
+
   test('es idempotente: una segunda corrida no «resucita» como no leída una alerta ya leída', async () => {
     env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'Pendiente', fechaVencimiento: '2000-01-01', responsable: 'ana@campuslands.test' });
     await fn.alertasTechLeap();

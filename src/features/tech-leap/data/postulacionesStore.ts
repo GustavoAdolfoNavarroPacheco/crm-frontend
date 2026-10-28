@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
-import { aplicarRequisitos, requisitosPostulacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { addItem, escribirLote, convertDoc } from '@/services/firebaseService';
+import { aplicarRequisitos, exigirMotivo, requisitosPostulacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { crearNotificacion } from '@/services/notificationService';
 import { Postulacion, EstadoPostulacion, ESTADOS_POSTULACION_CON_AGENDA } from './postulacionesData';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
@@ -15,6 +15,7 @@ export interface AgendaPostulacion {
   hora?: string;
 }
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_postulaciones';
 
 /** Igual que `usePostulacionesTechLeap`, pero también devuelve `cargando` (hasta la primera respuesta) para mostrar un esqueleto.
@@ -53,15 +54,22 @@ export async function cambiarEstadoPostulacionTechLeap(
   agenda?: AgendaPostulacion,
   opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
+  // Cambiar el estado exige un motivo válido (reagendar sin cambiar de estado, no).
+  if (postulacion.estado !== nuevoEstado) exigirMotivo(motivo);
   const motivoHistorial = aplicarRequisitos(postulacion.estado !== nuevoEstado ? requisitosPostulacion(postulacion, nuevoEstado) : [], opciones, motivo);
   const now = new Date().toISOString();
   const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivoHistorial?.trim() || undefined };
-  await updateItem(COLLECTION, postulacion.id, {
-    estado: nuevoEstado,
-    historialEstados: [evento, ...(postulacion.historialEstados || [])],
-    ...(ESTADOS_POSTULACION_CON_AGENDA.has(nuevoEstado) && agenda ? agendaAFirestore(agenda) : {}),
-    updatedAt: now,
-  });
+  const cambiosAgenda = ESTADOS_POSTULACION_CON_AGENDA.has(nuevoEstado) && agenda ? agendaAFirestore(agenda) : {};
+  await escribirLote([
+    {
+      tipo: 'actualizar',
+      coleccion: COLLECTION,
+      id: postulacion.id,
+      data: { estado: nuevoEstado, historialEstados: [evento, ...(postulacion.historialEstados || [])], ...cambiosAgenda, updatedAt: now },
+    },
+    // G-05: la fecha y la hora de la entrevista o la prueba, si cambiaron, dejan su evento en el mismo lote.
+    ...operacionesAuditoria('Postulacion', postulacion.id, diferenciasAuditadas('Postulacion', postulacion, cambiosAgenda), responsable),
+  ]);
 
   // Cambio de estado relevante (§10 de la especificación) — solo para los 3 desenlaces que
   // el área marcó como dignos de notificar, no para cada paso intermedio del proceso.
@@ -91,8 +99,13 @@ function agendaAFirestore(agenda: AgendaPostulacion) {
 
 /** Reagenda la entrevista/prueba sin cambiar el estado (y sin sumar un evento al historial de
  * estados, que es para cambios de estado). */
-export async function actualizarAgendaPostulacionTechLeap(postulacion: Postulacion, agenda: AgendaPostulacion): Promise<void> {
-  await updateItem(COLLECTION, postulacion.id, { ...agendaAFirestore(agenda), updatedAt: new Date().toISOString() });
+export async function actualizarAgendaPostulacionTechLeap(postulacion: Postulacion, agenda: AgendaPostulacion, responsable: string): Promise<void> {
+  const cambios = agendaAFirestore(agenda);
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id: postulacion.id, data: { ...cambios, updatedAt: new Date().toISOString() } },
+    // G-05: reprogramar una entrevista o prueba queda registrado (quién, cuándo, de qué fecha a cuál), en el mismo lote.
+    ...operacionesAuditoria('Postulacion', postulacion.id, diferenciasAuditadas('Postulacion', postulacion, cambios), responsable),
+  ]);
 }
 
 /** Postulaciones de una vacante, leídas una vez — para comprobar los requisitos de «Cubierta». Sin el campo legado del
@@ -102,8 +115,12 @@ export async function cargarPostulacionesDeVacante(vacanteId: string): Promise<P
   return snap.docs.map((d) => sinCampos(convertDoc<Postulacion>(d), [CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS]));
 }
 
-export async function eliminarPostulacionTechLeap(id: string): Promise<void> {
-  await deleteItem(COLLECTION, id);
+export async function eliminarPostulacionTechLeap(postulacion: Postulacion, responsable: string): Promise<void> {
+  await escribirLote([
+    { tipo: 'eliminar', coleccion: COLLECTION, id: postulacion.id },
+    // G-05: el borrado queda registrado (quién, cuándo y qué postulación era).
+    operacionEliminacion('Postulacion', postulacion.id, `${postulacion.candidatoNombre} → ${postulacion.vacanteTitulo} (${postulacion.empresaNombre})`, responsable),
+  ]);
 }
 
 /** Elimina todas las postulaciones de un candidato (llamar al borrar el candidato del banco

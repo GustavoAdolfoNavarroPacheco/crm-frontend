@@ -92,7 +92,7 @@ describe('DetalleOportunidadTechLeapDialog (información en dos columnas)', () =
     await user.click(guardar);
 
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
-    expect(actualizar.mock.calls[0][0]).toBe('o1');
+    expect(actualizar.mock.calls[0][0]).toMatchObject({ id: 'o1' });
     expect(actualizar.mock.calls[0][1]).toMatchObject({ observaciones: 'Primer contacto y propuesta enviada', modalidad: 'Staffing', valorEstimado: 5000000 });
     expect(cambiarEtapa).not.toHaveBeenCalled();
   });

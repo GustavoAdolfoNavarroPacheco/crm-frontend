@@ -155,7 +155,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
       return;
     }
     try {
-      await cambiarEstadoDocumentoFormalizacion(doc.id, nuevoEstado, responsable);
+      await cambiarEstadoDocumentoFormalizacion(doc, nuevoEstado, responsable);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';
       toast.error('Error al cambiar el estado', { description: message });
@@ -165,7 +165,7 @@ export function DocumentosFormalizacionPanel({ entidadTipo, entidadId, entidadNo
   const confirmEliminar = async () => {
     if (!eliminarTarget) return;
     try {
-      await eliminarDocumentoFormalizacion(eliminarTarget);
+      await eliminarDocumentoFormalizacion(eliminarTarget, responsable);
       toast.success('Documento eliminado');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';

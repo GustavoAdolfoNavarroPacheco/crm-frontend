@@ -1,3 +1,4 @@
+import { motivoValido } from '../reglas/requisitos';
 import { z } from 'zod';
 import { AL_ENVIAR, MENSAJE_OBLIGATORIO } from '@/lib/validarFormulario';
 import { isValidCelular, isValidEmail, isValidFechaDDMMYYYY } from '@/lib/validation';
@@ -30,7 +31,7 @@ export const esquemaVacante = ({ fechaCargada, cambiaEstado }: ContextoVacante) 
     titulo: obligatorio,
     responsable: obligatorio,
     fecha: z.string().refine((v) => formatoSoloSiCambia(v, fechaCargada, isValidFechaDDMMYYYY), { message: 'Usa el formato DD/MM/AAAA.' }),
-    motivo: cambiaEstado ? noVacio('Escribe por qué cambia el estado.') : z.string(),
+    motivo: cambiaEstado ? z.string().refine((v) => motivoValido(v), { message: 'Escribe por qué cambia el estado (mínimo 3 caracteres).', params: AL_ENVIAR }) : z.string(),
   });
 
 export const ETIQUETAS_VACANTE = { oportunidad: 'Oportunidad de origen', titulo: 'Título', responsable: 'Responsable', fecha: 'Inicio esperado', motivo: 'Motivo del cambio de estado' };

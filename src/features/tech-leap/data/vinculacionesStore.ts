@@ -4,7 +4,8 @@
 import { useMemo } from 'react';
 import { escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
 import { crearNotificacion } from '@/services/notificationService';
-import { aplicarRequisitos, requisitosVinculacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { aplicarRequisitos, exigirMotivo, REQUISITO_CLIENTE_FORMAL, RequisitosPendientesError, requisitosVinculacion, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { empresaTieneClienteFormal } from './clienteFormalStore';
 import { cargarDocumentosDeEntidad } from './documentosFormalizacionStore';
 import { csvSafe, descargarCSV } from './csvUtils';
 import { Vinculacion, EstadoVinculacion } from './vinculacionesData';
@@ -15,6 +16,7 @@ import { useValoresSensibles } from './valoresSensiblesStore';
 import { combinarValores, sinCampos, separarCampos } from './valoresSensibles';
 import { CAMPO_LEGADO_DOCUMENTO_EN_REFERENCIAS, CAMPOS_VALORES_VINCULACION, COLECCION_VALORES_VINCULACION } from './coleccionesSensibles';
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_vinculaciones';
 
 /** Operación que guarda las condiciones económicas en su documento de valores. Sin campos definidos no hay operación
@@ -66,11 +68,14 @@ export async function crearVinculacionTechLeap(
 }
 
 /** Guarda los cambios en un solo lote: las condiciones económicas van a su documento de valores y el resto al principal. */
-export async function actualizarVinculacionTechLeap(id: string, updates: Partial<Vinculacion>): Promise<void> {
+export async function actualizarVinculacionTechLeap(anterior: Vinculacion, updates: Partial<Vinculacion>, responsable: string): Promise<void> {
   const { principal, sensible } = separarCampos(updates, CAMPOS_VALORES_VINCULACION);
+  const id = anterior.id;
   await escribirLote([
     { tipo: 'actualizar', coleccion: COLLECTION, id, data: { ...principal, updatedAt: new Date().toISOString() } },
     ...operacionValores(id, sensible),
+    // G-05: un evento por cada campo auditado que cambió (condiciones de facturación, fecha de fin, observaciones), en el mismo lote.
+    ...operacionesAuditoria('Vinculacion', id, diferenciasAuditadas('Vinculacion', anterior, updates), responsable),
   ]);
 }
 
@@ -85,16 +90,19 @@ export async function cambiarEstadoVinculacionTechLeap(
   extraUpdates?: Partial<Vinculacion>,
   opciones?: OpcionesCambioEtapa,
 ): Promise<void> {
-  // Requisitos de «Listo para vinculación» / «Vinculado»: documentos aprobados y, en Staffing, las
+  const cambiaEstado = vinculacion.estado !== nuevoEstado;
+  // Cambiar el estado exige un motivo válido (guardar otros datos sin cambiar de estado, no).
+  if (cambiaEstado) exigirMotivo(motivo);
+  // Requisitos de «Listo para vinculación» / «Vinculado»: documentos aprobados, el Cliente formal de la empresa y, en Staffing, las
   // condiciones de facturación — evaluados con lo que se está guardando en este mismo cambio.
-  const documentos = vinculacion.estado !== nuevoEstado && (nuevoEstado === 'Listo para vinculación' || nuevoEstado === 'Vinculado')
+  const documentos = cambiaEstado && (nuevoEstado === 'Listo para vinculación' || nuevoEstado === 'Vinculado')
     ? await cargarDocumentosDeEntidad(vinculacion.id)
     : [];
-  const motivoHistorial = aplicarRequisitos(
-    vinculacion.estado !== nuevoEstado ? requisitosVinculacion({ ...vinculacion, ...extraUpdates }, nuevoEstado, documentos) : [],
-    opciones,
-    motivo,
-  );
+  const tieneClienteFormal = cambiaEstado && nuevoEstado === 'Listo para vinculación' ? await empresaTieneClienteFormal(vinculacion.empresaId) : true;
+  const faltantes = cambiaEstado ? requisitosVinculacion({ ...vinculacion, ...extraUpdates, tieneClienteFormal }, nuevoEstado, documentos) : [];
+  // El Cliente formal no se puede omitir ni con la excepción de Líderes: igual que en la pantalla, que bloquea el guardado.
+  if (faltantes.includes(REQUISITO_CLIENTE_FORMAL)) throw new RequisitosPendientesError([REQUISITO_CLIENTE_FORMAL]);
+  const motivoHistorial = aplicarRequisitos(faltantes, opciones, motivo);
   const now = new Date().toISOString();
   const evento = { id: `evt_${Date.now()}`, estado: nuevoEstado, fecha: now, responsable, motivo: motivoHistorial?.trim() || undefined };
   const { principal, sensible } = separarCampos({ ...extraUpdates }, CAMPOS_VALORES_VINCULACION);
@@ -106,6 +114,8 @@ export async function cambiarEstadoVinculacionTechLeap(
       data: { ...principal, estado: nuevoEstado, historialEstados: [evento, ...(vinculacion.historialEstados || [])], updatedAt: now },
     },
     ...operacionValores(vinculacion.id, sensible),
+    // G-05: los campos del formulario que cambiaron junto con el estado también dejan su evento, en el mismo lote.
+    ...operacionesAuditoria('Vinculacion', vinculacion.id, diferenciasAuditadas('Vinculacion', vinculacion, { ...extraUpdates }), responsable),
   ]);
 
   // Cambio de estado relevante (§10 de la especificación) — solo los dos desenlaces que
@@ -134,11 +144,14 @@ export async function cambiarEstadoVinculacionTechLeap(
 }
 
 /** Borra la vinculación, su factura (y los recaudos de esta) y las condiciones económicas de su documento de valores. */
-export async function eliminarVinculacionTechLeap(id: string): Promise<void> {
+export async function eliminarVinculacionTechLeap(vinculacion: Vinculacion, responsable: string): Promise<void> {
+  const id = vinculacion.id;
   await eliminarFacturaDeVinculacion(id);
   await escribirLote([
     { tipo: 'eliminar', coleccion: COLLECTION, id },
     { tipo: 'eliminar', coleccion: COLECCION_VALORES_VINCULACION, id },
+    // G-05: el borrado queda registrado (quién, cuándo y qué vinculación era).
+    operacionEliminacion('Vinculacion', id, `${vinculacion.candidatoNombre} · ${vinculacion.vacanteTitulo} (${vinculacion.empresaNombre})`, responsable),
   ]);
 }
 

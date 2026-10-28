@@ -38,7 +38,8 @@ function sumarDias(iso, dias) {
 }
 
 function conId(snap) {
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  // El id real del documento va al final: si el documento guardó su propio campo «id» (datos viejos o importados), no debe pisarlo.
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 
 /** Cuenta la lista COMPLETA por cada criterio: { estado: (item) => item.estado } → { estado: { Activo: 24, … } }. */

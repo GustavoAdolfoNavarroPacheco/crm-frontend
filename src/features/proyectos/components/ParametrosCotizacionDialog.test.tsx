@@ -56,6 +56,30 @@ describe('ParametrosCotizacionDialog', () => {
     await waitFor(() => expect(alCerrar).toHaveBeenCalledWith(false));
   });
 
+  it('el AIU se muestra y se edita en porcentaje (10 %), y se guarda como fracción (0,15)', async () => {
+    const user = userEvent.setup();
+    montar();
+    const aiu = screen.getByLabelText(/AIU/);
+    expect(aiu).toHaveValue('10');
+    await user.clear(aiu);
+    await user.type(aiu, '15');
+    await user.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+
+    await waitFor(() => expect(guardar).toHaveBeenCalledTimes(1));
+    expect(guardar.mock.calls[0][0].aiu).toBeCloseTo(0.15, 10);
+  });
+
+  it('un AIU fuera de 0 a 100 no se guarda y se explica', async () => {
+    const user = userEvent.setup();
+    montar();
+    const aiu = screen.getByLabelText(/AIU/);
+    await user.clear(aiu);
+    await user.type(aiu, '150');
+    await user.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(await screen.findByText(/porcentaje entre 0 y 100/)).toBeInTheDocument();
+    expect(guardar).not.toHaveBeenCalled();
+  });
+
   it('un monto editado de un perfil llega al guardado', async () => {
     const user = userEvent.setup();
     montar();

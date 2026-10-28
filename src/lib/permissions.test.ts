@@ -9,6 +9,7 @@ import {
   SIN_ADMINS_DE_AREA,
   USER_MANAGER_ROLES,
   adminsDeAreaDe,
+  rolesDeDocumento,
   canAccessModule,
   canEditUser,
   canManageUsers,
@@ -188,5 +189,17 @@ describe('canAccessModule', () => {
     expect(acceso(['tech-leap'], 'guia-tech-leap')).toBe(true);
     expect(acceso(['ia-academy'], 'guia-tech-leap')).toBe(false);
     expect(acceso(['fullservice'], 'guia-ia-academy')).toBe(false);
+  });
+});
+
+describe('rolesDeDocumento: cuentas creadas a mano en Firebase', () => {
+  it('un documento sin `roles` ni `role` queda sin roles (nunca undefined: el resto de la web hace roles.includes)', () => {
+    expect(rolesDeDocumento({})).toEqual([]);
+    expect(rolesDeDocumento({ roles: 'dev' })).toEqual([]);
+  });
+
+  it('con `roles` válido los conserva y descarta los desconocidos; con solo `role` legado lo deriva', () => {
+    expect(rolesDeDocumento({ roles: ['tech-leap', 'inventado'] })).toEqual(['tech-leap']);
+    expect(rolesDeDocumento({ role: 'ia-academy' })).toEqual(['ia-academy']);
   });
 });

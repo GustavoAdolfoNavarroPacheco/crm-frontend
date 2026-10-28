@@ -14,7 +14,6 @@ const MOTIVOS: Record<string, string> = {
   'features/hubux/components/GestionarFacturacionHubuxSheet.tsx': 'Sombra del panel lateral (negro con transparencia).',
   'features/hubux/components/HistorialAgendamientosHubux.tsx': 'Sombra del panel lateral (negro con transparencia).',
   'features/auth/pages/LoginPage.tsx': 'Logotipo oficial de Microsoft (colores de marca de un tercero, no deben cambiar).',
-  'features/auth/components/GhostFibersBackground.tsx': 'Respaldo del fondo WebGL cuando no se puede leer el token: el shader necesita un valor concreto.',
   'features/ia-academy/data/certificadosData.ts': 'Verde institucional impreso en el certificado; no depende del tema de la app.',
   'features/ia-academy/data/microsoftGraphService.ts': 'Cuerpo HTML del correo del evento: los clientes de correo no entienden variables CSS.',
   'lib/qrColores.ts': 'Un QR debe ser oscuro sobre claro para leerse, también en modo oscuro; se dibuja en canvas.',

@@ -75,7 +75,8 @@ describe('vacantesStore', () => {
   it('actualizar sin cambio de estado separa el salario (null incluido) y no escribe historial', async () => {
     await actualizarVacanteTechLeap(vacante, { titulo: 'Dev React Sr', salarioPresupuesto: null }, 'ana@x.test');
 
-    expect(operacionesEscritas()).toEqual([
+    // Los dos primeros son el cambio; después vienen los eventos de auditoría por campo (G-05), en el mismo lote.
+    expect(operacionesEscritas().slice(0, 2)).toEqual([
       { tipo: 'actualizar', coleccion: PRINCIPAL, id: 'v1', data: { titulo: 'Dev React Sr', updatedAt: expect.any(String) } },
       { tipo: 'fusionar', coleccion: SALARIO, id: 'v1', data: { salarioPresupuesto: null } },
     ]);
@@ -83,7 +84,7 @@ describe('vacantesStore', () => {
   });
 
   it('actualizar sin salario en los cambios no toca el documento de salario', async () => {
-    await actualizarVacanteTechLeap(vacante, { titulo: 'Dev React Sr' }, 'ana@x.test');
+    await actualizarVacanteTechLeap(vacante, { cantidadVacantes: undefined, observaciones: 'x' } as Partial<Vacante>, 'ana@x.test');
 
     expect(operacionesEscritas()).toHaveLength(1);
     expect(operacionesEscritas()[0]).toMatchObject({ tipo: 'actualizar', coleccion: PRINCIPAL, id: 'v1' });
@@ -98,20 +99,30 @@ describe('vacantesStore', () => {
     }));
   });
 
+  it('cambiar el estado sin un motivo válido lanza y no escribe nada; editar otros datos no lo exige (G-08)', async () => {
+    await expect(actualizarVacanteTechLeap(vacante, { estado: 'Pausada' }, 'ana@x.test')).rejects.toThrow(/mínimo 3 caracteres/);
+    await expect(actualizarVacanteTechLeap(vacante, { estado: 'Pausada' }, 'ana@x.test', 'a')).rejects.toThrow(/motivo/);
+    expect(mocks.escribirLote).not.toHaveBeenCalled();
+    expect(mocks.registrarEvento).not.toHaveBeenCalled();
+    await actualizarVacanteTechLeap(vacante, { titulo: 'Otro título' }, 'ana@x.test');
+    expect(mocks.escribirLote).toHaveBeenCalledTimes(1);
+  });
+
   it('«Cubierta» sin candidato seleccionado ni vinculado se rechaza y no escribe nada', async () => {
     mocks.cargarPostulaciones.mockResolvedValue([]);
 
-    await expect(actualizarVacanteTechLeap(vacante, { estado: 'Cubierta' }, 'ana@x.test', 'ok')).rejects.toBeTruthy();
+    await expect(actualizarVacanteTechLeap(vacante, { estado: 'Cubierta' }, 'ana@x.test', 'Se cubrió')).rejects.toBeTruthy();
     expect(mocks.escribirLote).not.toHaveBeenCalled();
     expect(mocks.registrarEvento).not.toHaveBeenCalled();
   });
 
   it('eliminar borra el principal y su documento de salario en el mismo lote', async () => {
-    await eliminarVacanteTechLeap('v1');
+    await eliminarVacanteTechLeap({ ...vacante, empresaNombre: 'Acme' }, 'ana@x.test');
 
     expect(mocks.escribirLote).toHaveBeenCalledWith([
       { tipo: 'eliminar', coleccion: PRINCIPAL, id: 'v1' },
       { tipo: 'eliminar', coleccion: SALARIO, id: 'v1' },
+      { tipo: 'crear', coleccion: 'tech_leap_historial', data: { entidadTipo: 'Vacante', entidadId: 'v1', accion: 'Eliminación', valorAnterior: 'Dev React (Acme)', responsable: 'ana@x.test' } },
     ]);
   });
 });
@@ -150,5 +161,22 @@ describe('useVacantesTechLeap', () => {
 
     expect(mocks.useColeccion).toHaveBeenCalledWith(PRINCIPAL, 'createdAt', false);
     expect(mocks.useValores).toHaveBeenCalledWith(SALARIO, false);
+  });
+});
+
+describe('auditoría por campo de la vacante (G-05)', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.escribirLote.mockResolvedValue([]); });
+
+  it('cambiar el título, el responsable o la cantidad deja un evento por campo, en el MISMO lote; el salario, sin cifras', async () => {
+    await actualizarVacanteTechLeap(
+      { ...vacante, responsable: 'a@x.test', cantidadVacantes: 1 } as Vacante,
+      { titulo: 'Dev React Sr', responsable: 'b@x.test', cantidadVacantes: 3, salarioPresupuesto: 9000000 },
+      'ana@x.test',
+    );
+    const eventos = operacionesEscritas().filter((o: { coleccion: string }) => o.coleccion === 'tech_leap_historial');
+    expect(eventos.map((e: { data: { campo: string } }) => e.data.campo)).toEqual(['titulo', 'responsable', 'cantidadVacantes', 'salarioPresupuesto']);
+    expect(eventos[0].data).toMatchObject({ entidadTipo: 'Vacante', valorAnterior: 'Dev React', valorNuevo: 'Dev React Sr', responsable: 'ana@x.test' });
+    expect(eventos[3].data).toMatchObject({ valorAnterior: '(valor restringido)', valorNuevo: '(valor restringido)' });
+    expect(JSON.stringify(eventos)).not.toContain('9000000');
   });
 });

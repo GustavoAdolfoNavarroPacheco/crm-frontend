@@ -17,6 +17,7 @@ export const ICONO_POR_TIPO: Record<TipoNotificacion, typeof Building2> = {
   tech_leap_vinculacion_estado: UserCheck,
   tech_leap_tarea_proxima: ListChecks,
   tech_leap_tarea_vencida: AlertTriangle,
+  tech_leap_tarea_escalada: AlertTriangle,
   tech_leap_vinculacion_inicio_proximo: CalendarClock,
   tech_leap_proceso_sin_movimiento: Clock,
   tech_leap_factura_generada: Wallet,
@@ -37,7 +38,7 @@ const TIPOS_ALERTA: TipoNotificacion[] = [
 ];
 
 export function colorPorTipo(tipo: TipoNotificacion): string {
-  if (tipo.endsWith('_eliminacion') || tipo === 'tech_leap_tarea_vencida') return 'text-red-500 bg-red-500/10';
+  if (tipo.endsWith('_eliminacion') || tipo === 'tech_leap_tarea_vencida' || tipo === 'tech_leap_tarea_escalada') return 'text-red-500 bg-red-500/10';
   if (TIPOS_ALERTA.includes(tipo)) return 'text-amber-500 bg-amber-500/10';
   return 'text-emerald-500 bg-emerald-500/10';
 }
@@ -67,6 +68,7 @@ export function rutaDeNotificacion(n: Pick<Notificacion, 'tipo' | 'accion' | 'en
   switch (n.tipo) {
     case 'tech_leap_tarea_proxima':
     case 'tech_leap_tarea_vencida':
+    case 'tech_leap_tarea_escalada':
       return '/tech-leap/tareas';
     case 'tech_leap_oportunidad_etapa':
       return '/tech-leap/oportunidades';

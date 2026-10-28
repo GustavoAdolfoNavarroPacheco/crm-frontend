@@ -7,7 +7,7 @@
 
 const reglas = require('../../../reglasTechLeap.generado');
 const { registrarEntidad } = require('../motor');
-const { db, ahora, ahoraIso, limpio, leer, donde, claveNombre, borrarArchivoStorage, registrarHistorialTechLeap, sinPermiso } = require('./base');
+const { db, ahora, ahoraIso, limpio, leer, donde, claveNombre, borrarArchivoStorage, registrarHistorialTechLeap, eventosDeCambios, eventoDeEliminacion, eventoEnLote, sinPermiso } = require('./base');
 
 const puedeEditar = (area) => (permisos) => reglas.puedeEscribirTechLeap(area, permisos.roles, permisos.funcion);
 const puedeEliminar = (permisos) => reglas.puedeEliminarTechLeap(permisos.roles, permisos.funcion);
@@ -51,13 +51,18 @@ registrarEntidad({
     ? sinPermiso(puedeEliminar(permisos), MENSAJE_ELIMINAR)
     : sinPermiso(puedeEditar('oportunidades')(permisos), MENSAJE_ESCRITURA('las oportunidades'))),
   duplicados: async () => [],
-  editar: async (id, cambios) => {
-    await db().collection('tech_leap_oportunidades').doc(id).update({ ...cambios, updatedAt: ahoraIso() });
+  editar: async (id, cambios, { actor, antes }) => {
+    const lote = db().batch();
+    lote.update(db().collection('tech_leap_oportunidades').doc(id), { ...cambios, updatedAt: ahoraIso() });
+    // G-05: igual que la app, un evento por campo auditado que cambió, en el mismo lote.
+    eventosDeCambios('Oportunidad', id, antes, cambios, actor).forEach((e) => eventoEnLote(lote, e));
+    await lote.commit();
   },
-  eliminar: async (id) => {
+  eliminar: async (id, { actor, doc }) => {
     const lote = db().batch();
     lote.delete(db().collection('tech_leap_oportunidades').doc(id));
     lote.delete(db().collection('tech_leap_oportunidades_valores').doc(id));
+    eventoEnLote(lote, eventoDeEliminacion('Oportunidad', id, `${doc.nombre} (${doc.empresaNombre})`, actor));
     await lote.commit();
   },
   // Como en la app: las vacantes y vinculaciones con esta oportunidad NO se borran; se avisa de que quedan sueltas.
@@ -137,13 +142,17 @@ registrarEntidad({
     await registrarHistorialTechLeap({ entidadTipo: 'Vacante', entidadId: ref.id, accion: 'Creación', valorNuevo: valores.titulo, responsable: actor });
     return ref.id;
   },
-  editar: async (id, cambios) => {
-    await db().collection('tech_leap_vacantes').doc(id).update({ ...cambios, updatedAt: ahoraIso() });
+  editar: async (id, cambios, { actor, antes }) => {
+    const lote = db().batch();
+    lote.update(db().collection('tech_leap_vacantes').doc(id), { ...cambios, updatedAt: ahoraIso() });
+    eventosDeCambios('Vacante', id, antes, cambios, actor).forEach((e) => eventoEnLote(lote, e));
+    await lote.commit();
   },
-  eliminar: async (id) => {
+  eliminar: async (id, { actor, doc }) => {
     const lote = db().batch();
     lote.delete(db().collection('tech_leap_vacantes').doc(id));
     lote.delete(db().collection('tech_leap_vacantes_salario').doc(id));
+    eventoEnLote(lote, eventoDeEliminacion('Vacante', id, `${doc.titulo} (${doc.empresaNombre})`, actor));
     await lote.commit();
   },
   dependencias: async (id) => {
@@ -177,12 +186,14 @@ registrarEntidad({
     ? sinPermiso(puedeEliminar(permisos), MENSAJE_ELIMINAR)
     : sinPermiso(puedeEditar('candidatos')(permisos), MENSAJE_ESCRITURA('los candidatos'))),
   duplicados: async () => [],
-  editar: async (id, cambios, { actor }) => {
-    await db().collection('tech_leap_candidatos').doc(id).update({ ...cambios, updatedAt: ahoraIso() });
-    // Como actualizarCandidatoTechLeap: la app deja «Actualización de datos» en el historial (sin detalle).
-    await registrarHistorialTechLeap({ entidadTipo: 'Candidato', entidadId: id, accion: 'Actualización de datos', responsable: actor });
+  editar: async (id, cambios, { actor, antes }) => {
+    const lote = db().batch();
+    lote.update(db().collection('tech_leap_candidatos').doc(id), { ...cambios, updatedAt: ahoraIso() });
+    // G-05: como actualizarCandidatoTechLeap, un evento por cada campo que cambió, en el mismo lote.
+    eventosDeCambios('Candidato', id, antes, cambios, actor).forEach((e) => eventoEnLote(lote, { ...e, accion: 'Actualización de datos' }));
+    await lote.commit();
   },
-  eliminar: async (id) => {
+  eliminar: async (id, { actor, doc }) => {
     const datos = (await db().collection('tech_leap_candidatos_datos').doc(String(id)).get()).data() || {};
     // La cédula normalizada es la clave del índice: si no queda nada tras normalizarla, no se borra nada.
     const cedula = reglas.normalizarDocumentoCandidato(String(datos.documento || ''));
@@ -203,6 +214,7 @@ registrarEntidad({
     if (apuntaAEste) lote.delete(refIndice);
     lote.delete(db().collection('tech_leap_candidatos_datos').doc(String(id)));
     lote.delete(db().collection('tech_leap_candidatos').doc(String(id)));
+    eventoEnLote(lote, eventoDeEliminacion('Candidato', String(id), doc.nombreCompleto, actor));
     await lote.commit();
   },
   bloqueosEliminar: async (id, doc) => {
@@ -237,10 +249,11 @@ registrarEntidad({
   operaciones: ['eliminar'],
   permiso: (_op, permisos) => sinPermiso(puedeEliminar(permisos), MENSAJE_ELIMINAR),
   duplicados: async () => [],
-  eliminar: async (id) => {
+  eliminar: async (id, { actor, doc }) => {
     const lote = db().batch();
     lote.delete(db().collection('tech_leap_vinculaciones').doc(id));
     lote.delete(db().collection('tech_leap_vinculaciones_valores').doc(id));
+    eventoEnLote(lote, eventoDeEliminacion('Vinculacion', id, `${doc.candidatoNombre} · ${doc.vacanteTitulo} (${doc.empresaNombre})`, actor));
     await lote.commit();
   },
   dependencias: async () => ['Sus facturas y documentos de formalización NO se borran.'],
@@ -292,8 +305,11 @@ registrarEntidad({
     }));
     return ref.id;
   },
-  eliminar: async (id) => {
-    await db().collection('tech_leap_postulaciones').doc(id).delete();
+  eliminar: async (id, { actor, doc }) => {
+    const lote = db().batch();
+    lote.delete(db().collection('tech_leap_postulaciones').doc(id));
+    eventoEnLote(lote, eventoDeEliminacion('Postulacion', id, `${doc.candidatoNombre} → ${doc.vacanteTitulo} (${doc.empresaNombre})`, actor));
+    await lote.commit();
   },
   dependencias: async (id) => {
     const vinculaciones = await donde('tech_leap_vinculaciones', 'postulacionId', id);

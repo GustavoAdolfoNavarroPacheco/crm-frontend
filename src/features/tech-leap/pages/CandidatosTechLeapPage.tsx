@@ -291,7 +291,7 @@ export default function CandidatosTechLeapPage() {
 
   const handleEliminarCandidato = async (c: Candidato) => {
     try {
-      await eliminarCandidatoTechLeap(c);
+      await eliminarCandidatoTechLeap(c, responsable);
       toast.success('Candidato eliminado');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';

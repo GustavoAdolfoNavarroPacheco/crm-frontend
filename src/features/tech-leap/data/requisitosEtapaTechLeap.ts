@@ -5,9 +5,12 @@
 // Alcance: es una barrera de la aplicación (y del asistente), no de firestore.rules — las reglas no
 // pueden consultar otros documentos para evaluar estos requisitos.
 
-import { motivoConExcepcion } from '../reglas/requisitos';
+import { MOTIVO_MINIMO_CARACTERES, motivoConExcepcion, motivoValido } from '../reglas/requisitos';
 
-export { requisitosOportunidad, requisitosPostulacion, requisitosVinculacion, requisitosVacante, motivoConExcepcion } from '../reglas/requisitos';
+export {
+  requisitosOportunidad, requisitosPostulacion, requisitosVinculacion, requisitosVacante, motivoConExcepcion, motivoValido,
+  MOTIVO_MINIMO_CARACTERES, REQUISITO_CLIENTE_FORMAL, clienteEsFormal,
+} from '../reglas/requisitos';
 
 export class RequisitosPendientesError extends Error {
   readonly faltantes: string[];
@@ -17,6 +20,19 @@ export class RequisitosPendientesError extends Error {
     this.name = 'RequisitosPendientesError';
     this.faltantes = faltantes;
   }
+}
+
+/** El cambio de etapa o de estado no trae un motivo válido. La pantalla ya lo pide; esto es la barrera de los stores (G-08). */
+export class MotivoRequeridoError extends Error {
+  constructor() {
+    super(`Indica el motivo del cambio (mínimo ${MOTIVO_MINIMO_CARACTERES} caracteres).`);
+    this.name = 'MotivoRequeridoError';
+  }
+}
+
+/** Lanza si el motivo no es válido. Los stores lo llaman solo cuando la etapa o el estado realmente cambian. */
+export function exigirMotivo(motivo: string | undefined | null): void {
+  if (!motivoValido(motivo)) throw new MotivoRequeridoError();
 }
 
 export function esRequisitosPendientesError(err: unknown): err is RequisitosPendientesError {

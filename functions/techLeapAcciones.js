@@ -149,7 +149,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 async function tareasVencidas(filtro, hoy) {
   const snap = await db().collection('tech_leap_tareas').get();
   return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
+    .map((d) => ({ ...d.data(), id: d.id }))
     .filter((t) => esTareaVencida(t, hoy) && coincideResponsable(t, filtro))
     .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento) || String(a.titulo || '').localeCompare(String(b.titulo || '')))
     .map((t) => ({ id: t.id, titulo: String(t.titulo || 'Sin título'), vence: t.fechaVencimiento, responsable: String(t.responsable || 'sin responsable') }));
@@ -252,7 +252,7 @@ async function prepararAccion(p, permisos) {
   const { tipo } = p;
   // `limpiar`: Firestore rechaza `undefined` en el documento del mensaje que guarda la propuesta.
   const propuesta = (base) => ({ ok: true, accion: limpiar({ estado: 'pendiente', creadaEn: Date.now(), tipo, ...base }) });
-  const motivoOk = p.motivo && String(p.motivo).trim().length >= 3;
+  const motivoOk = reglas.motivoValido(p.motivo);
 
   if (ENTIDAD_A_ELIMINAR[tipo]) {
     // Eliminar: el flujo genérico (dos confirmaciones, dependencias y auditoría). Ver escrituras/motor.js.

@@ -16,6 +16,7 @@ import { AREA_APROBADORA_POR_TIPO, type FuncionTechLeap } from './permisos';
 export type TipoAlertaTechLeap =
   | 'tech_leap_tarea_proxima'
   | 'tech_leap_tarea_vencida'
+  | 'tech_leap_tarea_escalada'
   | 'tech_leap_vinculacion_inicio_proximo'
   | 'tech_leap_proceso_sin_movimiento'
   | 'tech_leap_entrevista_proxima'
@@ -40,6 +41,8 @@ export interface UsuarioTechLeap {
 
 // ---------- Umbrales ----------
 export const DIAS_ALERTA_TAREA = 2;
+/** Una tarea vencida hace MÁS de estos días se avisa también a los Líderes (G-11). Valor inicial a confirmar por el área. */
+export const DIAS_ESCALAMIENTO_TAREA_VENCIDA = 3;
 export const DIAS_ALERTA_INICIO_VINCULACION = 5;
 export const DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
 export const DIAS_ALERTA_ENTREVISTA = 1;
@@ -95,6 +98,31 @@ export function alertasTareasTechLeap(tareas: TareaAlerta[], hoy: Date): AlertaT
         visibilidad,
       });
     }
+  });
+  return alertas;
+}
+
+/**
+ * Escalamiento (G-11): una tarea vencida hace MÁS de `DIAS_ESCALAMIENTO_TAREA_VENCIDA` días y sin completar avisa a los Líderes, además de al
+ * responsable (que ya recibe `alertasTareasTechLeap`). Un aviso por tarea y por Líder: el id no lleva fecha, así que no se repite cada día. Sin
+ * Líderes registrados no hay a quién escalar y no se avisa a todo el equipo. Quien es Líder y además responsable no recibe un segundo aviso.
+ */
+export function alertasEscalamientoTareasTechLeap(tareas: TareaAlerta[], usuarios: UsuarioTechLeap[], hoy: Date): AlertaTechLeap[] {
+  const lideres = [...new Set(correosDe(usuarios, 'Líderes').map((c) => c.trim().toLowerCase()))];
+  const alertas: AlertaTechLeap[] = [];
+  tareas.forEach((t) => {
+    if (t.estado === 'Completada' || !t.fechaVencimiento || !t.responsable) return;
+    const diasVencida = -diasEntre(hoy, fechaSoloDiaALocal(t.fechaVencimiento));
+    if (!(diasVencida > DIAS_ESCALAMIENTO_TAREA_VENCIDA)) return;
+    const origen = t.entidadNombre ? ` (${t.entidadTipo} · ${t.entidadNombre})` : '';
+    const responsable = t.responsable.trim().toLowerCase();
+    lideres.filter((lider) => lider !== responsable).forEach((lider) => alertas.push({
+      id: `tl_tarea_escalada_${t.id}_${marcaId(lider)}`,
+      tipo: 'tech_leap_tarea_escalada',
+      mensaje: `Tarea vencida hace ${diasVencida} días sin resolver: ${t.titulo}${origen}. Responsable: ${t.responsable}`,
+      visibilidad: lider,
+      accion: VER('/tech-leap/tareas'),
+    }));
   });
   return alertas;
 }
@@ -411,6 +439,7 @@ export function calcularAlertasTechLeap(d: DatosAlertasTechLeap, hoy: Date): Ale
   const conFuncion = d.usuarios.filter((u) => !!u.funcionTechLeap);
   return [
     ...alertasTareasTechLeap(d.tareas, hoy),
+    ...alertasEscalamientoTareasTechLeap(d.tareas, conFuncion, hoy),
     ...alertasInicioVinculacionTechLeap(d.vinculaciones, hoy),
     ...alertasEntrevistasTechLeap(d.postulaciones, d.vacantes, hoy),
     ...alertasDocumentosTechLeap(d.documentos, d.vinculaciones, conFuncion, hoy),

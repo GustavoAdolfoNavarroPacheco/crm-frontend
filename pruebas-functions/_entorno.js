@@ -45,6 +45,8 @@ const FieldValue = { delete: () => BORRAR };
 const fallos = { lecturas: new Set(), escrituras: new Set(), retraso: null };
 /** Cada lote confirmado (`batch().commit()`), como lista de rutas de documentos. */
 const lotes = [];
+/** Cada lote confirmado con TODAS sus operaciones («borrar:ruta», «crear:ruta», «cambiar:ruta»), para comprobar que un cambio y su evento de historial viajan juntos. */
+const operacionesLotes = [];
 const fallarEscritura = (coleccion) => { if (fallos.escrituras.has(coleccion)) throw Object.assign(new Error('Firestore no disponible'), { code: 14 }); };
 
 /** Firestore rechaza `undefined` en cualquier campo, igual que el Admin SDK (salvo ignoreUndefinedProperties, que el proyecto no usa). */
@@ -155,7 +157,8 @@ function crearBd() {
   const bd = {
     collection: (coleccion) => ({
       ...consulta(coleccion, []),
-      doc: (id) => refDe(coleccion, String(id)),
+      // Sin argumento, `doc()` genera un id nuevo, como Firestore.
+      doc: (id) => refDe(coleccion, id === undefined ? `auto_${++secuencia}` : String(id)),
       async add(datos) {
         secuencia += 1;
         const id = `auto_${secuencia}`;
@@ -167,12 +170,20 @@ function crearBd() {
     }),
     /** Lote: las operaciones se aplican juntas al confirmar, y cada confirmación queda registrada en `lotes` (rutas de los documentos). */
     batch() {
-      const pendientes = [];
+      const operaciones = [];
       return {
-        delete: (ref) => { pendientes.push(ref); },
+        delete: (ref) => { operaciones.push({ tipo: 'borrar', ref }); },
+        set: (ref, datos) => { operaciones.push({ tipo: 'crear', ref, datos }); },
+        update: (ref, cambios) => { operaciones.push({ tipo: 'cambiar', ref, cambios }); },
         commit: async () => {
-          lotes.push(pendientes.map((r) => r.path));
-          for (const r of pendientes) await r.delete();
+          // `lotes` conserva su sentido original: las rutas BORRADAS en cada lote.
+          lotes.push(operaciones.filter((o) => o.tipo === 'borrar').map((o) => o.ref.path));
+          operacionesLotes.push(operaciones.map((o) => `${o.tipo}:${o.ref.path.replace(/\/[^/]+$/, o.tipo === 'crear' ? '/*' : '$&')}`));
+          for (const o of operaciones) {
+            if (o.tipo === 'borrar') await o.ref.delete();
+            else if (o.tipo === 'crear') await o.ref.set(o.datos);
+            else await o.ref.update(o.cambios);
+          }
         },
       };
     },
@@ -308,6 +319,7 @@ module.exports = {
   secretos,
   logs,
   lotes,
+  operacionesLotes,
   colaTareas,
   fallos,
   cargar,
@@ -321,6 +333,7 @@ module.exports = {
     archivosBorrados.length = 0;
     logs.length = 0;
     lotes.length = 0;
+    operacionesLotes.length = 0;
     colaTareas.encoladas.length = 0;
     colaTareas.ids.clear();
     colaTareas.fallar = false;

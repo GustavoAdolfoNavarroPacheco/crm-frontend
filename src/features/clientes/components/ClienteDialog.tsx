@@ -24,6 +24,8 @@ import {
   isValidCedula,
 } from '@/lib/validation';
 import { toast } from '@/lib/toast';
+import { CampoDocumentoCliente } from './CampoDocumentoCliente';
+import { DOCUMENTOS_CLIENTE, errorDeArchivoCliente, rutaDocumentoCliente, type CampoDocumentoCliente as CampoDoc } from '../data/archivosCliente';
 
 interface ClienteDialogProps {
   open: boolean;
@@ -34,7 +36,7 @@ interface ClienteDialogProps {
 }
 
 export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDialogProps) {
-  const { clientes, empresas, addCliente, updateCliente } = useData();
+  const { clientes, empresas, addCliente, updateCliente, uploadFile, deleteFile } = useData();
   const [selectedEmpresaId, setSelectedEmpresaId] = useState('');
   const effectiveEmpresaId = empresaId || selectedEmpresaId;
   const [formData, setFormData] = useState({
@@ -47,6 +49,10 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
     cedula: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Documentos (G-10): el archivo elegido se sube al guardar. `quitados` marca los guardados que la persona retiró.
+  const [archivos, setArchivos] = useState<Partial<Record<CampoDoc, File>>>({});
+  const [erroresArchivo, setErroresArchivo] = useState<Partial<Record<CampoDoc, string>>>({});
+  const [quitados, setQuitados] = useState<Partial<Record<CampoDoc, boolean>>>({});
   // Errores de "obligatorio" solo tras el primer intento de guardar.
   const [intentado, setIntentado] = useState(false);
   // Valores de celular/cédula/correo tal como venían guardados al abrir el diálogo — algunos
@@ -70,7 +76,12 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
   const correoInvalido = formData.correo.trim().length > 0 && formData.correo !== cargadoRef.current.correo && !isValidEmail(formData.correo);
 
   useEffect(() => {
-    if (open) setIntentado(false);
+    if (open) {
+      setIntentado(false);
+      setArchivos({});
+      setErroresArchivo({});
+      setQuitados({});
+    }
     if (cliente) {
       setFormData({
         nombre: cliente.nombre || cliente.contacto || '',
@@ -119,8 +130,23 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
 
     setIsSubmitting(true);
     try {
+      // Primero se suben los documentos elegidos: si alguno falla, no se guarda el cliente a medias.
+      const documentos: Partial<Record<CampoDoc, string>> = {};
+      const reemplazados: string[] = [];
+      for (const doc of DOCUMENTOS_CLIENTE) {
+        const guardado = cliente?.[doc.campo];
+        const nuevo = archivos[doc.campo];
+        if (nuevo) {
+          documentos[doc.campo] = await uploadFile(nuevo, rutaDocumentoCliente(effectiveEmpresaId, doc.carpeta, nuevo.name));
+          if (guardado) reemplazados.push(guardado);
+        } else if (quitados[doc.campo] && guardado) {
+          documentos[doc.campo] = ''; // Vacío = sin documento (clienteEsFormal lo cuenta como faltante).
+          reemplazados.push(guardado);
+        }
+      }
       const payload = {
         ...formData,
+        ...documentos,
         contacto: formData.nombre,
       };
 
@@ -129,6 +155,8 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
       } else {
         await addCliente({ ...payload, empresaId: effectiveEmpresaId });
       }
+      // Ya guardado el cliente, se borran los archivos que quedaron sin uso (un fallo aquí no deshace el guardado).
+      await Promise.all(reemplazados.map((url) => deleteFile(url).catch((err) => console.warn('No se pudo borrar un documento anterior del cliente:', err))));
       onClose();
     } catch (error) {
       console.error('Error saving cliente:', error);
@@ -273,6 +301,32 @@ export function ClienteDialog({ open, onClose, cliente, empresaId }: ClienteDial
             className={CONTROL}
           />
         </CampoFormulario>
+      </SeccionFormulario>
+
+      <SeccionFormulario titulo="Documentos">
+        <p className="text-xs text-muted-foreground">PDF o imagen, hasta 10 MB. Con el RUT y la Cámara de Comercio adjuntos, este cliente puede respaldar una vinculación en «Listo para vinculación».</p>
+        <FilaFormulario>
+          {DOCUMENTOS_CLIENTE.map((doc) => (
+            <CampoDocumentoCliente
+              key={doc.campo}
+              etiqueta={doc.etiqueta}
+              urlGuardada={quitados[doc.campo] ? undefined : cliente?.[doc.campo]}
+              archivo={archivos[doc.campo] ?? null}
+              error={erroresArchivo[doc.campo]}
+              deshabilitado={isSubmitting}
+              onElegir={(archivo) => {
+                const motivo = errorDeArchivoCliente(archivo);
+                setErroresArchivo((prev) => ({ ...prev, [doc.campo]: motivo ?? undefined }));
+                if (!motivo) setArchivos((prev) => ({ ...prev, [doc.campo]: archivo }));
+              }}
+              onQuitar={() => {
+                setArchivos((prev) => ({ ...prev, [doc.campo]: undefined }));
+                setErroresArchivo((prev) => ({ ...prev, [doc.campo]: undefined }));
+                setQuitados((prev) => ({ ...prev, [doc.campo]: true }));
+              }}
+            />
+          ))}
+        </FilaFormulario>
       </SeccionFormulario>
     </FormularioDialogo>
   );

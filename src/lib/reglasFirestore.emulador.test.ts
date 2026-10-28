@@ -736,7 +736,11 @@ describe('Tech Leap — permisos por función', () => {
     await assertSucceeds(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h2'), { ...evento, responsable: 'TlCom@Campuslands.test' }));
     // No puede firmar como otra persona, ni con una entidad fuera de las de Tech Leap, ni con campos que no existen.
     await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h3'), { ...evento, responsable: correo('tlOp') }));
-    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h4'), { ...evento, entidadTipo: 'Postulacion' }));
+    await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h4'), { ...evento, entidadTipo: 'Tarea' }));
+    // G-05: también se registran las postulaciones, las vinculaciones y los documentos (por campo, y los borrados).
+    for (const entidadTipo of ['Postulacion', 'Vinculacion', 'Documento']) {
+      await assertSucceeds(setDoc(doc(como('tlCom'), 'tech_leap_historial', `n-${entidadTipo}`), { ...evento, entidadTipo, responsable: correo('tlCom'), campo: 'estado', valorAnterior: 'a', valorNuevo: 'b' }));
+    }
     await assertFails(setDoc(doc(como('tlCom'), 'tech_leap_historial', 'h5'), { ...evento, editadoPor: 'x' }));
     await assertFails(setDoc(doc(como('ia'), 'tech_leap_historial', 'h6'), evento));
     await assertSucceeds(getDoc(doc(como('tlOp'), 'tech_leap_historial', 'h1')));

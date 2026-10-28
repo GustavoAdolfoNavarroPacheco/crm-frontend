@@ -85,7 +85,9 @@ export default function OportunidadesTechLeapPage() {
   // así que no necesita su propio diálogo ni estado aparte.
   const handleEliminarOportunidad = async (id: string, nombre: string) => {
     try {
-      await eliminarOportunidadTechLeap(id);
+      const eliminada = oportunidades.find((o) => o.id === id);
+      if (!eliminada) throw new Error('La oportunidad ya no existe.');
+      await eliminarOportunidadTechLeap(eliminada, responsable);
       toast.success(`Oportunidad "${nombre}" eliminada`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';

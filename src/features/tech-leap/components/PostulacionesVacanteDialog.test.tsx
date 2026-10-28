@@ -97,7 +97,7 @@ describe('PostulacionesVacanteDialog — agenda de entrevista', () => {
     await click(document.querySelector('button[title="Cambiar estado"]'));
     expect((document.querySelector('#fecha-entrevista-p1') as HTMLInputElement).value).toBe('2026-09-25');
     await click(boton('Guardar estado'));
-    expect(actualizarAgenda).toHaveBeenCalledWith(postulaciones[0], { fecha: '2026-09-25', hora: '09:00' });
+    expect(actualizarAgenda).toHaveBeenCalledWith(postulaciones[0], { fecha: '2026-09-25', hora: '09:00' }, expect.any(String));
     expect(cambiarEstado).not.toHaveBeenCalled();
   });
 

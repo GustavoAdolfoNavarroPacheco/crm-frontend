@@ -14,7 +14,7 @@ import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
-import { AREAS_USUARIOS, RoleSlug, FuncionTechLeap, canEditUser, canManageUsers as canManageUsersFromRoles, puedeAdministrarUsuariosDeArea, type AreaUsuariosId } from '@/lib/permissions';
+import { AREAS_USUARIOS, RoleSlug, FuncionTechLeap, canEditUser, rolesDeDocumento, canManageUsers as canManageUsersFromRoles, puedeAdministrarUsuariosDeArea, type AreaUsuariosId } from '@/lib/permissions';
 
 export interface UserPermission {
     id: string; // email
@@ -180,7 +180,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // Cuentas de allowed_users y sus datos privados; `allowedUsers` las une para que el resto de la app vea una sola lista.
   const [cuentas, setCuentas] = useState<UserPermission[]>([]);
   const [datosPrivados, setDatosPrivados] = useState<Record<string, DatosPrivadosPersona>>({});
-  const allowedUsers = useMemo<UserPermission[]>(() => cuentas.map((u) => {
+  const allowedUsers = useMemo<UserPermission[]>(() => cuentas.map((cuenta) => {
+    // Un documento creado a mano (consola de Firebase) puede venir sin `roles` o sin `email`: se completan aquí, en el único punto de
+    // lectura, para que ninguna pantalla reciba una cuenta incompleta (antes `u.roles.includes` rompía toda la web).
+    const u: UserPermission = { ...cuenta, email: cuenta.email || cuenta.id, roles: rolesDeDocumento(cuenta as { roles?: unknown; role?: unknown }), isCotizador: cuenta.isCotizador === true };
     const privado = datosPrivados[u.id];
     return privado ? { ...u, celular: privado.celular, funcionTechLeap: privado.funcionTechLeap ?? undefined } : u;
   }), [cuentas, datosPrivados]);

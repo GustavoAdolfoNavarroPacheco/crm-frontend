@@ -84,7 +84,7 @@ export function InformacionOportunidad({ oportunidad, form, asignables, puedeVer
             label="Motivo del cambio de estado"
             requerido
             ayuda="Queda en el historial con tu nombre y la fecha."
-            error={form.intentadoMotivo && form.faltaMotivo && 'El motivo es obligatorio para cambiar el estado.'}
+            error={form.intentadoMotivo && form.faltaMotivo && 'El motivo es obligatorio para cambiar el estado (mínimo 3 caracteres).'}
             className="animate-in fade-in-0 slide-in-from-top-1 duration-200"
           >
             <Textarea

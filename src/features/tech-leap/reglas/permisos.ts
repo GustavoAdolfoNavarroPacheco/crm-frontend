@@ -30,6 +30,7 @@ export const AREA_APROBADORA_POR_TIPO: Record<string, FuncionTechLeap> = {
   'Propuesta comercial': 'Comercial',
   'Acuerdo comercial': 'Administrativa/Jurídica',
   Contrato: 'Administrativa/Jurídica',
+  'Contrato de aprendizaje': 'Administrativa/Jurídica',
   'Formato de vinculación': 'Administrativa/Jurídica',
   Otro: 'Líderes',
 };

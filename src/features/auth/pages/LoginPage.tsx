@@ -2,13 +2,10 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { guiaInicial } from "@/lib/rutaInicial";
-import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { GhostFibersBackground } from "@/features/auth/components/GhostFibersBackground";
-import { FondoAcceso } from "@/features/auth/components/FondoAcceso";
 import { BotonAcceso, ICONO_PROVEEDOR } from "@/features/auth/components/BotonAcceso";
 import { IngresoExitoso } from "@/features/auth/components/IngresoExitoso";
-import { useEsEscritorio } from "@/hooks/useEsEscritorio";
 import { MENSAJE_ACCESO_NO_VERIFICADO, MENSAJE_NO_AUTORIZADO } from "@/lib/mensajesAcceso";
 
 type Proveedor = "google" | "microsoft";
@@ -16,10 +13,10 @@ type Proveedor = "google" | "microsoft";
 /** Cada cuadro del logo de Microsoft se desplaza un poco hacia afuera con el cursor encima del botón (`group` de BotonAcceso). */
 const CUADRO_MICROSOFT = "transition-transform duration-300 ease-out motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0";
 
-/* El login tiene una apariencia FIJA (ver src/lib/tema.ts): no ofrece cambiar de tema. El panel de marca (izquierda) usa los tokens del
-   tema, que en el login siempre son los de Cobalto. El panel de acceso (derecha) es siempre claro: su paleta son los tokens `--acceso-*`
-   de `.acceso-claro` (index.css), que se leen como `hsl(var(--acceso-…))` porque las utilidades `bg-background`, `text-foreground`… se
-   resuelven en la raíz y darían los colores oscuros de Cobalto. */
+/* El login tiene una apariencia FIJA (ver src/lib/tema.ts): no ofrece cambiar de tema. Toda la página es clara y usa los tokens
+   `--acceso-*` de `.acceso-claro` (index.css), que se leen como `hsl(var(--acceso-…))` porque las utilidades `bg-background`,
+   `text-foreground`… se resuelven en la raíz y darían los colores oscuros de Cobalto.
+   Dos paneles: a la izquierda la marca (blanco, solo en escritorio) y a la derecha una tarjeta con únicamente los dos accesos corporativos. */
 const LoginPage: React.FC = () => {
     const { login, loginWithMicrosoft, currentUser, isAuthorized, loading, accesoNoVerificado, pendingLinkEmail, roles } = useAuth();
     const [error, setError] = useState<string | null>(null);
@@ -28,8 +25,6 @@ const LoginPage: React.FC = () => {
     const isLoggingIn = proveedor !== null;
     const navigate = useNavigate();
     const location = useLocation();
-    // El fondo animado vive en el panel de marca, que solo existe en escritorio: en móvil ni se crea el contexto WebGL.
-    const esEscritorio = useEsEscritorio();
 
     const from = location.state?.from?.pathname || "/";
     const initialError = location.state?.error;
@@ -131,54 +126,61 @@ const LoginPage: React.FC = () => {
     }
 
     return (
-        <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="acceso-claro min-h-screen bg-[hsl(var(--acceso-fondo))] text-[hsl(var(--acceso-texto))] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             {/* ========================================== */}
             {/* PANEL DE MARCA (solo escritorio)           */}
             {/* ========================================== */}
-            <aside className="relative hidden overflow-hidden bg-sidebar lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-                {esEscritorio && <GhostFibersBackground />}
-                {/* Velo para que el texto se lea sobre las fibras más brillantes. */}
-                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/45 to-background/85" />
+            <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[hsl(var(--acceso-tarjeta))] via-[hsl(var(--acceso-tarjeta))] to-[hsl(var(--acceso-azul)/0.14)] lg:flex lg:flex-col lg:justify-between lg:gap-8 lg:p-10 xl:p-14">
+                {/* Adorno: manchas de color suaves y una línea de acento a la derecha que separa los paneles. */}
+                <span aria-hidden="true" className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-[50%] bg-[hsl(var(--acceso-azul)/0.14)] blur-3xl" />
+                <span aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-[50%] bg-[hsl(var(--acceso-verde)/0.14)] blur-3xl" />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-[hsl(var(--acceso-azul)/0.35)] to-transparent" />
 
-                <header className="relative z-10">
-                    {/* Solo el nombre (sin el casco): el ícono queda para la versión móvil. */}
+                <header className="relative">
+                    {/* Solo el nombre (sin el casco): el casco es el protagonista del centro del panel. */}
                     <img src="/campuslands-texto.svg" alt="Campuslands" className="logo-marca h-9 w-auto xl:h-10" />
                 </header>
 
-                <div className="relative z-10 max-w-xl space-y-5">
-                    {/* Sobre las fibras animadas el texto secundario sube a text-foreground/85: así se lee (≥ 4,5:1) incluso donde pasa la fibra más brillante. */}
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/85">Plataforma interna</p>
-                    <h2 className="text-4xl font-bold leading-[1.1] tracking-tight text-foreground xl:text-6xl">
-                        Todo el trabajo del equipo, en un solo lugar.
+                <div className="relative mx-auto flex max-w-md flex-col items-center text-center">
+                    {/* Resplandor azul detrás del casco; el casco flota despacio y su sombra se encoge cuando sube (keyframes en index.css). */}
+                    <span aria-hidden="true" className="absolute top-0 h-48 w-48 rounded-[50%] bg-[hsl(var(--acceso-azul)/0.28)] blur-3xl xl:h-56 xl:w-56" />
+                    <div className="relative drop-shadow-[0_22px_26px_hsl(var(--acceso-azul)/0.35)]">
+                        <img src="/campuslands-icon-vertical.svg" alt="" aria-hidden="true" className="logo-marca h-28 w-auto animate-flotar-logo motion-reduce:animate-none xl:h-36" />
+                    </div>
+                    <span aria-hidden="true" className="relative mt-4 h-4 w-36 animate-sombra-logo rounded-[50%] bg-[hsl(var(--acceso-azul)/0.3)] blur-md motion-reduce:animate-none xl:w-44" />
+                    <p className="relative mt-8 text-xs font-semibold uppercase tracking-[0.22em] text-[hsl(var(--acceso-azul))]">CRM Campuslands</p>
+                    <h2 className="relative mt-3 text-balance bg-gradient-to-br from-[hsl(var(--acceso-texto))] via-[hsl(var(--acceso-boton-claro))] to-[hsl(var(--acceso-azul))] bg-clip-text text-3xl font-bold leading-[1.12] tracking-tight text-transparent xl:text-5xl">
+                        Tus clientes, tu equipo y tus proyectos, conectados en un solo lugar.
                     </h2>
-                    <p className="max-w-md text-base leading-relaxed text-foreground/85 xl:text-lg">
-                        Empresas, proyectos, talento y formación conectados, para decidir con información al día.
+                    <p className="relative mt-5 text-balance text-base leading-relaxed text-[hsl(var(--acceso-texto-suave))] xl:text-lg">
+                        Una sola plataforma para que todo el equipo decida con información al día.
                     </p>
                 </div>
 
-                <p className="relative z-10 text-xs text-muted-foreground">© {new Date().getFullYear()} Campuslands</p>
+                <p className="relative text-sm text-[hsl(var(--acceso-texto-suave))]">© {new Date().getFullYear()} Campuslands</p>
             </aside>
 
             {/* ========================================== */}
             {/* PANEL DE ACCESO                            */}
             {/* ========================================== */}
-            <main className="acceso-claro relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[hsl(var(--acceso-fondo))] px-4 py-12 sm:px-10">
-                <FondoAcceso />
-
-                {/* En escritorio solo se ve la tarjeta (el logo y el © son de móvil): sin separación para que quede centrada. */}
-                <div className="relative w-full max-w-md space-y-6 lg:space-y-0">
-                    {/* Solo el ícono (sin el texto): el nombre queda para el panel de marca de escritorio. */}
+            <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[hsl(var(--acceso-fondo))] via-[hsl(var(--acceso-fondo))] to-[hsl(var(--acceso-azul)/0.16)] px-4 py-12 sm:px-10">
+                <span aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-[50%] bg-[hsl(var(--acceso-azul)/0.16)] blur-3xl" />
+                <span aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 h-80 w-80 rounded-[50%] bg-[hsl(var(--acceso-verde)/0.12)] blur-3xl" />
+                <div className="relative w-full max-w-lg space-y-6 lg:space-y-0">
+                    {/* Solo en móvil: en escritorio la marca está en el panel de la izquierda. */}
                     <img src="/campuslands-icon-vertical.svg" alt="Campuslands" className="logo-marca mx-auto h-14 w-auto lg:hidden" />
 
-                    <div className="animate-in fade-in-0 slide-in-from-bottom-4 fill-mode-backwards rounded-3xl border border-[hsl(var(--acceso-borde)/0.6)] bg-[hsl(var(--acceso-tarjeta))] p-6 shadow-[0_28px_70px_-28px_hsl(var(--acceso-azul)/0.4)] duration-700 motion-reduce:animate-none sm:p-10">
-                        <div className="space-y-2">
-                            <h1 className="text-4xl font-bold tracking-tight text-[hsl(var(--acceso-texto))] sm:text-[2.5rem]">Inicia sesión</h1>
-                            <p className="text-balance text-sm leading-relaxed text-[hsl(var(--acceso-texto-suave))]">
-                                Entra con tu cuenta corporativa para continuar.
+                    <div className="animate-in fade-in-0 slide-in-from-bottom-4 fill-mode-backwards relative overflow-hidden rounded-3xl border border-[hsl(var(--acceso-borde)/0.7)] bg-gradient-to-b from-[hsl(var(--acceso-tarjeta))] to-[hsl(var(--acceso-fondo)/0.7)] p-7 shadow-[0_2px_6px_-2px_hsl(var(--acceso-texto)/0.1),0_24px_48px_-20px_hsl(var(--acceso-texto)/0.25),0_50px_100px_-40px_hsl(var(--acceso-azul)/0.6)] duration-700 motion-reduce:animate-none sm:p-12">
+                        {/* Línea de acento en el borde superior de la tarjeta. */}
+                        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[hsl(var(--acceso-azul))] via-[hsl(var(--acceso-boton-claro))] to-[hsl(var(--acceso-verde))]" />
+                        <div className="space-y-3">
+                            <h1 className="bg-gradient-to-r from-[hsl(var(--acceso-texto))] via-[hsl(var(--acceso-boton-claro))] to-[hsl(var(--acceso-azul))] bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-5xl">Bienvenido de nuevo</h1>
+                            <p className="text-balance text-base leading-relaxed text-[hsl(var(--acceso-texto-suave))] sm:text-lg">
+                                Entra con tu cuenta corporativa para seguir con tu trabajo.
                             </p>
                         </div>
 
-                        <div className="mt-8 space-y-5">
+                        <div className="mt-9 space-y-5">
                             {error && (
                                 <Alert
                                     variant={isNotice ? "default" : "destructive"}
@@ -200,9 +202,9 @@ const LoginPage: React.FC = () => {
                             )}
 
                             {/* ========================================== */}
-                            {/* BOTONES SSO / SOCIAL LOGIN                 */}
+                            {/* BOTONES SSO: la única forma de entrar      */}
                             {/* ========================================== */}
-                            <div className="space-y-3">
+                            <div className="space-y-4">
                                 <BotonAcceso
                                     icono={<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className={ICONO_PROVEEDOR} alt="" aria-hidden="true" />}
                                     etiqueta="Continuar con Google"
@@ -235,21 +237,9 @@ const LoginPage: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Separador decorativo de la maqueta: no ofrece otra forma de acceso, así que los lectores de pantalla lo ignoran. */}
-                        <div aria-hidden="true" className="my-6 flex items-center gap-4 text-xs text-[hsl(var(--acceso-texto-suave))]">
-                            <span className="h-px flex-1 bg-[hsl(var(--acceso-borde))]" />
-                            o
-                            <span className="h-px flex-1 bg-[hsl(var(--acceso-borde))]" />
-                        </div>
-
-                        <div className="flex items-start gap-3 rounded-2xl bg-[hsl(var(--acceso-azul)/0.07)] p-4 text-xs leading-relaxed text-[hsl(var(--acceso-texto-suave))]">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--acceso-azul)/0.12)] text-[hsl(var(--acceso-azul))]">
-                                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                            <p>
-                                El acceso es solo para personal autorizado. Si tu cuenta no puede entrar, pide a un administrador que habilite tu correo.
-                            </p>
-                        </div>
+                        <p className="mt-8 border-t border-[hsl(var(--acceso-borde)/0.7)] pt-6 text-balance text-center text-sm leading-relaxed text-[hsl(var(--acceso-texto-suave))]">
+                            El acceso es solo para personal autorizado. Si tu cuenta no puede entrar, pide a un administrador que habilite tu correo.
+                        </p>
                     </div>
 
                     <p className="text-center text-xs text-[hsl(var(--acceso-texto-suave))] lg:hidden">© {new Date().getFullYear()} Campuslands</p>

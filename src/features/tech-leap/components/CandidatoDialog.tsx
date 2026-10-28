@@ -224,7 +224,7 @@ export function CandidatoDialog({ open, onOpenChange, candidato }: CandidatoDial
       const payload = parcheCandidato(form, { verDatosPersonales: verDatos, hojaVidaUrl: finalHojaVidaUrl, hojaVidaNombre: finalHojaVidaNombre });
 
       if (isEdit && candidato) {
-        await actualizarCandidatoTechLeap(candidato.id, payload, responsable);
+        await actualizarCandidatoTechLeap(candidato, payload, responsable);
         toast.success('Candidato actualizado');
       } else {
         await crearCandidatoTechLeap({ ...payload, documento: form.documento.trim() }, responsable, candidatoId);

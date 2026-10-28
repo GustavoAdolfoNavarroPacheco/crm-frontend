@@ -6,7 +6,6 @@ import userEvent from '@testing-library/user-event';
 const fb = vi.hoisted(() => ({
   auth: {} as Record<string, unknown>,
   navigate: vi.fn(),
-  escritorio: true,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => fb.auth }));
@@ -14,8 +13,6 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => fb.navigate,
   useLocation: () => ({ state: null, pathname: '/login' }),
 }));
-vi.mock('@/features/auth/components/GhostFibersBackground', () => ({ GhostFibersBackground: () => <div data-testid="fibras" /> }));
-vi.mock('@/hooks/useEsEscritorio', () => ({ useEsEscritorio: () => fb.escritorio }));
 
 import LoginPage from './LoginPage';
 import { guiaInicial } from '@/lib/rutaInicial';
@@ -26,7 +23,6 @@ const sesion = { login: vi.fn(), loginWithMicrosoft: vi.fn(), pendingLinkEmail: 
 
 beforeEach(() => {
   fb.navigate.mockReset();
-  fb.escritorio = true;
 });
 
 describe('LoginPage — mensaje de acceso', () => {
@@ -65,7 +61,7 @@ describe('LoginPage — diseño', () => {
   it('tiene un título, la explicación y los dos accesos corporativos', () => {
     sinSesion();
     render(<LoginPage />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Inicia sesión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Continuar con Microsoft' })).toBeEnabled();
     expect(screen.getByText(/solo para personal autorizado/i)).toBeInTheDocument();
@@ -75,46 +71,46 @@ describe('LoginPage — diseño', () => {
     sinSesion();
     render(<LoginPage />);
     expect(screen.queryByRole('button', { name: /modo|tema/i })).toBeNull();
-    // Solo los dos botones de acceso.
+    // Solo los dos botones de acceso: sin correo ni contraseña, sin enlaces ni un «o» que prometa otra forma de entrar.
     expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText(/^o$/)).toBeNull();
   });
 
-  it('el panel de acceso es claro fijo, con la web en el tema que sea', () => {
+  it('toda la página es clara fija, con la web en el tema que sea: panel de marca blanco y panel de acceso celeste, ambos con degradado', () => {
     sinSesion();
     const { container } = render(<LoginPage />);
-    const panel = container.querySelector('main');
-    expect(panel?.className).toContain('acceso-claro');
-    expect(panel?.className).toContain('bg-[hsl(var(--acceso-fondo))]');
+    expect(container.firstElementChild?.className).toContain('acceso-claro');
+    expect(container.querySelector('aside')?.className).toContain('from-[hsl(var(--acceso-tarjeta))]');
+    expect(container.querySelector('main')?.className).toContain('from-[hsl(var(--acceso-fondo))]');
+    expect(container.querySelector('aside')?.className).toContain('bg-gradient-to-br');
+    expect(container.querySelector('main')?.className).toContain('bg-gradient-to-br');
   });
 
-  it('usa solo el texto en el panel de marca y solo el ícono en móvil, nunca el logo combinado anterior', () => {
+  it('el panel de marca lleva el nombre arriba y el casco al centro; en móvil solo el casco, nunca el logo combinado anterior', () => {
     sinSesion();
     const { container } = render(<LoginPage />);
     const imagenes = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'));
     expect(imagenes).toContain('/campuslands-texto.svg');
     expect(imagenes).toContain('/campuslands-icon-vertical.svg');
     expect(imagenes).not.toContain('/login-icon.svg');
-    // El ícono es solo de la versión móvil; el texto, solo del panel de escritorio.
-    expect(container.querySelector('img[src="/campuslands-icon-vertical.svg"]')?.className).toContain('lg:hidden');
-    expect(container.querySelector('aside')?.className).toContain('hidden');
-    expect(container.querySelector('aside img[src="/campuslands-texto.svg"]')).not.toBeNull();
+    // El panel de marca es solo de escritorio y tiene el nombre y el casco (decorativo: el nombre ya lo dice).
+    const panel = container.querySelector('aside');
+    expect(panel?.className).toContain('hidden');
+    expect(panel?.querySelector('img[src="/campuslands-texto.svg"]')).not.toBeNull();
+    const casco = panel?.querySelector('img[src="/campuslands-icon-vertical.svg"]');
+    expect(casco).toHaveAttribute('aria-hidden', 'true');
+    expect(casco?.className).toContain('motion-reduce:animate-none');
+    // En móvil el casco va sobre la tarjeta y se oculta en escritorio.
+    expect(container.querySelector('main img[src="/campuslands-icon-vertical.svg"]')?.className).toContain('lg:hidden');
+    expect(container.querySelector('main img[src="/campuslands-texto.svg"]')).toBeNull();
   });
 
-  it('el fondo animado solo se crea en escritorio (en móvil no se abre un contexto WebGL)', () => {
-    sinSesion();
-    fb.escritorio = true;
-    const { unmount } = render(<LoginPage />);
-    expect(screen.getByTestId('fibras')).toBeInTheDocument();
-    unmount();
-    fb.escritorio = false;
-    render(<LoginPage />);
-    expect(screen.queryByTestId('fibras')).toBeNull();
-  });
-
-  it('el panel de marca tiene el mensaje principal y no lista áreas ni módulos', () => {
+  it('el panel de marca tiene el mensaje del CRM y no lista áreas ni módulos', () => {
     sinSesion();
     const { container } = render(<LoginPage />);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Todo el trabajo del equipo, en un solo lugar.');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Tus clientes, tu equipo y tus proyectos, conectados en un solo lugar.');
     expect(container.querySelector('aside ul')).toBeNull();
     for (const area of ['FullService', 'Tech Leap', 'IA Academy', 'Hubux']) expect(screen.queryByText(new RegExp(area))).toBeNull();
   });
@@ -246,7 +242,6 @@ describe('LoginPage — ingreso exitoso', () => {
     // Mientras se ve la animación no se navega, y la página de login ya no está (ni su fondo animado).
     expect(fb.navigate).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Continuar con/ })).toBeNull();
-    expect(screen.queryByTestId('fibras')).toBeNull();
 
     // Al terminar, entra por la pantalla que le corresponde, reemplazando /login en el historial.
     avanzar(DURACION_INGRESO_MS + 300);

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '@/firebase';
-import { addItem, updateItem, deleteItem, convertDoc } from '@/services/firebaseService';
+import { addItem, updateItem, escribirLote, convertDoc } from '@/services/firebaseService';
 import {
   DocumentoFormalizacion,
   EstadoDocumentoFormalizacion,
@@ -17,6 +17,7 @@ import {
   ESTADOS_DOCUMENTO_BLOQUEADOS,
 } from './documentosFormalizacionData';
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_documentos_formalizacion';
 
 /** Documentos de una entidad, leídos una vez — para comprobar los requisitos de una vinculación. */
@@ -145,11 +146,15 @@ export async function subirNuevaVersionDocumento(
 }
 
 export async function cambiarEstadoDocumentoFormalizacion(
-  id: string,
+  documento: DocumentoFormalizacion,
   nuevoEstado: EstadoDocumentoFormalizacion,
   actualizadoPor: string,
 ): Promise<void> {
-  await updateItem(COLLECTION, id, { estado: nuevoEstado, actualizadoPor, updatedAt: new Date().toISOString() });
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id: documento.id, data: { estado: nuevoEstado, actualizadoPor, updatedAt: new Date().toISOString() } },
+    // G-05: cada cambio de estado (aprobar, rechazar, firmar, reabrir) queda con quién lo hizo, cuándo y de qué estado a cuál, en el mismo lote.
+    ...operacionesAuditoria('Documento', documento.id, diferenciasAuditadas('Documento', documento, { estado: nuevoEstado }), actualizadoPor, { accion: `Cambio de estado (${documento.tipo})` }),
+  ]);
 }
 
 export async function actualizarObservacionesDocumento(id: string, observaciones: string): Promise<void> {
@@ -160,8 +165,12 @@ export async function actualizarObservacionesDocumento(id: string, observaciones
  * las versiones anteriores quedan huérfanas para siempre. Primero se borra el documento en
  * Firestore, donde la regla comprueba el permiso (un documento aprobado solo lo borra quien lo
  * puede reabrir): si la regla lo rechaza, los archivos no se tocan. */
-export async function eliminarDocumentoFormalizacion(doc: DocumentoFormalizacion): Promise<void> {
-  await deleteItem(COLLECTION, doc.id);
+export async function eliminarDocumentoFormalizacion(doc: DocumentoFormalizacion, responsable: string): Promise<void> {
+  // G-05: el borrado queda registrado en el mismo lote; si la regla lo rechaza, no se borra ni se registra nada.
+  await escribirLote([
+    { tipo: 'eliminar', coleccion: COLLECTION, id: doc.id },
+    operacionEliminacion('Documento', doc.id, `${doc.tipo} (${doc.estado})`, responsable),
+  ]);
   await Promise.all(
     doc.versiones.map((v) =>
       deleteObject(ref(storage, v.url)).catch((err) => console.warn('No se pudo eliminar una versión de Storage:', err)),

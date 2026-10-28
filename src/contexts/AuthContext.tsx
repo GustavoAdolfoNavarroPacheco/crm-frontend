@@ -17,7 +17,7 @@ import type { FirebaseError } from "firebase/app";
 import { auth, db } from "../firebase";
 import { establecerTokenGraph } from "@/services/microsoftGraphToken";
 import { registrarUltimoIngreso } from "@/features/usuarios/data/ultimoIngreso";
-import { AdminsDeArea, SIN_ADMINS_DE_AREA, adminsDeAreaDe, RoleSlug, normalizeRoles, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
+import { AdminsDeArea, SIN_ADMINS_DE_AREA, adminsDeAreaDe, RoleSlug, rolesDeDocumento, hasFullServiceAccess, hasRestrictedView, canManageUsers as canManageUsersFn, canModifyEmpresas as canModifyEmpresasFn } from "@/lib/permissions";
 
 interface Permissions {
     roles: RoleSlug[];
@@ -156,9 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         const data = userDoc.data();
                         // Compatibilidad con documentos que aún no pasaron por la migración a
                         // `roles` (array): si no existe, se deriva del campo `role` (string) legado.
-                        const roles = Array.isArray(data.roles)
-                            ? normalizeRoles(data.roles)
-                            : normalizeRoles(data.role ? [data.role] : []);
+                        const roles = rolesDeDocumento(data);
                         setPermissions({
                             roles,
                             isCotizador: data.isCotizador || false,

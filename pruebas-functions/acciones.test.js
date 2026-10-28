@@ -73,7 +73,7 @@ describe('prepararAccion — eliminar (dos confirmaciones)', () => {
 
   test('un id inexistente devuelve un error claro', async () => {
     const r = await prepararAccion({ tipo: 'eliminar_oportunidad', id: 'no-existe' }, LIDER);
-    assert.equal(r.error, 'No existe la oportunidad con ese id.');
+    assert.match(r.error, /^No existe la oportunidad con ese id./);
   });
 
   test('oportunidad, vacante y vinculación proponen su eliminación con el aviso de lo que queda', async () => {

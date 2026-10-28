@@ -369,6 +369,7 @@ service cloud.firestore {
         : tipo == 'Propuesta comercial' ? 'Comercial'
         : tipo == 'Acuerdo comercial' ? 'Administrativa/Jurídica'
         : tipo == 'Contrato' ? 'Administrativa/Jurídica'
+        : tipo == 'Contrato de aprendizaje' ? 'Administrativa/Jurídica'
         : tipo == 'Formato de vinculación' ? 'Administrativa/Jurídica'
         : 'Líderes'; // 'Otro'
     }
@@ -832,7 +833,7 @@ service cloud.firestore {
       allow create: if hasTechLeapAccess()
         && request.resource.data.keys().hasOnly(['entidadTipo', 'entidadId', 'accion', 'campo', 'valorAnterior', 'valorNuevo', 'responsable', 'motivo', 'createdAt'])
         && request.resource.data.keys().hasAll(['entidadTipo', 'entidadId', 'accion', 'responsable', 'createdAt'])
-        && request.resource.data.entidadTipo in ['Oportunidad', 'Vacante', 'Candidato']
+        && request.resource.data.entidadTipo in ['Oportunidad', 'Vacante', 'Candidato', 'Postulacion', 'Vinculacion', 'Documento']
         && request.resource.data.entidadId is string
         && request.resource.data.accion is string
         && request.resource.data.responsable is string

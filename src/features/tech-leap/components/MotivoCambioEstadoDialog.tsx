@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { motivoValido } from '../reglas/requisitos';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,7 +34,7 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
     }
   }, [open]);
 
-  const faltaMotivo = !motivo.trim();
+  const faltaMotivo = !motivoValido(motivo);
 
   const confirmar = async () => {
     setIntentado(true);
@@ -81,7 +82,7 @@ export function MotivoCambioEstadoDialog({ open, onOpenChange, elemento, estadoA
             className="min-h-[88px] text-sm aria-invalid:border-destructive"
           />
           {intentado && faltaMotivo && (
-            <p role="alert" className="text-xs text-destructive">Escribe el motivo para poder hacer el cambio.</p>
+            <p role="alert" className="text-xs text-destructive">Escribe el motivo para poder hacer el cambio (mínimo 3 caracteres).</p>
           )}
         </div>
         <DialogFooter>

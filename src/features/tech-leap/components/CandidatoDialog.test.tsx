@@ -151,7 +151,7 @@ describe('CandidatoDialog (editar candidato: lectura y botón Editar)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
-    expect(actualizar.mock.calls[0][0]).toBe('c1');
+    expect(actualizar.mock.calls[0][0]).toMatchObject({ id: 'c1' });
     expect(actualizar.mock.calls[0][1]).toMatchObject({ nombreCompleto: 'Ana María Ruiz', disponibilidad: 'Inmediata', experiencia: '3 años', email: 'ana@correo.com' });
     expect(alCerrar).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByLabelText(/Nombre completo/)).toBeNull());

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
-import { aplicarRequisitos, requisitosVacante, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
+import { aplicarRequisitos, exigirMotivo, requisitosVacante, type OpcionesCambioEtapa } from './requisitosEtapaTechLeap';
 import { cargarPostulacionesDeVacante } from './postulacionesStore';
 import { registrarEventoHistorial } from './historialStore';
 import { Vacante } from './vacantesData';
@@ -10,6 +10,7 @@ import { useValoresSensibles } from './valoresSensiblesStore';
 import { combinarValores, separarCampos } from './valoresSensibles';
 import { CAMPOS_SALARIO_VACANTE, COLECCION_SALARIO_VACANTE } from './coleccionesSensibles';
 
+import { diferenciasAuditadas, operacionEliminacion, operacionesAuditoria } from './auditoriaTechLeap';
 const COLLECTION = 'tech_leap_vacantes';
 
 /** Operación que guarda el salario en su documento de valores. Sin campos definidos no hay operación (ver
@@ -47,6 +48,8 @@ export async function crearVacanteTechLeap(data: Omit<Vacante, 'id' | 'createdAt
 /** `motivo`: por qué cambia el estado (obligatorio en la pantalla cuando cambia) — va al historial. */
 export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Partial<Vacante>, responsable: string, motivo?: string, opciones?: OpcionesCambioEtapa): Promise<void> {
   const cambiaEstado = !!updates.estado && updates.estado !== vacante.estado;
+  // Cambiar el estado exige un motivo válido (editar otros datos de la vacante, no).
+  if (cambiaEstado) exigirMotivo(motivo);
   // «Cubierta» exige un candidato seleccionado o vinculado (requisitosEtapaTechLeap.ts).
   const motivoHistorial = aplicarRequisitos(
     cambiaEstado && updates.estado === 'Cubierta' ? requisitosVacante('Cubierta', await cargarPostulacionesDeVacante(vacante.id)) : [],
@@ -57,6 +60,8 @@ export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Parti
   await escribirLote([
     { tipo: 'actualizar', coleccion: COLLECTION, id: vacante.id, data: { ...principal, updatedAt: new Date().toISOString() } },
     ...operacionSalario(vacante.id, sensible),
+    // G-05: un evento por cada campo auditado que cambió (responsable, título, salario, cantidad, fecha), en el mismo lote.
+    ...operacionesAuditoria('Vacante', vacante.id, diferenciasAuditadas('Vacante', vacante, updates), responsable),
   ]);
   if (updates.estado && updates.estado !== vacante.estado) {
     await registrarEventoHistorial({
@@ -72,9 +77,12 @@ export async function actualizarVacanteTechLeap(vacante: Vacante, updates: Parti
   }
 }
 
-export async function eliminarVacanteTechLeap(id: string): Promise<void> {
+export async function eliminarVacanteTechLeap(vacante: Vacante, responsable: string): Promise<void> {
+  const id = vacante.id;
   await escribirLote([
     { tipo: 'eliminar', coleccion: COLLECTION, id },
     { tipo: 'eliminar', coleccion: COLECCION_SALARIO_VACANTE, id },
+    // G-05: el borrado queda registrado (quién, cuándo y qué vacante era).
+    operacionEliminacion('Vacante', id, `${vacante.titulo} (${vacante.empresaNombre})`, responsable),
   ]);
 }

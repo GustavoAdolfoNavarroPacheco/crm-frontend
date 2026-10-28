@@ -103,9 +103,9 @@ describe('actualizarOportunidadTechLeap', () => {
   });
 
   it('separa valorEstimado al documento de valores y el resto va al principal, en un solo lote', async () => {
-    await actualizarOportunidadTechLeap('op-1', { nombre: 'Nuevo nombre', valorEstimado: 900 });
+    await actualizarOportunidadTechLeap(oportunidad(), { nombre: 'Nuevo nombre', valorEstimado: 900 }, 'ana@x.test');
 
-    expect(operacionesEscritas()).toEqual([
+    expect(operacionesEscritas().slice(0, 2)).toEqual([
       { tipo: 'actualizar', coleccion: PRINCIPAL, id: 'op-1', data: { nombre: 'Nuevo nombre', updatedAt: expect.any(String) } },
       { tipo: 'fusionar', coleccion: VALORES, id: 'op-1', data: { valorEstimado: 900 } },
     ]);
@@ -113,7 +113,7 @@ describe('actualizarOportunidadTechLeap', () => {
   });
 
   it('sin valorEstimado en los cambios no toca el documento de valores', async () => {
-    await actualizarOportunidadTechLeap('op-1', { nombre: 'Solo nombre' });
+    await actualizarOportunidadTechLeap(oportunidad(), { nombre: 'Solo nombre' }, 'ana@x.test');
 
     expect(operacionesEscritas()).toHaveLength(1);
     expect(operacionesEscritas()[0]).toMatchObject({ tipo: 'actualizar', coleccion: PRINCIPAL, id: 'op-1' });
@@ -124,11 +124,12 @@ describe('eliminarOportunidadTechLeap', () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.escribirLote.mockResolvedValue([]); });
 
   it('borra el principal y su documento de valores en el mismo lote', async () => {
-    await eliminarOportunidadTechLeap('op-1');
+    await eliminarOportunidadTechLeap(oportunidad({ nombre: 'Portal', empresaNombre: 'Acme' }), 'ana@x.test');
 
     expect(mocks.escribirLote).toHaveBeenCalledWith([
       { tipo: 'eliminar', coleccion: PRINCIPAL, id: 'op-1' },
       { tipo: 'eliminar', coleccion: VALORES, id: 'op-1' },
+      { tipo: 'crear', coleccion: 'tech_leap_historial', data: { entidadTipo: 'Oportunidad', entidadId: 'op-1', accion: 'Eliminación', valorAnterior: 'Portal (Acme)', responsable: 'ana@x.test' } },
     ]);
   });
 });
@@ -142,7 +143,7 @@ describe('cambiarEtapaOportunidadTechLeap', () => {
   });
 
   it('cambiar de etapa solo actualiza el principal y no escribe valores', async () => {
-    await cambiarEtapaOportunidadTechLeap(oportunidad(), 'En gestión', 'ana@x.test');
+    await cambiarEtapaOportunidadTechLeap(oportunidad(), 'En gestión', 'ana@x.test', 'Se contactó al cliente');
 
     expect(mocks.escribirLote).not.toHaveBeenCalled();
     expect(mocks.updateItem).toHaveBeenCalledTimes(1);
@@ -150,6 +151,19 @@ describe('cambiarEtapaOportunidadTechLeap', () => {
     expect([coleccion, id]).toEqual([PRINCIPAL, 'op-1']);
     expect(payload).toMatchObject({ etapa: 'En gestión' });
     expect(payload).not.toHaveProperty('valorEstimado');
+  });
+
+  it('cambiar de etapa sin un motivo válido lanza y no escribe nada (G-08)', async () => {
+    await expect(cambiarEtapaOportunidadTechLeap(oportunidad(), 'En gestión', 'ana@x.test')).rejects.toThrow(/mínimo 3 caracteres/);
+    await expect(cambiarEtapaOportunidadTechLeap(oportunidad(), 'En gestión', 'ana@x.test', ' a ')).rejects.toThrow(/motivo/);
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+    expect(mocks.registrarEvento).not.toHaveBeenCalled();
+  });
+
+  it('si la etapa no cambia (p. ej. solo se completa el motivo de pérdida), no exige motivo', async () => {
+    const actual = oportunidad();
+    await cambiarEtapaOportunidadTechLeap(actual, actual.etapa, 'ana@x.test');
+    expect(mocks.updateItem).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -204,5 +218,32 @@ describe('exportarOportunidadesTechLeapCSV', () => {
     const [, cabecerasConValor, filasConValor] = mocks.descargarCSV.mock.calls[1];
     expect(cabecerasConValor).toContain('Valor (COP)');
     expect(filasConValor[0]).toContain('5000000');
+  });
+});
+
+describe('auditoría por campo de la oportunidad (G-05)', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.escribirLote.mockResolvedValue([]); });
+
+  it('un cambio de modalidad, responsable u observaciones deja un evento por campo, en el MISMO lote', async () => {
+    await actualizarOportunidadTechLeap(
+      oportunidad({ modalidad: 'Staffing' as never, responsable: 'a@x.test', observaciones: 'Antes' }),
+      { modalidad: 'Headhunting' as never, responsable: 'b@x.test', observaciones: 'Después' },
+      'ana@x.test',
+    );
+    const eventos = operacionesEscritas().filter((o: { coleccion: string }) => o.coleccion === 'tech_leap_historial');
+    expect(eventos.map((e: { data: { campo: string } }) => e.data.campo)).toEqual(['modalidad', 'responsable', 'observaciones']);
+    expect(eventos[1].data).toMatchObject({ entidadTipo: 'Oportunidad', entidadId: 'op-1', valorAnterior: 'a@x.test', valorNuevo: 'b@x.test', responsable: 'ana@x.test' });
+  });
+
+  it('el valor estimado deja el evento SIN copiar las cifras (el historial lo lee todo el área)', async () => {
+    await actualizarOportunidadTechLeap(oportunidad({ valorEstimado: 1000 }), { valorEstimado: 5000000 }, 'ana@x.test');
+    const evento = operacionesEscritas().find((o: { coleccion: string }) => o.coleccion === 'tech_leap_historial');
+    expect(evento.data).toMatchObject({ campo: 'valorEstimado', valorAnterior: '(valor restringido)', valorNuevo: '(valor restringido)' });
+    expect(JSON.stringify(evento)).not.toContain('5000000');
+  });
+
+  it('si el valor no cambió, no hay evento', async () => {
+    await actualizarOportunidadTechLeap(oportunidad({ modalidad: 'Staffing' as never }), { modalidad: 'Staffing' as never }, 'ana@x.test');
+    expect(operacionesEscritas().some((o: { coleccion: string }) => o.coleccion === 'tech_leap_historial')).toBe(false);
   });
 });

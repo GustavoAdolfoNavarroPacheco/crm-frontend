@@ -167,39 +167,44 @@ describe('candidatosStore', () => {
 
   describe('actualización', () => {
     it('con documento lanza error y no escribe nada', async () => {
-      await expect(actualizarCandidatoTechLeap('c1', { documento: '999' }, 'ana@x.com')).rejects.toThrow('El documento no se puede cambiar');
+      await expect(actualizarCandidatoTechLeap(base, { documento: '999' }, 'ana@x.com')).rejects.toThrow('El documento no se puede cambiar');
       expect(escribirLote).not.toHaveBeenCalled();
     });
 
     it('separa el perfil (actualizar) de los datos personales (fusionar) en un lote', async () => {
-      await actualizarCandidatoTechLeap('c1', { nombreCompleto: 'Ana P.', telefono: '3009998877' }, 'ana@x.com');
+      await actualizarCandidatoTechLeap(base, { nombreCompleto: 'Ana P.', telefono: '3009998877' }, 'ana@x.com');
 
       const [ops] = escribirLote.mock.calls[0];
-      expect(ops).toHaveLength(2);
+      // Perfil, datos personales y los dos eventos de historial (uno por campo), todo en el mismo lote.
+      expect(ops).toHaveLength(4);
       expect(ops[0]).toEqual({
         tipo: 'actualizar', coleccion: 'tech_leap_candidatos', id: 'c1',
         data: { nombreCompleto: 'Ana P.', updatedAt: expect.any(String) },
       });
       expect(ops[1]).toEqual({ tipo: 'fusionar', coleccion: 'tech_leap_candidatos_datos', id: 'c1', data: { telefono: '3009998877' } });
+      expect(ops[2].data).toMatchObject({ entidadTipo: 'Candidato', entidadId: 'c1', campo: 'nombreCompleto', valorNuevo: 'Ana P.', responsable: 'ana@x.com' });
+      // El teléfono es un dato personal: el evento dice que cambió, sin copiar el número.
+      expect(ops[3].data).toMatchObject({ campo: 'telefono', valorAnterior: '(valor restringido)', valorNuevo: '(valor restringido)' });
+      expect(JSON.stringify(ops[3])).not.toContain('3009998877');
     });
 
     it('sin datos personales en el cambio no toca el documento de datos', async () => {
-      await actualizarCandidatoTechLeap('c1', { experiencia: '5 años' }, 'ana@x.com');
+      await actualizarCandidatoTechLeap(base, { experiencia: '5 años' }, 'ana@x.com');
 
-      expect(escribirLote.mock.calls[0][0]).toHaveLength(1);
+      expect(escribirLote.mock.calls[0][0].filter((o: { coleccion: string }) => o.coleccion === 'tech_leap_candidatos_datos')).toHaveLength(0);
       expect(escribirLote.mock.calls[0][0][0]).toMatchObject({ tipo: 'actualizar', coleccion: 'tech_leap_candidatos' });
     });
   });
 
   describe('eliminación', () => {
     it('sin documento (sin permiso de datos personales) lanza error y no borra nada', async () => {
-      await expect(eliminarCandidatoTechLeap(base)).rejects.toThrow('Sin permiso para eliminar este candidato');
+      await expect(eliminarCandidatoTechLeap(base, 'ana@x.com')).rejects.toThrow('Sin permiso para eliminar este candidato');
       expect(eliminarPostulaciones).not.toHaveBeenCalled();
       expect(escribirLote).not.toHaveBeenCalled();
     });
 
     it('un documento vacío tras normalizar (solo espacios) se rechaza antes de leer o borrar nada', async () => {
-      await expect(eliminarCandidatoTechLeap({ ...base, documento: '   ' })).rejects.toThrow('Sin permiso para eliminar este candidato');
+      await expect(eliminarCandidatoTechLeap({ ...base, documento: '   ' }, 'ana@x.com')).rejects.toThrow('Sin permiso para eliminar este candidato');
       expect(getDoc).not.toHaveBeenCalled();
       expect(eliminarPostulaciones).not.toHaveBeenCalled();
       expect(escribirLote).not.toHaveBeenCalled();
@@ -208,7 +213,7 @@ describe('candidatosStore', () => {
     it('con documento borra postulaciones y, en un lote, índice, datos y perfil si el índice es suyo', async () => {
       getDoc.mockResolvedValue({ data: () => ({ candidatoId: 'c1' }) });
 
-      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' });
+      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' }, 'ana@x.com');
 
       expect(getDoc).toHaveBeenCalledWith({ coleccion: 'tech_leap_candidatos_cedulas', id: '1020304050' });
       expect(eliminarPostulaciones).toHaveBeenCalledWith('c1');
@@ -216,25 +221,27 @@ describe('candidatosStore', () => {
         { tipo: 'eliminar', coleccion: 'tech_leap_candidatos_cedulas', id: '1020304050' },
         { tipo: 'eliminar', coleccion: 'tech_leap_candidatos_datos', id: 'c1' },
         { tipo: 'eliminar', coleccion: 'tech_leap_candidatos', id: 'c1' },
+        expect.objectContaining({ tipo: 'crear', coleccion: 'tech_leap_historial', data: expect.objectContaining({ entidadTipo: 'Candidato', entidadId: 'c1', accion: 'Eliminación', responsable: 'ana@x.com' }) }),
       ]);
     });
 
     it('si el índice del documento apunta a OTRO candidato, no lo borra', async () => {
       getDoc.mockResolvedValue({ data: () => ({ candidatoId: 'otro-candidato' }) });
 
-      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' });
+      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' }, 'ana@x.com');
 
       expect(escribirLote).toHaveBeenCalledWith([
         { tipo: 'eliminar', coleccion: 'tech_leap_candidatos_datos', id: 'c1' },
         { tipo: 'eliminar', coleccion: 'tech_leap_candidatos', id: 'c1' },
+        expect.objectContaining({ tipo: 'crear', coleccion: 'tech_leap_historial' }),
       ]);
     });
 
     it('si no hay índice para ese documento (candidato legado), borra solo perfil y datos', async () => {
-      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' });
+      await eliminarCandidatoTechLeap({ ...base, documento: '1020304050' }, 'ana@x.com');
 
       expect(escribirLote.mock.calls[0][0].map((op: { coleccion: string }) => op.coleccion)).toEqual([
-        'tech_leap_candidatos_datos', 'tech_leap_candidatos',
+        'tech_leap_candidatos_datos', 'tech_leap_candidatos', 'tech_leap_historial',
       ]);
     });
   });

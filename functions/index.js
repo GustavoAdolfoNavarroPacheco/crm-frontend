@@ -61,7 +61,7 @@ function conValoresVinculacion(vinculacion, valores) {
 
 exports.alertasTechLeap = onSchedule('every day 07:00', async () => {
   const hoy = new Date();
-  const conId = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const conId = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
   const [tareas, oportunidades, vacantes, postulaciones, vinculaciones, valoresVinculacion, facturas, documentos, usuariosSnap, privadosPorCorreo] = await Promise.all([
     db.collection('tech_leap_tareas').get(),
     db.collection('tech_leap_oportunidades').get(),

@@ -28,6 +28,8 @@ export interface ParametrosCotizacion {
   salarioMinimo: number;
   /** Se suma al costo de quien gana hasta 2 salarios mínimos. */
   auxilioTransporte: number;
+  /** AIU (administración, imprevistos y utilidad) como fracción del costo por hora: 0,10 = 10 %. Se aplica a todos los perfiles. */
+  aiu: number;
   roles: RolCotizacion[];
 }
 
@@ -38,6 +40,7 @@ export const PARAMETROS_COTIZACION_POR_DEFECTO: ParametrosCotizacion = {
   costosFijos: 520000,
   salarioMinimo: 1750905,
   auxilioTransporte: 249095,
+  aiu: 0.1,
   roles: [
     { id: 'DB', label: 'DB', fullLabel: 'DB, Lider, Arquitecto, Scrum', basico: 6480000, bono: 1080000, otros: 0 },
     { id: 'UX', label: 'UX', fullLabel: 'Diseño UI/UX', basico: 3240000, bono: 540000, otros: 0 },
@@ -52,7 +55,10 @@ export const PARAMETROS_COTIZACION_POR_DEFECTO: ParametrosCotizacion = {
   ],
 };
 
-/** Costo de una hora de un perfil: (básico × carga + bono + otros + costos fijos + auxilio si aplica) ÷ horas del mes. */
+/**
+ * Valor de una hora de un perfil: (básico × carga + bono + otros + costos fijos + auxilio si aplica) ÷ horas del mes × (1 + AIU).
+ * Es la fórmula de la hoja de cálculo de referencia (columna «Valor Hora»); ver parametrosCotizacionExcel.test.ts.
+ */
 export function valorHoraRol(rolId: string, parametros: ParametrosCotizacion): number {
   const rol = parametros.roles.find((r) => r.id === rolId);
   if (!rol) return 0;
@@ -61,7 +67,7 @@ export function valorHoraRol(rolId: string, parametros: ParametrosCotizacion): n
   const valorAuxilio = aplicaAuxilio ? parametros.auxilioTransporte : 0;
 
   const costoMensual = rol.basico * parametros.cargaLaboral + rol.bono + rol.otros + parametros.costosFijos + valorAuxilio;
-  return costoMensual / parametros.horasMensuales;
+  return (costoMensual / parametros.horasMensuales) * (1 + parametros.aiu);
 }
 
 const esMonto = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -85,6 +91,8 @@ export function combinarParametrosCotizacion(guardados: unknown): ParametrosCoti
     costosFijos: esMonto(g.costosFijos) ? g.costosFijos : base.costosFijos,
     salarioMinimo: esPositivo(g.salarioMinimo) ? g.salarioMinimo : base.salarioMinimo,
     auxilioTransporte: esMonto(g.auxilioTransporte) ? g.auxilioTransporte : base.auxilioTransporte,
+    // Los parámetros guardados antes de que existiera el AIU no lo traen: usan el de respaldo (10 %), como la hoja de referencia.
+    aiu: esMonto(g.aiu) ? g.aiu : base.aiu,
     roles: base.roles.map((rolBase) => {
       const guardado = rolesGuardados.find((r) => r?.id === rolBase.id);
       return {

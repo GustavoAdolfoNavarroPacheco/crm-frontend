@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap, alertasFacturasTechLeap,
+  alertasEscalamientoTareasTechLeap, DIAS_ESCALAMIENTO_TAREA_VENCIDA, alertasDocumentosTechLeap, alertasEntrevistasTechLeap, alertasSinMovimientoTechLeap, alertasFacturasTechLeap,
   alertasFinVinculacionTechLeap, alertasInicioVinculacionTechLeap, horaLegible,
 } from './alertasTechLeapData';
 import { OportunidadTechLeap } from './oportunidadesData';
@@ -256,5 +256,59 @@ describe('ids de alertas sin fechas (son visibles a todos)', () => {
       expect(a.id).not.toContain('2026-09-26');
       expect(a.id).not.toContain('2026-09-20');
     });
+  });
+});
+
+describe('alertasEscalamientoTareasTechLeap (G-11)', () => {
+  const tarea = (vence: string, over: Record<string, unknown> = {}) => ({
+    id: 't1', titulo: 'Llamar a Acme', estado: 'Pendiente', responsable: 'Comercial@campuslands.com', fechaVencimiento: vence,
+    entidadTipo: 'Oportunidad', entidadNombre: 'Portal', ...over,
+  });
+
+  it('el umbral inicial es de 3 días', () => {
+    expect(DIAS_ESCALAMIENTO_TAREA_VENCIDA).toBe(3);
+  });
+
+  it('una tarea vencida hace MÁS de 3 días avisa a los Líderes, con la tarea, el origen y el responsable', () => {
+    const alertas = alertasEscalamientoTareasTechLeap([tarea('2026-09-20')], usuarios, HOY);
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0]).toMatchObject({ tipo: 'tech_leap_tarea_escalada', visibilidad: 'lider@campuslands.com' });
+    expect(alertas[0].mensaje).toContain('vencida hace 4 días');
+    expect(alertas[0].mensaje).toContain('Llamar a Acme (Oportunidad · Portal)');
+    expect(alertas[0].mensaje).toContain('Responsable: Comercial@campuslands.com');
+  });
+
+  it('con exactamente 3 días de vencida o menos, todavía no escala', () => {
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-21')], usuarios, HOY)).toEqual([]);
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-23')], usuarios, HOY)).toEqual([]);
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-10-01')], usuarios, HOY)).toEqual([]);
+  });
+
+  it('el id es determinista por tarea y por Líder, y no lleva fecha: pasan los días y no se repite', () => {
+    const hoy = alertasEscalamientoTareasTechLeap([tarea('2026-09-20')], usuarios, HOY);
+    const manana = alertasEscalamientoTareasTechLeap([tarea('2026-09-20')], usuarios, new Date(2026, 8, 25, 9, 0));
+    expect(hoy[0].id).toBe(manana[0].id);
+    expect(hoy[0].id).not.toMatch(/2026|\d{4}-\d{2}/);
+  });
+
+  it('un aviso por cada Líder (cada uno lo ve solo para sí)', () => {
+    const dos = [...usuarios, { email: 'otro.lider@campuslands.com', funcionTechLeap: 'Líderes' as const }];
+    const alertas = alertasEscalamientoTareasTechLeap([tarea('2026-09-20')], dos, HOY);
+    expect(alertas.map((a) => a.visibilidad).sort()).toEqual(['lider@campuslands.com', 'otro.lider@campuslands.com']);
+    expect(new Set(alertas.map((a) => a.id)).size).toBe(2);
+  });
+
+  it('si el responsable es Líder, no recibe un segundo aviso de su propia tarea', () => {
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { responsable: 'LIDER@campuslands.com' })], usuarios, HOY)).toEqual([]);
+  });
+
+  it('una tarea completada, sin fecha o sin responsable no escala', () => {
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { estado: 'Completada' })], usuarios, HOY)).toEqual([]);
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { fechaVencimiento: undefined })], usuarios, HOY)).toEqual([]);
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { responsable: undefined })], usuarios, HOY)).toEqual([]);
+  });
+
+  it('sin Líderes registrados no se avisa a todo el equipo: no hay a quién escalar', () => {
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20')], [{ email: 'fin@campuslands.com', funcionTechLeap: 'Financiera' as const }], HOY)).toEqual([]);
   });
 });

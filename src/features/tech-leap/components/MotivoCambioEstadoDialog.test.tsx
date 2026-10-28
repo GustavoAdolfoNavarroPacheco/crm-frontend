@@ -52,7 +52,7 @@ describe('MotivoCambioEstadoDialog', () => {
     await renderizar(onConfirmar);
     await act(async () => { boton('Confirmar cambio')?.click(); });
     expect(onConfirmar).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Escribe el motivo para poder hacer el cambio.');
+    expect(document.body.textContent).toContain('Escribe el motivo para poder hacer el cambio (mínimo 3 caracteres).');
     expect(document.getElementById('motivo-cambio-estado')?.getAttribute('aria-invalid')).toBe('true');
   });
 

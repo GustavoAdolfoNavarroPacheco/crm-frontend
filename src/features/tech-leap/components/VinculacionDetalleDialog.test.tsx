@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 const { actualizar, cambiarEstado, toastError, usuario, datos, permisos, cliente, sensibles } = vi.hoisted(() => ({
   // Referencias estables: el diálogo reinicia su estado cuando cambian estos objetos.
   usuario: { currentUser: { email: 'ana@fullservices.co' }, roles: ['ceo'] },
-  cliente: { current: { id: 'cl1', nombre: 'Acme SAS' } as { id: string; nombre: string } | undefined },
+  cliente: { current: { id: 'cl1', nombre: 'Acme SAS', rutArchivo: 'https://x.test/rut.pdf', camaraComercioArchivo: 'https://x.test/camara.pdf' } as { id: string; nombre: string; rutArchivo?: string; camaraComercioArchivo?: string } | undefined },
   datos: {
     allowedUsers: [{ id: 'u1', email: 'ana@fullservices.co', nombre: 'Ana Gómez', roles: ['tech-leap'] }],
     getClientesByEmpresa: (): unknown[] => [],
@@ -34,6 +34,7 @@ vi.mock('../data/vinculacionesStore', () => ({
 }));
 vi.mock('../hooks/usePermisosEscrituraTechLeap', () => ({ usePermisosEscrituraTechLeap: () => permisos, textoSoloLectura: () => 'Solo lectura' }));
 vi.mock('@/features/clientes/components/ClienteDialog', () => ({ ClienteDialog: () => null }));
+vi.mock('./HistorialTimeline', () => ({ HistorialTimeline: () => <p>Historial de datos</p> }));
 vi.mock('./ActividadesTareasPanel', () => ({ ActividadesTareasPanel: () => <p>Panel de actividades</p> }));
 vi.mock('./DocumentosFormalizacionPanel', () => ({ DocumentosFormalizacionPanel: () => <p>Panel de documentos</p> }));
 vi.mock('./FacturacionVinculacionPanel', () => ({ FacturacionVinculacionPanel: () => <p>Panel de facturación</p> }));
@@ -54,7 +55,7 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
     vi.clearAllMocks();
     permisos.vinculaciones = true;
     sensibles.valoresVinculacion = true;
-    cliente.current = { id: 'cl1', nombre: 'Acme SAS' };
+    cliente.current = { id: 'cl1', nombre: 'Acme SAS', rutArchivo: 'https://x.test/rut.pdf', camaraComercioArchivo: 'https://x.test/camara.pdf' };
   });
 
   it('sin valores de vinculación no muestra la facturación y no envía las condiciones económicas al guardar', async () => {
@@ -90,7 +91,7 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
     expect(screen.getByText('01/05/2027')).toBeInTheDocument();
     expect(screen.getByText('01/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Contrato a 6 meses')).toBeInTheDocument();
-    expect(screen.getByText(/ya tiene un Cliente registrado/)).toBeInTheDocument();
+    expect(screen.getByText(/ya tiene un Cliente formal, con RUT y Cámara de Comercio/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Observaciones')).toBeNull();
     expect(screen.getByRole('button', { name: /Editar/ })).toBeInTheDocument();
   });
@@ -114,7 +115,7 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => expect(actualizar).toHaveBeenCalledTimes(1));
-    expect(actualizar.mock.calls[0][0]).toBe('vi1');
+    expect(actualizar.mock.calls[0][0]).toMatchObject({ id: 'vi1' });
     expect(actualizar.mock.calls[0][1]).toMatchObject({ observaciones: 'Contrato a 12 meses', fechaFin: '2027-05-01', valorAcordado: 4500000, periodicidadFacturacion: 'Mensual' });
     expect(cambiarEstado).not.toHaveBeenCalled();
     expect(alCerrar).not.toHaveBeenCalled();
@@ -131,7 +132,7 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(cambiarEstado).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith('Escribe el motivo del cambio de estado.');
+    expect(toastError).toHaveBeenCalledWith('Escribe el motivo del cambio de estado (mínimo 3 caracteres).');
 
     await user.type(screen.getByLabelText(/Motivo del cambio/), 'Se envió el contrato');
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
@@ -154,6 +155,28 @@ describe('VinculacionDetalleDialog (lectura y botón Editar)', () => {
 
     expect(screen.getByText('No se puede guardar hasta crear el Cliente de esta empresa.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  });
+
+  it('con un Cliente SIN el RUT y la Cámara adjuntos tampoco: lo dice, ofrece adjuntarlos (no crear otro) y bloquea «Listo para vinculación» (G-10)', async () => {
+    const user = userEvent.setup();
+    cliente.current = { id: 'cl1', nombre: 'Acme SAS' };
+    render(<VinculacionDetalleDialog open onOpenChange={() => {}} vinculacion={vinculacion} />);
+
+    expect(screen.getByText(/aún no tiene el RUT y la Cámara de Comercio adjuntos/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adjuntar documentos' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Crear Cliente' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Editar/ }));
+    await user.click(screen.getByLabelText('Estado'));
+    await user.click(await screen.findByRole('option', { name: 'Listo para vinculación' }));
+
+    expect(screen.getByText('No se puede guardar hasta adjuntar el RUT y la Cámara de Comercio al Cliente de esta empresa.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  });
+
+  it('con un Cliente que tiene solo el RUT, sigue sin ser formal', async () => {
+    cliente.current = { id: 'cl1', nombre: 'Acme SAS', rutArchivo: 'https://x.test/rut.pdf' };
+    render(<VinculacionDetalleDialog open onOpenChange={() => {}} vinculacion={vinculacion} />);
+    expect(screen.getByRole('button', { name: 'Adjuntar documentos' })).toBeInTheDocument();
   });
 
   it('«Cancelar» descarta lo escrito y al cambiar de pestaña con cambios pide confirmación', async () => {

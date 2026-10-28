@@ -120,7 +120,7 @@ export default function VacantesTechLeapPage() {
 
   const handleEliminarVacante = async (v: Vacante) => {
     try {
-      await eliminarVacanteTechLeap(v.id);
+      await eliminarVacanteTechLeap(v, currentUser?.email || 'Sistema');
       toast.success('Vacante eliminada');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error desconocido';

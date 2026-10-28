@@ -44,6 +44,7 @@ export type TipoDocumentoFormalizacion =
   | 'Propuesta comercial'
   | 'Acuerdo comercial'
   | 'Contrato'
+  | 'Contrato de aprendizaje'
   | 'Formato de vinculación'
   | 'Otro';
 
@@ -52,6 +53,7 @@ export const TIPOS_DOCUMENTO_FORMALIZACION: TipoDocumentoFormalizacion[] = [
   'Propuesta comercial',
   'Acuerdo comercial',
   'Contrato',
+  'Contrato de aprendizaje',
   'Formato de vinculación',
   'Otro',
 ];

@@ -88,7 +88,7 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
   const handleGuardarCambios = async (omitir = false) => {
     form.setIntentadoMotivo(true);
     if (form.faltaMotivo) {
-      toast.error('Escribe el motivo del cambio de estado.');
+      toast.error('Escribe el motivo del cambio de estado (mínimo 3 caracteres).');
       return;
     }
     // Requisitos para avanzar de etapa, comprobados ANTES de guardar nada, con los valores que
@@ -106,14 +106,14 @@ export function DetalleOportunidadTechLeapDialog({ open, onOpenChange, oportunid
     try {
       setIsSaving(true);
       const nuevoEstadoTechLeap = form.nuevoEstadoTechLeap;
-      await actualizarOportunidadTechLeap(oportunidad.id, {
+      await actualizarOportunidadTechLeap(oportunidad, {
         ...valorEditado,
         modalidad: form.modalidad,
         estadoTechLeap: nuevoEstadoTechLeap,
         observaciones: form.observaciones.trim(),
         responsable: form.responsableAsignado || oportunidad.responsable,
         canalProspeccion: form.canalProspeccion === 'none' ? undefined : form.canalProspeccion,
-      });
+      }, responsable);
       if (form.etapa !== oportunidad.etapa) {
         await cambiarEtapaOportunidadTechLeap(oportunidadEditada, form.etapa, responsable, form.motivoCambio.trim(), { omitirRequisitos: omitir });
       }

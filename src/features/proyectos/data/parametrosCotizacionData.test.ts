@@ -6,15 +6,16 @@ import {
   type ParametrosCotizacion,
 } from './parametrosCotizacionData';
 
-/** El cálculo original de FaseCotizacion.tsx (antes de mover los parámetros), copiado literal como referencia. */
+/** El cálculo original de FaseCotizacion.tsx (antes de mover los parámetros), copiado como referencia; desde el 2026-10-28 con el AIU de la hoja de cálculo. */
 function valorHoraOriginal(basico: number, bono: number, otros: number) {
   const CARGA_LABORAL = 1.405;
   const HORAS_MENSUALES = 156.36923076923077;
   const COSTOS_FIJOS = 520000;
   const SALARIO_MINIMO = 1750905;
   const AUXILIO_TRANSPORTE = 249095;
+  const AIU = 0.1;
   const valorAuxilio = basico <= SALARIO_MINIMO * 2 ? AUXILIO_TRANSPORTE : 0;
-  return (basico * CARGA_LABORAL + bono + otros + COSTOS_FIJOS + valorAuxilio) / HORAS_MENSUALES;
+  return ((basico * CARGA_LABORAL + bono + otros + COSTOS_FIJOS + valorAuxilio) / HORAS_MENSUALES) * (1 + AIU);
 }
 
 describe('valorHoraRol', () => {
@@ -36,16 +37,23 @@ describe('valorHoraRol', () => {
         { id: 'B', label: 'B', fullLabel: 'B', basico: DEFECTO.salarioMinimo * 2 + 1, bono: 0, otros: 0 },
       ],
     };
-    const sinAuxilio = (basico: number) => (basico * DEFECTO.cargaLaboral + DEFECTO.costosFijos) / DEFECTO.horasMensuales;
-    expect(valorHoraRol('A', p)).toBeCloseTo(sinAuxilio(DEFECTO.salarioMinimo * 2) + DEFECTO.auxilioTransporte / DEFECTO.horasMensuales, 6);
+    const conAiu = 1 + DEFECTO.aiu;
+    const sinAuxilio = (basico: number) => ((basico * DEFECTO.cargaLaboral + DEFECTO.costosFijos) / DEFECTO.horasMensuales) * conAiu;
+    expect(valorHoraRol('A', p)).toBeCloseTo(sinAuxilio(DEFECTO.salarioMinimo * 2) + (DEFECTO.auxilioTransporte / DEFECTO.horasMensuales) * conAiu, 6);
     expect(valorHoraRol('B', p)).toBeCloseTo(sinAuxilio(DEFECTO.salarioMinimo * 2 + 1), 6);
+  });
+
+  it('el AIU sube el valor hora en ese porcentaje, y con AIU 0 no suma nada', () => {
+    const base = valorHoraRol('BS', { ...DEFECTO, aiu: 0 });
+    expect(valorHoraRol('BS', { ...DEFECTO, aiu: 0.1 })).toBeCloseTo(base * 1.1, 6);
+    expect(valorHoraRol('BS', { ...DEFECTO, aiu: 0.25 })).toBeCloseTo(base * 1.25, 6);
   });
 
   it('refleja un cambio de parámetros (p. ej. nuevo salario mínimo o nueva carga laboral)', () => {
     const antes = valorHoraRol('BS', DEFECTO);
     const despues = valorHoraRol('BS', { ...DEFECTO, cargaLaboral: 1.5 });
     expect(despues).toBeGreaterThan(antes);
-    expect(despues - antes).toBeCloseTo((4320000 * 0.095) / DEFECTO.horasMensuales, 6);
+    expect(despues - antes).toBeCloseTo(((4320000 * 0.095) / DEFECTO.horasMensuales) * (1 + DEFECTO.aiu), 6);
   });
 });
 
@@ -74,6 +82,14 @@ describe('combinarParametrosCotizacion', () => {
     expect(r.costosFijos).toBe(0);
     expect(r.auxilioTransporte).toBe(0);
     expect(r.horasMensuales).toBe(DEFECTO.horasMensuales);
+  });
+
+  it('el AIU: lo guardado se respeta (incluido 0); si el documento es anterior al AIU o es inválido, vale el 10 % de la hoja', () => {
+    expect(combinarParametrosCotizacion({ aiu: 0.15 }).aiu).toBe(0.15);
+    expect(combinarParametrosCotizacion({ aiu: 0 }).aiu).toBe(0);
+    expect(combinarParametrosCotizacion({ salarioMinimo: 2000000 }).aiu).toBe(0.1);
+    expect(combinarParametrosCotizacion({ aiu: -0.2 }).aiu).toBe(0.1);
+    expect(combinarParametrosCotizacion({ aiu: 'diez' }).aiu).toBe(0.1);
   });
 
   it('los perfiles son siempre los del respaldo (mismos ids y orden): ignora perfiles desconocidos', () => {

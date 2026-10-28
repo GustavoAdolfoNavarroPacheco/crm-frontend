@@ -38,12 +38,15 @@ const ACTIVIDAD_MAX = 12;
 /** Línea gris leve entre elementos de una lista; no llega a los bordes del panel (queda sangrada a ambos lados). */
 const DIVISION = 'relative before:pointer-events-none before:absolute before:inset-x-4 before:-top-0.5 before:h-px before:bg-border/60 first:before:hidden';
 
-const ICONO_TIPO: Record<TipoElementoTechLeap, LucideIcon> = {
+/** Un ícono por tipo de elemento y por tipo de entidad del historial (las postulaciones, vinculaciones y documentos también dejan eventos). */
+const ICONO_TIPO: Record<TipoElementoTechLeap | 'Postulacion' | 'Vinculacion', LucideIcon> = {
   Tarea: ListChecks,
   Oportunidad: Handshake,
   Vacante: Briefcase,
   Candidato: IdCard,
   Vinculación: UserCheck,
+  Vinculacion: UserCheck,
+  Postulacion: IdCard,
   Documento: FileClock,
   Entrevista: CalendarClock,
 };

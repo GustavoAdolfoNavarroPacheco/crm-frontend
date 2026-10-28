@@ -19,11 +19,22 @@ const NOMBRE_CAMPO: Record<string, string> = {
   valorEstimado: 'Valor estimado',
   valorAcordado: 'Valor acordado',
   modalidad: 'Modalidad',
+  titulo: 'Título',
+  cantidadVacantes: 'Cantidad de vacantes',
+  fechaEsperadaInicio: 'Inicio esperado',
+  salarioPresupuesto: 'Salario presupuestado',
+  canalProspeccion: 'Canal de prospección',
+  observaciones: 'Observaciones',
+  periodicidadFacturacion: 'Periodicidad de facturación',
+  fechaInicioFacturacion: 'Inicio de facturación',
+  fechaFin: 'Fecha de fin',
+  fechaEntrevista: 'Fecha de la entrevista',
+  horaEntrevista: 'Hora de la entrevista',
 };
 
 /** Timeline de auditoría reutilizable — ver especificación funcional del módulo Tech Leap,
  * sección 5.11. Se embebe en la ficha de detalle de cada entidad (Empresa, Oportunidad,
- * Vacante, Candidato); Postulación y Vinculación no la usan, ver nota en historialData.ts.
+ * Vacante, Candidato y Vinculación; los eventos de Postulación y Documento se ven en la actividad reciente del dashboard (ver historialData.ts).
  * Cada evento: qué pasó, el valor anterior → el nuevo, el motivo (si lo hay), quién y cuándo. */
 export function HistorialTimeline({ entidadId, emptyMessage = 'Todavía no hay eventos registrados.', className }: HistorialTimelineProps) {
   const eventos = useHistorialEntidad(entidadId);

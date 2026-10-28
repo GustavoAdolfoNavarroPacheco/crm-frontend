@@ -410,3 +410,12 @@ export function normalizeRoles(value: unknown): RoleSlug[] {
   if (!Array.isArray(value)) return [];
   return value.filter((v): v is RoleSlug => ALL_ROLES.includes(v as RoleSlug));
 }
+
+/**
+ * Roles de un documento de `allowed_users`. Un documento creado a mano (por ejemplo desde la consola de Firebase) puede no tener `roles`:
+ * entonces se deriva del campo `role` (string) legado, y si tampoco existe, la persona queda sin roles. Nunca devuelve `undefined`: el resto
+ * de la app lee `roles.includes(...)` sin comprobarlo.
+ */
+export function rolesDeDocumento(data: { roles?: unknown; role?: unknown }): RoleSlug[] {
+  return Array.isArray(data.roles) ? normalizeRoles(data.roles) : normalizeRoles(data.role ? [data.role] : []);
+}

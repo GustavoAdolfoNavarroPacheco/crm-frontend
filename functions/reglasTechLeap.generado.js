@@ -31,6 +31,7 @@ __export(reglas_exports, {
   DIAS_ALERTA_FIN_VINCULACION: () => DIAS_ALERTA_FIN_VINCULACION,
   DIAS_ALERTA_INICIO_VINCULACION: () => DIAS_ALERTA_INICIO_VINCULACION,
   DIAS_ALERTA_TAREA: () => DIAS_ALERTA_TAREA,
+  DIAS_ESCALAMIENTO_TAREA_VENCIDA: () => DIAS_ESCALAMIENTO_TAREA_VENCIDA,
   DIAS_SIN_MOVIMIENTO_TECH_LEAP: () => DIAS_SIN_MOVIMIENTO_TECH_LEAP,
   ESTADOS_POSTULACION_CON_AGENDA: () => ESTADOS_POSTULACION_CON_AGENDA,
   ESTADOS_VACANTE_ACTIVOS: () => ESTADOS_VACANTE_ACTIVOS,
@@ -39,18 +40,24 @@ __export(reglas_exports, {
   ETAPAS_OPORTUNIDAD_ACTIVAS: () => ETAPAS_OPORTUNIDAD_ACTIVAS,
   FUNCIONES_ESCRITURA_TECH_LEAP: () => FUNCIONES_ESCRITURA_TECH_LEAP,
   FUNCIONES_TECH_LEAP: () => FUNCIONES_TECH_LEAP,
+  MOTIVO_MINIMO_CARACTERES: () => MOTIVO_MINIMO_CARACTERES,
+  REQUISITO_CLIENTE_FORMAL: () => REQUISITO_CLIENTE_FORMAL,
   ROLES_ACCESO_TOTAL: () => ROLES_ACCESO_TOTAL,
+  TIPO_CONTRATO_APRENDIZAJE: () => TIPO_CONTRATO_APRENDIZAJE,
   alertasDocumentosTechLeap: () => alertasDocumentosTechLeap,
   alertasEntrevistasTechLeap: () => alertasEntrevistasTechLeap,
+  alertasEscalamientoTareasTechLeap: () => alertasEscalamientoTareasTechLeap,
   alertasFacturasTechLeap: () => alertasFacturasTechLeap,
   alertasFinVinculacionTechLeap: () => alertasFinVinculacionTechLeap,
   alertasInicioVinculacionTechLeap: () => alertasInicioVinculacionTechLeap,
   alertasSinMovimientoTechLeap: () => alertasSinMovimientoTechLeap,
   alertasTareasTechLeap: () => alertasTareasTechLeap,
   calcularAlertasTechLeap: () => calcularAlertasTechLeap,
+  clienteEsFormal: () => clienteEsFormal,
   comoFecha: () => comoFecha,
   cuandoTexto: () => cuandoTexto,
   diasEntre: () => diasEntre,
+  faltaClienteFormal: () => faltaClienteFormal,
   fechaSoloDiaALocal: () => fechaSoloDiaALocal,
   formatearFechaLarga: () => formatearFechaLarga,
   horaLegible: () => horaLegible,
@@ -59,6 +66,7 @@ __export(reglas_exports, {
   marcaId: () => marcaId,
   marcaInstante: () => marcaInstante,
   motivoConExcepcion: () => motivoConExcepcion,
+  motivoValido: () => motivoValido,
   normalizarDocumentoCandidato: () => normalizarDocumentoCandidato,
   puedeAprobarDocumentoTechLeap: () => puedeAprobarDocumentoTechLeap,
   puedeEliminarTechLeap: () => puedeEliminarTechLeap,
@@ -136,6 +144,7 @@ var AREA_APROBADORA_POR_TIPO = {
   "Propuesta comercial": "Comercial",
   "Acuerdo comercial": "Administrativa/Jur\xEDdica",
   Contrato: "Administrativa/Jur\xEDdica",
+  "Contrato de aprendizaje": "Administrativa/Jur\xEDdica",
   "Formato de vinculaci\xF3n": "Administrativa/Jur\xEDdica",
   Otro: "L\xEDderes"
 };
@@ -188,11 +197,22 @@ function requisitosPostulacion(p, estadoNuevo) {
 }
 var ESTADOS_DOCUMENTO_OK = /* @__PURE__ */ new Set(["Aprobado", "Firmado"]);
 var ESTADOS_QUE_EXIGEN_REQUISITOS = /* @__PURE__ */ new Set(["Listo para vinculaci\xF3n", "Vinculado"]);
+var REQUISITO_CLIENTE_FORMAL = "que la empresa tenga un Cliente formal: un contacto registrado con su RUT y su C\xE1mara de Comercio adjuntos";
+function clienteEsFormal(cliente) {
+  const adjunto = (v) => typeof v === "string" && v.trim() !== "";
+  return !!cliente && adjunto(cliente.rutArchivo) && adjunto(cliente.camaraComercioArchivo);
+}
+var faltaClienteFormal = (estadoNuevo, tieneClienteFormal) => estadoNuevo === "Listo para vinculaci\xF3n" && !tieneClienteFormal;
+var TIPO_CONTRATO_APRENDIZAJE = "Contrato de aprendizaje";
 function requisitosVinculacion(v, estadoNuevo, documentos) {
   if (!ESTADOS_QUE_EXIGEN_REQUISITOS.has(estadoNuevo)) return [];
   const faltan = [];
   if (documentos.length === 0) faltan.push("cargar los documentos de formalizaci\xF3n");
   else if (documentos.some((d) => !ESTADOS_DOCUMENTO_OK.has(d.estado))) faltan.push("que todos los documentos est\xE9n aprobados o firmados");
+  if (faltaClienteFormal(estadoNuevo, v.tieneClienteFormal)) faltan.push(REQUISITO_CLIENTE_FORMAL);
+  if (v.modalidad === "Aprendiz SENA" && !documentos.some((d) => d.tipo === TIPO_CONTRATO_APRENDIZAJE && ESTADOS_DOCUMENTO_OK.has(d.estado))) {
+    faltan.push("que el contrato de aprendizaje est\xE9 aprobado o firmado");
+  }
   if (v.modalidad === "Staffing") {
     if (!(Number(v.valorAcordado) > 0)) faltan.push("registrar el valor acordado");
     if (!v.periodicidadFacturacion) faltan.push("definir la periodicidad de facturaci\xF3n");
@@ -208,9 +228,14 @@ function motivoConExcepcion(motivo, faltantes) {
   const extra = motivo && String(motivo).trim() ? ` ${String(motivo).trim()}` : "";
   return `Excepci\xF3n a requisitos (${faltantes.join("; ")}).${extra}`;
 }
+var MOTIVO_MINIMO_CARACTERES = 3;
+function motivoValido(motivo) {
+  return typeof motivo === "string" && motivo.trim().length >= MOTIVO_MINIMO_CARACTERES;
+}
 
 // src/features/tech-leap/reglas/alertas.ts
 var DIAS_ALERTA_TAREA = 2;
+var DIAS_ESCALAMIENTO_TAREA_VENCIDA = 3;
 var DIAS_ALERTA_INICIO_VINCULACION = 5;
 var DIAS_SIN_MOVIMIENTO_TECH_LEAP = 7;
 var DIAS_ALERTA_ENTREVISTA = 1;
@@ -248,6 +273,25 @@ function alertasTareasTechLeap(tareas, hoy) {
         visibilidad
       });
     }
+  });
+  return alertas;
+}
+function alertasEscalamientoTareasTechLeap(tareas, usuarios, hoy) {
+  const lideres = [...new Set(correosDe(usuarios, "L\xEDderes").map((c) => c.trim().toLowerCase()))];
+  const alertas = [];
+  tareas.forEach((t) => {
+    if (t.estado === "Completada" || !t.fechaVencimiento || !t.responsable) return;
+    const diasVencida = -diasEntre(hoy, fechaSoloDiaALocal(t.fechaVencimiento));
+    if (!(diasVencida > DIAS_ESCALAMIENTO_TAREA_VENCIDA)) return;
+    const origen = t.entidadNombre ? ` (${t.entidadTipo} \xB7 ${t.entidadNombre})` : "";
+    const responsable = t.responsable.trim().toLowerCase();
+    lideres.filter((lider) => lider !== responsable).forEach((lider) => alertas.push({
+      id: `tl_tarea_escalada_${t.id}_${marcaId(lider)}`,
+      tipo: "tech_leap_tarea_escalada",
+      mensaje: `Tarea vencida hace ${diasVencida} d\xEDas sin resolver: ${t.titulo}${origen}. Responsable: ${t.responsable}`,
+      visibilidad: lider,
+      accion: VER("/tech-leap/tareas")
+    }));
   });
   return alertas;
 }
@@ -432,6 +476,7 @@ function calcularAlertasTechLeap(d, hoy) {
   const conFuncion = d.usuarios.filter((u) => !!u.funcionTechLeap);
   return [
     ...alertasTareasTechLeap(d.tareas, hoy),
+    ...alertasEscalamientoTareasTechLeap(d.tareas, conFuncion, hoy),
     ...alertasInicioVinculacionTechLeap(d.vinculaciones, hoy),
     ...alertasEntrevistasTechLeap(d.postulaciones, d.vacantes, hoy),
     ...alertasDocumentosTechLeap(d.documentos, d.vinculaciones, conFuncion, hoy),
@@ -465,6 +510,7 @@ var CAMPOS_DATOS_PERSONALES_CANDIDATO = [
   DIAS_ALERTA_FIN_VINCULACION,
   DIAS_ALERTA_INICIO_VINCULACION,
   DIAS_ALERTA_TAREA,
+  DIAS_ESCALAMIENTO_TAREA_VENCIDA,
   DIAS_SIN_MOVIMIENTO_TECH_LEAP,
   ESTADOS_POSTULACION_CON_AGENDA,
   ESTADOS_VACANTE_ACTIVOS,
@@ -473,18 +519,24 @@ var CAMPOS_DATOS_PERSONALES_CANDIDATO = [
   ETAPAS_OPORTUNIDAD_ACTIVAS,
   FUNCIONES_ESCRITURA_TECH_LEAP,
   FUNCIONES_TECH_LEAP,
+  MOTIVO_MINIMO_CARACTERES,
+  REQUISITO_CLIENTE_FORMAL,
   ROLES_ACCESO_TOTAL,
+  TIPO_CONTRATO_APRENDIZAJE,
   alertasDocumentosTechLeap,
   alertasEntrevistasTechLeap,
+  alertasEscalamientoTareasTechLeap,
   alertasFacturasTechLeap,
   alertasFinVinculacionTechLeap,
   alertasInicioVinculacionTechLeap,
   alertasSinMovimientoTechLeap,
   alertasTareasTechLeap,
   calcularAlertasTechLeap,
+  clienteEsFormal,
   comoFecha,
   cuandoTexto,
   diasEntre,
+  faltaClienteFormal,
   fechaSoloDiaALocal,
   formatearFechaLarga,
   horaLegible,
@@ -493,6 +545,7 @@ var CAMPOS_DATOS_PERSONALES_CANDIDATO = [
   marcaId,
   marcaInstante,
   motivoConExcepcion,
+  motivoValido,
   normalizarDocumentoCandidato,
   puedeAprobarDocumentoTechLeap,
   puedeEliminarTechLeap,

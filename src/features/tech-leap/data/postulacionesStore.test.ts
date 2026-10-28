@@ -18,12 +18,14 @@ vi.mock('@/services/firebaseService', () => ({
   addItem: vi.fn(),
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
+  escribirLote: vi.fn(),
   convertDoc: (documento: { id: string; data: () => object }) => ({ ...documento.data(), id: documento.id }),
 }));
 vi.mock('@/services/notificationService', () => ({ crearNotificacion: vi.fn() }));
 vi.mock('@/hooks/useColeccionFirestore', () => ({ useColeccionFirestore: mocks.useColeccion }));
 
-import { cargarPostulacionesDeVacante, usePostulacionesTechLeap, usePostulacionesTechLeapConEstado } from './postulacionesStore';
+import { escribirLote } from '@/services/firebaseService';
+import { actualizarAgendaPostulacionTechLeap, cambiarEstadoPostulacionTechLeap, eliminarPostulacionTechLeap, cargarPostulacionesDeVacante, usePostulacionesTechLeap, usePostulacionesTechLeapConEstado } from './postulacionesStore';
 
 /** Postulación de una vinculación antigua: todavía lleva el documento del candidato (campo legado, G-01). */
 const postulacionLegada = {
@@ -69,5 +71,54 @@ describe('lectura de postulaciones sin el documento del candidato (G-01)', () =>
     expect(postulaciones).toHaveLength(1);
     expect(postulaciones[0]).toMatchObject({ id: 'p1', candidatoId: 'c1' });
     expect(postulaciones[0]).not.toHaveProperty('candidatoDocumento');
+  });
+});
+
+describe('cambiarEstadoPostulacionTechLeap: motivo obligatorio en el store (G-08)', () => {
+  const postulacion = { ...postulacionLegada, estado: 'Identificado' } as unknown as Parameters<typeof cambiarEstadoPostulacionTechLeap>[0];
+
+  beforeEach(() => vi.mocked(escribirLote).mockReset().mockResolvedValue([]));
+
+  it('cambiar el estado sin un motivo válido lanza y no escribe nada', async () => {
+    await expect(cambiarEstadoPostulacionTechLeap(postulacion, 'Preseleccionado', 'ana@x.test')).rejects.toThrow(/mínimo 3 caracteres/);
+    await expect(cambiarEstadoPostulacionTechLeap(postulacion, 'Preseleccionado', 'ana@x.test', ' a ')).rejects.toThrow(/motivo/);
+    expect(escribirLote).not.toHaveBeenCalled();
+  });
+
+  it('con un motivo válido guarda el cambio y lo deja en el historial', async () => {
+    await cambiarEstadoPostulacionTechLeap(postulacion, 'Preseleccionado', 'ana@x.test', 'Cumple el perfil');
+    expect(escribirLote).toHaveBeenCalledTimes(1);
+    const cambios = (vi.mocked(escribirLote).mock.calls[0][0][0] as unknown as { data: { estado: string; historialEstados: { motivo?: string }[] } }).data;
+    expect(cambios.estado).toBe('Preseleccionado');
+    expect(cambios.historialEstados[0].motivo).toBe('Cumple el perfil');
+  });
+});
+
+describe('historial de postulaciones (G-05)', () => {
+  const postulacion = { ...postulacionLegada, estado: 'En entrevista', fechaEntrevista: '2026-10-20', horaEntrevista: '09:00' } as unknown as Parameters<typeof cambiarEstadoPostulacionTechLeap>[0];
+
+  beforeEach(() => vi.mocked(escribirLote).mockReset().mockResolvedValue([]));
+
+  it('reagendar la entrevista deja un evento por la fecha y otro por la hora, en el mismo lote que el cambio', async () => {
+    await actualizarAgendaPostulacionTechLeap(postulacion, { fecha: '2026-10-25', hora: '15:30' }, 'ana@x.test');
+    const operaciones = vi.mocked(escribirLote).mock.calls[0][0] as { tipo: string; data: Record<string, unknown> }[];
+    expect(operaciones[0].tipo).toBe('actualizar');
+    const eventos = operaciones.slice(1).map((o) => o.data);
+    expect(eventos).toEqual([
+      expect.objectContaining({ entidadTipo: 'Postulacion', entidadId: 'p1', campo: 'fechaEntrevista', valorAnterior: '2026-10-20', valorNuevo: '2026-10-25', responsable: 'ana@x.test' }),
+      expect.objectContaining({ campo: 'horaEntrevista', valorAnterior: '09:00', valorNuevo: '15:30' }),
+    ]);
+  });
+
+  it('reagendar sin cambiar nada no deja eventos', async () => {
+    await actualizarAgendaPostulacionTechLeap(postulacion, { fecha: '2026-10-20', hora: '09:00' }, 'ana@x.test');
+    expect(vi.mocked(escribirLote).mock.calls[0][0]).toHaveLength(1);
+  });
+
+  it('eliminar la postulación deja el evento de borrado en el mismo lote', async () => {
+    await eliminarPostulacionTechLeap(postulacion, 'ana@x.test');
+    const operaciones = vi.mocked(escribirLote).mock.calls[0][0] as { tipo: string; data?: Record<string, unknown> }[];
+    expect(operaciones[0]).toMatchObject({ tipo: 'eliminar', id: 'p1' });
+    expect(operaciones[1].data).toMatchObject({ entidadTipo: 'Postulacion', accion: 'Eliminación', valorAnterior: 'Ana Ruiz → Dev React (Acme)', responsable: 'ana@x.test' });
   });
 });

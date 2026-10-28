@@ -113,6 +113,8 @@
   --animate-bell-ring: bell-ring 0.9s ease-in-out;
   --animate-notif-flash: notif-flash 2.4s ease-out forwards;
   --animate-destello-acceso: destello-acceso 0.9s ease-out;
+  --animate-flotar-logo: flotar-logo 5s ease-in-out infinite;
+  --animate-sombra-logo: sombra-logo 5s ease-in-out infinite;
   --animate-ingreso-pop: ingreso-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-ingreso-trazo: ingreso-trazo 0.5s ease-out both;
   --animate-ingreso-onda: ingreso-onda 1.8s ease-out infinite;
@@ -125,6 +127,16 @@
     0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
     25% { opacity: 1; }
     100% { transform: translateX(450%) skewX(-18deg); opacity: 0; }
+  }
+
+  /* El casco del panel de marca del login flota despacio (LoginPage.tsx); su sombra se encoge y se aclara mientras sube. */
+  @keyframes flotar-logo {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+  @keyframes sombra-logo {
+    0%, 100% { transform: scaleX(1); opacity: 1; }
+    50% { transform: scaleX(0.8); opacity: 0.6; }
   }
 
   /* Animación de ingreso exitoso (IngresoExitoso.tsx). Los keyframes solo declaran el estado de PARTIDA (oculto); el estado final es el del

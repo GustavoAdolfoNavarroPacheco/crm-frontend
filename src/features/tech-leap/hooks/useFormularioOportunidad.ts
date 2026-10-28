@@ -1,3 +1,4 @@
+import { motivoValido } from '../reglas/requisitos';
 import { useEffect, useState } from 'react';
 import type { EstadoTechLeap } from '@/types/techLeap';
 import type { CanalProspeccionTechLeap, EtapaOportunidadTechLeap, ModalidadVinculacion, OportunidadTechLeap } from '../data/oportunidadesData';
@@ -34,7 +35,7 @@ export function useFormularioOportunidad(oportunidad: OportunidadTechLeap | null
   const nuevoEstadoTechLeap = estadoTechLeap === 'none' ? undefined : estadoTechLeap;
   // Cambiar la etapa o el estado de la empresa exige un motivo (queda en el historial).
   const cambiaEstado = !!oportunidad && (etapa !== oportunidad.etapa || nuevoEstadoTechLeap !== oportunidad.estadoTechLeap);
-  const faltaMotivo = cambiaEstado && !motivoCambio.trim();
+  const faltaMotivo = cambiaEstado && !motivoValido(motivoCambio);
   // ¿Hay cambios sin guardar? (el pie del diálogo lo indica).
   const hayCambios = !!oportunidad && (
     cambiaEstado

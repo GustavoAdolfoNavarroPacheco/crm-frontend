@@ -59,7 +59,7 @@ function comoFechaISO(valor) {
 }
 
 function conId(snap) {
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 
 /** Cuenta la lista COMPLETA por cada criterio: { etapa: (item) => item.etapa } → { etapa: { Ganada: 24, … } }. */
@@ -340,7 +340,7 @@ const HERRAMIENTAS_CONSULTA = [
           texto: { type: 'string', description: 'Nombre de la oportunidad o de la vinculación (parte del nombre).' },
           tipo_documento: {
             type: 'string',
-            enum: ['Cotización', 'Propuesta comercial', 'Acuerdo comercial', 'Contrato', 'Formato de vinculación', 'Otro'],
+            enum: ['Cotización', 'Propuesta comercial', 'Acuerdo comercial', 'Contrato', 'Contrato de aprendizaje', 'Formato de vinculación', 'Otro'],
             description: 'Tipo de documento.',
           },
           estado: {
