@@ -1,18 +1,29 @@
-// Nombrar o quitar a un líder de área. Va siempre por la Cloud Function usuariosAsignarLiderArea: las reglas de Firestore no dejan escribir las
-// marcas de líder desde el navegador (no pueden contar cuántos hay), así que el tope de MAX_LIDERES_POR_AREA se hace cumplir allí.
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/firebase';
-import type { AreaUsuariosId } from '@/lib/permissions';
+// Nombrar o quitar a un líder de área. Se escribe la marca directo en `allowed_users` (sin Cloud Functions, que exigen facturación): las reglas de
+// Firestore solo dejan a quien gestiona usuarios cambiar la marca, y únicamente la marca (ver esCambioDeMarcasDeLider en firestore.rules).
+// Las reglas no pueden contar cuántos líderes hay, así que el tope de MAX_LIDERES_POR_AREA se comprueba aquí, con la lista viva de personas.
+import { updateItem } from '@/services/firebaseService';
+import { MAX_LIDERES_POR_AREA, type AreaUsuariosId } from '@/lib/permissions';
+import type { UserPermission } from '@/contexts/DataContext';
+import { definicionDeArea, esDelArea, esLiderDeArea, lideresDeArea } from './lideres';
 
-interface DatosAsignacion {
-  email: string;
-  area: AreaUsuariosId;
-  esLider: boolean;
-}
+/**
+ * Marca o desmarca a `email` como líder de `area`. Lanza con el mensaje que ve la persona si no procede (p. ej. «ya tiene 3 líderes»).
+ * Si ya estaba en ese estado no escribe nada.
+ */
+export async function asignarLiderArea(usuarios: UserPermission[], email: string, area: AreaUsuariosId, esLider: boolean): Promise<void> {
+  const objetivo = usuarios.find((u) => u.id === email.trim().toLowerCase());
+  if (!objetivo) throw new Error('Esa persona no tiene acceso al CRM.');
 
-/** Los líderes del área tras el cambio, y el tope. Lanza con el mensaje del servidor si no procede (p. ej. «ya tiene 3 líderes»). */
-export async function asignarLiderArea(email: string, area: AreaUsuariosId, esLider: boolean): Promise<{ lideres: string[]; max: number }> {
-  const llamar = httpsCallable<DatosAsignacion, { lideres: string[]; max: number }>(functions, 'usuariosAsignarLiderArea');
-  const respuesta = await llamar({ email, area, esLider });
-  return respuesta.data;
+  const definicion = definicionDeArea(area);
+  // Para NOMBRAR hace falta el rol del área; para QUITAR no: si a alguien le cambiaron el rol, su marca vieja se puede (y se debe) limpiar.
+  if (esLider && !esDelArea(objetivo, area)) throw new Error(`Para liderar ${definicion.nombre} la persona debe tener el rol de esa área.`);
+
+  if (esLider === esLiderDeArea(objetivo, area)) {
+    // Una marca vieja sin el rol no cuenta como liderazgo: quitarla igual la limpia.
+    if (esLider || objetivo[definicion.marca] !== true) return;
+  } else if (esLider && lideresDeArea(usuarios, area).length >= MAX_LIDERES_POR_AREA) {
+    throw new Error(`${definicion.nombre} ya tiene ${MAX_LIDERES_POR_AREA} líderes. Quita a uno antes de nombrar a otro.`);
+  }
+
+  await updateItem('allowed_users', objetivo.id, { [definicion.marca]: esLider });
 }

@@ -1,5 +1,5 @@
 // Líderes de área: quién lidera cada «Usuarios» y cuántos lugares quedan. Funciones puras sobre la lista de `allowed_users`; el nombramiento
-// real lo hace la Cloud Function usuariosAsignarLiderArea (ver lideresStore.ts), que vuelve a comprobar el tope al escribir.
+// real lo hace lideresStore.ts, que vuelve a comprobar el tope al escribir.
 import { AREAS_USUARIOS, MAX_LIDERES_POR_AREA, type AreaUsuariosId } from '@/lib/permissions';
 import type { UserPermission } from '@/contexts/DataContext';
 

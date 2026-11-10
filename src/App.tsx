@@ -66,6 +66,12 @@ const OportunidadesHubuxPage = lazyConReintento(() => import("@/features/hubux/p
 const AgendamientoHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/AgendamientoHubuxPage"));
 const FacturacionHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/FacturacionHubuxPage"));
 const ReportesHubuxPage = lazyConReintento(() => import("@/features/hubux/pages/ReportesHubuxPage"));
+const GuiaRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/GuiaRedCampusPage"));
+const DashboardRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/DashboardRedCampusPage"));
+const AliadosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/AliadosRedCampusPage"));
+const AliadoDetalleRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/AliadoDetalleRedCampusPage"));
+const OportunidadesRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/OportunidadesRedCampusPage"));
+const UsuariosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/UsuariosRedCampusPage"));
 const FormacionesPage = lazyConReintento(() => import("@/features/ia-academy/pages/FormacionesPage"));
 const NuevaFormacionPage = lazyConReintento(() => import("@/features/ia-academy/pages/NuevaFormacionPage"));
 const FormacionDetallePage = lazyConReintento(() => import("@/features/ia-academy/pages/FormacionDetallePage"));
@@ -255,6 +261,15 @@ const App = () => {
                         <Route path="/hubux/facturacion" element={<RequireModuleAccess module="facturacion-hubux"><FacturacionHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/reportes" element={<RequireModuleAccess module="reportes-hubux"><ReportesHubuxPage /></RequireModuleAccess>} />
                         <Route path="/hubux/usuarios" element={<RequireModuleAccess module="usuarios-hubux"><UsuariosHubuxPage /></RequireModuleAccess>} />
+
+                        {/* Red Campus (alianzas estratégicas, Fase 1): prefijo propio /red-campus/... La ficha de un aliado
+                            (/red-campus/aliados/:id) comparte el módulo «aliados». */}
+                        <Route path="/red-campus/guia" element={<RequireModuleAccess module="guia-red-campus"><GuiaRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus" element={<RequireModuleAccess module="dashboard-red-campus"><DashboardRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/aliados" element={<RequireModuleAccess module="aliados-red-campus"><AliadosRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/aliados/:id" element={<RequireModuleAccess module="aliados-red-campus"><AliadoDetalleRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/oportunidades" element={<RequireModuleAccess module="oportunidades-red-campus"><OportunidadesRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/usuarios" element={<RequireModuleAccess module="usuarios-red-campus"><UsuariosRedCampusPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />
                         {/* Direcciones anteriores de los catálogos que se trasladaron a FullService. */}

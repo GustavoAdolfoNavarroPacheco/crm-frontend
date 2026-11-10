@@ -53,6 +53,12 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'reportes-hubux': { area: 'Hubux', nombre: 'Reportes' },
   'usuarios-hubux': { area: 'Hubux', nombre: 'Usuarios del área' },
 
+  'guia-red-campus': { area: 'Red Campus', nombre: 'Guía' },
+  'dashboard-red-campus': { area: 'Red Campus', nombre: 'Dashboard' },
+  'aliados-red-campus': { area: 'Red Campus', nombre: 'Aliados' },
+  'oportunidades-red-campus': { area: 'Red Campus', nombre: 'Oportunidades' },
+  'usuarios-red-campus': { area: 'Red Campus', nombre: 'Usuarios del área' },
+
   'config-shell': { area: 'Configuración', nombre: 'Configuración (entrada)' },
   'config-usuarios': { area: 'Configuración', nombre: 'Usuarios (general)' },
 };

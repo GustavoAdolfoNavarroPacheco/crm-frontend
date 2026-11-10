@@ -73,7 +73,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   const esDetalleSesion = /^\/ia-academy\/formaciones\/[^/]+\/sesiones\/[^/]+$/.test(pathname);
   // «Usuarios» (de cada área y el general de Configuración): la tabla cuenta las filas que caben en el alto que le toca
   // (ver useFilasQueCaben) y no se desplaza.
-  const esUsuariosDeArea = /^\/(fullservice|ia-academy|tech-leap|hubux|configuracion)\/usuarios$/.test(pathname);
+  const esUsuariosDeArea = /^\/(fullservice|ia-academy|tech-leap|hubux|red-campus|configuracion)\/usuarios$/.test(pathname);
   const needsBoundedHeight =
     isMetricas ||
     pathname.startsWith('/fullservice/proyeccion') ||
@@ -113,6 +113,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     if (path.startsWith('/ia-academy')) return 'theme-forest';
     if (path.startsWith('/tech-leap')) return 'theme-amber';
     if (path.startsWith('/hubux')) return 'theme-hubux';
+    if (path.startsWith('/red-campus')) return 'theme-royal';
     return '';
   };
 

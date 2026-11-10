@@ -75,6 +75,16 @@ const hubuxUsuariosItem: NavItem = { key: 'usuarios-hubux', title: 'Usuarios', u
 // Igual que techLeapSupervisorItems: quien supervisa ve también «Usuarios»; el propio rol lo resuelve aparte, dentro de Configuración.
 export const hubuxSupervisorItems: NavItem[] = [...hubuxAdminItems, hubuxUsuariosItem];
 
+// Red Campus (alianzas estratégicas): mismo bloque de acordeón que Hubux. La Guía va primero, como en las demás áreas.
+const redCampusGuiaItem: NavItem = { key: 'guia-red-campus', title: 'Guía', url: '/red-campus/guia', icon: BookOpen };
+const redCampusDashboardItem: NavItem = { key: 'dashboard-red-campus', title: 'Dashboard', url: '/red-campus', icon: LayoutDashboard };
+const redCampusAliadosItem: NavItem = { key: 'aliados-red-campus', title: 'Aliados', url: '/red-campus/aliados', icon: Building2 };
+const redCampusOportunidadesItem: NavItem = { key: 'oportunidades-red-campus', title: 'Oportunidades', url: '/red-campus/oportunidades', icon: Handshake };
+const redCampusAdminItems: NavItem[] = [redCampusGuiaItem, redCampusDashboardItem, redCampusAliadosItem, redCampusOportunidadesItem];
+const redCampusUsuariosItem: NavItem = { key: 'usuarios-red-campus', title: 'Usuarios', url: '/red-campus/usuarios', icon: UserCog };
+// Igual que Hubux: quien supervisa ve también «Usuarios»; el propio rol lo resuelve dentro de Configuración.
+export const redCampusSupervisorItems: NavItem[] = [...redCampusAdminItems, redCampusUsuariosItem];
+
 // Ítems del desplegable "IA Academy ▾" dentro de "Áreas", visible solo para quien supervisa el
 // área sin ser ellos mismos el rol ia-academy (DEV/CEO/Coordinador de Operaciones) — mismo set
 // que ve el propio rol ia-academy en su sección de área (más Usuarios, que para ellos siempre
@@ -108,6 +118,7 @@ export const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
   ],
   'tech-leap': techLeapAdminItems,
   hubux: hubuxAdminItems,
+  'red-campus': redCampusAdminItems,
 };
 
 // Módulos propios del rol FullService (sin Clientes: ahora vive en "Apartados Generales",
@@ -117,7 +128,7 @@ export const areaSpecificItemsByRole: Partial<Record<RoleSlug, NavItem[]>> = {
 /** Dashboards cuya ruta es la raíz de su área ("/fullservice", "/tech-leap", "/ia-academy"): su
  * NavLink lleva `end` para que React Router no los marque como página actual (aria-current) en
  * las demás rutas del área, que empiezan igual. */
-export const RUTAS_RAIZ_DE_AREA = new Set(['/fullservice', '/tech-leap', '/ia-academy', '/hubux']);
+export const RUTAS_RAIZ_DE_AREA = new Set(['/fullservice', '/tech-leap', '/ia-academy', '/hubux', '/red-campus']);
 
 /** ChatBot de FullService. Solo forma parte del menú si el módulo está habilitado (ver features/chatbot/habilitado.ts). */
 const chatbotFullServiceItem: NavItem = { key: 'chatbot', title: 'ChatBot', url: '/fullservice/chatbot', icon: MessageSquare };
@@ -169,7 +180,7 @@ export const fullServiceOwnMetricasItems: NavItem[] = [
 export const fullServiceUsuariosItem: NavItem = { key: 'usuarios-fullservice', title: 'Usuarios', url: '/fullservice/usuarios', icon: UserCog };
 
 /** Rutas de los cuatro «Usuarios» de área: se tratan como parte de Configuración para quien no supervisa. */
-export const USUARIOS_AREA_URLS = [iaAcademyUsuariosItem.url, techLeapUsuariosItem.url, fullServiceUsuariosItem.url, hubuxUsuariosItem.url];
+export const USUARIOS_AREA_URLS = [iaAcademyUsuariosItem.url, techLeapUsuariosItem.url, fullServiceUsuariosItem.url, hubuxUsuariosItem.url, redCampusUsuariosItem.url];
 
 export const FULL_SERVICE_METRICAS_URLS = fullServiceMetricasItemsLabeled.map((i) => i.url);
 // Rutas de los catálogos de FullService, para reconocerlas como ruta de Configuración cuando
@@ -187,5 +198,6 @@ export const configuracionItems = [
   techLeapUsuariosItem,
   fullServiceUsuariosItem,
   hubuxUsuariosItem,
+  redCampusUsuariosItem,
   { key: 'config-usuarios', title: 'Usuarios', url: '/configuracion/usuarios' },
 ];

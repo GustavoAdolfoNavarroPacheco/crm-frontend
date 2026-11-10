@@ -10,9 +10,9 @@ rules_version = '2';
 //   { email, roles: string[], isCotizador: boolean, nombre, createdAt, fotoUrl?,
 //     adminUsuariosIaAcademy?, adminUsuariosTechLeap?, adminUsuariosFullService?, adminUsuariosHubux?: boolean,
 //     asignadoPor?: string, ultimoIngreso?: timestamp }
-// (adminUsuarios*: marcan a quien LIDERA el apartado «Usuarios» de su área — máximo 3 por área. Las nombra solo
-// la Cloud Function usuariosAsignarLiderArea (Admin SDK), que cuenta y escribe en una transacción: ninguna regla
-// del cliente las deja escribir, ni siquiera a quien gestiona usuarios)
+// (adminUsuarios*: marcan a quien LIDERA el apartado «Usuarios» de su área — máximo 3 por área. Las nombra solo quien
+// gestiona usuarios, escribiendo únicamente la marca (ver esCambioDeMarcasDeLider). El tope de 3 lo comprueba el CRM al
+// nombrar: las reglas no pueden contar documentos, y el proyecto no usa Cloud Functions para esto)
 // (asignadoPor: correo de quien dio el acceso; ultimoIngreso: la propia persona lo marca al iniciar sesión)
 // (fotoUrl: URL de Storage de la foto de perfil subida desde el apartado "Perfil" —
 // autoservicio, ver esCambioSoloPerfilPropio() más abajo)
@@ -88,7 +88,7 @@ service cloud.firestore {
         && !hasFullAccess()
         && requesterRoles().hasAny([
           'fullservice-desarrollo', 'ia-academy', 'tech-leap', 'formacion',
-          'area-ti', 'area-cartera', 'area-gerencia', 'hubux'
+          'area-ti', 'area-cartera', 'area-gerencia', 'hubux', 'red-campus'
         ]);
     }
 
@@ -146,6 +146,19 @@ service cloud.firestore {
       return funcion != 'Líderes' || requesterFuncionTechLeap() == 'Líderes' || hasFullAccess();
     }
 
+    // Funciones de Red Campus que se pueden asignar: las de FUNCIONES_RED_CAMPUS en features/red-campus/reglas/permisos.ts
+    // (reglasConsistencia.test.ts compara ambas listas). Sin función (null o campo ausente) también es válido: significa «quitar la función».
+    function funcionRedCampusAsignable(funcion) {
+      return funcion == null
+        || funcion in ['Líder', 'Gestor de proyectos', 'Dirección Financiera', 'Dirección Académica', 'Junta Directiva'];
+    }
+
+    // «Líder» lee y escribe todo el área: un administrador de Usuarios de Red Campus no puede asignarla salvo que él mismo sea Líder o
+    // tenga acceso total (mismo cierre que `puedeAsignarFuncionTechLeap`: sin esto se subía a Líder con un solo cambio).
+    function puedeAsignarFuncionRedCampus(funcion) {
+      return funcion != 'Líder' || requesterFuncionRedCampus() == 'Líder' || hasFullAccess();
+    }
+
     // Apartado "Perfil" (para CUALQUIER usuario autenticado, ver features/perfil): solo permite
     // tocar `nombre` y/o `fotoUrl` de SU PROPIO documento — nunca roles, isCotizador,
     // funcionTechLeap, email ni createdAt. Mismo criterio que las reglas de la función Tech Leap, pero
@@ -158,19 +171,44 @@ service cloud.firestore {
     // están en allowed_users_privado (ver ese bloque). Quien gestiona usuarios no puede escribirlos por esta vía.
     // Dejar los campos como estaban sí se permite: un cambio de otros datos reenvía el documento completo.
     function cambiaCamposPrivados() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular', 'funcionTechLeap']);
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(['celular', 'funcionTechLeap', 'funcionRedCampus']);
     }
 
-    // Las cuatro marcas de líder de área. Solo la Cloud Function usuariosAsignarLiderArea (Admin SDK, que ignora estas
-    // reglas) las escribe: así el tope de 3 por área no se puede saltar desde el navegador.
+    // Las cinco marcas de líder de área. Ni el alta ni la edición general de allowed_users las escriben: se nombran o se quitan
+    // solo por esCambioDeMarcasDeLider, que no deja tocar nada más en el mismo cambio.
     function tocaMarcasDeLider() {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(
-        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux']);
+        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux', 'adminUsuariosRedCampus']);
     }
 
     function traeMarcasDeLider() {
       return request.resource.data.keys().hasAny(
-        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux']);
+        ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux', 'adminUsuariosRedCampus']);
+    }
+
+    // Una marca de líder solo cambia a verdadero/falso, y solo se pone en verdadero si la persona tiene el rol de esa área (una marca
+    // sin el rol no es un liderazgo). Quitarla no exige el rol: si a alguien le cambiaron el rol, su marca vieja se puede limpiar.
+    function marcaDeLiderValida(marca, rol) {
+      return !(marca in request.resource.data.diff(resource.data).affectedKeys())
+        || (marca in request.resource.data
+          && request.resource.data[marca] is bool
+          && (request.resource.data[marca] == false || rol in resource.data.get('roles', [])));
+    }
+
+    // Nombrar o quitar a un líder de área: lo hace quien gestiona usuarios (con el mismo límite del Coordinador de Operaciones «puro»
+    // frente a un CEO) y el cambio trae SOLO marcas de líder —ni el rol ni ningún otro dato—. El tope de MAX_LIDERES_POR_AREA lo comprueba
+    // el CRM antes de escribir (features/usuarios/data/lideresStore.ts): las reglas no pueden contar cuántos líderes hay.
+    function esCambioDeMarcasDeLider() {
+      return canManageUsers()
+        && !(isCoordinadorOperacionesOnly() && ('ceo' in resource.data.roles))
+        && tocaMarcasDeLider()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux', 'adminUsuariosRedCampus'])
+        && marcaDeLiderValida('adminUsuariosIaAcademy', 'ia-academy')
+        && marcaDeLiderValida('adminUsuariosTechLeap', 'tech-leap')
+        && marcaDeLiderValida('adminUsuariosFullService', 'fullservice')
+        && marcaDeLiderValida('adminUsuariosHubux', 'hubux')
+        && marcaDeLiderValida('adminUsuariosRedCampus', 'red-campus');
     }
 
     // El último ingreso y quién dio el acceso son registros: no los cambia quien gestiona usuarios (ni los inventa). El primero lo
@@ -194,7 +232,8 @@ service cloud.firestore {
       return (rol == 'ia-academy' && requesterFlag('adminUsuariosIaAcademy'))
         || (rol == 'tech-leap' && requesterFlag('adminUsuariosTechLeap'))
         || (rol == 'fullservice' && requesterFlag('adminUsuariosFullService'))
-        || (rol == 'hubux' && requesterFlag('adminUsuariosHubux'));
+        || (rol == 'hubux' && requesterFlag('adminUsuariosHubux'))
+        || (rol == 'red-campus' && requesterFlag('adminUsuariosRedCampus'));
     }
 
     // Alta hecha por un LÍDER de área: una persona con exactamente UN rol —el de su propia área—, sin otros permisos
@@ -232,6 +271,7 @@ service cloud.firestore {
         && !(isCoordinadorOperacionesOnly() && ('ceo' in request.resource.data.roles))
         && !('celular' in request.resource.data)
         && !('funcionTechLeap' in request.resource.data)
+        && !('funcionRedCampus' in request.resource.data)
         && !traeMarcasDeLider()
         && !('ultimoIngreso' in request.resource.data)
         && asignadoPorEsQuienCrea();
@@ -243,6 +283,8 @@ service cloud.firestore {
         && !cambiaCamposPrivados()
         && !tocaMarcasDeLider()
         && !tocaRegistrosDeAcceso();
+      // Nombrar o quitar líderes de área: cambio de solo marcas (ver esCambioDeMarcasDeLider).
+      allow update: if esCambioDeMarcasDeLider();
       // La función Tech Leap de cada persona se cambia en allowed_users_privado (ver ese bloque), no aquí.
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloPerfilPropio();
       allow update: if request.auth != null && requesterEmail() == email && esCambioSoloUltimoIngreso();
@@ -265,20 +307,40 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/allowed_users/$(email)).data.get('roles', []).hasAny(['tech-leap']);
     }
 
+    // El líder de Red Campus cambia la función de quien tiene el rol red-campus (igual que el de Tech Leap con la suya).
+    function esLiderRedCampusDe(email) {
+      return request.auth != null
+        && requesterRoles().hasAny(['red-campus']) && requesterFlag('adminUsuariosRedCampus')
+        && requesterEmail() != email
+        && exists(/databases/$(database)/documents/allowed_users/$(email))
+        && get(/databases/$(database)/documents/allowed_users/$(email)).data.get('roles', []).hasAny(['red-campus']);
+    }
+
+    // Cada líder de área solo toca la función de SU área; quien gestiona usuarios, cualquiera.
+    function puedeCambiarFuncionesDe(email, camposQueCambian) {
+      return canManageUsers()
+        || (camposQueCambian.hasOnly(['funcionTechLeap']) && esLiderTechLeapDe(email))
+        || (camposQueCambian.hasOnly(['funcionRedCampus']) && esLiderRedCampusDe(email));
+    }
+
     match /allowed_users_privado/{email} {
       allow read: if request.auth != null
-        && (requesterEmail() == email || canManageUsers() || requesterRoles().hasAny(['tech-leap']));
+        && (requesterEmail() == email || canManageUsers() || requesterRoles().hasAny(['tech-leap', 'red-campus']));
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['email', 'funcionTechLeap'])
+        && request.resource.data.keys().hasOnly(['email', 'funcionTechLeap', 'funcionRedCampus'])
         && request.resource.data.email == email
         && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
         && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null))
-        && (canManageUsers() || esLiderTechLeapDe(email));
+        && funcionRedCampusAsignable(request.resource.data.get('funcionRedCampus', null))
+        && puedeAsignarFuncionRedCampus(request.resource.data.get('funcionRedCampus', null))
+        && puedeCambiarFuncionesDe(email, request.resource.data.keys().removeAll(['email']).toSet());
       allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['funcionTechLeap', 'funcionRedCampus'])
         && funcionTechLeapAsignable(request.resource.data.get('funcionTechLeap', null))
         && puedeAsignarFuncionTechLeap(request.resource.data.get('funcionTechLeap', null))
-        && (canManageUsers() || esLiderTechLeapDe(email));
+        && funcionRedCampusAsignable(request.resource.data.get('funcionRedCampus', null))
+        && puedeAsignarFuncionRedCampus(request.resource.data.get('funcionRedCampus', null))
+        && puedeCambiarFuncionesDe(email, request.resource.data.diff(resource.data).affectedKeys());
       allow delete: if canManageUsers() && requesterEmail() != email;
     }
 
@@ -648,6 +710,115 @@ service cloud.firestore {
             || (puedeReabrirDocumentoTechLeap(resource.data.tipo)
                 && (!estadoBloqueadoDocumentoTechLeap(request.resource.data.estado)
                     || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoPor', 'updatedAt']))));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Red Campus (alianzas estratégicas) — Fase 1: aliados, contactos, oportunidades, interacciones e historial.
+    // Función dentro del área (allowed_users_privado.funcionRedCampus), igual que Tech Leap. Matriz: features/red-campus/reglas/permisos.ts
+    // (reglasConsistencia.test.ts compara las listas). Dirección Financiera, Dirección Académica y Junta Directiva aún no leen estas
+    // colecciones: entran con presupuestos (Fase 2) y tableros ejecutivos (Fase 3).
+    // El Gestor de proyectos solo lee lo que le toca: su correo está en `visiblePara` (responsable y equipo), y su consulta debe filtrar por
+    // ese campo (array-contains).
+    // ---------------------------------------------------------------------------------------------------------------------
+    function hasRedCampusAccess() {
+      return request.auth != null && (hasFullAccess() || requesterRoles().hasAny(['red-campus']));
+    }
+
+    function requesterFuncionRedCampus() {
+      return exists(/databases/$(database)/documents/allowed_users_privado/$(requesterEmail()))
+        ? get(/databases/$(database)/documents/allowed_users_privado/$(requesterEmail())).data.get('funcionRedCampus', null)
+        : null;
+    }
+
+    function esFuncionRedCampusEn(funciones) {
+      return requesterFuncionRedCampus() in funciones;
+    }
+
+    function puedeEscribirRedCampusEn(funciones) {
+      return hasRedCampusAccess() && (hasFullAccess() || esFuncionRedCampusEn(funciones));
+    }
+
+    // Lee todo: acceso total y Líder. El Gestor, solo los registros donde está en `visiblePara`.
+    function puedeLeerRedCampus() {
+      return hasRedCampusAccess()
+        && (hasFullAccess()
+            || esFuncionRedCampusEn(['Líder'])
+            || (esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in resource.data.get('visiblePara', [])));
+    }
+
+    function visibleParaEsLista() {
+      return request.resource.data.get('visiblePara', []) is list;
+    }
+
+    function etapaRedCampusValida(etapa) {
+      return etapa in ['Identificado', 'Contactado', 'En relacionamiento', 'Oportunidad identificada', 'Propuesta en estructuración',
+                       'Propuesta presentada', 'En negociación', 'Pendiente de aprobación', 'Formalizado', 'En ejecución',
+                       'En seguimiento', 'Finalizado'];
+    }
+
+    match /red_campus_aliados/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create, update: if puedeEscribirRedCampusEn(['Líder'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
+        && request.resource.data.get('visiblePara', []) is list && request.resource.data.get('equipo', []) is list;
+      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+    }
+
+    // Los datos personales de contacto (correo, teléfono) solo los leen el Líder, el acceso total y el Gestor del aliado.
+    match /red_campus_contactos/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create, update: if puedeEscribirRedCampusEn(['Líder'])
+        && request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
+        && visibleParaEsLista();
+      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+    }
+
+    match /red_campus_oportunidades/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create, update: if puedeEscribirRedCampusEn(['Líder'])
+        && request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
+        && etapaRedCampusValida(request.resource.data.etapa)
+        && request.resource.data.get('estadoCierre', 'Activa') in ['Activa', 'Pausada', 'Rechazada', 'Cancelada']
+        && request.resource.data.get('equipo', []) is list && visibleParaEsLista();
+      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+    }
+
+    // Interacciones (reuniones, llamadas, correos): las registra el Líder o el Gestor, este último solo en lo suyo y a su nombre.
+    function gestorRegistraSuya() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && request.resource.data.autor == requesterEmail()
+        && requesterEmail() in request.resource.data.get('visiblePara', []);
+    }
+
+    match /red_campus_interacciones/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create: if (puedeEscribirRedCampusEn(['Líder']) || gestorRegistraSuya())
+        && request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
+        && request.resource.data.tipo is string && request.resource.data.autor is string
+        && visibleParaEsLista();
+      allow update: if puedeEscribirRedCampusEn(['Líder'])
+        || (gestorRegistraSuya() && resource.data.autor == requesterEmail());
+      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+    }
+
+    // Historial: SOLO se agrega. Nadie edita ni borra un evento (ni quien gestiona usuarios): es la prueba de quién cambió qué. El
+    // responsable debe ser quien escribe, y el Gestor solo deja constancia de lo que ve.
+    match /red_campus_historial/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create: if hasRedCampusAccess()
+        && (hasFullAccess() || esFuncionRedCampusEn(['Líder']) || (esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in request.resource.data.get('visiblePara', [])))
+        && request.resource.data.keys().hasOnly(['entidadTipo', 'entidadId', 'aliadoId', 'accion', 'campo', 'valorAnterior', 'valorNuevo', 'responsable', 'motivo', 'visiblePara', 'createdAt'])
+        && request.resource.data.keys().hasAll(['entidadTipo', 'entidadId', 'aliadoId', 'accion', 'responsable', 'visiblePara', 'createdAt'])
+        && request.resource.data.entidadTipo in ['Aliado', 'Contacto', 'Oportunidad', 'Interaccion']
+        && request.resource.data.entidadId is string && request.resource.data.aliadoId is string
+        && request.resource.data.accion is string
+        && request.resource.data.responsable is string
+        && request.resource.data.responsable.lower() == requesterEmail()
+        && visibleParaEsLista()
+        && request.resource.data.createdAt is timestamp;
+      allow update, delete: if false;
     }
 
     // Conversaciones de Orbit, el asistente general (web y WhatsApp; ver features/orbit/pages/OrbitPage.tsx y functions/index.js). La

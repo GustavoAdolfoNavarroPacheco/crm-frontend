@@ -125,9 +125,6 @@ const { orbitRegistrarCelular, orbitGuardarPreferencias } = require('./asistente
 exports.orbitRegistrarCelular = orbitRegistrarCelular;
 exports.orbitGuardarPreferencias = orbitGuardarPreferencias;
 
-// Líderes de área (máximo 3 por área): la única vía para nombrarlos o quitarlos. Ver usuarios/lideres.js.
-exports.usuariosAsignarLiderArea = require('./usuarios/lideres').usuariosAsignarLiderArea;
-
 function soloDigitos(valor) {
   return String(valor || '').replace(/\D/g, '');
 }

@@ -14,7 +14,7 @@ import { crearNotificacion } from '@/services/notificationService';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Timestamp } from 'firebase/firestore';
-import { AREAS_USUARIOS, RoleSlug, FuncionTechLeap, canEditUser, rolesDeDocumento, canManageUsers as canManageUsersFromRoles, puedeAdministrarUsuariosDeArea, type AreaUsuariosId } from '@/lib/permissions';
+import { AREAS_USUARIOS, RoleSlug, FuncionTechLeap, FuncionRedCampus, canEditUser, rolesDeDocumento, canManageUsers as canManageUsersFromRoles, puedeAdministrarUsuariosDeArea, type AreaUsuariosId } from '@/lib/permissions';
 
 export interface UserPermission {
     id: string; // email
@@ -22,7 +22,7 @@ export interface UserPermission {
     nombre?: string;
     roles: RoleSlug[];
     isCotizador: boolean;
-    /** Lidera el apartado «Usuarios» de IA Academy (solo tiene efecto con el rol 'ia-academy'). Lo escribe únicamente la Cloud Function usuariosAsignarLiderArea. */
+    /** Lidera el apartado «Usuarios» de IA Academy (solo tiene efecto con el rol 'ia-academy'). Solo se escribe desde lideresStore.ts (las reglas no dejan tocarla por otra vía). */
     adminUsuariosIaAcademy?: boolean;
     /** Lidera el apartado «Usuarios» de Tech Leap (solo tiene efecto con el rol 'tech-leap'). */
     adminUsuariosTechLeap?: boolean;
@@ -30,12 +30,16 @@ export interface UserPermission {
     adminUsuariosFullService?: boolean;
     /** Lidera el apartado «Usuarios» de Hubux (solo tiene efecto con el rol 'hubux'). */
     adminUsuariosHubux?: boolean;
+    /** Lidera el apartado «Usuarios» de Red Campus (solo tiene efecto con el rol 'red-campus'). */
+    adminUsuariosRedCampus?: boolean;
     /** Correo de quien le dio el acceso (se fija al crearlo; las cuentas anteriores no lo tienen). */
     asignadoPor?: string;
     /** Última vez que entró al CRM: lo marca la propia persona al iniciar sesión (ver features/usuarios/data/ultimoIngreso.ts). */
     ultimoIngreso?: Date;
     /** Solo aplica a quien tiene el rol 'tech-leap' — ver FuncionTechLeap en lib/permissions.ts. */
     funcionTechLeap?: FuncionTechLeap;
+    /** Solo aplica a quien tiene el rol 'red-campus' — ver FuncionRedCampus en features/red-campus/reglas/permisos.ts. */
+    funcionRedCampus?: FuncionRedCampus;
     /** Celular de WhatsApp (solo dígitos con código de país, ej. "573001234567") — habilita a esta persona
      * a hablar con Orbit (el ChatBot de cada área), también por WhatsApp. Lo registra la propia persona desde
      * su Orbit (orbitRegistrarCelular en functions/asistenteAreas/); nadie lo edita por otra, y firestore.rules
@@ -50,6 +54,7 @@ export interface UserPermission {
 interface DatosPrivadosPersona {
     celular?: string;
     funcionTechLeap?: FuncionTechLeap | null;
+    funcionRedCampus?: FuncionRedCampus | null;
 }
 
 /** Colecciones que el contexto escucha en tiempo real (ver `estaCargada`). */
@@ -143,10 +148,11 @@ interface DataContextType {
   addAllowedUser: (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => Promise<void>;
   /** Agrega a una persona al «Usuarios» de un área, con el rol de esa área y nada más. Lo hacen los líderes del área (solo en la suya) y DEV/CEO/Coordinador de Operaciones (en cualquiera). */
   addAreaUser: (area: AreaUsuariosId, email: string, nombre: string) => Promise<void>;
-  /** Las marcas de líder no se editan aquí: se nombran con la Cloud Function usuariosAsignarLiderArea (ver features/usuarios/data/lideresStore.ts). */
+  /** Las marcas de líder no se editan aquí: se nombran con lideresStore.ts (features/usuarios/data/). */
   updateAllowedUser: (email: string, data: Partial<{ nombre: string, roles: RoleSlug[], isCotizador: boolean }>) => Promise<void>;
   /** Cambia la función dentro de Tech Leap de otra persona del área. Lo hace su líder o DEV/CEO/Coordinador de Operaciones (ver `esCambioSoloFuncionTechLeap` en firestore.rules). */
   setFuncionTechLeap: (email: string, funcion: FuncionTechLeap | null) => Promise<void>;
+  setFuncionRedCampus: (email: string, funcion: FuncionRedCampus | null) => Promise<void>;
   removeAllowedUser: (email: string) => Promise<void>;
   canModify: boolean;
   canManageUsers: boolean;
@@ -161,7 +167,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // de su área) — los demás roles pueden leer únicamente su propio documento, vía AuthContext.
   const canListUsers = canManageUsers || hasRestrictedView || currentUserRoles.includes('fullservice');
   // Celular y función Tech Leap (allowed_users_privado): los leen quien gestiona usuarios y quien tiene el rol tech-leap.
-  const puedeVerDatosPrivados = canManageUsers || currentUserRoles.includes('tech-leap');
+  const puedeVerDatosPrivados = canManageUsers || currentUserRoles.includes('tech-leap') || currentUserRoles.includes('red-campus');
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [empresasLoading, setEmpresasLoading] = useState(true);
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -185,7 +191,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // lectura, para que ninguna pantalla reciba una cuenta incompleta (antes `u.roles.includes` rompía toda la web).
     const u: UserPermission = { ...cuenta, email: cuenta.email || cuenta.id, roles: rolesDeDocumento(cuenta as { roles?: unknown; role?: unknown }), isCotizador: cuenta.isCotizador === true };
     const privado = datosPrivados[u.id];
-    return privado ? { ...u, celular: privado.celular, funcionTechLeap: privado.funcionTechLeap ?? undefined } : u;
+    return privado ? { ...u, celular: privado.celular, funcionTechLeap: privado.funcionTechLeap ?? undefined, funcionRedCampus: privado.funcionRedCampus ?? undefined } : u;
   }), [cuentas, datosPrivados]);
   const [coleccionesCargadas, setColeccionesCargadas] = useState<Partial<Record<ColeccionDatos, boolean>>>({});
 
@@ -592,6 +598,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await setItem("allowed_users_privado", email.toLowerCase().trim(), { email: email.toLowerCase().trim(), funcionTechLeap: funcion });
   };
 
+  const setFuncionRedCampus = async (email: string, funcion: FuncionRedCampus | null) => {
+    if (!puedeAdministrarUsuariosDeArea(currentUserRoles, admins, 'red-campus')) {
+      throw new Error('No autorizado: solo un líder de Red Campus puede cambiar la función de alguien del área.');
+    }
+    // Nadie se cambia a sí mismo la función; quien gestiona usuarios sí puede (igual que en Tech Leap).
+    if (isEditingSelf(email) && !canManageUsers) throw new Error('No puedes cambiar tu propia función. Pídeselo a otro líder.');
+    assertCanEditTarget(email);
+    await setItem("allowed_users_privado", email.toLowerCase().trim(), { email: email.toLowerCase().trim(), funcionRedCampus: funcion });
+  };
+
   const removeAllowedUser = async (email: string) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     if (isEditingSelf(email)) {
@@ -620,7 +636,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       lineas, addLinea, updateLinea, deleteLinea,
       productosProyeccion, addProductoProyeccion, updateProductoProyeccion, deleteProductoProyeccion,
       uploadFile, deleteFile,
-      allowedUsers, addAllowedUser, addAreaUser, updateAllowedUser, setFuncionTechLeap, removeAllowedUser,
+      allowedUsers, addAllowedUser, addAreaUser, updateAllowedUser, setFuncionTechLeap, setFuncionRedCampus, removeAllowedUser,
       canModify, canManageUsers
     }}>
       {children}

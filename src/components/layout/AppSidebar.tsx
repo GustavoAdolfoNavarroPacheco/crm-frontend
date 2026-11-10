@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Building2, FolderKanban, BarChart3, Settings, LogOut, ChevronRight, GraduationCap, Briefcase } from 'lucide-react';
+import { Building2, FolderKanban, BarChart3, Settings, LogOut, ChevronRight, GraduationCap, Briefcase, Network } from 'lucide-react';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { AREAS_USUARIOS, ROLE_LABELS, RoleSlug, canAccessModule, hasFullAccess } from '@/lib/permissions';
-import { NavItem, empresasItem, clientesItem, orbitItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
+import { NavItem, empresasItem, clientesItem, orbitItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, redCampusSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
 import { SlidingIndicator, NavMenuItem } from './IndicadorSidebar';
 import { AcordeonArea } from './AcordeonAreaSidebar';
 import { useIndicatorGeometry } from './useIndicadorSidebar';
@@ -75,6 +75,8 @@ export function AppSidebar() {
     isAdminSupervisor && techLeapSupervisorItems.some((i) => location.pathname.startsWith(i.url));
   const isHubuxAdminRoute =
     isAdminSupervisor && hubuxSupervisorItems.some((i) => location.pathname.startsWith(i.url));
+  const isRedCampusAdminRoute =
+    isAdminSupervisor && redCampusSupervisorItems.some((i) => location.pathname.startsWith(i.url));
 
   // Configuración no debe abrirse para /ia-academy/permisos en la vista admin: esa ruta
   // vive dentro del desplegable "IA Academy ▾" para DEV/CEO/Coordinador de Operaciones.
@@ -102,6 +104,11 @@ export function AppSidebar() {
   useEffect(() => {
     if (isHubuxAdminRoute) setHubuxOpen(true);
   }, [isHubuxAdminRoute]);
+
+  const [redCampusOpen, setRedCampusOpen] = useState(isRedCampusAdminRoute);
+  useEffect(() => {
+    if (isRedCampusAdminRoute) setRedCampusOpen(true);
+  }, [isRedCampusAdminRoute]);
 
   const [fullServiceMetricasOpen, setFullServiceMetricasOpen] = useState(isFullServiceOwnView && isFullServiceMetricsRoute);
   useEffect(() => {
@@ -203,6 +210,11 @@ export function AppSidebar() {
       const sub = mostSpecificMatch(hubuxSupervisorItems);
       return sub ? sub.key : 'hubux-admin';
     }
+    if (isRedCampusAdminRoute) {
+      if (collapsed || !redCampusOpen) return 'red-campus-admin';
+      const sub = mostSpecificMatch(redCampusSupervisorItems);
+      return sub ? sub.key : 'red-campus-admin';
+    }
     // Configuración vive en el footer y es la misma para todos los roles — se
     // revisa primero, antes de la rama de roles de área, para que el indicador
     // también baje ahí (p. ej. a "Usuarios") igual que ya hace con DEV/CEO/etc.
@@ -237,7 +249,7 @@ export function AppSidebar() {
     // La lista enumera los valores primitivos de los que depende el resultado; los ítems y helpers que faltan se
     // recalculan en cada render a partir de esos mismos valores, así que añadirlos solo invalidaría el memo siempre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, hubuxOpen, fullServiceMetricasOpen]);
+  }, [location.pathname, canModify, canManageUsers, hasRestrictedView, isAdminSupervisor, isFullServiceOwnView, collapsed, configOpen, fullServiceOpen, iaAcademyOpen, techLeapOpen, hubuxOpen, redCampusOpen, fullServiceMetricasOpen]);
 
   // Un solo contenedor para toda la barra lateral (Content + Footer).
   // Esto permite que el indicador viaje arriba y abajo fluidamente.
@@ -317,7 +329,7 @@ export function AppSidebar() {
                 {isAdminSupervisor ? (
                   // Áreas: un desplegable por área, solo para quien la supervisa sin ser el
                   // rol mismo (DEV, CEO, Coordinador de Operaciones).
-                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapSupervisorItems.length > 0 || hubuxSupervisorItems.length > 0) && (
+                  (filteredFullServiceItems.length > 0 || filteredIaAcademyAdminItems.length > 0 || techLeapSupervisorItems.length > 0 || hubuxSupervisorItems.length > 0 || redCampusSupervisorItems.length > 0) && (
                     <SidebarGroup className="group-data-[collapsible=icon]:py-0">
                       <SidebarGroupLabel>Áreas</SidebarGroupLabel>
                       <SidebarGroupContent>
@@ -350,6 +362,14 @@ export function AppSidebar() {
                             <AcordeonArea
                               claveActiva="hubux-admin" titulo="Hubux" icono={Building2}
                               abierto={hubuxOpen} onAlternar={() => setHubuxOpen((v) => !v)} items={hubuxSupervisorItems}
+                              {...propsAcordeon}
+                            />
+                          )}
+
+                          {redCampusSupervisorItems.length > 0 && (
+                            <AcordeonArea
+                              claveActiva="red-campus-admin" titulo="Red Campus" icono={Network}
+                              abierto={redCampusOpen} onAlternar={() => setRedCampusOpen((v) => !v)} items={redCampusSupervisorItems}
                               {...propsAcordeon}
                             />
                           )}

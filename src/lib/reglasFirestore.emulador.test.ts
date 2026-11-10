@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 /**
  * Pruebas de `firestore.rules` EJECUTADAS contra el emulador de Firestore (a diferencia de
@@ -32,6 +32,16 @@ const USUARIOS: Record<string, Record<string, unknown>> = {
   tlLiderAdmin: { roles: ['tech-leap'], funcionTechLeap: 'Líderes', adminUsuariosTechLeap: true },
   fsLider: { roles: ['fullservice'], adminUsuariosFullService: true },
   hubLider: { roles: ['hubux'], adminUsuariosHubux: true },
+  // Red Campus: una función por persona (allowed_users_privado), como Tech Leap.
+  rcLider: { roles: ['red-campus'], funcionRedCampus: 'Líder' },
+  rcGestor: { roles: ['red-campus'], funcionRedCampus: 'Gestor de proyectos' },
+  rcGestor2: { roles: ['red-campus'], funcionRedCampus: 'Gestor de proyectos' },
+  rcFin: { roles: ['red-campus'], funcionRedCampus: 'Dirección Financiera' },
+  rcAcad: { roles: ['red-campus'], funcionRedCampus: 'Dirección Académica' },
+  rcJunta: { roles: ['red-campus'], funcionRedCampus: 'Junta Directiva' },
+  rcSin: { roles: ['red-campus'] },
+  // Administra «Usuarios» de Red Campus (marca de líder de área) pero su función es de gestor: no es Líder.
+  rcAdmin: { roles: ['red-campus'], funcionRedCampus: 'Gestor de proyectos', adminUsuariosRedCampus: true },
   // Una marca de líder suelta: la persona ya no tiene el rol de esa área, así que la marca no vale.
   marcaHuerfana: { roles: ['hubux'], adminUsuariosIaAcademy: true },
 };
@@ -60,11 +70,11 @@ beforeEach(async () => {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     for (const [clave, datos] of Object.entries(USUARIOS)) {
-      const { funcionTechLeap, celular, ...cuenta } = datos;
+      const { funcionTechLeap, funcionRedCampus, celular, ...cuenta } = datos;
       await setDoc(doc(db, 'allowed_users', correo(clave)), { email: correo(clave), nombre: clave, ...cuenta });
       // La función Tech Leap y el celular viven en allowed_users_privado (ver firestore.rules).
-      if (funcionTechLeap !== undefined || celular !== undefined) {
-        await setDoc(doc(db, 'allowed_users_privado', correo(clave)), { ...(funcionTechLeap !== undefined ? { funcionTechLeap } : {}), ...(celular !== undefined ? { celular } : {}) });
+      if (funcionTechLeap !== undefined || funcionRedCampus !== undefined || celular !== undefined) {
+        await setDoc(doc(db, 'allowed_users_privado', correo(clave)), { ...(funcionTechLeap !== undefined ? { funcionTechLeap } : {}), ...(funcionRedCampus !== undefined ? { funcionRedCampus } : {}), ...(celular !== undefined ? { celular } : {}) });
       }
     }
   });
@@ -219,7 +229,11 @@ describe('allowed_users — gestión de usuarios', () => {
 });
 
 describe('allowed_users — líderes de área, último ingreso y quién asignó', () => {
-  const MARCAS = ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux'];
+  const MARCAS = ['adminUsuariosIaAcademy', 'adminUsuariosTechLeap', 'adminUsuariosFullService', 'adminUsuariosHubux', 'adminUsuariosRedCampus'];
+  /** Cada marca con una persona que SÍ tiene el rol de esa área. */
+  const MARCA_Y_PERSONA: [string, string][] = [
+    ['adminUsuariosIaAcademy', 'ia'], ['adminUsuariosTechLeap', 'tlCom'], ['adminUsuariosFullService', 'fs'], ['adminUsuariosHubux', 'hubux'], ['adminUsuariosRedCampus', 'rcSin'],
+  ];
   /** Un alta tal como la arma el CRM para un líder: un rol, sin otros permisos, con el líder como quien la asignó. */
   const altaDe = (lider: string, nuevo: string, roles: string[], extra: Record<string, unknown> = {}) => ({
     email: correo(nuevo), nombre: 'Nueva persona', roles, isCotizador: false, createdAt: Timestamp.now(), asignadoPor: correo(lider), ...extra,
@@ -275,19 +289,53 @@ describe('allowed_users — líderes de área, último ingreso y quién asignó'
     await assertFails(setDoc(doc(como('fs'), 'allowed_users', correo('n4')), altaDe('fs', 'n4', ['fullservice'])));
   });
 
-  it('las marcas de líder no se escriben desde el cliente: ni al crear ni al editar, ni siquiera quien gestiona usuarios (las pone la Cloud Function)', async () => {
+  it('quien gestiona usuarios nombra y retira líderes de cada área cambiando solo la marca', async () => {
+    for (const [marca, persona] of MARCA_Y_PERSONA) {
+      await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo(persona)), { [marca]: true }));
+      await assertSucceeds(updateDoc(doc(como('dev'), 'allowed_users', correo(persona)), { [marca]: false }));
+      await assertSucceeds(updateDoc(doc(como('coord'), 'allowed_users', correo(persona)), { [marca]: true }));
+    }
+    // Retirar una marca que quedó de un rol que la persona ya no tiene (se puede y se debe limpiar).
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('marcaHuerfana')), { adminUsuariosIaAcademy: false }));
+  });
+
+  it('la marca no sirve para colar otros cambios: ni el rol, ni otros datos, ni un valor que no sea verdadero/falso, ni sin el rol del área', async () => {
+    const ref = (quien: string, persona = 'ia') => doc(como(quien), 'allowed_users', correo(persona));
+    await assertFails(updateDoc(ref('ceo'), { adminUsuariosIaAcademy: true, roles: ['ia-academy', 'ceo'] }));
+    await assertFails(updateDoc(ref('ceo'), { adminUsuariosIaAcademy: true, nombre: 'Otro' }));
+    await assertFails(updateDoc(ref('ceo'), { adminUsuariosIaAcademy: true, isCotizador: true }));
+    await assertFails(updateDoc(ref('ceo'), { adminUsuariosIaAcademy: 'si' }));
+    await assertFails(updateDoc(ref('ceo'), { adminUsuariosIaAcademy: null }));
+    // Nombrar líder de un área cuyo rol la persona no tiene.
+    for (const marca of MARCAS.filter((m) => m !== 'adminUsuariosIaAcademy')) {
+      await assertFails(updateDoc(ref('ceo'), { [marca]: true }));
+    }
+  });
+
+  it('solo quien gestiona usuarios nombra líderes: ni un líder de área, ni la propia persona, ni otra área, ni un forastero; el coordinador «puro» no toca a un CEO', async () => {
+    for (const quien of ['iaAdmin', 'tlAdmin', 'tlLiderAdmin', 'fsLider', 'hubLider', 'rcAdmin', 'fs', 'ti']) {
+      await assertFails(updateDoc(doc(como(quien), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
+    }
+    // Un líder tampoco se quita ni se pone la marca a sí mismo.
+    await assertFails(updateDoc(doc(como('iaAdmin'), 'allowed_users', correo('iaAdmin')), { adminUsuariosIaAcademy: false }));
+    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
+    await assertFails(updateDoc(doc(forastero(), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
+    await assertFails(updateDoc(doc(anonimo(), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
+    // El coordinador «puro» no edita a un CEO, tampoco para quitarle una marca vieja; el CEO sí.
+    await sembrar(`allowed_users/${correo('ceo2')}`, { email: correo('ceo2'), nombre: 'ceo2', roles: ['ceo'], adminUsuariosIaAcademy: true });
+    await assertFails(updateDoc(doc(como('coord'), 'allowed_users', correo('ceo2')), { adminUsuariosIaAcademy: false }));
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('ceo2')), { adminUsuariosIaAcademy: false }));
+  });
+
+  it('crear a alguien con una marca de líder sigue cerrado, incluso para quien gestiona usuarios', async () => {
     for (const quien of ['ceo', 'dev', 'coord']) {
       for (const marca of MARCAS) {
-        await assertFails(updateDoc(doc(como(quien), 'allowed_users', correo('ia')), { [marca]: true }));
-        await assertFails(setDoc(doc(como(quien), 'allowed_users', `n-${quien}-${marca}@${DOMINIO}`.toLowerCase()), { email: `n-${quien}-${marca}@${DOMINIO}`.toLowerCase(), nombre: 'N', roles: ['ia-academy'], [marca]: true }));
+        const id = `n-${quien}-${marca}@${DOMINIO}`.toLowerCase();
+        await assertFails(setDoc(doc(como(quien), 'allowed_users', id), { email: id, nombre: 'N', roles: ['ia-academy'], [marca]: true }));
       }
-      // Quitarla tampoco: va por la misma vía.
-      await assertFails(updateDoc(doc(como(quien), 'allowed_users', correo('iaAdmin')), { adminUsuariosIaAcademy: false }));
     }
     // Editar a un líder sin tocar su marca sigue funcionando.
     await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('iaAdmin')), { nombre: 'Nuevo nombre' }));
-    // Ni la propia persona se nombra líder.
-    await assertFails(updateDoc(doc(como('ia'), 'allowed_users', correo('ia')), { adminUsuariosIaAcademy: true }));
   });
 
   it('quien gestiona usuarios agrega personas con «asignadoPor» propio, nunca el de otro, y no inventa el último ingreso', async () => {
@@ -628,7 +676,8 @@ describe('Tech Leap — permisos por función', () => {
     await sembrar('tech_leap_documentos_formalizacion/bloq1', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
     await sembrar('tech_leap_documentos_formalizacion/bloq2', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
     await sembrar('tech_leap_documentos_formalizacion/bloq3', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
-    await sembrar('tech_leap_documentos_formalizacion/bloq4', { tipo: 'Contrato', estado: 'Aprobado', nombre: 'Contrato', versiones: [{ version: 1 }] });
+    // bloq4 está en revisión: aprobarlo es un cambio de estado (si ya estuviera Aprobado, escribir «Aprobado» no cambiaría nada).
+    await sembrar('tech_leap_documentos_formalizacion/bloq4', { tipo: 'Contrato', estado: 'En revisión', nombre: 'Contrato', versiones: [{ version: 1 }] });
     const ref = (clave: string, id: string) => doc(como(clave), 'tech_leap_documentos_formalizacion', id);
     // Quien no aprueba Contratos (Comercial, Operativo) no lo revoca, no le sube versiones y no lo borra.
     await assertFails(updateDoc(ref('tlCom', 'bloq1'), { estado: 'En revisión' }));
@@ -978,5 +1027,147 @@ describe('Hubux', () => {
     await assertFails(deleteDoc(doc(como('hubux'), 'hubux_agendamientos_historial', 'h1')));
     await assertFails(updateDoc(doc(como('ceo'), 'hubux_agendamientos_historial', 'h1'), { accion: 'cambió' }));
     await assertFails(setDoc(doc(como('ia'), 'hubux_agendamientos_historial', 'h2'), { accion: 'x' }));
+  });
+});
+
+describe('Red Campus — aliados, contactos, oportunidades, interacciones e historial (Fase 1)', () => {
+  const aliado = (extra: Record<string, unknown> = {}) => ({
+    nombre: 'Alcaldía de Prueba', tipoOrganizacion: 'Pública', responsable: correo('rcGestor'), equipo: [], visiblePara: [correo('rcGestor')], ...extra,
+  });
+  const dato = (coleccion: string, id: string, extra: Record<string, unknown> = {}) => sembrar(`${coleccion}/${id}`, extra);
+
+  it('aliados: crean el Líder y el acceso total; el Gestor, las direcciones, la Junta, quien no tiene función y otras áreas, no', async () => {
+    await assertSucceeds(setDoc(doc(como('rcLider'), 'red_campus_aliados', 'a1'), aliado()));
+    await assertSucceeds(setDoc(doc(como('ceo'), 'red_campus_aliados', 'a2'), aliado()));
+    for (const clave of ['rcGestor', 'rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'tlLider', 'ia', 'hubux', 'fs']) {
+      await assertFails(setDoc(doc(como(clave), 'red_campus_aliados', `x-${clave}`), aliado()));
+    }
+    await assertFails(setDoc(doc(forastero(), 'red_campus_aliados', 'f'), aliado()));
+    await assertFails(setDoc(doc(anonimo(), 'red_campus_aliados', 'g'), aliado()));
+  });
+
+  it('aliados: un nombre vacío o muy largo, o un visiblePara que no es lista, se rechazan', async () => {
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_aliados', 'v1'), aliado({ nombre: '' })));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_aliados', 'v2'), aliado({ nombre: 'x'.repeat(201) })));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_aliados', 'v3'), aliado({ visiblePara: 'rcgestor' })));
+  });
+
+  it('aliados: el Líder lo lee todo; el Gestor solo los suyos (y su consulta debe filtrar por visiblePara)', async () => {
+    await dato('red_campus_aliados', 'suyo', aliado());
+    await dato('red_campus_aliados', 'ajeno', aliado({ responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2')] }));
+    await assertSucceeds(getDocs(collection(como('rcLider'), 'red_campus_aliados')));
+    await assertSucceeds(getDoc(doc(como('rcGestor'), 'red_campus_aliados', 'suyo')));
+    await assertFails(getDoc(doc(como('rcGestor'), 'red_campus_aliados', 'ajeno')));
+    // Sin filtro, la consulta completa del Gestor se rechaza; con su filtro, solo trae lo suyo.
+    await assertFails(getDocs(collection(como('rcGestor'), 'red_campus_aliados')));
+    const suyos = await assertSucceeds(getDocs(query(collection(como('rcGestor'), 'red_campus_aliados'), where('visiblePara', 'array-contains', correo('rcGestor')))));
+    if (suyos.size !== 1) throw new Error(`El Gestor debía ver 1 aliado y vio ${suyos.size}`);
+    // Direcciones, Junta, sin función, otras áreas y forasteros no leen.
+    for (const clave of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'tlLider', 'ia']) {
+      await assertFails(getDoc(doc(como(clave), 'red_campus_aliados', 'suyo')));
+    }
+    await assertFails(getDoc(doc(forastero(), 'red_campus_aliados', 'suyo')));
+    await assertFails(getDoc(doc(anonimo(), 'red_campus_aliados', 'suyo')));
+    await assertSucceeds(getDocs(collection(como('ceo'), 'red_campus_aliados')));
+  });
+
+  it('aliados: editar y borrar, solo el Líder y el acceso total', async () => {
+    await dato('red_campus_aliados', 'e1', aliado());
+    await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_aliados', 'e1'), { sector: 'Educación' }));
+    await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_aliados', 'e1'), { sector: 'Salud' }));
+    await assertFails(deleteDoc(doc(como('rcGestor'), 'red_campus_aliados', 'e1')));
+    await assertSucceeds(deleteDoc(doc(como('rcLider'), 'red_campus_aliados', 'e1')));
+  });
+
+  it('contactos (datos personales): los escribe el Líder; los lee el Líder, el acceso total y el Gestor del aliado; no las direcciones ni la Junta', async () => {
+    const contacto = (extra: Record<string, unknown> = {}) => ({ aliadoId: 'a1', nombre: 'Ana Ruiz', correo: 'ana@aliado.org', visiblePara: [correo('rcGestor')], ...extra });
+    await assertSucceeds(setDoc(doc(como('rcLider'), 'red_campus_contactos', 'c1'), contacto()));
+    await assertFails(setDoc(doc(como('rcGestor'), 'red_campus_contactos', 'c2'), contacto()));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_contactos', 'c3'), contacto({ aliadoId: '' })));
+    await assertSucceeds(getDoc(doc(como('rcGestor'), 'red_campus_contactos', 'c1')));
+    await assertFails(getDoc(doc(como('rcGestor2'), 'red_campus_contactos', 'c1')));
+    for (const clave of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(getDoc(doc(como(clave), 'red_campus_contactos', 'c1')));
+  });
+
+  it('oportunidades: etapa y estado de cierre deben ser válidos; las crea el Líder y las ve el Gestor del aliado', async () => {
+    const op = (extra: Record<string, unknown> = {}) => ({ aliadoId: 'a1', nombre: 'Réplica regional', etapa: 'Identificado', estadoCierre: 'Activa', equipo: [], visiblePara: [correo('rcGestor')], ...extra });
+    await assertSucceeds(setDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), op()));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o2'), op({ etapa: 'Ganada' })));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o3'), op({ estadoCierre: 'Perdida' })));
+    await assertFails(setDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o4'), op()));
+    for (const etapa of ['Contactado', 'En negociación', 'Formalizado', 'Finalizado']) {
+      await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { etapa }));
+    }
+    await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o1'), { etapa: 'Contactado' }));
+    await assertSucceeds(getDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o1')));
+    await assertFails(getDoc(doc(como('rcGestor2'), 'red_campus_oportunidades', 'o1')));
+  });
+
+  it('interacciones: el Gestor registra las suyas a su nombre y solo en lo que ve; el Líder, todas; borrar, solo el Líder', async () => {
+    const inter = (extra: Record<string, unknown> = {}) => ({ aliadoId: 'a1', tipo: 'Reunión', autor: correo('rcGestor'), visiblePara: [correo('rcGestor')], ...extra });
+    await assertSucceeds(setDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i1'), inter()));
+    await assertFails(setDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i2'), inter({ autor: correo('rcLider') })));
+    await assertFails(setDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i3'), inter({ visiblePara: [correo('rcGestor2')] })));
+    await assertSucceeds(setDoc(doc(como('rcLider'), 'red_campus_interacciones', 'i4'), inter({ autor: correo('rcLider') })));
+    await assertFails(setDoc(doc(como('rcFin'), 'red_campus_interacciones', 'i5'), inter({ autor: correo('rcFin'), visiblePara: [correo('rcFin')] })));
+    await assertSucceeds(updateDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i1'), { resumen: 'Se acordó una segunda reunión' }));
+    await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i4'), { resumen: 'x' }));
+    await assertFails(deleteDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i1')));
+    await assertSucceeds(deleteDoc(doc(como('rcLider'), 'red_campus_interacciones', 'i1')));
+  });
+
+  it('historial: solo se agrega; el responsable es quien escribe; ni el acceso total edita ni borra un evento', async () => {
+    const evento = (extra: Record<string, unknown> = {}) => ({
+      entidadTipo: 'Oportunidad', entidadId: 'o1', aliadoId: 'a1', accion: 'Cambio de etapa', campo: 'etapa', valorAnterior: 'Identificado',
+      valorNuevo: 'Contactado', responsable: correo('rcLider'), motivo: 'Primera reunión', visiblePara: [correo('rcGestor')], createdAt: serverTimestamp(), ...extra,
+    });
+    await assertSucceeds(setDoc(doc(como('rcLider'), 'red_campus_historial', 'h1'), evento()));
+    await assertSucceeds(setDoc(doc(como('ceo'), 'red_campus_historial', 'h2'), evento({ responsable: correo('ceo') })));
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_historial', 'h3'), evento({ responsable: correo('ceo') }))); // a nombre de otro
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_historial', 'h4'), evento({ inventado: 'x' }))); // campo no previsto
+    await assertFails(setDoc(doc(como('rcLider'), 'red_campus_historial', 'h5'), evento({ entidadTipo: 'Otra' })));
+    await assertFails(setDoc(doc(como('rcFin'), 'red_campus_historial', 'h6'), evento({ responsable: correo('rcFin') })));
+    for (const clave of ['rcLider', 'ceo', 'dev']) {
+      await assertFails(updateDoc(doc(como(clave), 'red_campus_historial', 'h1'), { valorNuevo: 'Otro' }));
+      await assertFails(deleteDoc(doc(como(clave), 'red_campus_historial', 'h1')));
+    }
+    await assertSucceeds(getDoc(doc(como('rcGestor'), 'red_campus_historial', 'h1')));
+    await assertFails(getDoc(doc(como('rcGestor2'), 'red_campus_historial', 'h1')));
+    await assertFails(getDoc(doc(como('rcJunta'), 'red_campus_historial', 'h1')));
+  });
+
+  it('función de Red Campus: la asigna el líder del área o quien gestiona usuarios, y «Líder» solo un Líder o el acceso total', async () => {
+    const privado = (clave: string) => doc(como(clave), 'allowed_users_privado', correo('rcSin'));
+    // La marca de líder de área (rcAdmin) cambia la función de otra persona del área…
+    await assertSucceeds(setDoc(privado('rcAdmin'), { email: correo('rcSin'), funcionRedCampus: 'Gestor de proyectos' }, { merge: true }));
+    await assertSucceeds(setDoc(privado('rcAdmin'), { email: correo('rcSin'), funcionRedCampus: 'Dirección Financiera' }, { merge: true }));
+    // …pero no puede nombrar a nadie Líder (no lo es), ni inventar una función, ni tocar la de otra área.
+    await assertFails(setDoc(privado('rcAdmin'), { email: correo('rcSin'), funcionRedCampus: 'Líder' }, { merge: true }));
+    await assertFails(setDoc(privado('rcAdmin'), { email: correo('rcSin'), funcionRedCampus: 'Presidente' }, { merge: true }));
+    await assertFails(setDoc(privado('rcAdmin'), { email: correo('rcSin'), funcionTechLeap: 'Líderes' }, { merge: true }));
+    // El Líder (sin marca de área) y el Gestor corriente no asignan funciones.
+    await assertFails(setDoc(privado('rcLider'), { email: correo('rcSin'), funcionRedCampus: 'Junta Directiva' }, { merge: true }));
+    await assertFails(setDoc(privado('rcGestor'), { email: correo('rcSin'), funcionRedCampus: 'Junta Directiva' }, { merge: true }));
+    // El acceso total sí, incluida la de Líder.
+    await assertSucceeds(setDoc(privado('ceo'), { email: correo('rcSin'), funcionRedCampus: 'Líder' }, { merge: true }));
+  });
+
+  it('función de Red Campus: nadie se la cambia a sí mismo, el líder de Tech Leap no la toca y no se asigna a quien no es del área', async () => {
+    await assertFails(setDoc(doc(como('rcAdmin'), 'allowed_users_privado', correo('rcAdmin')), { email: correo('rcAdmin'), funcionRedCampus: 'Junta Directiva' }, { merge: true }));
+    await assertFails(setDoc(doc(como('tlLiderAdmin'), 'allowed_users_privado', correo('rcSin')), { email: correo('rcSin'), funcionRedCampus: 'Gestor de proyectos' }, { merge: true }));
+    await assertFails(setDoc(doc(como('rcAdmin'), 'allowed_users_privado', correo('ia')), { email: correo('ia'), funcionRedCampus: 'Gestor de proyectos' }, { merge: true }));
+  });
+
+  it('marca de líder de Red Campus: la pone quien gestiona usuarios (a quien tiene el rol), no se crea con ella ni la pone el líder del área', async () => {
+    await assertSucceeds(updateDoc(doc(como('ceo'), 'allowed_users', correo('rcSin')), { adminUsuariosRedCampus: true }));
+    await assertFails(updateDoc(doc(como('ceo'), 'allowed_users', correo('ia')), { adminUsuariosRedCampus: true }));
+    await assertFails(updateDoc(doc(como('rcAdmin'), 'allowed_users', correo('rcGestor')), { adminUsuariosRedCampus: true }));
+    await assertFails(setDoc(doc(como('ceo'), 'allowed_users', 'nuevo@campuslands.test'), { email: 'nuevo@campuslands.test', nombre: 'N', roles: ['red-campus'], isCotizador: false, adminUsuariosRedCampus: true }));
+  });
+
+  it('funciones privadas: las leen quienes tienen el rol red-campus o gestionan usuarios; otras áreas no', async () => {
+    await assertSucceeds(getDoc(doc(como('rcGestor'), 'allowed_users_privado', correo('rcLider'))));
+    await assertSucceeds(getDoc(doc(como('ceo'), 'allowed_users_privado', correo('rcLider'))));
+    await assertFails(getDoc(doc(como('ia'), 'allowed_users_privado', correo('rcLider'))));
   });
 });

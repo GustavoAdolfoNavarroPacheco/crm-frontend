@@ -14,4 +14,5 @@ export const COLOR_ETIQUETA_ROL: Record<RoleSlug, string> = {
   'area-cartera': 'border-teal-400/40 bg-teal-500/10 text-teal-700 dark:text-teal-300',
   'area-gerencia': 'border-lime-400/40 bg-lime-500/10 text-lime-700 dark:text-lime-300',
   hubux: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  'red-campus': 'border-pink-400/40 bg-pink-500/10 text-pink-700 dark:text-pink-300',
 };

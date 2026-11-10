@@ -55,6 +55,11 @@ const SECTION_TITLES: SectionTitleEntry[] = [
   { path: '/hubux/facturacion', title: 'Facturación' },
   { path: '/hubux/reportes', title: 'Reportes' },
   { path: '/hubux/usuarios', title: 'Usuarios' },
+  { path: '/red-campus/guia', title: 'Guía' },
+  { path: '/red-campus/aliados', title: 'Aliados' },
+  { path: '/red-campus/oportunidades', title: 'Oportunidades' },
+  { path: '/red-campus/usuarios', title: 'Usuarios' },
+  { path: '/red-campus', title: 'Dashboard' },
   { path: '/hubux', title: 'Dashboard' },
 
   { path: '/configuracion/sectores', title: 'Sectores' },

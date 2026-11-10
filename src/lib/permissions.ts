@@ -20,7 +20,8 @@ export type RoleSlug =
   | 'area-ti'
   | 'area-cartera'
   | 'area-gerencia'
-  | 'hubux';
+  | 'hubux'
+  | 'red-campus';
 
 export const ROLE_LABELS: Record<RoleSlug, string> = {
   dev: 'DEV',
@@ -35,6 +36,7 @@ export const ROLE_LABELS: Record<RoleSlug, string> = {
   'area-cartera': 'Área Cartera',
   'area-gerencia': 'Área Gerencia',
   hubux: 'Hubux',
+  'red-campus': 'Red Campus',
 };
 
 /** Lista de todos los slugs válidos, en el orden en que se muestran en los selectores. */
@@ -51,6 +53,7 @@ export const ALL_ROLES: RoleSlug[] = [
   'area-cartera',
   'area-gerencia',
   'hubux',
+  'red-campus',
 ];
 
 /** Roles con acceso total real: ven y gestionan TODO, incluida la supervisión de todas las
@@ -70,6 +73,7 @@ export const RESTRICTED_VIEW_ROLES: RoleSlug[] = [
   'area-cartera',
   'area-gerencia',
   'hubux',
+  'red-campus',
 ];
 
 /** Roles que pueden gestionar `allowed_users` (crear/editar/revocar usuarios). */
@@ -82,6 +86,7 @@ export const AREAS_USUARIOS = [
   { id: 'tech-leap', nombre: 'Tech Leap', rol: 'tech-leap', marca: 'adminUsuariosTechLeap', admin: 'techLeap', modulo: 'usuarios-tech-leap' },
   { id: 'fullservice', nombre: 'FullService', rol: 'fullservice', marca: 'adminUsuariosFullService', admin: 'fullService', modulo: 'usuarios-fullservice' },
   { id: 'hubux', nombre: 'Hubux', rol: 'hubux', marca: 'adminUsuariosHubux', admin: 'hubux', modulo: 'usuarios-hubux' },
+  { id: 'red-campus', nombre: 'Red Campus', rol: 'red-campus', marca: 'adminUsuariosRedCampus', admin: 'redCampus', modulo: 'usuarios-red-campus' },
 ] as const satisfies readonly {
   id: string;
   nombre: string;
@@ -93,9 +98,8 @@ export const AREAS_USUARIOS = [
 
 export type AreaUsuariosId = (typeof AREAS_USUARIOS)[number]['id'];
 
-/** Máximo de líderes que puede tener cada área. Lo hace cumplir la Cloud Function `asignarLiderArea`
- * (las reglas de Firestore no pueden contar documentos); la misma cifra vive en `functions/usuarios/`
- * y una prueba comprueba que no diverjan. */
+/** Máximo de líderes que puede tener cada área. Lo hace cumplir `asignarLiderArea` (features/usuarios/data/lideresStore.ts)
+ * (las reglas de Firestore no pueden contar documentos). */
 export const MAX_LIDERES_POR_AREA = 3;
 
 /** Quién lidera el apartado "Usuarios" de cada área. Es la marca guardada en el documento
@@ -107,9 +111,10 @@ export interface AdminsDeArea {
   techLeap: boolean;
   fullService: boolean;
   hubux: boolean;
+  redCampus: boolean;
 }
 
-export const SIN_ADMINS_DE_AREA: AdminsDeArea = { iaAcademy: false, techLeap: false, fullService: false, hubux: false };
+export const SIN_ADMINS_DE_AREA: AdminsDeArea = { iaAcademy: false, techLeap: false, fullService: false, hubux: false, redCampus: false };
 
 /** Las marcas tal como se guardan en `allowed_users`. */
 export interface MarcasLiderDeArea {
@@ -117,6 +122,7 @@ export interface MarcasLiderDeArea {
   adminUsuariosTechLeap?: unknown;
   adminUsuariosFullService?: unknown;
   adminUsuariosHubux?: unknown;
+  adminUsuariosRedCampus?: unknown;
 }
 
 /** Lee las marcas de liderazgo de un documento de `allowed_users` (cualquier valor que no sea `true` cuenta como no). */
@@ -126,6 +132,7 @@ export function adminsDeAreaDe(data: MarcasLiderDeArea | null | undefined): Admi
     techLeap: data?.adminUsuariosTechLeap === true,
     fullService: data?.adminUsuariosFullService === true,
     hubux: data?.adminUsuariosHubux === true,
+    redCampus: data?.adminUsuariosRedCampus === true,
   };
 }
 
@@ -138,6 +145,10 @@ export function adminsDeAreaDe(data: MarcasLiderDeArea | null | undefined): Admi
 // Fuente única de las reglas de Tech Leap (compartida con las Cloud Functions): aquí solo se
 // reexportan con la firma de roles del CRM. Ver src/features/tech-leap/reglas/permisos.ts.
 export type { FuncionTechLeap, AreaEscrituraTechLeap } from '@/features/tech-leap/reglas/permisos';
+
+// Función de Red Campus (Líder, Gestor de proyectos, Dirección Financiera, Dirección Académica, Junta Directiva): misma idea que la de Tech Leap.
+export type { FuncionRedCampus, RecursoRedCampus } from '@/features/red-campus/reglas/permisos';
+export { FUNCIONES_RED_CAMPUS } from '@/features/red-campus/reglas/permisos';
 export { FUNCIONES_TECH_LEAP, FUNCIONES_ESCRITURA_TECH_LEAP } from '@/features/tech-leap/reglas/permisos';
 
 /** Todos los módulos con control de acceso (cada uno es una ruta o una sección de la barra lateral). Es la lista que
@@ -184,6 +195,11 @@ export const MODULE_KEYS = [
   'usuarios-tech-leap',
   'usuarios-fullservice',
   'usuarios-hubux',
+  'usuarios-red-campus',
+  'guia-red-campus',
+  'dashboard-red-campus',
+  'aliados-red-campus',
+  'oportunidades-red-campus',
   'guia-hubux',
   'dashboard-hubux',
   'oportunidades-hubux',
@@ -277,7 +293,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   }
 
   // En desarrollo local (QA), permitir inspección visual de las 3 páginas Guía
-  if (import.meta.env.DEV && (module === 'guia-ia-academy' || module === 'guia-tech-leap' || module === 'guia-hubux')) {
+  if (import.meta.env.DEV && (module === 'guia-ia-academy' || module === 'guia-tech-leap' || module === 'guia-hubux' || module === 'guia-red-campus')) {
     return true;
   }
 
@@ -326,6 +342,10 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   // de Tech Leap justo arriba — exclusivos del rol 'hubux' o de quien supervisa todas las áreas.
   if (module === 'guia-hubux' || module === 'dashboard-hubux' || module === 'oportunidades-hubux' || module === 'agendamiento-hubux' || module === 'facturacion-hubux' || module === 'reportes-hubux') {
     return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
+  }
+  // Módulos propios de Red Campus (alianzas estratégicas): mismo criterio que Hubux — exclusivos del rol 'red-campus' o de quien supervisa todas las áreas.
+  if (module === 'guia-red-campus' || module === 'dashboard-red-campus' || module === 'aliados-red-campus' || module === 'oportunidades-red-campus') {
+    return roles.includes('red-campus') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Orbit, el asistente general: lo usa cualquiera que tenga acceso a alguna de las cuatro áreas (el rol propio de la área, o supervisarla).
   // Mismo criterio que el servidor: functions/asistenteAreas/registro.js (tieneAcceso) y hasOrbitAccess() en firestore.rules.

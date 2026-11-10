@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:functions": "node --test \"pruebas-functions/*.test.js\"",
-    "test:reglas": "npx --yes firebase-tools@15.18.0 emulators:exec --only firestore --project demo-reglas --config firebase.emulador.json \"vitest run --config vitest.reglas.config.ts\"",
+    "test:reglas": "npx --yes firebase-tools@15.18.0 emulators:exec --only firestore,storage --project demo-reglas --config firebase.emulador.json \"vitest run --config vitest.reglas.config.ts\"",
     "test:watch": "vitest",
     "reglas:generar": "node scripts/generar-reglas-funciones.mjs"
   },

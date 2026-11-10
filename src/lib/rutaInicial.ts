@@ -4,6 +4,7 @@ import { hasFullAccess, type RoleSlug } from '@/lib/permissions';
 // demos: es lo primero que debe ver quien entra al área, antes que cualquier otra pantalla).
 const GUIA_POR_ROL: Partial<Record<RoleSlug, string>> = {
   hubux: '/hubux/guia',
+  'red-campus': '/red-campus/guia',
   'tech-leap': '/tech-leap/guia',
   'ia-academy': '/ia-academy/guia',
 };

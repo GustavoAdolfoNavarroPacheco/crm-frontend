@@ -1,22 +1,23 @@
 import { useCallback, useState } from 'react';
 import { toast } from '@/lib/toast';
 import type { AreaUsuariosId } from '@/lib/permissions';
-import type { UserPermission } from '@/contexts/DataContext';
+import { useData, type UserPermission } from '@/contexts/DataContext';
 import { definicionDeArea } from './lideres';
 import { asignarLiderArea } from './lideresStore';
 import { nombreDeUsuario } from './formatoUsuarios';
 
 /**
- * Nombrar o quitar a un líder de área, con aviso de lo que pasó. El tope de líderes por área lo hace cumplir el servidor: si el área ya
- * está llena, el mensaje de esta respuesta es el que ve la persona.
+ * Nombrar o quitar a un líder de área, con aviso de lo que pasó. El tope de líderes por área se comprueba al escribir (ver lideresStore.ts): si
+ * el área ya está llena, ese mensaje es el que ve la persona.
  */
 export function useAsignarLider() {
+  const { allowedUsers } = useData();
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const asignar = useCallback(async (usuario: UserPermission, area: AreaUsuariosId, esLider: boolean): Promise<boolean> => {
     setOcupado(usuario.id);
     try {
-      await asignarLiderArea(usuario.id, area, esLider);
+      await asignarLiderArea(allowedUsers, usuario.id, area, esLider);
       const nombre = nombreDeUsuario(usuario);
       const areaNombre = definicionDeArea(area).nombre;
       toast.success(esLider ? 'Líder nombrado' : 'Liderazgo retirado', {
@@ -30,7 +31,7 @@ export function useAsignarLider() {
     } finally {
       setOcupado(null);
     }
-  }, []);
+  }, [allowedUsers]);
 
   return { asignar, ocupado };
 }

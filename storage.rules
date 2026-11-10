@@ -1,0 +1,135 @@
+rules_version = '2';
+
+// Reglas de Cloud Storage del CRM. PROPUESTA: aún no están desplegadas ni declaradas en firebase.json.
+// Hasta hoy el bucket tiene `allow read, write: if true` (cualquier persona en internet lee, sobrescribe y borra todo).
+//
+// Mismo criterio que firestore.rules (se leen los mismos documentos con firestore.get/exists):
+//   · cuenta autorizada = existe allowed_users/{correo};
+//   · acceso total = rol dev, ceo o coordinador-operaciones;
+//   · función de Tech Leap = allowed_users_privado/{correo}.funcionTechLeap.
+// Si cambian las funciones de lectura/escritura de Tech Leap en firestore.rules, este archivo debe cambiar en el mismo cambio.
+//
+// Límites que conviene conocer:
+//   · Las direcciones de descarga con `?token=` que ya están guardadas en Firestore siguen abriéndose para quien tenga el enlace,
+//     sea cual sea esta regla. Estas reglas protegen listar, leer por el SDK, subir, sobrescribir y borrar; no revocan enlaces ya emitidos.
+//   · Los documentos de formalización no se pueden bloquear aquí por estado (el id de la carpeta es el de la vinculación, no el del
+//     documento): el bloqueo de G-03 lo aplica firestore.rules, y la app borra primero en Firestore y después aquí.
+//   · Cloud Functions y los scripts con Admin SDK no pasan por estas reglas.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function correo() {
+      return request.auth.token.email.lower();
+    }
+
+    function cuenta() {
+      return firestore.get(/databases/(default)/documents/allowed_users/$(correo()));
+    }
+
+    function roles() {
+      return 'roles' in cuenta().data
+        ? cuenta().data.roles
+        : (cuenta().data.get('role', null) != null ? [cuenta().data.role] : []);
+    }
+
+    function autorizado() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && firestore.exists(/databases/(default)/documents/allowed_users/$(correo()));
+    }
+
+    function accesoTotal() {
+      return autorizado() && roles().hasAny(['dev', 'ceo', 'coordinador-operaciones']);
+    }
+
+    function conRol(rol) {
+      return autorizado() && (accesoTotal() || roles().hasAny([rol]));
+    }
+
+    function funcionTechLeap() {
+      return firestore.exists(/databases/(default)/documents/allowed_users_privado/$(correo()))
+        ? firestore.get(/databases/(default)/documents/allowed_users_privado/$(correo())).data.get('funcionTechLeap', null)
+        : null;
+    }
+
+    // Persona de Tech Leap con alguna de estas funciones (el acceso total siempre puede).
+    function techLeapCon(funciones) {
+      return conRol('tech-leap') && (accesoTotal() || funcionTechLeap() in funciones);
+    }
+
+    // Tamaño máximo de lo que se sube: 25 MB en general, 5 MB en fotos de perfil.
+    function pesoValido() {
+      return request.resource.size < 25 * 1024 * 1024;
+    }
+
+    // Perfil: cada persona solo escribe en su propia carpeta; la leen las cuentas autorizadas.
+    match /perfil/{dueno}/{archivo=**} {
+      allow read: if autorizado();
+      allow write: if autorizado()
+        && correo() == dueno.lower()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if autorizado() && correo() == dueno.lower();
+    }
+
+    // Empresas y Clientes (RUT, Cámara de Comercio, documentos de la empresa): Empresas es un apartado general, como en firestore.rules.
+    match /empresas/{empresaId}/{archivo=**} {
+      allow read: if autorizado();
+      allow write: if autorizado() && pesoValido();
+      allow delete: if autorizado();
+    }
+
+    match /clientes/{empresaId}/{archivo=**} {
+      allow read: if autorizado();
+      allow write: if autorizado() && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if autorizado();
+    }
+
+    // Proyectos (alcances, propuesta, kickoff, contrato): área FullService.
+    match /proyectos/{proyectoId}/{archivo=**} {
+      allow read: if conRol('fullservice');
+      allow write: if conRol('fullservice') && pesoValido();
+      allow delete: if conRol('fullservice');
+    }
+
+    // Carpeta heredada del bucket sin código que la use: solo lectura, y solo para las cuentas autorizadas.
+    match /requerimientos/{archivo=**} {
+      allow read: if autorizado();
+      allow write: if false;
+    }
+
+    // IA Academy (propuestas de formaciones y planeación de sesiones).
+    match /ia-academy/{archivo=**} {
+      allow read: if conRol('ia-academy');
+      allow write: if conRol('ia-academy') && pesoValido();
+      allow delete: if conRol('ia-academy');
+    }
+
+    // Tech Leap · hojas de vida y soportes de candidatos: datos personales (Operativo, Líderes y acceso total).
+    match /tech-leap/candidatos/{candidatoId}/{archivo=**} {
+      allow read: if techLeapCon(['Operativo', 'Líderes']);
+      allow write: if techLeapCon(['Operativo', 'Líderes']) && pesoValido();
+      allow delete: if techLeapCon(['Operativo', 'Líderes']);
+    }
+
+    // Tech Leap · documentos de formalización: los leen Comercial, Administrativa/Jurídica y Líderes; los suben quienes escriben vinculaciones.
+    match /tech-leap/documentos-formalizacion/{entidadId}/{archivo=**} {
+      allow read: if techLeapCon(['Comercial', 'Administrativa/Jurídica', 'Líderes']);
+      allow write: if techLeapCon(['Comercial', 'Administrativa/Jurídica', 'Líderes']) && pesoValido();
+      allow delete: if techLeapCon(['Comercial', 'Administrativa/Jurídica', 'Líderes']);
+    }
+
+    // Tech Leap · comprobantes de pago: los leen quienes ven valores de vinculación; los sube Financiera (o Líderes).
+    match /tech-leap/recaudos/{facturaId}/{archivo=**} {
+      allow read: if techLeapCon(['Comercial', 'Líderes', 'Financiera', 'Administrativa/Jurídica']);
+      allow write: if techLeapCon(['Financiera', 'Líderes']) && pesoValido();
+      allow delete: if techLeapCon(['Financiera', 'Líderes']);
+    }
+
+    // Todo lo demás, denegado.
+    match /{otros=**} {
+      allow read, write: if false;
+    }
+  }
+}

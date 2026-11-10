@@ -165,7 +165,7 @@ describe('AuthProvider — sesión y permisos', () => {
   it('una marca que no es exactamente `true` no hace administrador', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     iniciarSesion('ana@campuslands.com', { roles: ['tech-leap'], adminUsuariosTechLeap: 'true' });
-    expect(result.current.admins).toEqual({ iaAcademy: false, techLeap: false, fullService: false, hubux: false });
+    expect(result.current.admins).toEqual({ iaAcademy: false, techLeap: false, fullService: false, hubux: false, redCampus: false });
   });
 
   it('documentos viejos: sin `roles`, deriva los permisos del campo `role` (texto)', () => {
