@@ -3,15 +3,16 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import * as XLSX from 'xlsx';
 
-const { candidatos, sensibles, permisos, auth, datos, crear, buscarId } = vi.hoisted(() => ({
+const { candidatos, sensibles, permisos, auth, datos, crear, buscarId, cambiarActivo } = vi.hoisted(() => ({
   candidatos: [
     { id: 'c1', nombreCompleto: 'Ana Pérez', documento: '1001', email: 'ana@ejemplo.com', telefono: '3001112233', habilidadesTecnicas: 'React', disponibilidad: 'Inmediata', experiencia: '2 años', createdAt: '2026-09-01T00:00:00Z' },
-  ],
+  ] as Record<string, unknown>[],
   sensibles: { valoresComerciales: false, valoresVinculacion: false, salarioVacante: false, datosPersonalesCandidato: true, documentosFormalizacion: false },
   permisos: { candidatos: true, funcion: 'Operativo' },
   auth: { currentUser: { email: 'ana@x.com' }, roles: ['tech-leap'] },
   datos: { allowedUsers: [{ id: 'u1', email: 'ana@x.com', nombre: 'Ana', roles: ['tech-leap'], funcionTechLeap: 'Operativo' }] },
   crear: vi.fn(async () => 'id-creado'),
+  cambiarActivo: vi.fn(async () => undefined),
   // Documentos que ya existen en el índice de cédulas: solo el '1001' está registrado.
   buscarId: vi.fn(async (documento: string) => (documento === '1001' ? 'c1' : null)),
 }));
@@ -25,6 +26,7 @@ vi.mock('../data/candidatosStore', () => {
     useCandidatosTechLeapConEstado: () => ({ datos: candidatos, cargando: false }),
     eliminarCandidatoTechLeap: vi.fn(),
     crearCandidatoTechLeap: crear,
+    cambiarActivoCandidatoTechLeap: cambiarActivo,
     buscarIdCandidatoPorDocumento: buscarId,
     normalizeDocumento: (documento: string) => documento.replace(/\s+/g, ''),
     DocumentoDuplicadoError,
@@ -74,6 +76,9 @@ describe('CandidatosTechLeapPage', () => {
   beforeEach(() => {
     crear.mockClear();
     buscarId.mockClear();
+    cambiarActivo.mockClear();
+    candidatos.splice(1);
+    delete candidatos[0].activo;
     sensibles.datosPersonalesCandidato = true;
     permisos.candidatos = true;
   });
@@ -83,6 +88,53 @@ describe('CandidatosTechLeapPage', () => {
     expect(screen.getByText('Doc. 1001')).toBeInTheDocument();
     expect(screen.getByText('Contacto')).toBeInTheDocument();
     expect(screen.getByText('ana@ejemplo.com')).toBeInTheDocument();
+  });
+
+  const candidatoDesactivado = { id: 'c2', nombreCompleto: 'Luis Pausado', documento: '2002', habilidadesTecnicas: 'Java', disponibilidad: 'Inmediata', experiencia: '1 año', createdAt: '2026-09-02T00:00:00Z', activo: false };
+
+  it('los candidatos desactivados no están en la lista principal: tienen su lista aparte y se vuelve con «Ver activos»', async () => {
+    const user = userEvent.setup();
+    candidatos.push(candidatoDesactivado);
+    renderPagina();
+    expect(screen.getByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.queryByText('Luis Pausado')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ver desactivados' }));
+    expect(screen.getByText('Luis Pausado')).toBeInTheDocument();
+    expect(screen.queryByText('Ana Pérez')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ver activos' }));
+    expect(screen.getByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.queryByText('Luis Pausado')).toBeNull();
+  });
+
+  it('desactivar un candidato desde el menú de su fila lo manda al store con quién lo hizo; activar uno desactivado, igual', async () => {
+    const user = userEvent.setup();
+    candidatos.push(candidatoDesactivado);
+    renderPagina();
+    await user.click(screen.getByRole('button', { name: 'Acciones' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Desactivar' }));
+    await waitFor(() => expect(cambiarActivo).toHaveBeenCalledTimes(1));
+    expect(cambiarActivo).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), false, 'ana@x.com');
+
+    await user.click(screen.getByRole('button', { name: 'Ver desactivados' }));
+    await user.click(screen.getByRole('button', { name: 'Acciones' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Activar' }));
+    await waitFor(() => expect(cambiarActivo).toHaveBeenCalledTimes(2));
+    expect(cambiarActivo).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c2' }), true, 'ana@x.com');
+  });
+
+  it('quien no puede escribir candidatos no ve «Activar» ni «Desactivar»', async () => {
+    const user = userEvent.setup();
+    permisos.candidatos = false;
+    renderPagina();
+    // Sin permiso de escritura tampoco hay menú de acciones de fila con esa opción.
+    const menu = screen.queryByRole('button', { name: 'Acciones' });
+    if (menu) {
+      await user.click(menu);
+      expect(screen.queryByRole('menuitem', { name: 'Desactivar' })).toBeNull();
+    }
+    expect(screen.queryByRole('menuitem', { name: 'Desactivar' })).toBeNull();
   });
 
   it('sin permiso de datos personales no muestra documento, correo ni teléfono', async () => {

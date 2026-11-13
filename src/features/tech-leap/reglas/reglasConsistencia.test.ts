@@ -132,6 +132,15 @@ describe('Alertas: mismo id con fechas del navegador (Date) o del servidor (Time
     expect(alertas.alertasSinMovimientoTechLeap([{ ...op, createdAt: 'no-es-fecha' }], [], [], usuarios, hoy)).toEqual([]);
   });
 
+  it('una tarea pausada no genera alertas, ni de vencida ni de próxima; la misma tarea pendiente sí', () => {
+    const tarea = (estado: string) => ({ id: 't', titulo: 'T', estado, responsable: 'ana@x.com', fechaVencimiento: '2026-09-01' });
+    expect(alertas.alertasTareasTechLeap([tarea('Pausada')], hoy)).toEqual([]);
+    expect(alertas.alertasTareasTechLeap([tarea('Pendiente')], hoy).length).toBe(1);
+    expect(alertas.esTareaSinVencimiento('Pausada')).toBe(true);
+    expect(alertas.esTareaSinVencimiento('Completada')).toBe(true);
+    expect(alertas.esTareaSinVencimiento('En progreso')).toBe(false);
+  });
+
   it('tareas sin responsable se ignoran en lugar de fallar', () => {
     expect(alertas.alertasTareasTechLeap([{ id: 't', titulo: 'T', estado: 'Pendiente', fechaVencimiento: '2026-10-01' }], hoy)).toEqual([]);
   });

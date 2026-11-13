@@ -26,6 +26,11 @@ describe('construirAtencionTechLeap', () => {
     expect(items[0].detalle).toContain('Karolain');
   });
 
+  it('una tarea pausada del equipo no aparece como vencida', () => {
+    const items = construirAtencionTechLeap({ ...base, tareas: [tarea('en-pausa', '2026-09-22', 'karo@campuslands.com', 'Pausada')] });
+    expect(items).toEqual([]);
+  });
+
   it('agenda: hoy antes que mañana y por hora; ignora pasadas y lejanas', () => {
     const post = (id: string, fechaEntrevista: string, horaEntrevista?: string): Postulacion => ({
       id, candidatoId: 'c', candidatoNombre: id, vacanteId: 'v', vacanteTitulo: 'React', empresaNombre: 'Acme',

@@ -23,7 +23,27 @@ export const CAMPOS_AUDITADOS: Record<EntidadHistorialRedCampus, readonly string
   Contacto: ['nombre', 'cargo', 'correo', 'telefono', 'esDecisor', 'principal'],
   Oportunidad: ['nombre', 'descripcion', 'tipoAlianza', 'etapa', 'estadoCierre', 'motivoCierre', 'responsable', 'equipo', 'fechaEnvioPropuesta', 'aprobacionesVerificadas'],
   Interaccion: ['tipo', 'fecha', 'resumen', 'participantes', 'formal', 'proximaInteraccion'],
+  Compromiso: ['descripcion', 'origen', 'oportunidadId', 'responsable', 'fechaLimite', 'estado'],
+  Financiero: ['presupuestoTotal', 'aporteCampuslands', 'aporteAliado', 'aporteTerceros', 'estadoValidacion', 'notas'],
+  Movimiento: ['tipo', 'monto', 'fecha', 'concepto'],
+  Actividad: ['nombre', 'descripcion', 'responsable', 'fechaInicio', 'fechaFin', 'estado'],
+  Proyecto: ['nombre', 'descripcion', 'tipo', 'estado', 'avance', 'vigenciaInicio', 'vigenciaFin', 'pais', 'region', 'ciudad', 'fuenteFinanciacion', 'oportunidadId', 'responsable', 'equipo'],
+  // Las versiones no se comparan campo a campo: cada una deja su propio evento «Nueva versión».
+  Documento: ['nombre', 'descripcion', 'estado', 'proyectoId'],
 };
+
+/**
+ * Campos cuyo cambio EXIGE motivo y lo comprueban las reglas de Firestore (cambioConMotivo en firestore.rules): su evento lleva un id que las
+ * reglas calculan igual, para poder verificar en el mismo lote que existe y trae el motivo. Cambiar la lista exige cambiar las reglas.
+ */
+export const CAMPOS_CON_MOTIVO_EXIGIDO: readonly string[] = ['etapa', 'estadoCierre', 'responsable', 'equipo', 'estado', 'fechaLimite', 'vigenciaInicio', 'vigenciaFin', 'fechaFin',
+  'presupuestoTotal', 'aporteCampuslands', 'aporteAliado', 'aporteTerceros', 'estadoValidacion', 'monto'];
+
+/** Id del evento de un cambio con motivo exigido: `<id>__<campo>__<updatedAt del cambio>` (el mismo `updatedAt` que se escribe en el documento). */
+export const idEventoDeCambio = (entidadId: string, campo: string, marca: string): string => `${entidadId}__${campo}__${marca}`;
+
+/** Id del evento de una eliminación: `<id>__eliminacion`. Las reglas no dejan borrar sin él. */
+export const idEventoDeEliminacion = (entidadId: string): string => `${entidadId}__eliminacion`;
 
 const CAMPOS_RESTRINGIDOS = new Set(['correo', 'telefono']);
 const CAMPOS_TECNICOS = new Set(['id', 'createdAt', 'updatedAt', 'visiblePara', 'creadoPor', 'autor']);
@@ -69,15 +89,19 @@ export interface ContextoEvento {
   responsable: string;
 }
 
-/** Un evento de historial por cambio, listo para el mismo lote que el cambio. Sin cambios, no hay operaciones. */
+/**
+ * Un evento de historial por cambio, listo para el mismo lote que el cambio. Sin cambios, no hay operaciones. `marca` es el `updatedAt` que el
+ * lote escribe en el documento: con él, los campos de CAMPOS_CON_MOTIVO_EXIGIDO reciben el id que piden las reglas.
+ */
 export function operacionesAuditoria(
   contexto: ContextoEvento,
   cambios: CambioAuditado[],
-  opciones: { accion?: string; motivo?: string } = {},
+  opciones: { accion?: string; motivo?: string; marca?: string } = {},
 ): OperacionLote[] {
   return cambios.map((c) => ({
     tipo: 'crear',
     coleccion: COLECCIONES_RED_CAMPUS.historial,
+    ...(opciones.marca && CAMPOS_CON_MOTIVO_EXIGIDO.includes(c.campo) ? { id: idEventoDeCambio(contexto.entidadId, c.campo, opciones.marca) } : {}),
     data: {
       entidadTipo: contexto.entidadTipo, entidadId: contexto.entidadId, aliadoId: contexto.aliadoId,
       accion: opciones.accion ?? 'Edición de datos', campo: c.campo, valorAnterior: c.valorAnterior, valorNuevo: c.valorNuevo,
@@ -106,6 +130,7 @@ export function operacionEliminacion(contexto: ContextoEvento, resumen: string, 
   return {
     tipo: 'crear',
     coleccion: COLECCIONES_RED_CAMPUS.historial,
+    id: idEventoDeEliminacion(contexto.entidadId),
     data: {
       entidadTipo: contexto.entidadTipo, entidadId: contexto.entidadId, aliadoId: contexto.aliadoId, accion: 'Eliminación',
       valorAnterior: recortar(resumen.trim()) || SIN_DATO, responsable: contexto.responsable, visiblePara: contexto.visiblePara,

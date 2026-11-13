@@ -21,7 +21,7 @@ import { usePostulacionesTechLeap } from '../data/postulacionesStore';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { useDocumentosFormalizacionPendientes } from '../data/documentosFormalizacionStore';
 import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
-import { formatVencimientoRelativo, PRIORIDAD_TAREA_TECH_LEAP_STYLES } from '../data/tareasTechLeapData';
+import { estiloPrioridadTarea, formatVencimientoRelativo } from '../data/tareasTechLeapData';
 import { useTareasTechLeap, cambiarEstadoTareaTechLeap } from '../data/tareasTechLeapStore';
 import { useHistorialReciente } from '../data/historialStore';
 import {
@@ -236,7 +236,7 @@ export default function TechLeapDashboardPage() {
                 <ul className="space-y-1">
                   {lista.map((tarea) => {
                     const listo = completando.has(tarea.id);
-                    const estiloPrioridad = PRIORIDAD_TAREA_TECH_LEAP_STYLES[tarea.prioridad];
+                    const estiloPrioridad = estiloPrioridadTarea(tarea.prioridad);
                     return (
                       <li key={tarea.id} className={cn(DIVISION, 'flex items-start gap-3.5 rounded-lg px-3 py-3 transition-opacity hover:bg-muted/50', listo && 'opacity-50')}>
                         <button

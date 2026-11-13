@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plus, Paperclip, Mail, Phone, Upload, Loader2 } from 'lucide-react';
+import { Plus, Paperclip, Mail, Phone, Upload, Loader2, UserCheck, UserX, Users } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { ImportErrorsDialog } from '@/components/shared/ImportErrorsDialog';
@@ -10,9 +10,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { puedeEliminarTechLeap } from '@/lib/permissions';
 import { nuevoIdDocumento } from '@/services/firebaseService';
-import { Candidato } from '../data/candidatosData';
+import { Candidato, estaActivoCandidato } from '../data/candidatosData';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
-  useCandidatosTechLeapConEstado, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento,
+  useCandidatosTechLeapConEstado, eliminarCandidatoTechLeap, crearCandidatoTechLeap, normalizeDocumento, cambiarActivoCandidatoTechLeap,
   buscarIdCandidatoPorDocumento, DocumentoDuplicadoError,
 } from '../data/candidatosStore';
 import { usePostulacionesTechLeapConEstado } from '../data/postulacionesStore';
@@ -99,6 +100,8 @@ export default function CandidatosTechLeapPage() {
   const puedeEliminar = puedeEliminarTechLeap(roles, miFuncion);
 
   const [busqueda, setBusqueda] = useState('');
+  // Lista aparte de los candidatos desactivados (mismo patrón que «Ver Proyectos Archivados» en FullService): por defecto se ven solo los activos.
+  const [verDesactivados, setVerDesactivados] = useState(false);
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [candidatoEditar, setCandidatoEditar] = useState<Candidato | null>(null);
@@ -267,15 +270,19 @@ export default function CandidatosTechLeapPage() {
 
   const procesosPorCandidato = useMemo(() => resumirProcesosCandidato(postulaciones), [postulaciones]);
 
+  // El banco de talento activo es lo que se ve y se cuenta; los desactivados viven en su propia lista.
+  const candidatosActivos = useMemo(() => candidatos.filter(estaActivoCandidato), [candidatos]);
+  const candidatosEnLista = useMemo(() => candidatos.filter((c) => estaActivoCandidato(c) !== verDesactivados), [candidatos, verDesactivados]);
+
   const candidatosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    if (q === '') return candidatos;
-    return candidatos.filter(
+    if (q === '') return candidatosEnLista;
+    return candidatosEnLista.filter(
       (c) => c.nombreCompleto.toLowerCase().includes(q)
         || (sensibles.datosPersonalesCandidato && c.documento?.includes(q))
         || c.habilidadesTecnicas.toLowerCase().includes(q),
     );
-  }, [candidatos, busqueda, sensibles.datosPersonalesCandidato]);
+  }, [candidatosEnLista, busqueda, sensibles.datosPersonalesCandidato]);
 
   const filas = useMemo<FilaCandidato[]>(
     () => candidatosFiltrados.map((c) => ({ ...c, postulacionesActivas: procesosPorCandidato.get(c.id)?.activas.length ?? 0 })),
@@ -287,6 +294,17 @@ export default function CandidatosTechLeapPage() {
   const candidatoDe = (fila: FilaCandidato): Candidato => {
     const { postulacionesActivas: _postulacionesActivas, ...candidato } = fila;
     return candidato;
+  };
+
+  const handleCambiarActivo = async (c: Candidato, activo: boolean) => {
+    try {
+      await cambiarActivoCandidatoTechLeap(c, activo, responsable);
+      toast.success(activo ? 'Candidato activado' : 'Candidato desactivado', {
+        description: activo ? `${c.nombreCompleto} vuelve al banco de talento activo.` : `${c.nombreCompleto} pasó a la lista de desactivados; puedes activarlo cuando quieras.`,
+      });
+    } catch (err) {
+      toast.error(activo ? 'No se pudo activar el candidato' : 'No se pudo desactivar el candidato', { description: err instanceof Error ? err.message : 'Error desconocido' });
+    }
   };
 
   const handleEliminarCandidato = async (c: Candidato) => {
@@ -367,8 +385,8 @@ export default function CandidatosTechLeapPage() {
   ];
 
   const resumen = useMemo(
-    () => resumirCandidatos(candidatos, procesosPorCandidato, new Set(postulaciones.map((p) => p.candidatoId))),
-    [candidatos, procesosPorCandidato, postulaciones],
+    () => resumirCandidatos(candidatosActivos, procesosPorCandidato, new Set(postulaciones.map((p) => p.candidatoId))),
+    [candidatosActivos, procesosPorCandidato, postulaciones],
   );
 
   return (
@@ -405,6 +423,17 @@ export default function CandidatosTechLeapPage() {
             onClick={() => fileInputRef.current?.click()}
             disabled={parsingFile || !permisos.candidatos}
           />
+          <Button
+            type="button"
+            variant={verDesactivados ? 'secondary' : 'outline'}
+            className="h-10 gap-2 text-sm"
+            aria-pressed={verDesactivados}
+            title={verDesactivados ? 'Volver a los candidatos activos' : 'Ver los candidatos desactivados'}
+            onClick={() => setVerDesactivados((v) => !v)}
+          >
+            {verDesactivados ? <Users className="h-4 w-4" aria-hidden="true" /> : <UserX className="h-4 w-4" aria-hidden="true" />}
+            {verDesactivados ? 'Ver activos' : 'Ver desactivados'}
+          </Button>
           <Button type="button" className="h-10 text-sm" onClick={() => setCrearOpen(true)} disabled={!permisos.candidatos} title={permisos.candidatos ? undefined : textoSoloLectura('candidatos', permisos.funcion)}>
             <Plus className="mr-2 h-4 w-4" />
             Nuevo Candidato
@@ -439,6 +468,15 @@ export default function CandidatosTechLeapPage() {
         preferencias={preferencias}
         onRowClick={(c) => setCandidatoEditar(candidatoDe(c))}
         onEdit={(c) => setCandidatoEditar(candidatoDe(c))}
+        renderExtraActions={permisos.candidatos ? (c) => (
+          <DropdownMenuItem
+            className="cursor-pointer gap-2"
+            onClick={(e) => { e.stopPropagation(); void handleCambiarActivo(candidatoDe(c), !estaActivoCandidato(c)); }}
+          >
+            {estaActivoCandidato(c) ? <UserX className="h-4 w-4 text-muted-foreground" /> : <UserCheck className="h-4 w-4 text-emerald-600" />}
+            <span>{estaActivoCandidato(c) ? 'Desactivar' : 'Activar'}</span>
+          </DropdownMenuItem>
+        ) : undefined}
         onDelete={puedeEliminar ? (c) => handleEliminarCandidato(candidatoDe(c)) : undefined}
         deleteConfirmTitle="Eliminar candidato"
         deleteConfirmDescription={(c) => `¿Estás seguro de eliminar a "${c.nombreCompleto}" del banco de talento? Se eliminarán también todas sus postulaciones y su hoja de vida. Esta acción no se puede deshacer.`}

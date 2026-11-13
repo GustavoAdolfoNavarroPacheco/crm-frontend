@@ -1,4 +1,4 @@
-import { LayoutDashboard, Handshake, Building2, Users, History, ListChecks, MousePointerClick, Clock, CalendarClock, Network } from 'lucide-react';
+import { LayoutDashboard, Handshake, Building2, Users, History, ListChecks, MousePointerClick, Clock, CalendarClock, Network, FolderKanban, Wallet, Repeat, FileText } from 'lucide-react';
 import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
 import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
 import { ETAPAS_RED_CAMPUS } from '../reglas/etapas';
@@ -15,6 +15,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: CalendarClock, texto: 'Próximas interacciones y seguimientos vencidos, con los días que faltan o que pasaron.' },
       { icon: Clock, texto: 'Aliados y oportunidades sin contacto reciente, los más antiguos primero.' },
+      { icon: ListChecks, texto: 'Compromisos vencidos y por vencer en los próximos 7 días, con su responsable.' },
       { icon: History, texto: 'Actividad reciente del área: quién cambió qué y cuándo.' },
     ],
   },
@@ -42,6 +43,72 @@ const APARTADOS_GUIA: GuiaApartado[] = [
       { icon: MousePointerClick, texto: 'Tablero por las 12 etapas, con arrastre o selector de etapa.' },
       { icon: ListChecks, texto: 'Cada cambio de etapa pide su motivo, y algunas etapas piden requisitos (propuesta enviada, respuesta formal, aprobaciones).' },
       { icon: Network, texto: 'Pausar, rechazar, cancelar o reabrir, siempre con motivo y conservando la etapa.' },
+    ],
+  },
+  {
+    codigo: 'R·04',
+    titulo: 'Compromisos',
+    url: '/red-campus/compromisos',
+    icon: ListChecks,
+    etiqueta: 'Cumplimiento',
+    resumen: 'Lo que un aliado o el equipo se comprometió a hacer, con responsable y fecha límite, desde una reunión o un convenio.',
+    puntos: [
+      { icon: CalendarClock, texto: 'Cada compromiso tiene responsable y fecha límite; los pendientes que ya pasaron su fecha aparecen como vencidos.' },
+      { icon: MousePointerClick, texto: 'Cumplir, cancelar o reabrir un compromiso, y correr su fecha o cambiar su responsable, piden su motivo.' },
+      { icon: History, texto: 'Todo cambio queda en el historial del aliado: el dato anterior, el nuevo, quién y por qué.' },
+    ],
+  },
+  {
+    codigo: 'R·05',
+    titulo: 'Proyectos y convenios',
+    url: '/red-campus/proyectos',
+    icon: FolderKanban,
+    etiqueta: 'Vigencia y avance',
+    resumen: 'Lo que nace de una alianza formalizada: cada proyecto o convenio con su vigencia, su avance, su territorio y su fuente de financiación.',
+    puntos: [
+      { icon: CalendarClock, texto: 'La vigencia avisa en el Dashboard cuando un convenio está por terminar o ya terminó.' },
+      { icon: ListChecks, texto: 'Cada proyecto tiene su cronograma de actividades, con responsable, fechas y estado; correr una fecha o cambiar un estado pide motivo.' },
+      { icon: MousePointerClick, texto: 'El Gestor actualiza el avance, los datos y sus actividades; el Líder cambia el estado del proyecto y reasigna, siempre con motivo.' },
+      { icon: History, texto: 'Todo cambio de estado, de responsable o de vigencia queda en el historial con quién, cuándo y por qué.' },
+    ],
+  },
+  {
+    codigo: 'R·06',
+    titulo: 'Documentos',
+    url: '/red-campus/documentos',
+    icon: FileText,
+    etiqueta: 'Versiones y aprobación',
+    resumen: 'Propuestas, presupuestos, convenios, contratos, informes, actas, cartas de intención y acuerdos de confidencialidad, con sus versiones y su aprobación.',
+    puntos: [
+      { icon: ListChecks, texto: 'Un documento nace en borrador, pasa a revisión y lo aprueba, rechaza o firma quien corresponde: la Dirección Financiera aprueba los presupuestos, la Dirección Académica las propuestas y los informes, y el Líder el resto.' },
+      { icon: MousePointerClick, texto: 'Cada archivo nuevo es una versión: las anteriores se conservan. Aprobado, pendiente de firma o firmado, el documento se bloquea; reabrirlo, y rechazarlo, piden su motivo.' },
+      { icon: History, texto: 'Cada dirección ve solo los tipos que aprueba, y el Gestor ve los documentos de lo que le toca, nunca los presupuestos. Todo cambio queda en el historial del aliado.' },
+    ],
+  },
+  {
+    codigo: 'R·07',
+    titulo: 'Finanzas',
+    url: '/red-campus/finanzas',
+    icon: Wallet,
+    etiqueta: 'Presupuesto y ejecución',
+    resumen: 'El presupuesto de cada proyecto o convenio, sus aportes y lo que ya se recibió, invirtió y desembolsó. Solo lo ven el Líder y Dirección Financiera.',
+    puntos: [
+      { icon: ListChecks, texto: 'Dirección Financiera elabora y valida el presupuesto; una vez validado, cambiar una cifra pide su motivo.' },
+      { icon: MousePointerClick, texto: 'Los movimientos (aportes recibidos, inversiones y desembolsos) dan el porcentaje ejecutado y el saldo.' },
+      { icon: History, texto: 'Las cifras viven aparte del proyecto: el Gestor ve el proyecto, pero no la plata.' },
+    ],
+  },
+  {
+    codigo: 'R·08',
+    titulo: 'Reasignación',
+    url: '/red-campus/reasignacion',
+    icon: Repeat,
+    etiqueta: 'Cambio de responsable',
+    resumen: 'Cuando alguien deja el área o cambia de cargo, pasa a otra persona todo lo que tenía en marcha: aliados, oportunidades, compromisos, proyectos y actividades (y con ellos, quién ve sus documentos).',
+    puntos: [
+      { icon: MousePointerClick, texto: 'Eliges de quién a quién, marcas lo que se mueve (por defecto, todo) y dejas un solo motivo.' },
+      { icon: History, texto: 'Cada elemento queda con su propio evento en el historial: quién lo reasignó, cuándo y por qué.' },
+      { icon: ListChecks, texto: 'Solo el Líder y el acceso total reasignan; lo que ya terminó no se mueve.' },
     ],
   },
 ];
@@ -96,7 +163,7 @@ const CONFIG: GuiaAreaConfig = {
   alcance: {
     titulo: 'Lo que viene',
     puntos: [
-      'Compromisos con responsable y fecha límite, proyectos y convenios con su vigencia, y documentos con versiones y aprobación llegan en las siguientes fases.',
+      'Documentos con versiones y aprobación llegan en las siguientes fases.',
       'Presupuestos y tableros para Dirección Financiera, Dirección Académica y Junta Directiva también.',
     ],
     ctaLabel: 'Ir a Empresas',

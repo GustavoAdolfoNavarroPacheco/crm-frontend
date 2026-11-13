@@ -443,6 +443,18 @@ describe('ejecutarAccion — vacante, postulación, vinculación y tarea', () =>
     assert.equal('fechaCompletada' in env.leer('tech_leap_tareas', 't1'), false);
   });
 
+  test('tarea: se puede pausar y reanudar, y un estado que no existe se rechaza', async () => {
+    env.poner('tech_leap_tareas', 't1', { titulo: 'Llamar', estado: 'En progreso' });
+    const propuesta = await prepararAccion({ tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Pausada' }, SIN_FUNCION);
+    assert.equal(propuesta.ok, true, propuesta.error);
+    await ejecutarAccion({ tipo: 'cambiar_estado_tarea', id: 't1', anterior: 'En progreso', nuevo: 'Pausada' }, SIN_FUNCION, SIN_FUNCION.email);
+    assert.equal(env.leer('tech_leap_tareas', 't1').estado, 'Pausada');
+    await ejecutarAccion({ tipo: 'cambiar_estado_tarea', id: 't1', anterior: 'Pausada', nuevo: 'En progreso' }, SIN_FUNCION, SIN_FUNCION.email);
+    assert.equal(env.leer('tech_leap_tareas', 't1').estado, 'En progreso');
+    const invalida = await prepararAccion({ tipo: 'cambiar_estado_tarea', id: 't1', estado_nuevo: 'Suspendida' }, SIN_FUNCION);
+    assert.match(invalida.error, /Estado inválido.*Pausada/);
+  });
+
   test('tarea: crear y eliminar', async () => {
     await ejecutarAccion({ tipo: 'crear_tarea', titulo: 'Llamar', prioridad: 'Alta', responsable: 'ana@campuslands.test', fecha: '2026-10-12' }, SIN_FUNCION, 'quien@pide.co');
     const [t] = env.todos('tech_leap_tareas');
@@ -479,6 +491,13 @@ describe('eliminación en masa de tareas vencidas', () => {
     assert.deepEqual([r.accion.masiva, r.accion.etapa, r.accion.peligrosa, r.accion.botonOk], [true, 1, true, 'Sí, continuar']);
     assert.match(r.accion.resumen, /Eliminar 2 tareas vencidas/);
     assert.equal(env.todos('tech_leap_tareas').length, 5, 'proponer no borra');
+  });
+
+  test('una tarea pausada no es vencida: no entra en la propuesta aunque su fecha ya pasó', async () => {
+    sembrar();
+    env.poner('tech_leap_tareas', 't6', { titulo: 'Pausada vieja', estado: 'Pausada', fechaVencimiento: VENCIDA, responsable: 'ana@campuslands.test' });
+    const r = await proponer();
+    assert.deepEqual(r.accion.tareas.map((t) => t.id), ['t2', 't1']);
   });
 
   test('el responsable limita la lista', async () => {

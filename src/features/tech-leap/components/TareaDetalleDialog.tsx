@@ -6,8 +6,8 @@ import type { LucideIcon } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
 import {
   TareaTechLeap,
-  PRIORIDAD_TAREA_TECH_LEAP_STYLES,
-  ESTADO_TAREA_TECH_LEAP_STYLES,
+  estiloPrioridadTarea,
+  estiloEstadoTarea,
   esTareaTechLeapVencida,
   formatVencimientoRelativo,
   fechaSoloDiaALocal,
@@ -72,8 +72,8 @@ export function TareaDetalleDialog({ open, onOpenChange, tarea, onEditar, onElim
   if (!tarea) return null;
 
   const nombreDe = (email: string) => allowedUsers.find((u) => u.email.toLowerCase() === email.toLowerCase())?.nombre?.trim() || undefined;
-  const estiloPrioridad = PRIORIDAD_TAREA_TECH_LEAP_STYLES[tarea.prioridad];
-  const estiloEstado = ESTADO_TAREA_TECH_LEAP_STYLES[tarea.estado];
+  const estiloPrioridad = estiloPrioridadTarea(tarea.prioridad);
+  const estiloEstado = estiloEstadoTarea(tarea.estado);
   const vencida = esTareaTechLeapVencida(tarea);
   const creada = fechaHora(tarea.createdAt);
   const actualizada = fechaHora(tarea.updatedAt);

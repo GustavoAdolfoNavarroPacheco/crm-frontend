@@ -149,7 +149,9 @@ describe('AliadosRedCampusPage', () => {
   it('un aliado con contacto reciente muestra los días y su próximo seguimiento', () => {
     mocks.interacciones = [{ id: 'i1', aliadoId: 'a1', tipo: 'Reunión', fecha: '2026-11-01', formal: false, autor: 'x', visiblePara: [], proximaInteraccion: '2026-11-20' }];
     dibujar();
-    expect(screen.getByText(/2026-11-01 \(hace \d+ d\)/)).toBeInTheDocument();
-    expect(screen.getByText(/2026-11-20/)).toBeInTheDocument();
+    expect(screen.getByText(/^Hace \d+ días?$/)).toBeInTheDocument();
+    expect(screen.getByTitle(/^1 nov/)).toBeInTheDocument();
+    expect(screen.getByText(/^En \d+ días$/)).toBeInTheDocument();
+    expect(screen.getByTitle(/^20 nov/)).toBeInTheDocument();
   });
 });

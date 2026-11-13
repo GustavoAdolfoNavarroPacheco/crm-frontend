@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { StickyToolbar } from '@/components/shared/StickyToolbar';
+import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { EsqueletoKanban, EsqueletoTabla } from '@/components/shared/esqueleto/Esqueletos';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
 import { CambioEtapaDialog } from '../components/CambioEtapaDialog';
+import { Persona } from '../components/comunes/Persona';
+import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
 import { DetalleOportunidadDialog } from '../components/DetalleOportunidadDialog';
 import { InteraccionDialog } from '../components/InteraccionDialog';
 import { MotivoDialog } from '../components/MotivoDialog';
@@ -60,88 +61,90 @@ export default function OportunidadesRedCampusPage() {
 
   const puedeCrear = permisos.escribe.oportunidades && aliados.length > 0;
 
+  const contenido = !permisos.puedeLeer ? (
+    <EmptyState icon={<Handshake />} title="Sin acceso a las oportunidades" description="Tu usuario no tiene una función asignada en Red Campus. Pídesela al líder del área." />
+  ) : vista === 'tablero' ? (
+    <RedCampusPipelineKanban
+      oportunidades={filtradas}
+      nombreDe={nombreDe}
+      puedeMover={permisos.escribe.oportunidades}
+      onSelectOportunidad={(o) => setSeleccionadaId(o.id)}
+      onCambiarEtapa={(op, etapa) => setCambioEtapa({ op, etapa })}
+    />
+  ) : filtradas.length === 0 ? (
+    <EmptyState icon={<Handshake />} title="No hay oportunidades" description={oportunidades.length === 0 ? 'Aún no hay oportunidades registradas.' : 'Ninguna coincide con los filtros.'} />
+  ) : (
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Oportunidad</TableHead>
+            <TableHead>Etapa</TableHead>
+            <TableHead className="hidden md:table-cell">Responsable</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {filtradas.map((o) => (
+            <TableRow key={o.id} className="cursor-pointer" onClick={() => setSeleccionadaId(o.id)}>
+              <TableCell className="max-w-[420px]">
+                <p className="truncate text-sm font-semibold text-foreground">{o.nombre}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{o.aliadoNombre}</p>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <EtiquetaEstado estilo={ESTILO_ETAPA_RED_CAMPUS[o.etapa].badge}>{o.etapa}</EtiquetaEstado>
+                  {o.estadoCierre !== 'Activa' && <EtiquetaEstado estilo={ESTILO_CIERRE_RED_CAMPUS[o.estadoCierre]}>{o.estadoCierre}</EtiquetaEstado>}
+                </div>
+              </TableCell>
+              <TableCell className="hidden md:table-cell"><Persona nombre={nombreDe(o.responsable)} /></TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+
   return (
-    <div className="flex min-w-fit flex-col gap-4">
-      <StickyToolbar>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <RedCampusPagina
+      anchoLibre
+      cargando={cargando}
+      esqueletoContenido={vista === 'tablero' ? <EsqueletoKanban /> : <EsqueletoTabla filas={8} columnas={3} />}
+      filtros={(
+        <>
           <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs" role="group" aria-label="Vista">
-            <Button type="button" size="sm" variant={vista === 'tablero' ? 'default' : 'ghost'} className="h-7 gap-1.5 px-3 text-xs" aria-pressed={vista === 'tablero'} onClick={() => setVista('tablero')}>
-              <Kanban className="h-3.5 w-3.5" aria-hidden="true" /> Tablero
+            <Button type="button" size="sm" variant={vista === 'tablero' ? 'default' : 'ghost'} className="h-8 gap-1.5 px-3 text-sm" aria-pressed={vista === 'tablero'} onClick={() => setVista('tablero')}>
+              <Kanban className="h-4 w-4" aria-hidden="true" /> Tablero
             </Button>
-            <Button type="button" size="sm" variant={vista === 'lista' ? 'default' : 'ghost'} className="h-7 gap-1.5 px-3 text-xs" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}>
-              <TablaIcono className="h-3.5 w-3.5" aria-hidden="true" /> Lista ({filtradas.length})
+            <Button type="button" size="sm" variant={vista === 'lista' ? 'default' : 'ghost'} className="h-8 gap-1.5 px-3 text-sm" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}>
+              <TablaIcono className="h-4 w-4" aria-hidden="true" /> Lista
             </Button>
           </div>
-
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-            <FiltrosDesplegable
-              activos={(busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'todas' ? 1 : 0) + (filtroCierre !== 'todos' ? 1 : 0)}
-              onLimpiar={() => { setBusqueda(''); setFiltroEtapa('todas'); setFiltroCierre('todos'); }}
-            >
-              <CampoFiltro etiqueta="Buscar">
-                <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Oportunidad o aliado…" ancho="completo" />
-              </CampoFiltro>
-              <CampoFiltro etiqueta="Etapa">
-                <SelectorFiltro valor={filtroEtapa} onChange={setFiltroEtapa} valorTodos="todas" todos="Todas las etapas" etiqueta="Filtrar por etapa" opciones={ETAPAS_RED_CAMPUS.map((e) => ({ value: e, label: e }))} ancho="w-full" />
-              </CampoFiltro>
-              <CampoFiltro etiqueta="Estado">
-                <SelectorFiltro valor={filtroCierre} onChange={setFiltroCierre} valorTodos="todos" todos="Todos los estados" etiqueta="Filtrar por estado" opciones={ESTADOS_CIERRE_RED_CAMPUS.map((e) => ({ value: e, label: e }))} ancho="w-full" />
-              </CampoFiltro>
-            </FiltrosDesplegable>
-            {permisos.escribe.oportunidades && (
-              <Button type="button" onClick={() => setCrearAbierto(true)} disabled={!puedeCrear} title={!puedeCrear ? 'Primero crea un aliado' : undefined} className="h-10 gap-1.5 text-sm shadow-xs">
-                <Plus className="h-4 w-4" aria-hidden="true" /> Nueva oportunidad
-              </Button>
-            )}
-          </div>
-        </div>
-      </StickyToolbar>
-
-      {!permisos.escribe.oportunidades && permisos.puedeLeer && (
+          <FiltrosDesplegable
+            activos={(busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'todas' ? 1 : 0) + (filtroCierre !== 'todos' ? 1 : 0)}
+            onLimpiar={() => { setBusqueda(''); setFiltroEtapa('todas'); setFiltroCierre('todos'); }}
+          >
+            <CampoFiltro etiqueta="Buscar">
+              <BuscadorFiltro valor={busqueda} onChange={setBusqueda} placeholder="Oportunidad o aliado…" ancho="completo" />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Etapa">
+              <SelectorFiltro valor={filtroEtapa} onChange={setFiltroEtapa} valorTodos="todas" todos="Todas las etapas" etiqueta="Filtrar por etapa" opciones={ETAPAS_RED_CAMPUS.map((e) => ({ value: e, label: e }))} ancho="w-full" />
+            </CampoFiltro>
+            <CampoFiltro etiqueta="Estado">
+              <SelectorFiltro valor={filtroCierre} onChange={setFiltroCierre} valorTodos="todos" todos="Todos los estados" etiqueta="Filtrar por estado" opciones={ESTADOS_CIERRE_RED_CAMPUS.map((e) => ({ value: e, label: e }))} ancho="w-full" />
+            </CampoFiltro>
+          </FiltrosDesplegable>
+        </>
+      )}
+      acciones={permisos.escribe.oportunidades && (
+        <Button type="button" onClick={() => setCrearAbierto(true)} disabled={!puedeCrear} title={!puedeCrear ? 'Primero crea un aliado' : undefined} className="h-10 gap-1.5 text-sm shadow-xs">
+          <Plus className="h-4 w-4" aria-hidden="true" /> Nueva oportunidad
+        </Button>
+      )}
+      aviso={!permisos.escribe.oportunidades && permisos.puedeLeer && (
         <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{textoSoloLecturaRedCampus('las oportunidades', permisos.funcion)}</p>
       )}
-
-      {cargando ? (
-        vista === 'tablero' ? <EsqueletoKanban /> : <EsqueletoTabla filas={8} columnas={6} />
-      ) : !permisos.puedeLeer ? (
-        <EmptyState icon={<Handshake />} title="Sin acceso a las oportunidades" description="Tu usuario no tiene una función asignada en Red Campus. Pídesela al líder del área." />
-      ) : vista === 'tablero' ? (
-        <RedCampusPipelineKanban
-          oportunidades={filtradas}
-          nombreDe={nombreDe}
-          puedeMover={permisos.escribe.oportunidades}
-          onSelectOportunidad={(o) => setSeleccionadaId(o.id)}
-          onCambiarEtapa={(op, etapa) => setCambioEtapa({ op, etapa })}
-        />
-      ) : filtradas.length === 0 ? (
-        <EmptyState icon={<Handshake />} title="No hay oportunidades" description={oportunidades.length === 0 ? 'Aún no hay oportunidades registradas.' : 'Ninguna coincide con los filtros.'} />
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Oportunidad</TableHead>
-                <TableHead>Aliado</TableHead>
-                <TableHead>Etapa</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>Responsable</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtradas.map((o) => (
-                <TableRow key={o.id} className="cursor-pointer" onClick={() => setSeleccionadaId(o.id)}>
-                  <TableCell className="font-medium">{o.nombre}</TableCell>
-                  <TableCell>{o.aliadoNombre}</TableCell>
-                  <TableCell><span className={cn('inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold', ESTILO_ETAPA_RED_CAMPUS[o.etapa].badge)}>{o.etapa}</span></TableCell>
-                  <TableCell><span className={cn('inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold', ESTILO_CIERRE_RED_CAMPUS[o.estadoCierre])}>{o.estadoCierre}</span></TableCell>
-                  <TableCell>{nombreDe(o.responsable)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
+      extras={(
+        <>
       <OportunidadDialog open={crearAbierto} onOpenChange={setCrearAbierto} aliados={aliados} />
       <OportunidadDialog open={!!editando} onOpenChange={(a) => { if (!a) setEditando(null); }} aliados={aliados} oportunidad={editando} />
 
@@ -211,6 +214,10 @@ export default function OportunidadesRedCampusPage() {
           oportunidadInicialId={registrandoEn?.id}
         />
       )}
-    </div>
+        </>
+      )}
+    >
+      {contenido}
+    </RedCampusPagina>
   );
 }

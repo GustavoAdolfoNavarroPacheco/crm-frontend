@@ -59,7 +59,9 @@ async function registrarCelular({ email, celular }) {
   const todos = await db().collection('allowed_users_privado').get();
   const ocupado = todos.docs.some((d) => d.id.toLowerCase() !== propio && mismoNumero(soloDigitos(d.data().celular), normalizado.digitos));
   if (ocupado) throw new NumeroEnUsoError();
-  await db().collection('allowed_users_privado').doc(propio).set({ celular: normalizado.digitos }, { merge: true });
+  // `email` va siempre: las reglas de allowed_users_privado lo exigen al crear el documento, y sin él el líder de un área no puede asignarle
+  // después la función a esa persona desde «Usuarios» (escribir `email` en un documento que no lo trae cuenta como un cambio no permitido).
+  await db().collection('allowed_users_privado').doc(propio).set({ email: propio, celular: normalizado.digitos }, { merge: true });
   return normalizado.digitos;
 }
 

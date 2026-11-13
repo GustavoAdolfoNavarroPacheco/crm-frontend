@@ -11,6 +11,9 @@ import {
   writeBatch,
   Timestamp,
   runTransaction,
+  getDocs,
+  where,
+  documentId,
 } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { addItem, setItem, convertDoc } from '@/services/firebaseService';
@@ -46,6 +49,30 @@ export const crearNotificacionSiNoExiste = async (
     if (actual.exists()) return;
     tx.set(ref, { ...data, leidoPor: [], createdAt: Timestamp.now() });
   });
+};
+
+/** Tope de ids por consulta con `in` en Firestore. */
+const MAX_IDS_POR_CONSULTA = 30;
+
+/**
+ * Crea, de entre varias alertas, solo las que todavía no existen. Primero averigua cuáles existen con UNA consulta por cada 30 ids y
+ * solo para las que faltan abre la transacción de `crearNotificacionSiNoExiste`. Antes se abría una transacción (lectura + commit) por
+ * cada alerta que no estuviera en la lista en memoria (que solo trae las últimas MAX_NOTIFICACIONES): con cientos de alertas ya creadas
+ * por la Cloud Function diaria eran cientos de peticiones en cada cambio de datos, y esa cola atrasaba cualquier escritura real
+ * (mover una oportunidad tardaba más de un minuto).
+ */
+export const crearNotificacionesSiNoExisten = async (
+  items: { id: string; data: Omit<Notificacion, 'id' | 'createdAt' | 'leidoPor'> }[],
+): Promise<void> => {
+  const existentes = new Set<string>();
+  for (let i = 0; i < items.length; i += MAX_IDS_POR_CONSULTA) {
+    const ids = items.slice(i, i + MAX_IDS_POR_CONSULTA).map((item) => item.id);
+    const snap = await getDocs(query(collection(db, COLLECTION), where(documentId(), 'in', ids)));
+    snap.forEach((d) => existentes.add(d.id));
+  }
+  for (const { id, data } of items) {
+    if (!existentes.has(id)) await crearNotificacionSiNoExiste(id, data);
+  }
 };
 
 /** Crea (o re-confirma, vía merge) una notificación con id determinístico — usado para

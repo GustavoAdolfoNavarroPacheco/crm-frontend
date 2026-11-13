@@ -6,13 +6,16 @@ import { cn } from '@/lib/utils';
 import {
   TareaTechLeap,
   EstadoTareaTechLeap,
-  PRIORIDAD_TAREA_TECH_LEAP_STYLES,
+  estiloPrioridadTarea,
   ESTADO_TAREA_TECH_LEAP_STYLES,
   esTareaTechLeapVencida,
   formatVencimientoRelativo,
 } from '../../data/tareasTechLeapData';
 
 /** Tablero Kanban de Tareas: la tarjeta arrastrable y la columna (con "Mostrar todo") que la recibe. */
+
+/** Ancho mínimo (px) de una columna del tablero para repartir sus tarjetas en dos mitades; por debajo van en una sola. */
+const ANCHO_DOS_MITADES = 380;
 
 function iniciales(email: string): string {
   const local = email.split('@')[0] || email;
@@ -23,7 +26,7 @@ export function TareaCard({ tarea, onClick, dragging }: { tarea: TareaTechLeap; 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: tarea.id });
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
   const vencida = esTareaTechLeapVencida(tarea);
-  const estiloPrioridad = PRIORIDAD_TAREA_TECH_LEAP_STYLES[tarea.prioridad];
+  const estiloPrioridad = estiloPrioridadTarea(tarea.prioridad);
 
   return (
     <div
@@ -85,9 +88,13 @@ export function KanbanColumn({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: estado });
   const estilo = ESTADO_TAREA_TECH_LEAP_STYLES[estado];
+  // Ancho real de la columna (lo mide el observador de más abajo): decide si las tarjetas van en dos mitades o en una sola fila.
+  const [anchoColumna, setAnchoColumna] = useState(0);
 
   // Repartida por índice global (par/impar) — cada mitad conserva sus propias tarjetas de
-  // principio a fin (ver MediaColumnaTareas).
+  // principio a fin (ver MediaColumnaTareas). Con cuatro columnas en pantalla, una columna angosta
+  // (menos de ANCHO_DOS_MITADES) no da para dos tarjetas lado a lado: ahí las tarjetas van en una sola fila vertical.
+  const unaSolaColumna = anchoColumna > 0 && anchoColumna < ANCHO_DOS_MITADES;
   const columnaIzquierda = tareas.filter((_, i) => i % 2 === 0);
   const columnaDerecha = tareas.filter((_, i) => i % 2 === 1);
 
@@ -135,7 +142,11 @@ export function KanbanColumn({
   useLayoutEffect(() => {
     const el = innerRef.current;
     if (!el) return;
-    const medir = () => setNaturalHeight(el.getBoundingClientRect().height);
+    const medir = () => {
+      const caja = el.getBoundingClientRect();
+      setNaturalHeight(caja.height);
+      setAnchoColumna(caja.width);
+    };
     medir();
     const observer = new ResizeObserver(medir);
     observer.observe(el);
@@ -211,8 +222,14 @@ export function KanbanColumn({
             )}
           >
             <div ref={innerRef} className="flex items-start gap-2 p-2">
-              <MediaColumnaTareas tareas={columnaIzquierda} onSelectTarea={onSelectTarea} activeId={activeId} />
-              <MediaColumnaTareas tareas={columnaDerecha} onSelectTarea={onSelectTarea} activeId={activeId} />
+              {unaSolaColumna ? (
+                <MediaColumnaTareas tareas={tareas} onSelectTarea={onSelectTarea} activeId={activeId} />
+              ) : (
+                <>
+                  <MediaColumnaTareas tareas={columnaIzquierda} onSelectTarea={onSelectTarea} activeId={activeId} />
+                  <MediaColumnaTareas tareas={columnaDerecha} onSelectTarea={onSelectTarea} activeId={activeId} />
+                </>
+              )}
             </div>
           </div>
 

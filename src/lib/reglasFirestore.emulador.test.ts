@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Firestore, type WriteBatch } from 'firebase/firestore';
 
 /**
  * Pruebas de `firestore.rules` EJECUTADAS contra el emulador de Firestore (a diferencia de
@@ -93,6 +93,45 @@ async function sembrar(ruta: string, datos: Record<string, unknown>) {
   });
 }
 
+/** Un lote de escrituras de una persona de prueba, como los que arma el CRM con `escribirLote`. */
+const lote = (quien: string, escribir: (b: WriteBatch, db: Firestore) => void) => {
+  // `como` devuelve el cliente de compatibilidad; el SDK modular (writeBatch, doc) lo acepta en ejecución, pero no en los tipos.
+  const db = como(quien) as unknown as Firestore;
+  const b = writeBatch(db);
+  escribir(b, db);
+  return b.commit();
+};
+
+/** Un evento de historial de Red Campus tal como lo escribe el CRM; `extra` lo ajusta (o lo estropea) en cada caso. */
+const eventoRC = (quien: string, entidadTipo: string, entidadId: string, extra: Record<string, unknown> = {}) => ({
+  entidadTipo, entidadId, aliadoId: 'a1', accion: 'Cambio de etapa', responsable: correo(quien), motivo: 'Hubo una reunión', visiblePara: [correo('rcGestor')],
+  createdAt: serverTimestamp(), ...extra,
+});
+
+const MARCA_RC = '2026-11-10T10:00:00.000Z';
+
+/** Cambia la etapa de una oportunidad con su evento en el mismo lote. `evento: null` lo omite; `idEvento` cambia el id. */
+const cambioDeEtapaRC = (quien: string, o: { id?: string; etapa?: string; marca?: string; evento?: Record<string, unknown> | null; idEvento?: string } = {}) => {
+  const id = o.id ?? 'o1';
+  const marca = o.marca ?? MARCA_RC;
+  const etapa = o.etapa ?? 'Contactado';
+  return lote(quien, (b, db) => {
+    b.update(doc(db, 'red_campus_oportunidades', id), { etapa, updatedAt: marca });
+    if (o.evento !== null) {
+      b.set(doc(db, 'red_campus_historial', o.idEvento ?? `${id}__etapa__${marca}`), eventoRC(quien, 'Oportunidad', id, { campo: 'etapa', valorAnterior: 'Identificado', valorNuevo: etapa, ...(o.evento ?? {}) }));
+    }
+  });
+};
+
+/** Elimina un registro de Red Campus con su evento «Eliminación» en el mismo lote. */
+const eliminarRC = (quien: string, coleccion: string, id: string, tipo: string, o: { evento?: Record<string, unknown> | null; idEvento?: string } = {}) =>
+  lote(quien, (b, db) => {
+    b.delete(doc(db, coleccion, id));
+    if (o.evento !== null) {
+      b.set(doc(db, 'red_campus_historial', o.idEvento ?? `${id}__eliminacion`), eventoRC(quien, tipo, id, { accion: 'Eliminación', valorAnterior: 'Resumen del registro', motivo: 'Registro duplicado', ...(o.evento ?? {}) }));
+    }
+  });
+
 describe('allowed_users — gestión de usuarios', () => {
   const nuevo = (roles: string[]) => ({ email: `nuevo@${DOMINIO}`, nombre: 'Nuevo', roles });
 
@@ -164,6 +203,19 @@ describe('allowed_users — gestión de usuarios', () => {
     await assertFails(updateDoc(doc(db, 'allowed_users_privado', correo('ia')), { funcionTechLeap: 'Líderes' }));
     // Un compañero de Tech Leap SIN la marca de administrador no puede.
     await assertFails(updateDoc(doc(como('tlCom'), 'allowed_users_privado', correo('tlOp')), { funcionTechLeap: 'Líderes' }));
+  });
+
+  it('documento privado creado por Orbit solo con el celular (sin email): la función se asigna sin reenviar el email; reenviarlo cuenta como cambio no permitido', async () => {
+    await sembrar(`allowed_users_privado/${correo('tlOp')}`, { celular: '573001110000' });
+    const db = como('tlAdmin');
+    const ref = doc(db, 'allowed_users_privado', correo('tlOp'));
+    // Lo que hacía la pantalla antes del arreglo: añade `email` a un documento que no lo traía → rechazado.
+    await assertFails(setDoc(ref, { email: correo('tlOp'), funcionTechLeap: 'Operativo' }, { merge: true }));
+    // Lo que hace ahora: solo el campo de la función.
+    await assertSucceeds(setDoc(ref, { funcionTechLeap: 'Operativo' }, { merge: true }));
+    // Con el email ya en el documento (Orbit lo escribe ahora y los existentes se corrigieron), reenviarlo tampoco estorba.
+    await sembrar(`allowed_users_privado/${correo('tlOp')}`, { email: correo('tlOp'), celular: '573001110000' });
+    await assertSucceeds(setDoc(ref, { email: correo('tlOp'), funcionTechLeap: 'Comercial' }, { merge: true }));
   });
 
   it('el número de WhatsApp es personal: vive en allowed_users_privado y ni quien gestiona usuarios lo pone ni lo cambia desde el cliente', async () => {
@@ -1076,7 +1128,9 @@ describe('Red Campus — aliados, contactos, oportunidades, interacciones e hist
     await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_aliados', 'e1'), { sector: 'Educación' }));
     await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_aliados', 'e1'), { sector: 'Salud' }));
     await assertFails(deleteDoc(doc(como('rcGestor'), 'red_campus_aliados', 'e1')));
-    await assertSucceeds(deleteDoc(doc(como('rcLider'), 'red_campus_aliados', 'e1')));
+    // Borrar sin su evento con motivo en el mismo lote se rechaza (ver «motivo obligatorio»); con él, el Líder borra.
+    await assertFails(deleteDoc(doc(como('rcLider'), 'red_campus_aliados', 'e1')));
+    await assertSucceeds(eliminarRC('rcLider', 'red_campus_aliados', 'e1', 'Aliado'));
   });
 
   it('contactos (datos personales): los escribe el Líder; los lee el Líder, el acceso total y el Gestor del aliado; no las direcciones ni la Junta', async () => {
@@ -1095,9 +1149,11 @@ describe('Red Campus — aliados, contactos, oportunidades, interacciones e hist
     await assertFails(setDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o2'), op({ etapa: 'Ganada' })));
     await assertFails(setDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o3'), op({ estadoCierre: 'Perdida' })));
     await assertFails(setDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o4'), op()));
-    for (const etapa of ['Contactado', 'En negociación', 'Formalizado', 'Finalizado']) {
-      await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { etapa }));
+    for (const [i, etapa] of ['Contactado', 'En negociación', 'Formalizado', 'Finalizado'].entries()) {
+      await assertSucceeds(cambioDeEtapaRC('rcLider', { etapa, marca: `2026-11-10T10:00:0${i}.000Z` }));
     }
+    // Una etapa que no existe se rechaza aunque traiga su evento.
+    await assertFails(cambioDeEtapaRC('rcLider', { etapa: 'Ganada', marca: '2026-11-10T11:00:00.000Z' }));
     await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o1'), { etapa: 'Contactado' }));
     await assertSucceeds(getDoc(doc(como('rcGestor'), 'red_campus_oportunidades', 'o1')));
     await assertFails(getDoc(doc(como('rcGestor2'), 'red_campus_oportunidades', 'o1')));
@@ -1113,7 +1169,7 @@ describe('Red Campus — aliados, contactos, oportunidades, interacciones e hist
     await assertSucceeds(updateDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i1'), { resumen: 'Se acordó una segunda reunión' }));
     await assertFails(updateDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i4'), { resumen: 'x' }));
     await assertFails(deleteDoc(doc(como('rcGestor'), 'red_campus_interacciones', 'i1')));
-    await assertSucceeds(deleteDoc(doc(como('rcLider'), 'red_campus_interacciones', 'i1')));
+    await assertSucceeds(eliminarRC('rcLider', 'red_campus_interacciones', 'i1', 'Interaccion'));
   });
 
   it('historial: solo se agrega; el responsable es quien escribe; ni el acceso total edita ni borra un evento', async () => {
@@ -1169,5 +1225,1283 @@ describe('Red Campus — aliados, contactos, oportunidades, interacciones e hist
     await assertSucceeds(getDoc(doc(como('rcGestor'), 'allowed_users_privado', correo('rcLider'))));
     await assertSucceeds(getDoc(doc(como('ceo'), 'allowed_users_privado', correo('rcLider'))));
     await assertFails(getDoc(doc(como('ia'), 'allowed_users_privado', correo('rcLider'))));
+  });
+});
+
+describe('Red Campus — motivo obligatorio comprobado por las reglas', () => {
+  const op = (extra: Record<string, unknown> = {}) => ({
+    aliadoId: 'a1', nombre: 'Réplica regional', etapa: 'Identificado', estadoCierre: 'Activa', responsable: correo('rcLider'), equipo: [],
+    visiblePara: [correo('rcLider')], updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  const al = (extra: Record<string, unknown> = {}) => ({
+    nombre: 'Alcaldía de Prueba', tipoOrganizacion: 'Pública', responsable: correo('rcLider'), equipo: [], visiblePara: [correo('rcLider')], updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  const ref = (db: Firestore, coleccion: string, id: string) => doc(db, coleccion, id);
+
+  beforeEach(async () => {
+    await sembrar('red_campus_oportunidades/o1', op());
+    await sembrar('red_campus_aliados/a1', al());
+  });
+
+  describe('cambiar la etapa', () => {
+    it('solo se acepta con su evento de historial en el mismo lote', async () => {
+      await assertSucceeds(cambioDeEtapaRC('rcLider'));
+      // El evento quedó escrito con el id que calculan el CRM y las reglas.
+      await assertSucceeds(getDoc(doc(como('rcLider'), 'red_campus_historial', `o1__etapa__${MARCA_RC}`)));
+    });
+
+    it('sin evento se rechaza, también sin la marca updatedAt', async () => {
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: null }));
+      await assertFails(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { etapa: 'Contactado' }));
+      await assertFails(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { etapa: 'Contactado', updatedAt: '2026-11-10T09:00:00.000Z' }));
+    });
+
+    it('con un motivo vacío, de solo espacios o de menos de 3 caracteres se rechaza; con 3 se acepta', async () => {
+      for (const motivo of ['', '   ', 'ok']) await assertFails(cambioDeEtapaRC('rcLider', { evento: { motivo } }));
+      await assertSucceeds(cambioDeEtapaRC('rcLider', { evento: { motivo: 'Sí.' } }));
+    });
+
+    it('un evento que no corresponde (otro campo, otra entidad, otro tipo, otra etapa, otro id) no sirve', async () => {
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: { campo: 'estadoCierre' } }));
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: { entidadId: 'o2' } }));
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: { entidadTipo: 'Aliado' } }));
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: { valorNuevo: 'Finalizado' } }));
+      await assertFails(cambioDeEtapaRC('rcLider', { idEvento: 'un-id-cualquiera' }));
+      await assertFails(cambioDeEtapaRC('rcLider', { idEvento: `o1__etapa__${MARCA_RC}x` }));
+    });
+
+    it('un evento que ya existía no se puede reutilizar: debe nacer en este lote', async () => {
+      await sembrar(`red_campus_historial/o1__etapa__${MARCA_RC}`, {
+        entidadTipo: 'Oportunidad', entidadId: 'o1', aliadoId: 'a1', accion: 'Cambio de etapa', campo: 'etapa', valorNuevo: 'Contactado', responsable: correo('rcLider'),
+        motivo: 'Motivo viejo', visiblePara: [], createdAt: Timestamp.now(),
+      });
+      await assertFails(cambioDeEtapaRC('rcLider', { evento: null }));
+      await assertFails(cambioDeEtapaRC('rcLider'));
+    });
+
+    it('el acceso total también lo cumple; el Gestor y los demás no cambian la etapa ni con su evento', async () => {
+      await assertFails(cambioDeEtapaRC('ceo', { evento: null }));
+      await assertSucceeds(cambioDeEtapaRC('ceo'));
+      await assertSucceeds(cambioDeEtapaRC('dev', { etapa: 'En negociación', marca: '2026-11-10T12:00:00.000Z' }));
+      for (const quien of ['rcGestor', 'rcFin', 'rcSin', 'ia']) {
+        await assertFails(cambioDeEtapaRC(quien, { etapa: 'Finalizado', marca: '2026-11-10T13:00:00.000Z' }));
+      }
+    });
+  });
+
+  describe('pausar, rechazar, cancelar o reabrir', () => {
+    const cierre = (quien: string, estadoCierre: string, o: { evento?: Record<string, unknown> | null; marca?: string } = {}) => {
+      const marca = o.marca ?? MARCA_RC;
+      return lote(quien, (b, db) => {
+        b.update(ref(db, 'red_campus_oportunidades', 'o1'), { estadoCierre, motivoCierre: 'Sin presupuesto', updatedAt: marca });
+        if (o.evento !== null) {
+          b.set(ref(db, 'red_campus_historial', `o1__estadoCierre__${marca}`), eventoRC(quien, 'Oportunidad', 'o1', { accion: 'Pausa', campo: 'estadoCierre', valorAnterior: 'Activa', valorNuevo: estadoCierre, ...(o.evento ?? {}) }));
+        }
+      });
+    };
+
+    it('exigen su evento con motivo', async () => {
+      await assertFails(cierre('rcLider', 'Pausada', { evento: null }));
+      await assertFails(cierre('rcLider', 'Pausada', { evento: { motivo: 'no' } }));
+      await assertFails(cierre('rcLider', 'Pausada', { evento: { campo: 'etapa' } }));
+      await assertFails(cierre('rcLider', 'Pausada', { evento: { valorNuevo: 'Cancelada' } }));
+      await assertFails(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { estadoCierre: 'Pausada', motivoCierre: 'x' }));
+      await assertSucceeds(cierre('rcLider', 'Pausada'));
+      await assertSucceeds(cierre('rcLider', 'Activa', { marca: '2026-11-10T11:00:00.000Z' }));
+    });
+  });
+
+  describe('reasignar (responsable o equipo)', () => {
+    const reasignarOp = (quien: string, cambios: Record<string, unknown>, eventos: string[], o: { motivo?: string } = {}) =>
+      lote(quien, (b, db) => {
+        b.update(ref(db, 'red_campus_oportunidades', 'o1'), { ...cambios, updatedAt: MARCA_RC });
+        for (const campo of eventos) {
+          b.set(ref(db, 'red_campus_historial', `o1__${campo}__${MARCA_RC}`), eventoRC(quien, 'Oportunidad', 'o1', {
+            accion: 'Edición de datos', campo, valorAnterior: 'antes', valorNuevo: campo === 'responsable' ? String(cambios.responsable) : 'después', motivo: o.motivo ?? 'Cambio de cargo',
+          }));
+        }
+      });
+
+    it('cada campo que cambia lleva su evento con motivo', async () => {
+      const dosCambios = { responsable: correo('rcGestor'), equipo: [correo('rcGestor2')], visiblePara: [correo('rcGestor'), correo('rcGestor2')] };
+      await assertFails(reasignarOp('rcLider', dosCambios, []));
+      await assertFails(reasignarOp('rcLider', dosCambios, ['responsable']));
+      await assertFails(reasignarOp('rcLider', dosCambios, ['equipo']));
+      await assertFails(reasignarOp('rcLider', dosCambios, ['responsable', 'equipo'], { motivo: 'a' }));
+      await assertSucceeds(reasignarOp('rcLider', dosCambios, ['responsable', 'equipo']));
+    });
+
+    it('cambiar solo el equipo pide solo el evento del equipo', async () => {
+      await assertSucceeds(reasignarOp('rcLider', { equipo: [correo('rcGestor')], visiblePara: [correo('rcLider'), correo('rcGestor')] }, ['equipo']));
+    });
+
+    it('el valor del responsable en el evento debe ser el nuevo', async () => {
+      await assertFails(lote('rcLider', (b, db) => {
+        b.update(ref(db, 'red_campus_oportunidades', 'o1'), { responsable: correo('rcGestor'), updatedAt: MARCA_RC });
+        b.set(ref(db, 'red_campus_historial', `o1__responsable__${MARCA_RC}`), eventoRC('rcLider', 'Oportunidad', 'o1', { accion: 'Edición de datos', campo: 'responsable', valorNuevo: correo('rcGestor2') }));
+      }));
+    });
+  });
+
+  describe('editar sin reasignar ni cambiar de etapa', () => {
+    it('no pide motivo: nombre, descripción o fechas se guardan como siempre', async () => {
+      await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_oportunidades', 'o1'), { nombre: 'Otro nombre', descripcion: 'Nueva', updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(doc(como('ceo'), 'red_campus_oportunidades', 'o1'), { fechaEnvioPropuesta: '2026-11-12', aprobacionesVerificadas: true }));
+      await assertSucceeds(updateDoc(doc(como('rcLider'), 'red_campus_aliados', 'a1'), { sector: 'Educación', updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('aliados: reasignar', () => {
+    const reasignarAliado = (cambios: Record<string, unknown>, eventos: string[], motivo = 'Cambio de cargo') =>
+      lote('rcLider', (b, db) => {
+        b.update(ref(db, 'red_campus_aliados', 'a1'), { ...cambios, updatedAt: MARCA_RC });
+        for (const campo of eventos) {
+          b.set(ref(db, 'red_campus_historial', `a1__${campo}__${MARCA_RC}`), eventoRC('rcLider', 'Aliado', 'a1', {
+            accion: 'Edición de datos', campo, valorAnterior: 'antes', valorNuevo: campo === 'responsable' ? String(cambios.responsable) : 'después', motivo,
+          }));
+        }
+      });
+
+    it('responsable y equipo exigen su evento con motivo', async () => {
+      const cambios = { responsable: correo('rcGestor'), equipo: [correo('rcGestor2')], visiblePara: [correo('rcGestor'), correo('rcGestor2')] };
+      await assertFails(reasignarAliado(cambios, []));
+      await assertFails(reasignarAliado(cambios, ['responsable']));
+      await assertFails(reasignarAliado(cambios, ['responsable', 'equipo'], 'no'));
+      await assertSucceeds(reasignarAliado(cambios, ['responsable', 'equipo']));
+    });
+
+    it('la propagación de visibilidad a contactos e interacciones del mismo lote no pide más', async () => {
+      await sembrar('red_campus_contactos/c1', { aliadoId: 'a1', nombre: 'Ana', visiblePara: [correo('rcLider')] });
+      await sembrar('red_campus_interacciones/i1', { aliadoId: 'a1', tipo: 'Reunión', autor: correo('rcLider'), visiblePara: [correo('rcLider')] });
+      const nueva = [correo('rcLider'), correo('rcGestor')];
+      await assertSucceeds(lote('rcLider', (b, db) => {
+        b.update(ref(db, 'red_campus_aliados', 'a1'), { equipo: [correo('rcGestor')], visiblePara: nueva, updatedAt: MARCA_RC });
+        b.set(ref(db, 'red_campus_historial', `a1__equipo__${MARCA_RC}`), eventoRC('rcLider', 'Aliado', 'a1', { accion: 'Edición de datos', campo: 'equipo', valorNuevo: correo('rcGestor') }));
+        b.update(ref(db, 'red_campus_contactos', 'c1'), { visiblePara: nueva });
+        b.update(ref(db, 'red_campus_interacciones', 'i1'), { visiblePara: nueva });
+      }));
+    });
+  });
+
+  describe('eliminar', () => {
+    const casos: [string, string, string][] = [
+      ['red_campus_aliados', 'a9', 'Aliado'],
+      ['red_campus_contactos', 'c9', 'Contacto'],
+      ['red_campus_oportunidades', 'o9', 'Oportunidad'],
+      ['red_campus_interacciones', 'i9', 'Interaccion'],
+    ];
+
+    beforeEach(async () => {
+      await sembrar('red_campus_aliados/a9', al());
+      await sembrar('red_campus_contactos/c9', { aliadoId: 'a1', nombre: 'Ana', visiblePara: [correo('rcLider')] });
+      await sembrar('red_campus_oportunidades/o9', op());
+      await sembrar('red_campus_interacciones/i9', { aliadoId: 'a1', tipo: 'Reunión', autor: correo('rcLider'), visiblePara: [correo('rcLider')] });
+    });
+
+    it('sin su evento «Eliminación» con motivo en el mismo lote no se borra nada', async () => {
+      for (const [coleccion, id, tipo] of casos) {
+        await assertFails(deleteDoc(doc(como('rcLider'), coleccion, id)));
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { evento: null }));
+        await assertFails(eliminarRC('ceo', coleccion, id, tipo, { evento: null }));
+      }
+    });
+
+    it('un motivo corto, otra acción, otro tipo, otra entidad o un id distinto no sirven', async () => {
+      for (const [coleccion, id, tipo] of casos) {
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { evento: { motivo: 'no' } }));
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { evento: { accion: 'Edición de datos' } }));
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { evento: { entidadTipo: tipo === 'Aliado' ? 'Contacto' : 'Aliado' } }));
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { evento: { entidadId: 'otro' } }));
+        await assertFails(eliminarRC('rcLider', coleccion, id, tipo, { idEvento: `${id}__eliminar` }));
+      }
+    });
+
+    it('con su evento, el Líder y el acceso total borran; el Gestor y los demás no, ni con evento', async () => {
+      for (const [coleccion, id, tipo] of casos) {
+        for (const quien of ['rcGestor', 'rcFin', 'rcSin', 'ia']) await assertFails(eliminarRC(quien, coleccion, id, tipo));
+      }
+      await assertSucceeds(eliminarRC('rcLider', 'red_campus_aliados', 'a9', 'Aliado'));
+      await assertSucceeds(eliminarRC('ceo', 'red_campus_contactos', 'c9', 'Contacto'));
+      await assertSucceeds(eliminarRC('dev', 'red_campus_oportunidades', 'o9', 'Oportunidad'));
+      await assertSucceeds(eliminarRC('rcLider', 'red_campus_interacciones', 'i9', 'Interaccion'));
+      for (const [, id] of casos) await assertSucceeds(getDoc(doc(como('rcLider'), 'red_campus_historial', `${id}__eliminacion`)));
+    });
+  });
+});
+
+describe('Red Campus — compromisos (Fase 2)', () => {
+  const compromiso = (extra: Record<string, unknown> = {}) => ({
+    aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', descripcion: 'Enviar la propuesta ajustada', origen: 'Reunión', responsable: correo('rcGestor'),
+    fechaLimite: '2026-12-01', estado: 'Pendiente', visiblePara: [correo('rcGestor'), correo('rcLider')], creadoPor: correo('rcLider'), updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  // `como` devuelve el cliente de compatibilidad: el SDK modular lo acepta en ejecución, pero no en los tipos.
+  const ref = (db: unknown, id: string) => doc(db as Firestore, 'red_campus_compromisos', id);
+
+  beforeEach(async () => {
+    await sembrar('red_campus_aliados/a1', { nombre: 'Alcaldía de Prueba', tipoOrganizacion: 'Pública', responsable: correo('rcLider'), equipo: [correo('rcGestor')], visiblePara: [correo('rcLider'), correo('rcGestor')] });
+    await sembrar('red_campus_compromisos/k1', compromiso());
+    await sembrar('red_campus_compromisos/k2', compromiso({ responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2'), correo('rcLider')] }));
+  });
+
+  /** Un cambio de estado como el del CRM: el compromiso y su evento con el id que esperan las reglas. */
+  const cambioDeEstado = (quien: string, id: string, estado: string, o: { evento?: Record<string, unknown> | null; marca?: string } = {}) => {
+    const marca = o.marca ?? MARCA_RC;
+    return lote(quien, (b, db) => {
+      b.update(ref(db, id), { estado, motivoCierre: 'Se cumplió', fechaCumplimiento: estado === 'Cumplido' ? '2026-11-10' : '', updatedAt: marca });
+      if (o.evento !== null) {
+        b.set(doc(db, 'red_campus_historial', `${id}__estado__${marca}`), eventoRC(quien, 'Compromiso', id, { accion: 'Cumplimiento', campo: 'estado', valorAnterior: 'Pendiente', valorNuevo: estado, ...(o.evento ?? {}) }));
+      }
+    });
+  };
+
+  describe('crear', () => {
+    it('el Líder y el acceso total crean; el Gestor, solo de lo que ve y a su nombre', async () => {
+      await assertSucceeds(setDoc(ref(como('rcLider'), 'n1'), compromiso()));
+      await assertSucceeds(setDoc(ref(como('ceo'), 'n2'), compromiso()));
+      await assertSucceeds(setDoc(ref(como('rcGestor'), 'n3'), compromiso({ creadoPor: correo('rcGestor') })));
+      // De lo que no ve, o a nombre de otro, no.
+      await assertFails(setDoc(ref(como('rcGestor'), 'n4'), compromiso({ creadoPor: correo('rcGestor'), visiblePara: [correo('rcGestor2')] })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n5'), compromiso({ creadoPor: correo('rcLider') })));
+    });
+
+    it('las direcciones, la Junta, quien no tiene función y otras áreas no crean', async () => {
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia', 'tlLider']) {
+        await assertFails(setDoc(ref(como(quien), `x-${quien}`), compromiso({ creadoPor: correo(quien), visiblePara: [correo(quien)] })));
+      }
+      await assertFails(setDoc(ref(forastero(), 'f'), compromiso()));
+      await assertFails(setDoc(ref(anonimo(), 'g'), compromiso()));
+    });
+
+    it('nace Pendiente y con datos válidos: estado, origen, fecha, descripción, responsable y aliado', async () => {
+      const lider = como('rcLider');
+      await assertFails(setDoc(ref(lider, 'v1'), compromiso({ estado: 'Cumplido' })));
+      await assertFails(setDoc(ref(lider, 'v2'), compromiso({ estado: 'Inventado' })));
+      await assertFails(setDoc(ref(lider, 'v3'), compromiso({ origen: 'Rumor' })));
+      for (const fechaLimite of ['2026-1-1', '01/12/2026', '', 20261201]) await assertFails(setDoc(ref(lider, 'v4'), compromiso({ fechaLimite })));
+      await assertFails(setDoc(ref(lider, 'v5'), compromiso({ descripcion: '' })));
+      await assertFails(setDoc(ref(lider, 'v6'), compromiso({ descripcion: 'x'.repeat(501) })));
+      await assertFails(setDoc(ref(lider, 'v7'), compromiso({ responsable: '' })));
+      await assertFails(setDoc(ref(lider, 'v8'), compromiso({ aliadoId: '' })));
+      await assertFails(setDoc(ref(lider, 'v9'), compromiso({ visiblePara: 'rcgestor' })));
+      for (const origen of ['Reunión', 'Convenio', 'Otro']) await assertSucceeds(setDoc(ref(lider, `o-${origen}`), compromiso({ origen })));
+    });
+  });
+
+  describe('leer', () => {
+    it('el Líder y el acceso total leen todo; el Gestor solo lo suyo (y su consulta debe filtrar); las demás funciones no', async () => {
+      await assertSucceeds(getDocs(collection(como('rcLider'), 'red_campus_compromisos')));
+      await assertSucceeds(getDocs(collection(como('ceo'), 'red_campus_compromisos')));
+      await assertSucceeds(getDoc(ref(como('rcGestor'), 'k1')));
+      await assertFails(getDoc(ref(como('rcGestor'), 'k2')));
+      await assertFails(getDocs(collection(como('rcGestor'), 'red_campus_compromisos')));
+      const suyos = await assertSucceeds(getDocs(query(collection(como('rcGestor'), 'red_campus_compromisos'), where('visiblePara', 'array-contains', correo('rcGestor')))));
+      if (suyos.size !== 1) throw new Error(`El Gestor debía ver 1 compromiso y vio ${suyos.size}`);
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(getDoc(ref(como(quien), 'k1')));
+    });
+  });
+
+  describe('cumplir, cancelar y reabrir', () => {
+    it('solo se acepta con su evento de historial con motivo en el mismo lote (Líder, Gestor de lo suyo y acceso total)', async () => {
+      await assertSucceeds(cambioDeEstado('rcLider', 'k1', 'Cumplido'));
+      await assertSucceeds(getDoc(doc(como('rcLider'), 'red_campus_historial', `k1__estado__${MARCA_RC}`)));
+      await assertSucceeds(cambioDeEstado('rcGestor', 'k1', 'Cancelado', { marca: '2026-11-11T10:00:00.000Z' }));
+      await assertSucceeds(cambioDeEstado('ceo', 'k1', 'Pendiente', { marca: '2026-11-12T10:00:00.000Z' }));
+    });
+
+    it('sin evento, con motivo corto, con otro campo, otro valor, otro tipo u otro id se rechaza', async () => {
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: null }));
+      await assertFails(updateDoc(ref(como('rcLider'), 'k1'), { estado: 'Cumplido' }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k1'), { estado: 'Cumplido', updatedAt: MARCA_RC }));
+      for (const motivo of ['', '  ', 'no']) await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: { motivo } }));
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: { campo: 'fechaLimite' } }));
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: { valorNuevo: 'Cancelado' } }));
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: { entidadTipo: 'Oportunidad' } }));
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Cumplido', { evento: { entidadId: 'k2' } }));
+      await assertFails(cambioDeEstado('rcLider', 'k1', 'Inventado'));
+    });
+
+    it('el Gestor no cambia el estado de lo que no ve; las demás funciones, de nada', async () => {
+      await assertFails(cambioDeEstado('rcGestor', 'k2', 'Cumplido'));
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(cambioDeEstado(quien, 'k1', 'Cumplido'));
+    });
+  });
+
+  describe('posponer la fecha límite', () => {
+    const posponer = (quien: string, o: { evento?: Record<string, unknown> | null } = {}) =>
+      lote(quien, (b, db) => {
+        b.update(ref(db, 'k1'), { fechaLimite: '2026-12-15', updatedAt: MARCA_RC });
+        if (o.evento !== null) {
+          b.set(doc(db, 'red_campus_historial', `k1__fechaLimite__${MARCA_RC}`), eventoRC(quien, 'Compromiso', 'k1', { accion: 'Edición de datos', campo: 'fechaLimite', valorAnterior: '2026-12-01', valorNuevo: '2026-12-15', ...(o.evento ?? {}) }));
+        }
+      });
+
+    it('exige su evento con motivo: sin él una fecha no se corre en silencio, ni por el Líder ni por el Gestor', async () => {
+      await assertFails(posponer('rcLider', { evento: null }));
+      await assertFails(posponer('rcGestor', { evento: null }));
+      await assertFails(posponer('rcLider', { evento: { motivo: 'ya' } }));
+      await assertFails(posponer('rcLider', { evento: { valorNuevo: '2026-12-30' } }));
+      await assertSucceeds(posponer('rcGestor'));
+    });
+  });
+
+  describe('reasignar', () => {
+    const reasignar = (quien: string, o: { evento?: Record<string, unknown> | null; extra?: Record<string, unknown> } = {}) =>
+      lote(quien, (b, db) => {
+        b.update(ref(db, 'k1'), { responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2'), correo('rcLider'), correo('rcGestor')], updatedAt: MARCA_RC, ...(o.extra ?? {}) });
+        if (o.evento !== null) {
+          b.set(doc(db, 'red_campus_historial', `k1__responsable__${MARCA_RC}`), eventoRC(quien, 'Compromiso', 'k1', { accion: 'Edición de datos', campo: 'responsable', valorAnterior: correo('rcGestor'), valorNuevo: correo('rcGestor2'), ...(o.evento ?? {}) }));
+        }
+      });
+
+    it('lo hace el Líder o el acceso total con su evento y motivo; sin evento no', async () => {
+      await assertFails(reasignar('rcLider', { evento: null }));
+      await assertFails(reasignar('rcLider', { evento: { motivo: 'x' } }));
+      await assertFails(reasignar('rcLider', { evento: { valorNuevo: correo('rcLider') } }));
+      await assertSucceeds(reasignar('rcLider'));
+    });
+
+    it('el Gestor no reasigna aunque traiga su evento, ni cambia a quién lo ve ni el aliado', async () => {
+      await assertFails(reasignar('rcGestor'));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k1'), { visiblePara: [correo('rcGestor')], updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k1'), { aliadoId: 'otro', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k1'), { creadoPor: correo('rcGestor'), updatedAt: MARCA_RC }));
+    });
+
+    it('la propagación desde el aliado (solo cambia a quién lo ve) no pide motivo', async () => {
+      await assertSucceeds(updateDoc(ref(como('rcLider'), 'k1'), { visiblePara: [correo('rcGestor'), correo('rcLider'), correo('rcGestor2')] }));
+    });
+  });
+
+  describe('editar sin cambiar estado, fecha ni responsable', () => {
+    it('la descripción, el origen y la oportunidad se editan sin motivo: el Líder en todo, el Gestor en lo suyo', async () => {
+      await assertSucceeds(updateDoc(ref(como('rcLider'), 'k1'), { descripcion: 'Enviar la propuesta final', updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(ref(como('rcGestor'), 'k1'), { origen: 'Convenio', oportunidadId: 'o1', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k2'), { descripcion: 'No es mío', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'k1'), { descripcion: '', updatedAt: MARCA_RC }));
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(updateDoc(ref(como(quien), 'k1'), { descripcion: 'No debería', updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('eliminar', () => {
+    it('solo el Líder y el acceso total, con su evento «Eliminación» y motivo en el mismo lote', async () => {
+      await assertFails(deleteDoc(ref(como('rcLider'), 'k1')));
+      await assertFails(eliminarRC('rcLider', 'red_campus_compromisos', 'k1', 'Compromiso', { evento: null }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_compromisos', 'k1', 'Compromiso', { evento: { motivo: 'no' } }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_compromisos', 'k1', 'Compromiso', { evento: { entidadTipo: 'Aliado' } }));
+      for (const quien of ['rcGestor', 'rcFin', 'rcSin', 'ia']) await assertFails(eliminarRC(quien, 'red_campus_compromisos', 'k1', 'Compromiso'));
+      await assertSucceeds(eliminarRC('rcLider', 'red_campus_compromisos', 'k1', 'Compromiso'));
+      await assertSucceeds(eliminarRC('ceo', 'red_campus_compromisos', 'k2', 'Compromiso'));
+    });
+  });
+});
+
+describe('Red Campus — proyectos y convenios (Fase 2)', () => {
+  const proyecto = (extra: Record<string, unknown> = {}) => ({
+    aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', nombre: 'Réplica regional', tipo: 'Convenio', estado: 'En ejecución', avance: 20,
+    vigenciaInicio: '2026-01-01', vigenciaFin: '2026-12-31', pais: 'Colombia', responsable: correo('rcGestor'), equipo: [correo('rcGestor2')],
+    visiblePara: [correo('rcGestor'), correo('rcGestor2')], creadoPor: correo('rcLider'), updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  // `como` devuelve el cliente de compatibilidad: el SDK modular lo acepta en ejecución, pero no en los tipos.
+  const ref = (db: unknown, id: string) => doc(db as Firestore, 'red_campus_proyectos', id);
+
+  beforeEach(async () => {
+    await sembrar('red_campus_proyectos/p1', proyecto());
+    await sembrar('red_campus_proyectos/p2', proyecto({ responsable: correo('rcGestor2'), equipo: [], visiblePara: [correo('rcGestor2')] }));
+  });
+
+  /** Un cambio con su evento (o sin él) en el mismo lote: `campos` son los campos del proyecto que cambian y que exigen motivo. */
+  const cambio = (quien: string, id: string, campos: Record<string, unknown>, o: { eventos?: string[]; motivo?: string; marca?: string } = {}) => {
+    const marca = o.marca ?? MARCA_RC;
+    const eventos = o.eventos ?? Object.keys(campos).filter((c) => ['estado', 'responsable', 'equipo', 'vigenciaInicio', 'vigenciaFin'].includes(c));
+    return lote(quien, (b, db) => {
+      b.update(ref(db, id), { ...campos, updatedAt: marca });
+      for (const campo of eventos) {
+        const nuevo = campos[campo];
+        b.set(doc(db, 'red_campus_historial', `${id}__${campo}__${marca}`), eventoRC(quien, 'Proyecto', id, {
+          accion: 'Edición de datos', campo, valorAnterior: 'antes', valorNuevo: Array.isArray(nuevo) ? 'después' : String(nuevo), motivo: o.motivo ?? 'Acordado con el aliado',
+        }));
+      }
+    });
+  };
+
+  describe('crear', () => {
+    it('el Líder y el acceso total crean; el Gestor, solo de lo que ve y a su nombre', async () => {
+      await assertSucceeds(setDoc(ref(como('rcLider'), 'n1'), proyecto({ estado: 'En revisión' })));
+      await assertSucceeds(setDoc(ref(como('ceo'), 'n2'), proyecto()));
+      await assertSucceeds(setDoc(ref(como('rcGestor'), 'n3'), proyecto({ creadoPor: correo('rcGestor') })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n4'), proyecto({ creadoPor: correo('rcGestor'), visiblePara: [correo('rcGestor2')] })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n5'), proyecto({ creadoPor: correo('rcLider') })));
+    });
+
+    it('las direcciones, la Junta, quien no tiene función y otras áreas no crean', async () => {
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia', 'tlLider']) {
+        await assertFails(setDoc(ref(como(quien), `x-${quien}`), proyecto({ creadoPor: correo(quien), visiblePara: [correo(quien)] })));
+      }
+      await assertFails(setDoc(ref(forastero(), 'f'), proyecto()));
+      await assertFails(setDoc(ref(anonimo(), 'g'), proyecto()));
+    });
+
+    it('nace en revisión o en ejecución y con datos válidos: tipo, avance, vigencia, nombre y responsable', async () => {
+      const lider = como('rcLider');
+      for (const estado of ['Suspendido', 'Finalizado', 'Cancelado', 'Inventado']) await assertFails(setDoc(ref(lider, `e-${estado}`), proyecto({ estado })));
+      await assertFails(setDoc(ref(lider, 'v1'), proyecto({ tipo: 'Otro' })));
+      for (const avance of [-1, 101, 50.5, '50', null]) await assertFails(setDoc(ref(lider, 'v2'), proyecto({ avance })));
+      for (const vigenciaFin of ['2026-1-1', '31/12/2026', '', 20261231]) await assertFails(setDoc(ref(lider, 'v3'), proyecto({ vigenciaFin })));
+      await assertFails(setDoc(ref(lider, 'v4'), proyecto({ vigenciaInicio: '2026-06-01', vigenciaFin: '2026-05-31' })));
+      await assertFails(setDoc(ref(lider, 'v5'), proyecto({ nombre: '' })));
+      await assertFails(setDoc(ref(lider, 'v6'), proyecto({ nombre: 'x'.repeat(201) })));
+      await assertFails(setDoc(ref(lider, 'v7'), proyecto({ responsable: '' })));
+      await assertFails(setDoc(ref(lider, 'v8'), proyecto({ aliadoId: '' })));
+      await assertFails(setDoc(ref(lider, 'v9'), proyecto({ visiblePara: 'rcgestor' })));
+      // La vigencia es opcional; el avance 0 y 100 son válidos.
+      const sinVigencia = Object.fromEntries(Object.entries(proyecto({ avance: 0 })).filter(([campo]) => !campo.startsWith('vigencia')));
+      await assertSucceeds(setDoc(ref(lider, 'ok1'), sinVigencia));
+      await assertSucceeds(setDoc(ref(lider, 'ok2'), proyecto({ avance: 100 })));
+      await assertSucceeds(setDoc(ref(lider, 'ok3'), proyecto({ vigenciaInicio: '2026-06-01', vigenciaFin: '2026-06-01', tipo: 'Proyecto' })));
+    });
+  });
+
+  describe('leer', () => {
+    it('el Líder y el acceso total leen todo; el Gestor solo lo suyo (y su consulta debe filtrar); las demás funciones no', async () => {
+      await assertSucceeds(getDocs(collection(como('rcLider'), 'red_campus_proyectos')));
+      await assertSucceeds(getDocs(collection(como('ceo'), 'red_campus_proyectos')));
+      await assertSucceeds(getDoc(ref(como('rcGestor'), 'p1')));
+      await assertFails(getDoc(ref(como('rcGestor'), 'p2')));
+      await assertFails(getDocs(collection(como('rcGestor'), 'red_campus_proyectos')));
+      const suyos = await assertSucceeds(getDocs(query(collection(como('rcGestor'), 'red_campus_proyectos'), where('visiblePara', 'array-contains', correo('rcGestor')))));
+      if (suyos.size !== 1) throw new Error(`El Gestor debía ver 1 proyecto y vio ${suyos.size}`);
+      // Dirección Financiera ve todos los proyectos (matriz: «V»); las cifras no están en el proyecto.
+      await assertSucceeds(getDoc(ref(como('rcFin'), 'p1')));
+      await assertSucceeds(getDoc(ref(como('rcFin'), 'p2')));
+      await assertSucceeds(getDocs(collection(como('rcFin'), 'red_campus_proyectos')));
+      for (const quien of ['rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(getDoc(ref(como(quien), 'p1')));
+    });
+  });
+
+  describe('cambiar el estado', () => {
+    it('solo el Líder y el acceso total, con su evento y motivo en el mismo lote', async () => {
+      await assertFails(cambio('rcLider', 'p1', { estado: 'Suspendido' }, { eventos: [] }));
+      await assertFails(updateDoc(ref(como('rcLider'), 'p1'), { estado: 'Suspendido' }));
+      for (const motivo of ['', '  ', 'no']) await assertFails(cambio('rcLider', 'p1', { estado: 'Suspendido' }, { motivo }));
+      await assertFails(cambio('rcLider', 'p1', { estado: 'Inventado' }));
+      await assertSucceeds(cambio('rcLider', 'p1', { estado: 'Suspendido' }));
+      await assertSucceeds(cambio('ceo', 'p1', { estado: 'En ejecución' }, { marca: '2026-11-11T10:00:00.000Z' }));
+      // Finalizar lo deja al 100 %: el avance cambia en el mismo lote, sin motivo propio.
+      await assertSucceeds(cambio('rcLider', 'p1', { estado: 'Finalizado', avance: 100 }, { marca: '2026-11-12T10:00:00.000Z' }));
+    });
+
+    it('el Gestor no cambia el estado, ni de lo suyo, aunque traiga su evento', async () => {
+      await assertFails(cambio('rcGestor', 'p1', { estado: 'Suspendido' }));
+      await assertFails(cambio('rcFin', 'p1', { estado: 'Suspendido' }));
+    });
+  });
+
+  describe('reasignar', () => {
+    const nuevos = { responsable: correo('rcLider'), equipo: [correo('rcGestor')], visiblePara: [correo('rcLider'), correo('rcGestor')] };
+
+    it('lo hace el Líder con un evento con motivo por cada campo que cambia; el Gestor no', async () => {
+      await assertFails(cambio('rcLider', 'p1', nuevos, { eventos: ['responsable'] }));
+      await assertFails(cambio('rcLider', 'p1', nuevos, { eventos: [] }));
+      await assertFails(cambio('rcGestor', 'p1', nuevos));
+      await assertSucceeds(cambio('rcLider', 'p1', nuevos));
+    });
+
+    it('el Gestor no cambia a quién lo ve ni el aliado', async () => {
+      await assertFails(updateDoc(ref(como('rcGestor'), 'p1'), { visiblePara: [correo('rcGestor')], updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'p1'), { aliadoId: 'otro', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'p1'), { tipo: 'Proyecto', updatedAt: MARCA_RC }));
+    });
+
+    it('el caso más cargado —reasignar, cambiar el equipo y las dos fechas de la vigencia a la vez— no excede el límite de lecturas de las reglas', async () => {
+      await assertSucceeds(cambio('rcLider', 'p1', { ...nuevos, vigenciaInicio: '2026-02-01', vigenciaFin: '2027-06-30' }));
+    });
+  });
+
+  describe('la vigencia', () => {
+    it('cambiarla exige su evento con motivo, para el Líder y también para el Gestor', async () => {
+      await assertFails(cambio('rcLider', 'p1', { vigenciaFin: '2027-12-31' }, { eventos: [] }));
+      await assertFails(cambio('rcGestor', 'p1', { vigenciaFin: '2027-12-31' }, { eventos: [] }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'p1'), { vigenciaFin: '2027-12-31', updatedAt: MARCA_RC }));
+      await assertFails(cambio('rcLider', 'p1', { vigenciaFin: '2027-12-31' }, { motivo: 'ok' }));
+      await assertSucceeds(cambio('rcGestor', 'p1', { vigenciaFin: '2027-12-31' }));
+    });
+
+    it('un fin anterior al inicio, una fecha que no es de calendario o quitar el fin sin motivo se rechazan', async () => {
+      await assertFails(cambio('rcLider', 'p1', { vigenciaFin: '2025-12-31' }));
+      await assertFails(cambio('rcLider', 'p1', { vigenciaFin: '2027-1-1' }));
+      await assertFails(updateDoc(ref(como('rcLider'), 'p1'), { vigenciaFin: deleteField(), updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('avance y datos del proyecto', () => {
+    it('el avance, el nombre, el territorio y la financiación se actualizan sin motivo: el Líder en todo, el Gestor en lo suyo', async () => {
+      await assertSucceeds(updateDoc(ref(como('rcLider'), 'p1'), { avance: 40, updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(ref(como('rcGestor'), 'p1'), { avance: 60, region: 'Santander', fuenteFinanciacion: 'Mixta', nombre: 'Réplica regional II', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 'p2'), { avance: 60, updatedAt: MARCA_RC }));
+      for (const avance of [-5, 101, 33.3, '70']) await assertFails(updateDoc(ref(como('rcGestor'), 'p1'), { avance, updatedAt: MARCA_RC }));
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(updateDoc(ref(como(quien), 'p1'), { avance: 70, updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('eliminar', () => {
+    it('solo el Líder y el acceso total, con su evento «Eliminación» y motivo en el mismo lote', async () => {
+      await assertFails(deleteDoc(ref(como('rcLider'), 'p1')));
+      await assertFails(eliminarRC('rcLider', 'red_campus_proyectos', 'p1', 'Proyecto', { evento: null }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_proyectos', 'p1', 'Proyecto', { evento: { motivo: 'no' } }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_proyectos', 'p1', 'Proyecto', { evento: { entidadTipo: 'Compromiso' } }));
+      for (const quien of ['rcGestor', 'rcFin', 'rcSin', 'ia']) await assertFails(eliminarRC(quien, 'red_campus_proyectos', 'p1', 'Proyecto'));
+      await assertSucceeds(eliminarRC('rcLider', 'red_campus_proyectos', 'p1', 'Proyecto'));
+      await assertSucceeds(eliminarRC('ceo', 'red_campus_proyectos', 'p2', 'Proyecto'));
+    });
+  });
+});
+
+describe('Red Campus — actividades del cronograma (Fase 2)', () => {
+  const actividad = (extra: Record<string, unknown> = {}) => ({
+    proyectoId: 'p1', proyectoNombre: 'Réplica regional', aliadoId: 'a1', nombre: 'Taller de arranque', responsable: correo('rcGestor'),
+    fechaInicio: '2026-11-01', fechaFin: '2026-12-01', estado: 'Pendiente', visiblePara: [correo('rcGestor'), correo('rcLider')], creadoPor: correo('rcLider'),
+    updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  // `como` devuelve el cliente de compatibilidad: el SDK modular lo acepta en ejecución, pero no en los tipos.
+  const ref = (db: unknown, id: string) => doc(db as Firestore, 'red_campus_actividades', id);
+
+  beforeEach(async () => {
+    await sembrar('red_campus_actividades/t1', actividad());
+    await sembrar('red_campus_actividades/t2', actividad({ responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2'), correo('rcLider')] }));
+  });
+
+  /** Un cambio con su evento (o sin él) en el mismo lote. `eventos` son los campos con evento; por defecto, los que exigen motivo. */
+  const cambio = (quien: string, id: string, campos: Record<string, unknown>, o: { eventos?: string[]; motivo?: string; marca?: string } = {}) => {
+    const marca = o.marca ?? MARCA_RC;
+    const eventos = o.eventos ?? Object.keys(campos).filter((c) => ['estado', 'fechaFin', 'responsable'].includes(c));
+    return lote(quien, (b, db) => {
+      b.update(ref(db, id), { ...campos, updatedAt: marca });
+      for (const campo of eventos) {
+        b.set(doc(db, 'red_campus_historial', `${id}__${campo}__${marca}`), eventoRC(quien, 'Actividad', id, {
+          accion: 'Edición de datos', campo, valorAnterior: 'antes', valorNuevo: String(campos[campo]), motivo: o.motivo ?? 'Acordado con el equipo',
+        }));
+      }
+    });
+  };
+
+  describe('crear', () => {
+    it('el Líder y el acceso total crean; el Gestor, solo de lo que ve y a su nombre', async () => {
+      await assertSucceeds(setDoc(ref(como('rcLider'), 'n1'), actividad()));
+      await assertSucceeds(setDoc(ref(como('ceo'), 'n2'), actividad()));
+      await assertSucceeds(setDoc(ref(como('rcGestor'), 'n3'), actividad({ creadoPor: correo('rcGestor') })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n4'), actividad({ creadoPor: correo('rcGestor'), visiblePara: [correo('rcGestor2')] })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n5'), actividad({ creadoPor: correo('rcLider') })));
+    });
+
+    it('las direcciones, la Junta, quien no tiene función y otras áreas no crean', async () => {
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia', 'tlLider']) {
+        await assertFails(setDoc(ref(como(quien), `x-${quien}`), actividad({ creadoPor: correo(quien), visiblePara: [correo(quien)] })));
+      }
+      await assertFails(setDoc(ref(forastero(), 'f'), actividad()));
+      await assertFails(setDoc(ref(anonimo(), 'g'), actividad()));
+    });
+
+    it('nace Pendiente y con datos válidos: estado, fechas, nombre, responsable y proyecto', async () => {
+      const lider = como('rcLider');
+      for (const estado of ['En curso', 'Completada', 'Cancelada', 'Inventado']) await assertFails(setDoc(ref(lider, `e-${estado}`), actividad({ estado })));
+      for (const fechaFin of ['2026-1-1', '01/12/2026', '', 20261201]) await assertFails(setDoc(ref(lider, 'v1'), actividad({ fechaFin })));
+      await assertFails(setDoc(ref(lider, 'v2'), actividad({ fechaInicio: '2026-12-02', fechaFin: '2026-12-01' })));
+      await assertFails(setDoc(ref(lider, 'v3'), actividad({ fechaInicio: 'ayer' })));
+      await assertFails(setDoc(ref(lider, 'v4'), actividad({ nombre: '' })));
+      await assertFails(setDoc(ref(lider, 'v5'), actividad({ nombre: 'x'.repeat(201) })));
+      await assertFails(setDoc(ref(lider, 'v6'), actividad({ responsable: '' })));
+      await assertFails(setDoc(ref(lider, 'v7'), actividad({ proyectoId: '' })));
+      await assertFails(setDoc(ref(lider, 'v8'), actividad({ aliadoId: '' })));
+      await assertFails(setDoc(ref(lider, 'v9'), actividad({ visiblePara: 'rcgestor' })));
+      // El inicio es opcional, y puede ser el mismo día del fin.
+      const sinInicio = Object.fromEntries(Object.entries(actividad()).filter(([campo]) => campo !== 'fechaInicio'));
+      await assertSucceeds(setDoc(ref(lider, 'ok1'), sinInicio));
+      await assertSucceeds(setDoc(ref(lider, 'ok2'), actividad({ fechaInicio: '2026-12-01', fechaFin: '2026-12-01' })));
+    });
+  });
+
+  describe('leer', () => {
+    it('el Líder y el acceso total leen todo; el Gestor solo lo suyo (y su consulta debe filtrar); las demás funciones no', async () => {
+      await assertSucceeds(getDocs(collection(como('rcLider'), 'red_campus_actividades')));
+      await assertSucceeds(getDocs(collection(como('ceo'), 'red_campus_actividades')));
+      await assertSucceeds(getDoc(ref(como('rcGestor'), 't1')));
+      await assertFails(getDoc(ref(como('rcGestor'), 't2')));
+      await assertFails(getDocs(collection(como('rcGestor'), 'red_campus_actividades')));
+      const suyas = await assertSucceeds(getDocs(query(collection(como('rcGestor'), 'red_campus_actividades'), where('visiblePara', 'array-contains', correo('rcGestor')))));
+      if (suyas.size !== 1) throw new Error(`El Gestor debía ver 1 actividad y vio ${suyas.size}`);
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(getDoc(ref(como(quien), 't1')));
+    });
+  });
+
+  describe('cambiar el estado', () => {
+    it('solo se acepta con su evento con motivo en el mismo lote: el Líder, el Gestor de lo suyo y el acceso total', async () => {
+      await assertFails(cambio('rcLider', 't1', { estado: 'En curso' }, { eventos: [] }));
+      await assertFails(updateDoc(ref(como('rcLider'), 't1'), { estado: 'En curso' }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { estado: 'En curso', updatedAt: MARCA_RC }));
+      for (const motivo of ['', '  ', 'no']) await assertFails(cambio('rcLider', 't1', { estado: 'En curso' }, { motivo }));
+      await assertFails(cambio('rcLider', 't1', { estado: 'Inventado' }));
+      await assertSucceeds(cambio('rcLider', 't1', { estado: 'En curso' }));
+      await assertSucceeds(cambio('rcGestor', 't1', { estado: 'Completada', fechaCompletada: '2026-11-10', motivoCierre: 'Se hizo' }, { marca: '2026-11-11T10:00:00.000Z' }));
+      await assertSucceeds(cambio('ceo', 't1', { estado: 'Pendiente', fechaCompletada: '' }, { marca: '2026-11-12T10:00:00.000Z' }));
+    });
+
+    it('el Gestor no cambia el estado de lo que no ve; las demás funciones, de nada', async () => {
+      await assertFails(cambio('rcGestor', 't2', { estado: 'En curso' }));
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(cambio(quien, 't1', { estado: 'En curso' }));
+    });
+  });
+
+  describe('reprogramar la fecha de fin', () => {
+    it('exige su evento con motivo, para el Líder y también para el Gestor', async () => {
+      await assertFails(cambio('rcLider', 't1', { fechaFin: '2026-12-15' }, { eventos: [] }));
+      await assertFails(cambio('rcGestor', 't1', { fechaFin: '2026-12-15' }, { eventos: [] }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { fechaFin: '2026-12-15', updatedAt: MARCA_RC }));
+      await assertFails(cambio('rcLider', 't1', { fechaFin: '2026-12-15' }, { motivo: 'ya' }));
+      await assertFails(cambio('rcLider', 't1', { fechaFin: '2026-10-15' }));
+      await assertSucceeds(cambio('rcGestor', 't1', { fechaFin: '2026-12-15' }));
+    });
+  });
+
+  describe('reasignar', () => {
+    const nuevos = { responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2'), correo('rcLider'), correo('rcGestor')] };
+
+    it('lo hace el Líder con su evento y motivo; el Gestor no, aunque lo traiga', async () => {
+      await assertFails(cambio('rcLider', 't1', nuevos, { eventos: [] }));
+      await assertFails(cambio('rcLider', 't1', nuevos, { motivo: 'x' }));
+      await assertFails(cambio('rcGestor', 't1', nuevos));
+      await assertSucceeds(cambio('rcLider', 't1', nuevos));
+    });
+
+    it('el Gestor no cambia a quién la ve, el proyecto ni el aliado; la propagación desde el proyecto no pide motivo', async () => {
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { visiblePara: [correo('rcGestor')], updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { proyectoId: 'otro', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { aliadoId: 'otro', updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(ref(como('rcLider'), 't1'), { visiblePara: [correo('rcGestor'), correo('rcLider'), correo('rcGestor2')] }));
+    });
+  });
+
+  describe('editar sin cambiar estado, fecha de fin ni responsable', () => {
+    it('el nombre, la descripción y el inicio se editan sin motivo: el Líder en todo, el Gestor en lo suyo', async () => {
+      await assertSucceeds(updateDoc(ref(como('rcLider'), 't1'), { nombre: 'Taller de arranque I', updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(ref(como('rcGestor'), 't1'), { descripcion: 'Con el equipo técnico', fechaInicio: '2026-11-05', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't2'), { nombre: 'No es mía', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { nombre: '', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(ref(como('rcGestor'), 't1'), { fechaInicio: '2026-12-31', updatedAt: MARCA_RC }));
+      for (const quien of ['rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(updateDoc(ref(como(quien), 't1'), { nombre: 'No debería', updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('eliminar', () => {
+    it('solo el Líder y el acceso total, con su evento «Eliminación» y motivo en el mismo lote', async () => {
+      await assertFails(deleteDoc(ref(como('rcLider'), 't1')));
+      await assertFails(eliminarRC('rcLider', 'red_campus_actividades', 't1', 'Actividad', { evento: null }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_actividades', 't1', 'Actividad', { evento: { motivo: 'no' } }));
+      await assertFails(eliminarRC('rcLider', 'red_campus_actividades', 't1', 'Actividad', { evento: { entidadTipo: 'Proyecto' } }));
+      for (const quien of ['rcGestor', 'rcFin', 'rcSin', 'ia']) await assertFails(eliminarRC(quien, 'red_campus_actividades', 't1', 'Actividad'));
+      await assertSucceeds(eliminarRC('rcLider', 'red_campus_actividades', 't1', 'Actividad'));
+      await assertSucceeds(eliminarRC('ceo', 'red_campus_actividades', 't2', 'Actividad'));
+    });
+  });
+});
+
+describe('Red Campus — datos financieros (Fase 2)', () => {
+  const presupuesto = (extra: Record<string, unknown> = {}) => ({
+    proyectoId: 'p1', proyectoNombre: 'Réplica regional', aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', presupuestoTotal: 100_000_000,
+    aporteCampuslands: 40_000_000, aporteAliado: 30_000_000, aporteTerceros: 10_000_000, estadoValidacion: 'En elaboración', creadoPor: correo('rcFin'),
+    updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  const movimiento = (extra: Record<string, unknown> = {}) => ({
+    proyectoId: 'p1', proyectoNombre: 'Réplica regional', aliadoId: 'a1', tipo: 'Desembolso', monto: 5_000_000, fecha: '2026-11-05', concepto: 'Primer desembolso',
+    registradoPor: correo('rcFin'), updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  // `como` devuelve el cliente de compatibilidad: el SDK modular lo acepta en ejecución, pero no en los tipos.
+  const fin = (db: unknown, id: string) => doc(db as Firestore, 'red_campus_proyectos_financiero', id);
+  const mov = (db: unknown, id: string) => doc(db as Firestore, 'red_campus_movimientos_financieros', id);
+
+  beforeEach(async () => {
+    await sembrar('red_campus_proyectos_financiero/p1', presupuesto());
+    await sembrar('red_campus_proyectos_financiero/p2', presupuesto({ proyectoId: 'p2', estadoValidacion: 'Validado' }));
+    await sembrar('red_campus_movimientos_financieros/m1', movimiento());
+  });
+
+  /** Un cambio del presupuesto (o del movimiento) con sus eventos en el mismo lote; los eventos llevan visiblePara vacío, como los del CRM. */
+  const cambio = (quien: string, coleccion: 'financiero' | 'movimiento', id: string, campos: Record<string, unknown>, o: { eventos?: string[]; motivo?: string; marca?: string } = {}) => {
+    const marca = o.marca ?? MARCA_RC;
+    const guardados = coleccion === 'financiero' ? ['estadoValidacion', 'presupuestoTotal', 'aporteCampuslands', 'aporteAliado', 'aporteTerceros'] : ['monto'];
+    const eventos = o.eventos ?? Object.keys(campos).filter((c) => guardados.includes(c));
+    const ruta = coleccion === 'financiero' ? 'red_campus_proyectos_financiero' : 'red_campus_movimientos_financieros';
+    return lote(quien, (b, db) => {
+      b.update(doc(db, ruta, id), { ...campos, updatedAt: marca });
+      for (const campo of eventos) {
+        b.set(doc(db, 'red_campus_historial', `${id}__${campo}__${marca}`), eventoRC(quien, coleccion === 'financiero' ? 'Financiero' : 'Movimiento', id, {
+          accion: 'Edición de datos', campo, valorAnterior: 'antes', valorNuevo: String(campos[campo]), motivo: o.motivo ?? 'Autorizado por la dirección', visiblePara: [],
+        }));
+      }
+    });
+  };
+
+  describe('leer', () => {
+    it('el Líder, Dirección Financiera y el acceso total leen presupuestos y movimientos; el Gestor y las demás funciones, no', async () => {
+      for (const quien of ['rcLider', 'rcFin', 'ceo', 'dev']) {
+        await assertSucceeds(getDoc(fin(como(quien), 'p1')));
+        await assertSucceeds(getDocs(collection(como(quien), 'red_campus_proyectos_financiero')));
+        await assertSucceeds(getDoc(mov(como(quien), 'm1')));
+        await assertSucceeds(getDocs(collection(como(quien), 'red_campus_movimientos_financieros')));
+      }
+      // El Gestor ve el proyecto, pero no la plata: ni la del suyo, ni con filtro.
+      for (const quien of ['rcGestor', 'rcGestor2', 'rcAcad', 'rcJunta', 'rcSin', 'ia', 'tlLider', 'fs']) {
+        await assertFails(getDoc(fin(como(quien), 'p1')));
+        await assertFails(getDoc(mov(como(quien), 'm1')));
+        await assertFails(getDocs(collection(como(quien), 'red_campus_proyectos_financiero')));
+        await assertFails(getDocs(query(collection(como(quien), 'red_campus_movimientos_financieros'), where('visiblePara', 'array-contains', correo(quien)))));
+      }
+      await assertFails(getDoc(fin(forastero(), 'p1')));
+      await assertFails(getDoc(fin(anonimo(), 'p1')));
+    });
+  });
+
+  describe('presupuesto: crear', () => {
+    it('lo crean Dirección Financiera y el acceso total, con el id del proyecto; el Líder, el Gestor y los demás no', async () => {
+      await assertSucceeds(setDoc(fin(como('rcFin'), 'n1'), presupuesto({ proyectoId: 'n1' })));
+      await assertSucceeds(setDoc(fin(como('ceo'), 'n2'), presupuesto({ proyectoId: 'n2' })));
+      for (const quien of ['rcLider', 'rcGestor', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(setDoc(fin(como(quien), `x-${quien}`), presupuesto({ proyectoId: `x-${quien}` })));
+      await assertFails(setDoc(fin(forastero(), 'f'), presupuesto({ proyectoId: 'f' })));
+      await assertFails(setDoc(fin(anonimo(), 'g'), presupuesto({ proyectoId: 'g' })));
+    });
+
+    it('nace en elaboración, con el id del proyecto y montos enteros de 0 al tope', async () => {
+      const f = como('rcFin');
+      await assertFails(setDoc(fin(f, 'v1'), presupuesto({ proyectoId: 'v1', estadoValidacion: 'Validado' })));
+      await assertFails(setDoc(fin(f, 'v2'), presupuesto({ proyectoId: 'otro' })));
+      await assertFails(setDoc(fin(f, 'v3'), presupuesto({ proyectoId: 'v3', estadoValidacion: 'Inventado' })));
+      for (const campo of ['presupuestoTotal', 'aporteCampuslands', 'aporteAliado', 'aporteTerceros']) {
+        for (const valor of [-1, 1.5, '100', null, 10_000_000_000_001]) await assertFails(setDoc(fin(f, 'v4'), presupuesto({ proyectoId: 'v4', [campo]: valor })));
+      }
+      await assertFails(setDoc(fin(f, 'v5'), presupuesto({ proyectoId: 'v5', aliadoId: '' })));
+      await assertSucceeds(setDoc(fin(f, 'ok1'), presupuesto({ proyectoId: 'ok1', presupuestoTotal: 0, aporteCampuslands: 0, aporteAliado: 0, aporteTerceros: 0 })));
+      await assertSucceeds(setDoc(fin(f, 'ok2'), presupuesto({ proyectoId: 'ok2', presupuestoTotal: 10_000_000_000_000 })));
+    });
+  });
+
+  describe('presupuesto: en elaboración', () => {
+    it('Dirección Financiera cambia las cifras sin motivo; el Líder no escribe', async () => {
+      await assertSucceeds(updateDoc(fin(como('rcFin'), 'p1'), { presupuestoTotal: 120_000_000, aporteAliado: 50_000_000, notas: 'Ajuste', updatedAt: MARCA_RC }));
+      await assertSucceeds(updateDoc(fin(como('ceo'), 'p1'), { aporteTerceros: 0, updatedAt: MARCA_RC }));
+      for (const quien of ['rcLider', 'rcGestor', 'rcAcad', 'rcJunta', 'rcSin']) await assertFails(updateDoc(fin(como(quien), 'p1'), { presupuestoTotal: 1, updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(fin(como('rcFin'), 'p1'), { presupuestoTotal: -5, updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(fin(como('rcFin'), 'p1'), { aporteAliado: 1.5, updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(fin(como('rcFin'), 'p1'), { proyectoId: 'otro', updatedAt: MARCA_RC }));
+    });
+  });
+
+  describe('validar y devolver a elaboración', () => {
+    it('exige su evento con motivo en el mismo lote; solo Dirección Financiera y el acceso total', async () => {
+      await assertFails(cambio('rcFin', 'financiero', 'p1', { estadoValidacion: 'Validado' }, { eventos: [] }));
+      await assertFails(updateDoc(fin(como('rcFin'), 'p1'), { estadoValidacion: 'Validado', updatedAt: MARCA_RC }));
+      for (const motivo of ['', '  ', 'ok']) await assertFails(cambio('rcFin', 'financiero', 'p1', { estadoValidacion: 'Validado' }, { motivo }));
+      await assertFails(cambio('rcFin', 'financiero', 'p1', { estadoValidacion: 'Inventado' }));
+      for (const quien of ['rcLider', 'rcGestor', 'rcJunta']) await assertFails(cambio(quien, 'financiero', 'p1', { estadoValidacion: 'Validado' }));
+      await assertSucceeds(cambio('rcFin', 'financiero', 'p1', { estadoValidacion: 'Validado' }));
+      await assertSucceeds(cambio('ceo', 'financiero', 'p1', { estadoValidacion: 'En elaboración' }, { marca: '2026-11-11T10:00:00.000Z' }));
+    });
+  });
+
+  describe('presupuesto validado', () => {
+    it('cambiar una cifra exige su evento con motivo: sin él se rechaza; con él se acepta', async () => {
+      await assertFails(updateDoc(fin(como('rcFin'), 'p2'), { presupuestoTotal: 150_000_000, updatedAt: MARCA_RC }));
+      await assertFails(cambio('rcFin', 'financiero', 'p2', { presupuestoTotal: 150_000_000 }, { eventos: [] }));
+      await assertFails(cambio('rcFin', 'financiero', 'p2', { presupuestoTotal: 150_000_000 }, { motivo: 'no' }));
+      await assertFails(cambio('rcFin', 'financiero', 'p2', { presupuestoTotal: 150_000_000 }, { eventos: ['aporteAliado'] }));
+      await assertSucceeds(cambio('rcFin', 'financiero', 'p2', { presupuestoTotal: 150_000_000 }));
+    });
+
+    it('cada cifra que cambia lleva su evento; cambiar las cuatro a la vez no excede el límite de lecturas de las reglas', async () => {
+      const cuatro = { presupuestoTotal: 150_000_000, aporteCampuslands: 60_000_000, aporteAliado: 50_000_000, aporteTerceros: 20_000_000 };
+      await assertFails(cambio('rcFin', 'financiero', 'p2', cuatro, { eventos: ['presupuestoTotal', 'aporteCampuslands'] }));
+      await assertSucceeds(cambio('rcFin', 'financiero', 'p2', cuatro));
+    });
+
+    it('las notas y los datos que no son cifras se editan sin motivo', async () => {
+      await assertSucceeds(updateDoc(fin(como('rcFin'), 'p2'), { notas: 'Revisado con el aliado', updatedAt: MARCA_RC }));
+    });
+
+    it('devolverlo a elaboración y cambiar una cifra en el mismo lote exige el evento de cada cosa', async () => {
+      await assertFails(cambio('rcFin', 'financiero', 'p2', { estadoValidacion: 'En elaboración', presupuestoTotal: 1 }, { eventos: ['estadoValidacion'] }));
+      await assertSucceeds(cambio('rcFin', 'financiero', 'p2', { estadoValidacion: 'En elaboración', presupuestoTotal: 1 }));
+    });
+  });
+
+  describe('presupuesto: eliminar', () => {
+    it('solo Dirección Financiera y el acceso total, con su evento «Eliminación» y motivo en el mismo lote', async () => {
+      await assertFails(deleteDoc(fin(como('rcFin'), 'p1')));
+      await assertFails(eliminarRC('rcFin', 'red_campus_proyectos_financiero', 'p1', 'Financiero', { evento: null }));
+      await assertFails(eliminarRC('rcFin', 'red_campus_proyectos_financiero', 'p1', 'Financiero', { evento: { motivo: 'no' } }));
+      for (const quien of ['rcLider', 'rcGestor', 'rcJunta']) await assertFails(eliminarRC(quien, 'red_campus_proyectos_financiero', 'p1', 'Financiero'));
+      await assertSucceeds(eliminarRC('rcFin', 'red_campus_proyectos_financiero', 'p1', 'Financiero', { evento: { visiblePara: [] } }));
+      await assertSucceeds(eliminarRC('ceo', 'red_campus_proyectos_financiero', 'p2', 'Financiero', { evento: { visiblePara: [] } }));
+    });
+  });
+
+  describe('movimientos', () => {
+    it('los registra Dirección Financiera o el acceso total; el Líder, el Gestor y los demás no', async () => {
+      await assertSucceeds(setDoc(mov(como('rcFin'), 'n1'), movimiento()));
+      await assertSucceeds(setDoc(mov(como('ceo'), 'n2'), movimiento({ tipo: 'Aporte recibido' })));
+      for (const quien of ['rcLider', 'rcGestor', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(setDoc(mov(como(quien), `x-${quien}`), movimiento()));
+    });
+
+    it('con tipo, monto entero mayor que 0, fecha de calendario y concepto válidos', async () => {
+      const f = como('rcFin');
+      await assertFails(setDoc(mov(f, 'v1'), movimiento({ tipo: 'Regalo' })));
+      for (const monto of [0, -1, 1.5, '100', null, 10_000_000_000_001]) await assertFails(setDoc(mov(f, 'v2'), movimiento({ monto })));
+      for (const fecha of ['2026-1-1', '05/11/2026', '', 20261105]) await assertFails(setDoc(mov(f, 'v3'), movimiento({ fecha })));
+      await assertFails(setDoc(mov(f, 'v4'), movimiento({ concepto: '' })));
+      await assertFails(setDoc(mov(f, 'v5'), movimiento({ concepto: 'x'.repeat(301) })));
+      await assertFails(setDoc(mov(f, 'v6'), movimiento({ proyectoId: '' })));
+      for (const tipo of ['Aporte recibido', 'Inversión', 'Desembolso']) await assertSucceeds(setDoc(mov(f, `ok-${tipo}`), movimiento({ tipo })));
+    });
+
+    it('cambiar el monto exige su evento con motivo; la fecha y el concepto no; el tipo y el proyecto no cambian', async () => {
+      await assertFails(updateDoc(mov(como('rcFin'), 'm1'), { monto: 6_000_000, updatedAt: MARCA_RC }));
+      await assertFails(cambio('rcFin', 'movimiento', 'm1', { monto: 6_000_000 }, { eventos: [] }));
+      await assertFails(cambio('rcFin', 'movimiento', 'm1', { monto: 6_000_000 }, { motivo: 'no' }));
+      await assertFails(cambio('rcLider', 'movimiento', 'm1', { monto: 6_000_000 }));
+      await assertSucceeds(cambio('rcFin', 'movimiento', 'm1', { monto: 6_000_000 }));
+      await assertSucceeds(updateDoc(mov(como('rcFin'), 'm1'), { concepto: 'Primer desembolso (ajustado)', fecha: '2026-11-06', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(mov(como('rcFin'), 'm1'), { tipo: 'Inversión', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(mov(como('rcFin'), 'm1'), { proyectoId: 'p2', updatedAt: MARCA_RC }));
+      await assertFails(updateDoc(mov(como('rcFin'), 'm1'), { monto: 0, updatedAt: MARCA_RC }));
+    });
+
+    it('eliminar: solo Dirección Financiera y el acceso total, con su evento «Eliminación» y motivo', async () => {
+      await assertFails(deleteDoc(mov(como('rcFin'), 'm1')));
+      await assertFails(eliminarRC('rcFin', 'red_campus_movimientos_financieros', 'm1', 'Movimiento', { evento: null }));
+      await assertFails(eliminarRC('rcFin', 'red_campus_movimientos_financieros', 'm1', 'Movimiento', { evento: { entidadTipo: 'Financiero' } }));
+      for (const quien of ['rcLider', 'rcGestor', 'rcJunta']) await assertFails(eliminarRC(quien, 'red_campus_movimientos_financieros', 'm1', 'Movimiento'));
+      await assertSucceeds(eliminarRC('rcFin', 'red_campus_movimientos_financieros', 'm1', 'Movimiento', { evento: { visiblePara: [] } }));
+    });
+  });
+
+  describe('historial de lo financiero', () => {
+    it('Dirección Financiera deja constancia de lo financiero, pero no escribe eventos de otras áreas del módulo', async () => {
+      await assertSucceeds(setDoc(doc(como('rcFin'), 'red_campus_historial', 'h1'), eventoRC('rcFin', 'Financiero', 'p1', { accion: 'Creación del presupuesto', visiblePara: [] })));
+      await assertSucceeds(setDoc(doc(como('rcFin'), 'red_campus_historial', 'h2'), eventoRC('rcFin', 'Movimiento', 'm1', { accion: 'Registro de movimiento', visiblePara: [] })));
+      for (const entidadTipo of ['Aliado', 'Oportunidad', 'Proyecto', 'Compromiso', 'Actividad']) {
+        await assertFails(setDoc(doc(como('rcFin'), 'red_campus_historial', `x-${entidadTipo}`), eventoRC('rcFin', entidadTipo, 'z', { visiblePara: [] })));
+      }
+      // Ni a nombre de otro.
+      await assertFails(setDoc(doc(como('rcFin'), 'red_campus_historial', 'h3'), eventoRC('rcFin', 'Financiero', 'p1', { responsable: correo('rcLider'), visiblePara: [] })));
+    });
+
+    it('el Gestor, que lee el historial de lo suyo, nunca ve una cifra: los eventos financieros no lo nombran; el Líder y el acceso total sí los leen', async () => {
+      await sembrar('red_campus_historial/f1', {
+        entidadTipo: 'Financiero', entidadId: 'p1', aliadoId: 'a1', accion: 'Edición de datos', campo: 'presupuestoTotal', valorAnterior: '1', valorNuevo: '2',
+        responsable: correo('rcFin'), motivo: 'Ajuste', visiblePara: [], createdAt: Timestamp.now(),
+      });
+      await assertFails(getDoc(doc(como('rcGestor'), 'red_campus_historial', 'f1')));
+      const suyos = await assertSucceeds(getDocs(query(collection(como('rcGestor'), 'red_campus_historial'), where('visiblePara', 'array-contains', correo('rcGestor')))));
+      if (suyos.docs.some((d) => d.id === 'f1')) throw new Error('El Gestor vio un evento financiero.');
+      await assertSucceeds(getDoc(doc(como('rcLider'), 'red_campus_historial', 'f1')));
+      await assertSucceeds(getDoc(doc(como('ceo'), 'red_campus_historial', 'f1')));
+    });
+  });
+});
+
+describe('Red Campus — reasignación general (Fase 2)', () => {
+  type Tipo = 'Aliado' | 'Oportunidad' | 'Compromiso' | 'Proyecto' | 'Actividad';
+  const TIPOS: Tipo[] = ['Actividad', 'Proyecto', 'Compromiso', 'Oportunidad', 'Aliado'];
+  const COLECCION: Record<Tipo, string> = {
+    Aliado: 'red_campus_aliados', Oportunidad: 'red_campus_oportunidades', Compromiso: 'red_campus_compromisos', Proyecto: 'red_campus_proyectos', Actividad: 'red_campus_actividades',
+  };
+  const A_CARGO = [correo('rcGestor')];
+  /** Un elemento de cada tipo a cargo de rcGestor, tal como lo dejan los almacenes. */
+  const elemento = (tipo: Tipo): Record<string, unknown> => {
+    const base = { responsable: correo('rcGestor'), visiblePara: A_CARGO, updatedAt: '2026-11-01T00:00:00.000Z' };
+    switch (tipo) {
+      case 'Aliado': return { ...base, nombre: 'Alcaldía de Prueba', tipoOrganizacion: 'Pública', equipo: [] };
+      case 'Oportunidad': return { ...base, aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', nombre: 'Réplica regional', etapa: 'Contactado', estadoCierre: 'Activa', equipo: [] };
+      case 'Compromiso': return { ...base, aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', descripcion: 'Enviar la propuesta', origen: 'Reunión', fechaLimite: '2026-12-01', estado: 'Pendiente', creadoPor: correo('rcLider') };
+      case 'Proyecto': return { ...base, aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', nombre: 'Convenio marco', tipo: 'Convenio', estado: 'En ejecución', avance: 0, equipo: [] };
+      case 'Actividad': return { ...base, proyectoId: 'p1', proyectoNombre: 'Convenio marco', aliadoId: 'a1', nombre: 'Taller de arranque', fechaFin: '2026-12-01', estado: 'Pendiente', creadoPor: correo('rcLider') };
+    }
+  };
+  const id = (tipo: Tipo, quien: string) => `${tipo.toLowerCase()}-${quien}`;
+
+  beforeEach(async () => {
+    for (const quien of ['rcLider', 'ceo', 'dev', 'rcGestor', 'rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) {
+      for (const tipo of TIPOS) await sembrar(`${COLECCION[tipo]}/${id(tipo, quien)}`, elemento(tipo));
+    }
+  });
+
+  /** La reasignación de UN elemento, como la arma el almacén de su tipo: el cambio de responsable y de quién lo ve, y su evento con motivo. */
+  const reasignar = (quien: string, tipo: Tipo, motivo = 'Salió del área') => {
+    const ident = id(tipo, quien);
+    return lote(quien, (b, db) => {
+      b.update(doc(db, COLECCION[tipo], ident), { responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2')], updatedAt: MARCA_RC });
+      b.set(doc(db, 'red_campus_historial', `${ident}__responsable__${MARCA_RC}`), eventoRC(quien, tipo, ident, {
+        accion: 'Edición de datos', campo: 'responsable', valorAnterior: correo('rcGestor'), valorNuevo: correo('rcGestor2'), motivo,
+      }));
+    });
+  };
+
+  it('el Líder y el acceso total reasignan elementos de los cinco tipos, uno por uno, con su evento y motivo', async () => {
+    for (const quien of ['rcLider', 'ceo', 'dev']) {
+      for (const tipo of TIPOS) await assertSucceeds(reasignar(quien, tipo));
+    }
+  });
+
+  it('nadie más puede reasignar, en ningún tipo: ni el Gestor, ni las direcciones, ni la Junta, ni quien no tiene función, ni otra área', async () => {
+    for (const quien of ['rcGestor', 'rcFin', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) {
+      for (const tipo of TIPOS) await assertFails(reasignar(quien, tipo));
+    }
+  });
+
+  it('sin su evento con motivo no se reasigna ningún tipo, ni el Líder', async () => {
+    for (const tipo of TIPOS) {
+      const ident = id(tipo, 'rcLider');
+      await assertFails(updateDoc(doc(como('rcLider'), COLECCION[tipo], ident), { responsable: correo('rcGestor2'), visiblePara: [correo('rcGestor2')], updatedAt: MARCA_RC }));
+      await assertFails(reasignar('rcLider', tipo, 'ok'));
+      await assertFails(reasignar('rcLider', tipo, '  '));
+    }
+  });
+});
+
+describe('Red Campus — documentos con versiones y aprobación (Fase 2)', () => {
+  const COL = 'red_campus_documentos';
+  const TIPOS_SIN_PRESUPUESTO = ['Propuesta', 'Convenio', 'Contrato', 'Informe', 'Acta', 'Carta de intención', 'Acuerdo de confidencialidad', 'Otro'];
+  const version = (n: number) => ({ version: n, ruta: `red-campus/documentos/d1/${n}_x.pdf`, nombreArchivo: `x${n}.pdf`, tamano: 10, subidoPor: correo('rcLider'), fecha: '2026-11-01T00:00:00.000Z' });
+  const documento = (extra: Record<string, unknown> = {}) => ({
+    aliadoId: 'a1', aliadoNombre: 'Alcaldía de Prueba', tipo: 'Convenio', nombre: 'Convenio marco', estado: 'Borrador', versiones: [],
+    visiblePara: [correo('rcGestor')], creadoPor: correo('rcLider'), updatedAt: '2026-11-01T00:00:00.000Z', ...extra,
+  });
+  // `como` devuelve el cliente de compatibilidad: el SDK modular lo acepta en ejecución, pero no en los tipos.
+  const ref = (db: unknown, id: string) => doc(db as Firestore, COL, id);
+  const coleccion = (quien: string) => collection(como(quien) as unknown as Firestore, COL);
+
+  beforeEach(async () => {
+    await sembrar(`${COL}/c1`, documento());
+    await sembrar(`${COL}/c2`, documento({ visiblePara: [correo('rcGestor2')] }));
+    await sembrar(`${COL}/p1`, documento({ tipo: 'Presupuesto', nombre: 'Presupuesto 2026', creadoPor: correo('rcFin'), visiblePara: [] }));
+    await sembrar(`${COL}/i1`, documento({ tipo: 'Informe', nombre: 'Informe trimestral' }));
+    await sembrar(`${COL}/r1`, documento({ estado: 'En revisión' }));
+    await sembrar(`${COL}/ir1`, documento({ tipo: 'Informe', estado: 'En revisión' }));
+    await sembrar(`${COL}/pr1`, documento({ tipo: 'Presupuesto', estado: 'En revisión', visiblePara: [] }));
+    await sembrar(`${COL}/ap1`, documento({ estado: 'Aprobado', versiones: [version(1)] }));
+    await sembrar(`${COL}/iap1`, documento({ tipo: 'Informe', estado: 'Aprobado', versiones: [version(1)] }));
+    await sembrar(`${COL}/pap1`, documento({ tipo: 'Presupuesto', estado: 'Aprobado', versiones: [version(1)], visiblePara: [] }));
+    await sembrar(`${COL}/v1`, documento({ versiones: [version(2), version(1)] }));
+  });
+
+  /** Un cambio de estado con su evento en el mismo lote. `evento: null` lo omite; `extra` suma campos al documento (para estropear el caso). */
+  const estado = (quien: string, id: string, nuevo: string, o: { evento?: Record<string, unknown> | null; motivo?: string; extra?: Record<string, unknown>; marca?: string } = {}) => {
+    const marca = o.marca ?? MARCA_RC;
+    return lote(quien, (b, db) => {
+      b.update(ref(db, id), { estado: nuevo, actualizadoPor: correo(quien), updatedAt: marca, ...(o.extra ?? {}) });
+      if (o.evento !== null) {
+        b.set(doc(db, 'red_campus_historial', `${id}__estado__${marca}`), eventoRC(quien, 'Documento', id, {
+          accion: 'Cambio de estado', campo: 'estado', valorAnterior: 'antes', valorNuevo: nuevo, motivo: o.motivo ?? 'Se revisó con el aliado', ...(o.evento ?? {}),
+        }));
+      }
+    });
+  };
+
+  describe('crear', () => {
+    it('el Líder crea en borrador y sin versiones; el Gestor, solo de lo que ve y a su nombre; el acceso total, cualquiera', async () => {
+      await assertSucceeds(setDoc(ref(como('rcLider'), 'n1'), documento()));
+      await assertSucceeds(setDoc(ref(como('rcGestor'), 'n2'), documento({ creadoPor: correo('rcGestor') })));
+      await assertSucceeds(setDoc(ref(como('ceo'), 'n3'), documento({ tipo: 'Presupuesto', visiblePara: [] })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n4'), documento({ creadoPor: correo('rcGestor'), visiblePara: [correo('rcGestor2')] })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n5'), documento({ creadoPor: correo('rcLider') })));
+    });
+
+    it('un presupuesto lo crea Dirección Financiera; el Líder y el Gestor no, y Dirección Financiera no crea otros tipos', async () => {
+      await assertSucceeds(setDoc(ref(como('rcFin'), 'n1'), documento({ tipo: 'Presupuesto', creadoPor: correo('rcFin'), visiblePara: [] })));
+      await assertFails(setDoc(ref(como('rcLider'), 'n2'), documento({ tipo: 'Presupuesto' })));
+      await assertFails(setDoc(ref(como('rcGestor'), 'n3'), documento({ tipo: 'Presupuesto', creadoPor: correo('rcGestor') })));
+      for (const tipo of TIPOS_SIN_PRESUPUESTO) await assertFails(setDoc(ref(como('rcFin'), `x-${tipo}`), documento({ tipo, creadoPor: correo('rcFin') })));
+    });
+
+    it('un presupuesto nace con `visiblePara` vacío: nunca lo ve el Gestor, ni siquiera si quien lo crea se lo pone', async () => {
+      await assertFails(setDoc(ref(como('rcFin'), 'x1'), documento({ tipo: 'Presupuesto', creadoPor: correo('rcFin'), visiblePara: [correo('rcGestor')] })));
+      await assertFails(setDoc(ref(como('ceo'), 'x2'), documento({ tipo: 'Presupuesto', visiblePara: [correo('rcGestor')] })));
+      await assertSucceeds(setDoc(ref(como('rcFin'), 'x3'), documento({ tipo: 'Presupuesto', creadoPor: correo('rcFin'), visiblePara: [] })));
+    });
+
+    it('Dirección Académica, la Junta, quien no tiene función, otras áreas, forasteros y anónimos no crean', async () => {
+      for (const quien of ['rcAcad', 'rcJunta', 'rcSin', 'ia', 'tlLider']) await assertFails(setDoc(ref(como(quien), `x-${quien}`), documento({ creadoPor: correo(quien), visiblePara: [correo(quien)] })));
+      await assertFails(setDoc(ref(forastero(), 'f'), documento()));
+      await assertFails(setDoc(ref(anonimo(), 'g'), documento()));
+    });
+
+    it('nace en borrador, sin versiones y con datos válidos: tipo, estado, nombre, aliado y quién lo ve', async () => {
+      const lider = como('rcLider');
+      for (const e of ['En revisión', 'Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado', 'Inventado']) await assertFails(setDoc(ref(lider, `e-${e}`), documento({ estado: e })));
+      await assertFails(setDoc(ref(lider, 'v1'), documento({ versiones: [version(1)] })));
+      await assertFails(setDoc(ref(lider, 'v2'), documento({ versiones: 'ninguna' })));
+      await assertFails(setDoc(ref(lider, 'v3'), documento({ tipo: 'Cuento' })));
+      await assertFails(setDoc(ref(lider, 'v4'), documento({ nombre: '' })));
+      await assertFails(setDoc(ref(lider, 'v5'), documento({ nombre: 'x'.repeat(201) })));
+      await assertFails(setDoc(ref(lider, 'v6'), documento({ aliadoId: '' })));
+      await assertFails(setDoc(ref(lider, 'v7'), documento({ visiblePara: 'rcgestor' })));
+      for (const tipo of TIPOS_SIN_PRESUPUESTO) await assertSucceeds(setDoc(ref(lider, `ok-${tipo}`), documento({ tipo })));
+    });
+  });
+
+  describe('leer', () => {
+    it('el Líder y el acceso total leen todos; los demás roles y funciones sin acceso, ninguno', async () => {
+      for (const quien of ['rcLider', 'ceo', 'dev', 'coord']) await assertSucceeds(getDocs(coleccion(quien)));
+      for (const quien of ['rcJunta', 'rcSin', 'ia', 'tlLider', 'fs']) await assertFails(getDocs(coleccion(quien)));
+      for (const quien of ['rcJunta', 'rcSin']) await assertFails(getDoc(ref(como(quien), 'c1')));
+      await assertFails(getDoc(ref(forastero(), 'c1')));
+      await assertFails(getDoc(ref(anonimo(), 'c1')));
+    });
+
+    it('el Gestor lee lo que ve y nunca un presupuesto; su consulta lleva solo el filtro de lo suyo (sin índice compuesto)', async () => {
+      const gestor = como('rcGestor');
+      await assertSucceeds(getDoc(ref(gestor, 'c1')));
+      await assertFails(getDoc(ref(gestor, 'c2')));
+      await assertFails(getDoc(ref(gestor, 'p1')));
+      await assertFails(getDoc(ref(gestor, 'pr1')));
+      const suyos = await assertSucceeds(getDocs(query(collection(gestor as unknown as Firestore, COL), where('visiblePara', 'array-contains', correo('rcGestor')))));
+      expect(suyos.size).toBeGreaterThan(0);
+      for (const d of suyos.docs) expect(d.data().tipo, `el Gestor recibió ${d.id}`).not.toBe('Presupuesto');
+      await assertFails(getDocs(collection(gestor as unknown as Firestore, COL)));
+    });
+
+    it('Dirección Financiera lee los presupuestos; Dirección Académica, las propuestas y los informes; ninguna lee lo demás', async () => {
+      await assertSucceeds(getDoc(ref(como('rcFin'), 'p1')));
+      await assertFails(getDoc(ref(como('rcFin'), 'c1')));
+      await assertFails(getDoc(ref(como('rcFin'), 'i1')));
+      await assertSucceeds(getDocs(query(collection(como('rcFin') as unknown as Firestore, COL), where('tipo', 'in', ['Presupuesto']))));
+      await assertFails(getDocs(coleccion('rcFin')));
+      await assertSucceeds(getDoc(ref(como('rcAcad'), 'i1')));
+      await assertFails(getDoc(ref(como('rcAcad'), 'p1')));
+      await assertFails(getDoc(ref(como('rcAcad'), 'c1')));
+      await assertSucceeds(getDocs(query(collection(como('rcAcad') as unknown as Firestore, COL), where('tipo', 'in', ['Propuesta', 'Informe']))));
+      await assertFails(getDocs(coleccion('rcAcad')));
+    });
+  });
+
+  describe('editar el contenido', () => {
+    const edita = (quien: string, id: string, campos: Record<string, unknown>) => updateDoc(ref(como(quien), id), { ...campos, updatedAt: MARCA_RC });
+
+    it('el Líder y el Gestor (de lo que ve) cambian el nombre y la descripción; el Gestor no el de otro equipo', async () => {
+      await assertSucceeds(edita('rcLider', 'c1', { nombre: 'Convenio marco v2', descripcion: 'Texto' }));
+      await assertSucceeds(edita('rcGestor', 'c1', { nombre: 'Convenio marco v3' }));
+      await assertFails(edita('rcGestor', 'c2', { nombre: 'No es mío' }));
+      for (const quien of ['rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(edita(quien, 'c1', { nombre: 'x' }));
+      await assertFails(edita('rcLider', 'c1', { nombre: '' }));
+      await assertFails(edita('rcLider', 'c1', { nombre: 'x'.repeat(201) }));
+    });
+
+    it('el presupuesto lo edita Dirección Financiera, no el Líder ni el Gestor', async () => {
+      await assertSucceeds(edita('rcFin', 'p1', { nombre: 'Presupuesto 2026 v2' }));
+      await assertFails(edita('rcLider', 'p1', { nombre: 'x' }));
+      await assertFails(edita('rcGestor', 'p1', { nombre: 'x' }));
+      await assertSucceeds(edita('ceo', 'p1', { nombre: 'Por el CEO' }));
+    });
+
+    it('el tipo, el aliado y los campos de control no cambian por esta vía', async () => {
+      await assertFails(edita('rcLider', 'c1', { tipo: 'Contrato' }));
+      await assertFails(edita('rcLider', 'c1', { tipo: 'Presupuesto' }));
+      await assertFails(edita('rcLider', 'c1', { aliadoId: 'a2' }));
+      await assertFails(edita('rcLider', 'c1', { creadoPor: correo('rcGestor') }));
+      await assertFails(edita('rcLider', 'c1', { motivoEstado: 'colado' }));
+      await assertFails(edita('rcLider', 'c1', { estado: 'Borrador', otro: 1 }));
+    });
+
+    it('mover el documento de proyecto o de equipo (quién lo ve) es del Líder, no del Gestor', async () => {
+      await assertSucceeds(edita('rcLider', 'c1', { proyectoId: 'p9', proyectoNombre: 'Proyecto', visiblePara: [correo('rcGestor2')] }));
+      await assertFails(edita('rcGestor', 'c1', { visiblePara: [correo('rcGestor'), correo('rcGestor2')] }));
+      await assertFails(edita('rcGestor', 'c1', { proyectoId: 'p9', proyectoNombre: 'Proyecto' }));
+    });
+
+    it('un documento bloqueado no se edita, ni su texto ni su proyecto', async () => {
+      for (const id of ['ap1', 'iap1']) {
+        await assertFails(edita('rcLider', id, { nombre: 'Cambio' }));
+        await assertFails(edita('ceo', id, { nombre: 'Cambio' }));
+      }
+      await assertFails(edita('rcFin', 'pap1', { nombre: 'Cambio' }));
+      for (const e of ['Pendiente de firma', 'Firmado']) {
+        await sembrar(`${COL}/b-${e}`, documento({ estado: e }));
+        await assertFails(edita('rcLider', `b-${e}`, { nombre: 'Cambio' }));
+      }
+    });
+  });
+
+  describe('versiones', () => {
+    const sube = (quien: string, id: string, versiones: unknown[], extra: Record<string, unknown> = {}) =>
+      updateDoc(ref(como(quien), id), { versiones, actualizadoPor: correo(quien), updatedAt: MARCA_RC, ...extra });
+
+    it('el Líder y el Gestor (de lo que ve) agregan una versión al principio, con las anteriores intactas', async () => {
+      const en = (id: string, n: number) => ({ ...version(n), ruta: `red-campus/documentos/${id}/${n}_x.pdf` });
+      await assertSucceeds(sube('rcLider', 'c1', [en('c1', 1)]));
+      await assertSucceeds(sube('rcLider', 'v1', [en('v1', 3), version(2), version(1)]));
+      await assertSucceeds(sube('rcGestor', 'r1', [en('r1', 1)]));
+      await assertFails(sube('rcGestor', 'c2', [en('c2', 1)]));
+    });
+
+    it('no se pueden agregar dos de golpe, ni quitar, ni reemplazar una anterior, ni saltarse el número, ni apuntar a la carpeta de otro documento', async () => {
+      await assertFails(sube('rcLider', 'v1', [version(4), version(3), version(2), version(1)]));
+      await assertFails(sube('rcLider', 'v1', [version(2)]));
+      await assertFails(sube('rcLider', 'v1', []));
+      // La nueva es válida (número 3, carpeta de este documento): lo que falla es tocar o quitar una anterior.
+      const nueva = { ...version(3), ruta: 'red-campus/documentos/v1/3_x.pdf' };
+      await assertFails(sube('rcLider', 'v1', [nueva, { ...version(2), nombreArchivo: 'cambiado.pdf' }, version(1)]));
+      await assertFails(sube('rcLider', 'v1', [nueva, version(2), { ...version(1), tamano: 999 }]));
+      await assertFails(sube('rcLider', 'v1', [nueva, { ...version(2), ruta: 'red-campus/documentos/otro/2_x.pdf' }, version(1)]));
+      await assertFails(sube('rcLider', 'v1', [nueva, version(1)]));
+      await assertFails(sube('rcLider', 'v1', [version(3), version(1)]));
+      // La nueva va primero y con el número siguiente (3): una al final, o con otro número, no.
+      await assertFails(sube('rcLider', 'v1', [version(2), version(1), version(3)]));
+      await assertFails(sube('rcLider', 'v1', [version(7), version(2), version(1)]));
+      await assertFails(sube('rcLider', 'v1', [version(2), version(2), version(1)]));
+      // El archivo debe estar en la carpeta de este documento (v1), no en la de otro.
+      await assertFails(sube('rcLider', 'v1', [{ ...version(3), ruta: 'red-campus/documentos/otro/3_x.pdf' }, version(2), version(1)]));
+      await assertFails(sube('rcLider', 'v1', [{ ...version(3), ruta: 'perfil/alguien/3_x.pdf' }, version(2), version(1)]));
+      await assertSucceeds(sube('rcLider', 'v1', [{ ...version(3), ruta: 'red-campus/documentos/v1/3_x.pdf' }, version(2), version(1)]));
+    });
+
+    it('una segunda subida con la lista que ya estaba desactualizada se rechaza (la lista debe crecer exactamente en uno)', async () => {
+      const en = (n: number, nombre: string) => ({ ...version(n), nombreArchivo: nombre, ruta: `red-campus/documentos/c1/${n}_${nombre}` });
+      await assertSucceeds(sube('rcLider', 'c1', [en(1, 'a.pdf')]));
+      await assertFails(sube('rcLider', 'c1', [en(1, 'otra.pdf')]));
+    });
+
+    it('no se suben versiones a un documento bloqueado; el presupuesto lo sube Dirección Financiera', async () => {
+      const en = (id: string, n: number) => ({ ...version(n), ruta: `red-campus/documentos/${id}/${n}_x.pdf` });
+      await assertFails(sube('rcLider', 'ap1', [en('ap1', 2), version(1)]));
+      await assertSucceeds(sube('rcFin', 'p1', [en('p1', 1)]));
+      await assertFails(sube('rcLider', 'pr1', [en('pr1', 1)]));
+      await assertFails(sube('rcGestor', 'pr1', [en('pr1', 1)]));
+      for (const quien of ['rcAcad', 'rcJunta', 'rcSin']) await assertFails(sube(quien, 'c1', [en('c1', 1)]));
+    });
+
+    it('las versiones no se tocan al cambiar el estado', async () => {
+      await assertFails(estado('rcLider', 'ap1', 'Firmado', { extra: { versiones: [] } }));
+      await assertSucceeds(estado('rcLider', 'ap1', 'Firmado'));
+    });
+  });
+
+  describe('cambiar el estado', () => {
+    it('quien redacta manda a revisión, pero no aprueba, rechaza ni firma', async () => {
+      await assertSucceeds(estado('rcGestor', 'c1', 'En revisión'));
+      await assertSucceeds(estado('rcLider', 'v1', 'En revisión', { marca: '2026-11-10T11:00:00.000Z' }));
+      for (const e of ['Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado']) await assertFails(estado('rcGestor', 'r1', e, { marca: `2026-11-10T12:00:0${e.length % 10}.000Z` }));
+      await assertFails(estado('rcGestor', 'c2', 'En revisión'));
+    });
+
+    it('cada tipo lo aprueba su función: el Líder (convenio), Dirección Académica (informe), Dirección Financiera (presupuesto), y el acceso total', async () => {
+      await assertSucceeds(estado('rcLider', 'r1', 'Aprobado'));
+      await assertSucceeds(estado('rcAcad', 'ir1', 'Aprobado'));
+      await assertSucceeds(estado('rcFin', 'pr1', 'Aprobado'));
+      await sembrar(`${COL}/r2`, documento({ estado: 'En revisión' }));
+      await assertSucceeds(estado('ceo', 'r2', 'Pendiente de firma'));
+    });
+
+    it('otra función no aprueba lo que no es suyo', async () => {
+      await assertFails(estado('rcLider', 'ir1', 'Aprobado'));
+      await assertFails(estado('rcLider', 'pr1', 'Aprobado'));
+      await assertFails(estado('rcAcad', 'r1', 'Aprobado'));
+      await assertFails(estado('rcAcad', 'pr1', 'Aprobado'));
+      await assertFails(estado('rcFin', 'r1', 'Aprobado'));
+      await assertFails(estado('rcFin', 'ir1', 'Aprobado'));
+      for (const quien of ['rcJunta', 'rcSin', 'ia', 'tlLider']) await assertFails(estado(quien, 'r1', 'Aprobado'));
+    });
+
+    it('rechazar exige su evento con un motivo de al menos 3 caracteres, escrito por quien lo rechaza', async () => {
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { evento: null }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { motivo: 'no' }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { motivo: '   ' }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { evento: { entidadTipo: 'Proyecto' } }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { evento: { valorNuevo: 'Aprobado' } }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { evento: { responsable: correo('rcLider') } }));
+      await assertSucceeds(estado('rcAcad', 'ir1', 'Rechazado', { motivo: 'Falta el anexo técnico' }));
+      await assertSucceeds(estado('rcFin', 'pr1', 'Rechazado', { motivo: 'El monto no cuadra' }));
+      await assertSucceeds(estado('rcLider', 'r1', 'Rechazado', { motivo: 'Se necesita otra cláusula' }));
+    });
+
+    it('un evento viejo no sirve para otro cambio: «no existía antes y existe después»', async () => {
+      await sembrar('red_campus_historial/ir1__estado__' + MARCA_RC, eventoRC('rcAcad', 'Documento', 'ir1', { campo: 'estado', valorNuevo: 'Rechazado' }));
+      await assertFails(estado('rcAcad', 'ir1', 'Rechazado', { motivo: 'Otra vez el mismo' }));
+    });
+
+    it('un documento bloqueado solo lo reabre quien lo aprueba o el Líder, con motivo; el Gestor y las demás funciones no', async () => {
+      // Cada intento sobre su propio documento bloqueado: un cambio que sale bien lo desbloquea.
+      const bloqueados = ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8'];
+      for (const id of bloqueados) await sembrar(`${COL}/${id}`, documento({ estado: 'Aprobado' }));
+      await sembrar(`${COL}/xi`, documento({ tipo: 'Informe', estado: 'Aprobado' }));
+      await sembrar(`${COL}/xp1`, documento({ tipo: 'Presupuesto', estado: 'Aprobado', visiblePara: [] }));
+      await sembrar(`${COL}/xp2`, documento({ tipo: 'Presupuesto', estado: 'Firmado', visiblePara: [] }));
+      await assertFails(estado('rcLider', 'x1', 'Borrador', { evento: null }));
+      await assertFails(estado('rcLider', 'x1', 'Borrador', { motivo: 'no' }));
+      await assertSucceeds(estado('rcLider', 'x1', 'Borrador', { motivo: 'Cambia la cláusula quinta' }));
+      await assertFails(estado('rcGestor', 'x2', 'Borrador', { motivo: 'Quiero editarlo' }));
+      await assertFails(estado('rcAcad', 'x3', 'Borrador', { motivo: 'No es mi tipo' }));
+      await assertFails(estado('rcFin', 'xi', 'Borrador', { motivo: 'No es mi tipo' }));
+      await assertSucceeds(estado('rcAcad', 'xi', 'En revisión', { motivo: 'Faltan cifras del último mes' }));
+      await assertSucceeds(estado('rcLider', 'xp1', 'Borrador', { motivo: 'El Líder reabre lo financiero' }));
+      await assertSucceeds(estado('rcFin', 'xp2', 'En revisión', { motivo: 'Cambió el aporte del aliado' }));
+      await assertSucceeds(estado('ceo', 'x4', 'Borrador', { motivo: 'Lo pide la dirección' }));
+    });
+
+    it('el Líder reabre lo de una dirección pero no vuelve a aprobarlo: entrar a un estado aprobatorio es de quien aprueba el tipo', async () => {
+      await assertFails(estado('rcLider', 'iap1', 'Firmado'));
+      await assertSucceeds(estado('rcAcad', 'iap1', 'Firmado'));
+    });
+
+    it('de aprobado a firmado o a pendiente de firma no pide motivo, pero sí quien aprueba', async () => {
+      await assertFails(estado('rcGestor', 'ap1', 'Firmado'));
+      await assertSucceeds(estado('rcLider', 'ap1', 'Pendiente de firma'));
+      await assertSucceeds(estado('rcAcad', 'iap1', 'Firmado'));
+    });
+
+    it('el cambio de estado solo cambia el estado: nada más viaja en el mismo documento', async () => {
+      for (const extra of [{ nombre: 'Colado' }, { tipo: 'Contrato' }, { visiblePara: [] }, { aliadoId: 'a2' }]) {
+        await assertFails(estado('rcLider', 'r1', 'Aprobado', { extra }));
+      }
+      await assertSucceeds(estado('rcLider', 'r1', 'Aprobado', { extra: { motivoEstado: 'Todo en orden' } }));
+    });
+
+    it('un estado que no existe se rechaza', async () => {
+      await assertFails(estado('ceo', 'r1', 'Inventado'));
+      await assertFails(estado('ceo', 'r1', 'aprobado'));
+    });
+  });
+
+  describe('eliminar', () => {
+    it('el Líder elimina un documento sin bloquear con su evento y motivo; sin evento, con motivo corto o con el evento de otra cosa, no', async () => {
+      await assertFails(eliminarRC('rcLider', COL, 'c1', 'Documento', { evento: null }));
+      await assertFails(eliminarRC('rcLider', COL, 'c1', 'Documento', { evento: { motivo: 'no' } }));
+      await assertFails(eliminarRC('rcLider', COL, 'c1', 'Documento', { evento: { entidadTipo: 'Proyecto' } }));
+      await assertFails(eliminarRC('rcLider', COL, 'c1', 'Documento', { idEvento: 'otro__eliminacion' }));
+      await assertSucceeds(eliminarRC('rcLider', COL, 'c1', 'Documento'));
+    });
+
+    it('el Gestor, las direcciones (salvo con su presupuesto), la Junta y los demás no eliminan', async () => {
+      for (const quien of ['rcGestor', 'rcAcad', 'rcJunta', 'rcSin', 'ia']) await assertFails(eliminarRC(quien, COL, 'i1', 'Documento'));
+      await assertFails(eliminarRC('rcFin', COL, 'i1', 'Documento'));
+    });
+
+    it('un presupuesto lo elimina Dirección Financiera, no el Líder', async () => {
+      await assertFails(eliminarRC('rcLider', COL, 'p1', 'Documento'));
+      await assertSucceeds(eliminarRC('rcFin', COL, 'p1', 'Documento'));
+    });
+
+    it('uno bloqueado lo elimina solo quien lo puede reabrir', async () => {
+      await assertSucceeds(eliminarRC('rcLider', COL, 'ap1', 'Documento'));
+      await assertFails(eliminarRC('rcLider', COL, 'pap1', 'Documento'));
+      await assertSucceeds(eliminarRC('rcFin', COL, 'pap1', 'Documento'));
+      await assertSucceeds(eliminarRC('ceo', COL, 'iap1', 'Documento'));
+    });
+  });
+
+  describe('historial de los documentos', () => {
+    it('las direcciones dejan constancia de lo que hacen con documentos, y solo de eso', async () => {
+      await assertSucceeds(setDoc(doc(como('rcAcad') as unknown as Firestore, 'red_campus_historial', 'h1'), eventoRC('rcAcad', 'Documento', 'ir1')));
+      await assertSucceeds(setDoc(doc(como('rcFin') as unknown as Firestore, 'red_campus_historial', 'h2'), eventoRC('rcFin', 'Documento', 'pr1')));
+      await assertFails(setDoc(doc(como('rcAcad') as unknown as Firestore, 'red_campus_historial', 'h3'), eventoRC('rcAcad', 'Aliado', 'a1')));
+      await assertFails(setDoc(doc(como('rcFin') as unknown as Firestore, 'red_campus_historial', 'h4'), eventoRC('rcFin', 'Proyecto', 'p1')));
+      await assertFails(setDoc(doc(como('rcJunta') as unknown as Firestore, 'red_campus_historial', 'h5'), eventoRC('rcJunta', 'Documento', 'ir1')));
+    });
   });
 });

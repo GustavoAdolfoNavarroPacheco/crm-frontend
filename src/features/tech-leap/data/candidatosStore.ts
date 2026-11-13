@@ -9,7 +9,7 @@ import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from 'fire
 import { db, storage } from '@/firebase';
 import { convertDoc, escribirLote, nuevoIdDocumento, type OperacionLote } from '@/services/firebaseService';
 import { registrarEventoHistorial } from './historialStore';
-import type { Candidato, CandidatoBase, SoporteCandidato, TipoSoporteCandidato } from './candidatosData';
+import { estaActivoCandidato, type Candidato, type CandidatoBase, type SoporteCandidato, type TipoSoporteCandidato } from './candidatosData';
 import { eliminarPostulacionesPorCandidato } from './postulacionesStore';
 import { useColeccionFirestore } from '@/hooks/useColeccionFirestore';
 import { usePermisosSensiblesTechLeap } from '../hooks/usePermisosSensiblesTechLeap';
@@ -145,6 +145,23 @@ export async function actualizarCandidatoTechLeap(anterior: Candidato, updates: 
   // G-05: un evento por cada campo que cambió (los datos personales dicen que cambiaron, sin copiar el valor), en el mismo lote.
   operaciones.push(...operacionesAuditoria('Candidato', id, diferenciasAuditadas('Candidato', anterior, updates), responsable, { accion: 'Actualización de datos' }));
   await escribirLote(operaciones);
+}
+
+/**
+ * Activa o desactiva al candidato (se puede hacer las veces que se quiera). Desactivado sale del banco de talento activo y de las sugerencias
+ * de vacantes, pero conserva su perfil, sus postulaciones y su historial. Queda registrado quién lo cambió y cuándo, en el mismo lote.
+ */
+export async function cambiarActivoCandidatoTechLeap(candidato: Candidato, activo: boolean, responsable: string): Promise<void> {
+  if (estaActivoCandidato(candidato) === activo) return;
+  const texto = (esActivo: boolean) => (esActivo ? 'Activo' : 'Desactivado');
+  await escribirLote([
+    { tipo: 'actualizar', coleccion: COLLECTION, id: candidato.id, data: { activo, updatedAt: new Date().toISOString() } },
+    ...operacionesAuditoria(
+      'Candidato', candidato.id,
+      [{ campo: 'activo', valorAnterior: texto(!activo), valorNuevo: texto(activo) }],
+      responsable, { accion: activo ? 'Activación' : 'Desactivación' },
+    ),
+  ]);
 }
 
 /** Elimina el candidato y, en cascada, sus postulaciones y sus archivos en Storage (hoja de vida y soportes); si no,

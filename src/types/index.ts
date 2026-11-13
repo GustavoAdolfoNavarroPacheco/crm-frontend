@@ -55,6 +55,8 @@ export interface Empresa {
   cotizado?: boolean;
   montoCotizado?: number;
   observaciones?: string;
+  /** Correo del comercial responsable de la empresa (persona del área Tech Leap). Lo ven y lo editan solo quienes tienen esa visual; vacío = sin asignar. */
+  comercialResponsable?: string;
 
   createdAt: Date;
 }

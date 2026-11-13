@@ -33,6 +33,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
       { icon: MousePointerClick, texto: 'Tablero Kanban visual por etapas con checklist recomendado para avanzar.' },
       { icon: ListChecks, texto: 'Estados "Perdida" y "Pausada" disponibles como salidas de contingencia.' },
       { icon: UserSearch, texto: 'Handoff fluido directo hacia el equipo de talent acquisition.' },
+      { icon: UserCheck, texto: 'El interruptor «Vista comercial» deja solo las oportunidades que tienes a tu cargo; apágalo para ver todas.' },
     ],
   },
   {
@@ -57,6 +58,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Historial de evaluaciones técnicas, entrevistas y feedback del cliente.' },
       { icon: MousePointerClick, texto: 'El candidato marcado como "Seleccionado" origina la vinculación final.' },
+      { icon: UserCheck, texto: 'Un candidato se puede desactivar y reactivar cuando quieras; los desactivados tienen su propia lista («Ver desactivados»).' },
     ],
   },
   {
@@ -79,7 +81,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Operativa',
     resumen: 'Checklist y gestión de actividades del equipo en tablero Kanban o vista de lista.',
     puntos: [
-      { icon: ListChecks, texto: 'Tres estados: Pendiente, En progreso y Completada.' },
+      { icon: ListChecks, texto: 'Cuatro estados: Pendiente, En progreso, Pausada y Completada. Una tarea pausada no vence ni genera alertas hasta que la reanudes.' },
       { icon: MousePointerClick, texto: 'Se vinculan a una vacante u oportunidad para trazabilidad total.' },
     ],
   },

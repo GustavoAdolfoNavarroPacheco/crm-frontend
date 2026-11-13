@@ -18,7 +18,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PestanasDialogo } from '@/components/shared/formulario/PestanasDialogo';
 import { FILA_LISTA } from '@/components/shared/formulario/estilos';
 import { CandidatosSugeridos } from './matching/CandidatosSugeridos';
-import type { Candidato } from '../data/candidatosData';
+import { estaActivoCandidato, type Candidato } from '../data/candidatosData';
 import { Vacante, ESTADO_VACANTE_STYLES } from '../data/vacantesData';
 import { EtiquetaEstado } from './pagina/EtiquetaEstado';
 import {
@@ -92,7 +92,7 @@ export function PostulacionesVacanteDialog({ open, onOpenChange, vacante }: Post
 
   const candidatosDisponibles = useMemo(() => {
     const yaPostuladoIds = new Set(postulacionesDeEstaVacante.map((p) => p.candidatoId));
-    return candidatos.filter((c) => !yaPostuladoIds.has(c.id));
+    return candidatos.filter((c) => estaActivoCandidato(c) && !yaPostuladoIds.has(c.id));
   }, [candidatos, postulacionesDeEstaVacante]);
 
   if (!vacante) return null;

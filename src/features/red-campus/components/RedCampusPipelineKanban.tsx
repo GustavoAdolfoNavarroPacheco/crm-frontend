@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { Building2, MoveRight, UserRound } from 'lucide-react';
+import { MoveRight } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PipelineColumna, PipelineTablero } from '@/components/shared/pipeline/PipelineKanban';
 import { usePipelineColapsadas } from '@/components/shared/pipeline/usePipelineColapsadas';
 import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
 import { cn } from '@/lib/utils';
+import { Persona } from './comunes/Persona';
 import { ESTILO_CIERRE_RED_CAMPUS, ESTILO_ETAPA_RED_CAMPUS } from '../data/estilosRedCampus';
 import type { OportunidadRedCampus } from '../data/redCampusData';
 import { ETAPAS_RED_CAMPUS, esEtapaRedCampus, type EtapaRedCampus } from '../reglas/etapas';
@@ -56,7 +57,7 @@ function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastran
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="line-clamp-2 text-xs font-bold leading-snug text-foreground transition-colors group-hover:text-primary">{op.nombre}</p>
+        <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">{op.nombre}</p>
         {puedeMover && (
           <div className="flex shrink-0 items-center gap-1">
             <DropdownMenu>
@@ -96,16 +97,10 @@ function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastran
           </div>
         )}
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground" title={op.aliadoNombre}>
-        <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="truncate font-medium text-foreground">{op.aliadoNombre}</span>
-      </div>
-      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground" title={nombreDe(op.responsable)}>
-        <UserRound className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="truncate">{nombreDe(op.responsable)}</span>
-      </div>
+      <p className="mt-1 truncate text-xs text-muted-foreground" title={op.aliadoNombre}>{op.aliadoNombre}</p>
+      <div className="mt-3"><Persona nombre={nombreDe(op.responsable)} className="text-xs text-muted-foreground" /></div>
       {inactiva && (
-        <span className={cn('mt-2 inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold', ESTILO_CIERRE_RED_CAMPUS[op.estadoCierre])}>{op.estadoCierre}</span>
+        <span className={cn('mt-3 inline-flex rounded-md border px-2 py-0.5 text-xs font-medium', ESTILO_CIERRE_RED_CAMPUS[op.estadoCierre])}>{op.estadoCierre}</span>
       )}
     </div>
   );
@@ -159,11 +154,8 @@ export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, on
       <DragOverlay>
         {activa && (
           <div className="w-[230px] rounded-lg border border-primary/50 bg-card p-3 shadow-lg">
-            <p className="line-clamp-2 text-xs font-bold leading-snug text-foreground">{activa.nombre}</p>
-            <div className="mt-2 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-              <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{activa.aliadoNombre}</span>
-            </div>
+            <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{activa.nombre}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{activa.aliadoNombre}</p>
           </div>
         )}
       </DragOverlay>

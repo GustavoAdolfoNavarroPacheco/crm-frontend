@@ -43,7 +43,7 @@ interface Sesion {
   hasRestrictedView: boolean;
   roles: RoleSlug[];
   currentUser: { email: string } | null;
-  admins?: { iaAcademy: boolean; techLeap: boolean; fullService: boolean; hubux: boolean };
+  admins?: { iaAcademy: boolean; techLeap: boolean; fullService: boolean; hubux: boolean; redCampus?: boolean };
 }
 const sesion = vi.hoisted(() => ({ current: null as unknown as Sesion }));
 vi.mock('./AuthContext', () => ({ useAuth: () => sesion.current }));
@@ -497,6 +497,26 @@ describe('DataProvider — gestión de usuarios', () => {
       await act(async () => { await result.current.setFuncionTechLeap('otra@campuslands.com', 'Comercial'); });
       expect(sim.setItem).toHaveBeenCalledWith('allowed_users_privado', 'otra@campuslands.com', { email: 'otra@campuslands.com', funcionTechLeap: 'Comercial' });
       await expect(result.current.setFuncionTechLeap('lider@campuslands.com', 'Líderes')).rejects.toThrow(/tu propia función/);
+    });
+
+    it('si el documento privado ya existe (p. ej. solo con el celular que registró Orbit), la función se guarda SIN reenviar el email: las reglas lo rechazarían', async () => {
+      lider('techLeap', ['tech-leap', 'red-campus']);
+      const { result } = renderHook(() => useData(), { wrapper });
+      entregar('allowed_users_privado', [{ id: 'otra@campuslands.com', celular: '573001112233' }]);
+      await act(async () => { await result.current.setFuncionTechLeap('Otra@Campuslands.com', 'Comercial'); });
+      expect(sim.setItem).toHaveBeenLastCalledWith('allowed_users_privado', 'otra@campuslands.com', { funcionTechLeap: 'Comercial' });
+      await act(async () => { await result.current.setFuncionTechLeap('otra@campuslands.com', null); });
+      expect(sim.setItem).toHaveBeenLastCalledWith('allowed_users_privado', 'otra@campuslands.com', { funcionTechLeap: null });
+    });
+
+    it('lo mismo con la función de Red Campus: con documento existente no se reenvía el email, y sin documento sí (lo exige la creación)', async () => {
+      entrar({ roles: ['red-campus'], currentUser: { email: 'Lider@Campuslands.com' }, admins: { iaAcademy: false, techLeap: false, fullService: false, hubux: false, redCampus: true } });
+      const { result } = renderHook(() => useData(), { wrapper });
+      entregar('allowed_users_privado', [{ id: 'otra@campuslands.com', celular: '573001112233' }]);
+      await act(async () => { await result.current.setFuncionRedCampus('otra@campuslands.com', 'Gestor de proyectos'); });
+      expect(sim.setItem).toHaveBeenLastCalledWith('allowed_users_privado', 'otra@campuslands.com', { funcionRedCampus: 'Gestor de proyectos' });
+      await act(async () => { await result.current.setFuncionRedCampus('nueva@campuslands.com', 'Gestor de proyectos'); });
+      expect(sim.setItem).toHaveBeenLastCalledWith('allowed_users_privado', 'nueva@campuslands.com', { email: 'nueva@campuslands.com', funcionRedCampus: 'Gestor de proyectos' });
     });
 
     it('quien no lidera Tech Leap no cambia funciones', async () => {

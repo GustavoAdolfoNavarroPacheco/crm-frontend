@@ -1,7 +1,7 @@
 // Cartera de FullService para el asistente (functions/asistenteAreas/cartera.js y la herramienta consultar_cartera).
 // Los casos de calcularCartera son los de src/features/finanzas/hooks/useCartera.test.ts, con las mismas fechas y las mismas cifras:
 // si la pantalla cambia su cálculo, este archivo debe cambiar igual.
-const { test, describe, beforeEach } = require('node:test');
+const { test, describe, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const env = require('./_entorno');
 
@@ -107,7 +107,12 @@ describe('calcularCartera: mismos casos que la pantalla de Cartera', () => {
 });
 
 describe('consultar_cartera (FullService)', () => {
-  // Fechas relativas a hoy: así las facturas siempre caen en el año en curso y con el mismo estado (vencida, al día o pagada).
+  // El servicio usa la fecha de hoy y solo cuenta las facturas del año en curso. Con el reloj real, entre enero y febrero la factura «de hace
+  // 60 días» cae en el año anterior y la prueba falla sola. Se fija el reloj a mitad de año: las fechas relativas a hoy quedan siempre dentro
+  // del mismo año y con el mismo estado (vencida, al día o pagada), sin importar cuándo se corra.
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-11T17:00:00Z') }));
+  afterEach(() => mock.timers.reset());
+
   function sembrarCartera() {
     const hoy = hoyISO();
     env.poner('facturas', 'a1', { empresaId: 'e-acme', empresaNombre: 'Acme', numeroFactura: 'F-001', valorTotal: 1_000_000, fecha: sumarDias(hoy, -60) });

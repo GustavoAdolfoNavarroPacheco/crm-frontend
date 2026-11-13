@@ -1,0 +1,61 @@
+{
+  "sitio": "https://fullservices-crm.web.app",
+  "nombreSitio": "CRM Campuslands",
+  "paginas": [
+    {
+      "ruta": "/",
+      "imagen": "general",
+      "titulo": "CRM Campuslands",
+      "descripcion": "Tus clientes, tu equipo y tus proyectos, conectados en un solo lugar.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "Tus clientes, tu equipo y tus proyectos, en un solo lugar.",
+      "subtitulo": "Una sola plataforma para que todo el equipo decida con información al día."
+    },
+    {
+      "ruta": "/login",
+      "imagen": "general",
+      "titulo": "Iniciar sesión · CRM Campuslands",
+      "descripcion": "Entra con tu cuenta corporativa para seguir con tu trabajo."
+    },
+    {
+      "ruta": "/fullservice",
+      "imagen": "fullservice",
+      "titulo": "FullService · CRM Campuslands",
+      "descripcion": "Proyectos, facturación, cartera y proyección del área.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "FullService"
+    },
+    {
+      "ruta": "/tech-leap",
+      "imagen": "tech-leap",
+      "titulo": "Tech Leap · CRM Campuslands",
+      "descripcion": "Oportunidades, vacantes, candidatos y vinculaciones de talento.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "Tech Leap"
+    },
+    {
+      "ruta": "/red-campus",
+      "imagen": "red-campus",
+      "titulo": "Red Campus · CRM Campuslands",
+      "descripcion": "Aliados, oportunidades, compromisos y convenios.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "Red Campus"
+    },
+    {
+      "ruta": "/hubux",
+      "imagen": "hubux",
+      "titulo": "Hubux · CRM Campuslands",
+      "descripcion": "Oportunidades, agendamiento y facturación de espacios.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "Hubux"
+    },
+    {
+      "ruta": "/ia-academy",
+      "imagen": "ia-academy",
+      "titulo": "IA Academy · CRM Campuslands",
+      "descripcion": "Formaciones, estudiantes, calendario y solicitudes.",
+      "etiqueta": "CRM Campuslands",
+      "encabezado": "IA Academy"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 
 import { AREA_APROBADORA_POR_TIPO, DocumentoFormalizacion } from './documentosFormalizacionData';
 import { fechaSoloDiaALocal } from './fechaUtils';
+import { esTareaSinVencimiento } from '../reglas/alertas';
 import { ETAPAS_OPORTUNIDAD_ACTIVAS, DIAS_SIN_MOVIMIENTO_TECH_LEAP, OportunidadTechLeap } from './oportunidadesData';
 import { ESTADOS_VACANTE_ACTIVOS, Vacante } from './vacantesData';
 import { ESTADOS_POSTULACION_CON_AGENDA, Postulacion } from './postulacionesData';
@@ -133,7 +134,7 @@ export function construirAtencionTechLeap(datos: {
   });
 
   datos.tareas.forEach((t) => {
-    if (t.estado === 'Completada' || t.responsable.toLowerCase() === usuario) return;
+    if (esTareaSinVencimiento(t.estado) || t.responsable.toLowerCase() === usuario) return;
     const dias = diasEntre(fechaSoloDiaALocal(t.fechaVencimiento), hoy);
     if (dias <= 0) return;
     items.push({

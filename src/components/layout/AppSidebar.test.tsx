@@ -112,4 +112,32 @@ describe('AppSidebar — qué ve cada rol', () => {
     const activo = screen.getAllByRole('link').find((a) => a.getAttribute('aria-current') === 'page');
     expect(activo?.getAttribute('href')).toBe('/tech-leap/vacantes');
   });
+
+  describe('el indicador de selección', () => {
+    /** Lo que la barra marca como seleccionado (el indicador deslizante se posiciona sobre estos). */
+    const marcados = () => [...document.querySelectorAll('[data-active="true"]')].map((e) => e.getAttribute('href') ?? e.textContent?.trim());
+
+    it('para quien supervisa, «Usuarios» de FullService queda marcado en su desplegable y no en «Configuración»', () => {
+      entrar(['dev'], { ruta: '/fullservice/usuarios' });
+      expect(marcados()).toEqual(['/fullservice/usuarios']);
+    });
+
+    it('lo mismo con «Usuarios» de cada área para quien supervisa', () => {
+      for (const ruta of ['/ia-academy/usuarios', '/tech-leap/usuarios', '/hubux/usuarios', '/red-campus/usuarios']) {
+        const { unmount } = entrar(['ceo'], { ruta });
+        expect(marcados()).toEqual([ruta]);
+        unmount();
+      }
+    });
+
+    it('«Usuarios» de Configuración sigue marcándose en Configuración', () => {
+      entrar(['dev'], { ruta: '/configuracion/usuarios' });
+      expect(marcados()).toEqual(['/configuracion/usuarios']);
+    });
+
+    it('el rol de área no supervisor encuentra su «Usuarios» dentro de Configuración, y queda marcado', () => {
+      entrar(['fullservice'], { ruta: '/fullservice/usuarios' });
+      expect(marcados()).toEqual(['/fullservice/usuarios']);
+    });
+  });
 });

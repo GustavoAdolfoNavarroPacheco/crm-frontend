@@ -5,9 +5,10 @@
 // otra persona (no solo quien la crea) — nada de eso encaja bien en el mismo shape que un
 // registro de actividad ya cerrado.
 
-export type EstadoTareaTechLeap = 'Pendiente' | 'En progreso' | 'Completada';
+/** «Pausada»: la tarea se detuvo a propósito y se retomará. No cuenta como vencida ni genera alertas mientras esté así; al reanudarla vuelve a Pendiente o En progreso. */
+export type EstadoTareaTechLeap = 'Pendiente' | 'En progreso' | 'Pausada' | 'Completada';
 
-export const ESTADOS_TAREA_TECH_LEAP: EstadoTareaTechLeap[] = ['Pendiente', 'En progreso', 'Completada'];
+export const ESTADOS_TAREA_TECH_LEAP: EstadoTareaTechLeap[] = ['Pendiente', 'En progreso', 'Pausada', 'Completada'];
 
 // Puntos/barras suavizados con opacidad (feedback: "los colores se sienten muy fuertes") —
 // excepto el rojo/rosa (Urgente en PRIORIDAD_TAREA_TECH_LEAP_STYLES más abajo), que se deja a
@@ -21,6 +22,7 @@ export const ESTADOS_TAREA_TECH_LEAP: EstadoTareaTechLeap[] = ['Pendiente', 'En 
 export const ESTADO_TAREA_TECH_LEAP_STYLES: Record<EstadoTareaTechLeap, { badge: string; dot: string; header: string }> = {
   Pendiente: { badge: 'border-slate-500/40 bg-slate-500/10 text-slate-700 dark:text-slate-300', dot: 'bg-slate-400/60', header: 'bg-slate-200/70 dark:bg-slate-500/10' },
   'En progreso': { badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400', dot: 'bg-sky-500/60', header: 'bg-sky-100 dark:bg-sky-500/10' },
+  Pausada: { badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400', dot: 'bg-amber-500/60', header: 'bg-amber-100 dark:bg-amber-500/10' },
   Completada: { badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500/60', header: 'bg-emerald-100 dark:bg-emerald-500/10' },
 };
 
@@ -35,6 +37,15 @@ export const PRIORIDAD_TAREA_TECH_LEAP_STYLES: Record<PrioridadTareaTechLeap, { 
   // Urgente sigue siendo el único rojo del tablero, pero suavizado: se distingue sin gritar.
   Urgente: { badge: 'border-rose-400/35 bg-rose-500/8 text-rose-700 dark:text-rose-400', bar: 'bg-rose-400/70' },
 };
+
+/**
+ * Estilo de la prioridad de una tarea. Una prioridad que no es una de las cuatro (dato antiguo o importado) se muestra como Media: la pantalla
+ * sigue funcionando y la tarea se puede corregir, en vez de romperse al leer una propiedad de algo que no existe.
+ */
+export const estiloPrioridadTarea = (prioridad: string) => PRIORIDAD_TAREA_TECH_LEAP_STYLES[prioridad as PrioridadTareaTechLeap] ?? PRIORIDAD_TAREA_TECH_LEAP_STYLES.Media;
+
+/** Estilo del estado de una tarea; uno desconocido se muestra como Pendiente (mismo criterio que el tablero, que lo agrupa ahí). */
+export const estiloEstadoTarea = (estado: string) => ESTADO_TAREA_TECH_LEAP_STYLES[estado as EstadoTareaTechLeap] ?? ESTADO_TAREA_TECH_LEAP_STYLES.Pendiente;
 
 /** A diferencia de Actividad, una Tarea puede no estar ligada a ninguna entidad ('General') —
  * por ejemplo "Preparar el reporte mensual para el área". */
@@ -63,9 +74,10 @@ export interface TareaTechLeap {
 // vive en fechaUtils.ts porque Factura/Recaudo (facturasTechLeapData.ts) también la necesitan.
 export { fechaSoloDiaALocal } from './fechaUtils';
 import { fechaSoloDiaALocal } from './fechaUtils';
+import { esTareaSinVencimiento } from '../reglas/alertas';
 
 export function esTareaTechLeapVencida(tarea: TareaTechLeap): boolean {
-  if (tarea.estado === 'Completada') return false;
+  if (esTareaSinVencimiento(tarea.estado)) return false;
   return fechaSoloDiaALocal(tarea.fechaVencimiento) < new Date();
 }
 
@@ -110,6 +122,7 @@ export function formatVencimientoRelativo(tarea: TareaTechLeap): string {
   const diffDias = Math.round((vencimiento.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
 
   if (tarea.estado === 'Completada') return 'Completada';
+  if (tarea.estado === 'Pausada') return 'Pausada';
   if (diffDias === 0) return 'Vence hoy';
   if (diffDias === 1) return 'Vence mañana';
   if (diffDias > 1) return `Vence en ${diffDias} días`;

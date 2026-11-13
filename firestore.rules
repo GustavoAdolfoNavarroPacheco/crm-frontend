@@ -756,12 +756,71 @@ service cloud.firestore {
                        'En seguimiento', 'Finalizado'];
     }
 
+    // MOTIVO OBLIGATORIO, comprobado aquí y no solo en el CRM (lección de G-08 en Tech Leap). Un cambio que exige motivo —la etapa, el estado
+    // de cierre, el responsable o el equipo de una oportunidad; el responsable o el equipo de un aliado; y toda eliminación— solo se acepta
+    // si en ESE MISMO lote nace su evento de historial con un motivo de al menos 3 caracteres (MOTIVO_MINIMO_CARACTERES en
+    // features/red-campus/reglas/etapas.ts). El evento tiene un id determinista que el CRM y estas reglas calculan igual (idEventoDeCambio e
+    // idEventoDeEliminacion en data/auditoriaRedCampus.ts): `<id>__<campo>__<updatedAt del cambio>` y `<id>__eliminacion`. «No existía antes y
+    // existe después» impide reutilizar un evento viejo; el historial es de solo agregar, así que un id no se puede volver a crear.
+    function cambioConMotivo(docId, tipo, campo, valorNuevo) {
+      let ruta = /databases/$(database)/documents/red_campus_historial/$(docId + '__' + campo + '__' + request.resource.data.updatedAt);
+      return request.resource.data.updatedAt is string
+        && !exists(ruta) && existsAfter(ruta)
+        && getAfter(ruta).data.entidadTipo == tipo
+        && getAfter(ruta).data.entidadId == docId
+        && getAfter(ruta).data.get('campo', '') == campo
+        && (valorNuevo == null || getAfter(ruta).data.get('valorNuevo', '') == valorNuevo)
+        && getAfter(ruta).data.get('motivo', '').trim().size() >= 3;
+    }
+
+    function eliminacionConMotivo(docId, tipo) {
+      let ruta = /databases/$(database)/documents/red_campus_historial/$(docId + '__eliminacion');
+      return !exists(ruta) && existsAfter(ruta)
+        && getAfter(ruta).data.accion == 'Eliminación'
+        && getAfter(ruta).data.entidadTipo == tipo
+        && getAfter(ruta).data.entidadId == docId
+        && getAfter(ruta).data.get('motivo', '').trim().size() >= 3;
+    }
+
+    // Reasignar (responsable o equipo) y cambiar la etapa o el estado de cierre de una oportunidad: cada campo que cambia lleva su evento con motivo.
+    // (Los compromisos, los proyectos, las actividades y lo financiero tienen las suyas, motivosDeCompromiso, motivosDeProyecto, motivosDeActividad,
+    // motivosDeFinanciero y motivosDeMovimiento, más abajo.)
+    function motivosDeOportunidad(docId) {
+      return (request.resource.data.etapa == resource.data.etapa
+          || cambioConMotivo(docId, 'Oportunidad', 'etapa', request.resource.data.etapa))
+        && (request.resource.data.get('estadoCierre', 'Activa') == resource.data.get('estadoCierre', 'Activa')
+          || cambioConMotivo(docId, 'Oportunidad', 'estadoCierre', request.resource.data.get('estadoCierre', 'Activa')))
+        && (request.resource.data.get('responsable', '') == resource.data.get('responsable', '')
+          || cambioConMotivo(docId, 'Oportunidad', 'responsable', request.resource.data.get('responsable', '')))
+        && (request.resource.data.get('equipo', []) == resource.data.get('equipo', [])
+          || cambioConMotivo(docId, 'Oportunidad', 'equipo', null));
+    }
+
+    function motivosDeAliado(docId) {
+      return (request.resource.data.get('responsable', '') == resource.data.get('responsable', '')
+          || cambioConMotivo(docId, 'Aliado', 'responsable', request.resource.data.get('responsable', '')))
+        && (request.resource.data.get('equipo', []) == resource.data.get('equipo', [])
+          || cambioConMotivo(docId, 'Aliado', 'equipo', null));
+    }
+
+    function aliadoRedCampusValido() {
+      return request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
+        && request.resource.data.get('visiblePara', []) is list && request.resource.data.get('equipo', []) is list;
+    }
+
+    function oportunidadRedCampusValida() {
+      return request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
+        && etapaRedCampusValida(request.resource.data.etapa)
+        && request.resource.data.get('estadoCierre', 'Activa') in ['Activa', 'Pausada', 'Rechazada', 'Cancelada']
+        && request.resource.data.get('equipo', []) is list && visibleParaEsLista();
+    }
+
     match /red_campus_aliados/{docId} {
       allow read: if puedeLeerRedCampus();
-      allow create, update: if puedeEscribirRedCampusEn(['Líder'])
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
-        && request.resource.data.get('visiblePara', []) is list && request.resource.data.get('equipo', []) is list;
-      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+      allow create: if puedeEscribirRedCampusEn(['Líder']) && aliadoRedCampusValido();
+      allow update: if puedeEscribirRedCampusEn(['Líder']) && aliadoRedCampusValido() && motivosDeAliado(docId);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Aliado');
     }
 
     // Los datos personales de contacto (correo, teléfono) solo los leen el Líder, el acceso total y el Gestor del aliado.
@@ -771,18 +830,14 @@ service cloud.firestore {
         && request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
         && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
         && visibleParaEsLista();
-      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Contacto');
     }
 
     match /red_campus_oportunidades/{docId} {
       allow read: if puedeLeerRedCampus();
-      allow create, update: if puedeEscribirRedCampusEn(['Líder'])
-        && request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 200
-        && etapaRedCampusValida(request.resource.data.etapa)
-        && request.resource.data.get('estadoCierre', 'Activa') in ['Activa', 'Pausada', 'Rechazada', 'Cancelada']
-        && request.resource.data.get('equipo', []) is list && visibleParaEsLista();
-      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+      allow create: if puedeEscribirRedCampusEn(['Líder']) && oportunidadRedCampusValida();
+      allow update: if puedeEscribirRedCampusEn(['Líder']) && oportunidadRedCampusValida() && motivosDeOportunidad(docId);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Oportunidad');
     }
 
     // Interacciones (reuniones, llamadas, correos): las registra el Líder o el Gestor, este último solo en lo suyo y a su nombre.
@@ -800,7 +855,345 @@ service cloud.firestore {
         && visibleParaEsLista();
       allow update: if puedeEscribirRedCampusEn(['Líder'])
         || (gestorRegistraSuya() && resource.data.autor == requesterEmail());
-      allow delete: if puedeEscribirRedCampusEn(['Líder']);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Interaccion');
+    }
+
+    // Compromisos (Fase 2): lo que un aliado o el equipo se comprometió a hacer. Nacen Pendientes; cumplirlos, cancelarlos o reabrirlos, cambiar
+    // la fecha límite y cambiar el responsable exigen su evento de historial con motivo en el mismo lote (ver cambioConMotivo). Los estados y
+    // orígenes son los de features/red-campus/reglas/compromisos.ts (reglas.test.ts compara ambas listas).
+    function compromisoRedCampusValido() {
+      return request.resource.data.aliadoId is string && request.resource.data.aliadoId.size() > 0
+        && request.resource.data.descripcion is string && request.resource.data.descripcion.size() > 0 && request.resource.data.descripcion.size() <= 500
+        && request.resource.data.responsable is string && request.resource.data.responsable.size() > 0
+        && request.resource.data.estado in ['Pendiente', 'Cumplido', 'Cancelado']
+        && request.resource.data.origen in ['Reunión', 'Convenio', 'Otro']
+        && request.resource.data.fechaLimite is string && request.resource.data.fechaLimite.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && visibleParaEsLista();
+    }
+
+    // El Gestor crea compromisos de lo que ve (él está en visiblePara) y a su nombre.
+    function gestorCreaCompromiso() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in request.resource.data.get('visiblePara', [])
+        && request.resource.data.get('creadoPor', '').lower() == requesterEmail();
+    }
+
+    // El Gestor edita los que ve, pero solo la descripción, el origen, la oportunidad, la fecha límite y el estado: no cambia el responsable, ni
+    // a quién ve, ni el aliado (reasignar es del Líder).
+    function gestorEditaCompromiso() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in resource.data.get('visiblePara', [])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['descripcion', 'origen', 'oportunidadId', 'fechaLimite', 'estado', 'fechaCumplimiento', 'motivoCierre', 'updatedAt']);
+    }
+
+    function motivosDeCompromiso(docId) {
+      return (request.resource.data.estado == resource.data.estado
+          || cambioConMotivo(docId, 'Compromiso', 'estado', request.resource.data.estado))
+        && (request.resource.data.fechaLimite == resource.data.fechaLimite
+          || cambioConMotivo(docId, 'Compromiso', 'fechaLimite', request.resource.data.fechaLimite))
+        && (request.resource.data.responsable == resource.data.responsable
+          || cambioConMotivo(docId, 'Compromiso', 'responsable', request.resource.data.responsable));
+    }
+
+    match /red_campus_compromisos/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create: if (puedeEscribirRedCampusEn(['Líder']) || gestorCreaCompromiso())
+        && compromisoRedCampusValido() && request.resource.data.estado == 'Pendiente';
+      allow update: if (puedeEscribirRedCampusEn(['Líder']) || gestorEditaCompromiso())
+        && compromisoRedCampusValido() && motivosDeCompromiso(docId);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Compromiso');
+    }
+
+    // Proyectos y convenios (Fase 2): lo que nace de una alianza formalizada, con su vigencia, su avance y su territorio. Los montos (presupuesto,
+    // aportes, desembolsos) NO viven aquí: tendrán su propio documento con lectura restringida. Los estados y tipos son los de
+    // features/red-campus/reglas/proyectos.ts (reglas.test.ts compara ambas listas). Cambiar el estado, el responsable, el equipo o la vigencia exige
+    // su evento de historial con motivo en el mismo lote (ver cambioConMotivo).
+    function proyectoRedCampusValido() {
+      let d = request.resource.data;
+      return d.aliadoId is string && d.aliadoId.size() > 0
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 200
+        && d.tipo in ['Proyecto', 'Convenio']
+        && d.estado in ['En revisión', 'En ejecución', 'Suspendido', 'Finalizado', 'Cancelado']
+        && d.responsable is string && d.responsable.size() > 0
+        && d.avance is int && d.avance >= 0 && d.avance <= 100
+        && (!('vigenciaInicio' in d) || (d.vigenciaInicio is string && d.vigenciaInicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('vigenciaFin' in d) || (d.vigenciaFin is string && d.vigenciaFin.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('vigenciaInicio' in d) || !('vigenciaFin' in d) || d.vigenciaFin >= d.vigenciaInicio)
+        && d.get('equipo', []) is list && visibleParaEsLista();
+    }
+
+    // El Gestor crea proyectos de lo que ve (él está en visiblePara) y a su nombre; nacen en revisión o en ejecución.
+    function gestorCreaProyecto() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in request.resource.data.get('visiblePara', [])
+        && request.resource.data.get('creadoPor', '').lower() == requesterEmail();
+    }
+
+    // El Gestor actualiza los que ve (avance, vigencia, texto, territorio y financiación), pero no cambia el estado, el responsable, el equipo, a
+    // quién lo ve ni el aliado: cambiar el estado y reasignar son del Líder.
+    function gestorEditaProyecto() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in resource.data.get('visiblePara', [])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['nombre', 'descripcion', 'oportunidadId', 'avance', 'vigenciaInicio', 'vigenciaFin', 'pais', 'region', 'ciudad', 'fuenteFinanciacion', 'updatedAt']);
+    }
+
+    function motivosDeProyecto(docId) {
+      return (request.resource.data.estado == resource.data.estado
+          || cambioConMotivo(docId, 'Proyecto', 'estado', request.resource.data.estado))
+        && (request.resource.data.responsable == resource.data.responsable
+          || cambioConMotivo(docId, 'Proyecto', 'responsable', request.resource.data.responsable))
+        && (request.resource.data.get('equipo', []) == resource.data.get('equipo', [])
+          || cambioConMotivo(docId, 'Proyecto', 'equipo', null))
+        && (request.resource.data.get('vigenciaInicio', '') == resource.data.get('vigenciaInicio', '')
+          || cambioConMotivo(docId, 'Proyecto', 'vigenciaInicio', request.resource.data.get('vigenciaInicio', '')))
+        && (request.resource.data.get('vigenciaFin', '') == resource.data.get('vigenciaFin', '')
+          || cambioConMotivo(docId, 'Proyecto', 'vigenciaFin', request.resource.data.get('vigenciaFin', '')));
+    }
+
+    match /red_campus_proyectos/{docId} {
+      // Dirección Financiera ve todos los proyectos (matriz: «V»); el Gestor, los suyos. Las cifras no están aquí sino en el documento financiero.
+      allow read: if puedeLeerRedCampus() || puedeLeerFinancieroRedCampus();
+      allow create: if (puedeEscribirRedCampusEn(['Líder']) || gestorCreaProyecto())
+        && proyectoRedCampusValido() && request.resource.data.estado in ['En revisión', 'En ejecución'];
+      allow update: if (puedeEscribirRedCampusEn(['Líder']) || gestorEditaProyecto())
+        && proyectoRedCampusValido() && motivosDeProyecto(docId);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Proyecto');
+    }
+
+    // Actividades del cronograma de un proyecto o convenio (Fase 2). Nacen Pendientes; cambiar el estado, la fecha de fin (reprogramar) o el
+    // responsable exige su evento de historial con motivo en el mismo lote (ver cambioConMotivo). Los estados son los de
+    // features/red-campus/reglas/actividades.ts (reglas.test.ts compara ambas listas). Una actividad la ve su responsable y quienes ven su proyecto.
+    function actividadRedCampusValida() {
+      let d = request.resource.data;
+      return d.proyectoId is string && d.proyectoId.size() > 0
+        && d.aliadoId is string && d.aliadoId.size() > 0
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 200
+        && d.responsable is string && d.responsable.size() > 0
+        && d.estado in ['Pendiente', 'En curso', 'Completada', 'Cancelada']
+        && d.fechaFin is string && d.fechaFin.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!('fechaInicio' in d) || (d.fechaInicio is string && d.fechaInicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.fechaInicio <= d.fechaFin))
+        && visibleParaEsLista();
+    }
+
+    // El Gestor crea actividades de lo que ve (él está en visiblePara) y a su nombre.
+    function gestorCreaActividad() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in request.resource.data.get('visiblePara', [])
+        && request.resource.data.get('creadoPor', '').lower() == requesterEmail();
+    }
+
+    // El Gestor edita las que ve (nombre, descripción, fechas y estado), pero no cambia el responsable, a quién la ve, ni el proyecto: reasignar es del Líder.
+    function gestorEditaActividad() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in resource.data.get('visiblePara', [])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['nombre', 'descripcion', 'fechaInicio', 'fechaFin', 'estado', 'fechaCompletada', 'motivoCierre', 'updatedAt']);
+    }
+
+    function motivosDeActividad(docId) {
+      return (request.resource.data.estado == resource.data.estado
+          || cambioConMotivo(docId, 'Actividad', 'estado', request.resource.data.estado))
+        && (request.resource.data.fechaFin == resource.data.fechaFin
+          || cambioConMotivo(docId, 'Actividad', 'fechaFin', request.resource.data.fechaFin))
+        && (request.resource.data.responsable == resource.data.responsable
+          || cambioConMotivo(docId, 'Actividad', 'responsable', request.resource.data.responsable));
+    }
+
+    match /red_campus_actividades/{docId} {
+      allow read: if puedeLeerRedCampus();
+      allow create: if (puedeEscribirRedCampusEn(['Líder']) || gestorCreaActividad())
+        && actividadRedCampusValida() && request.resource.data.estado == 'Pendiente';
+      allow update: if (puedeEscribirRedCampusEn(['Líder']) || gestorEditaActividad())
+        && actividadRedCampusValida() && motivosDeActividad(docId);
+      allow delete: if puedeEscribirRedCampusEn(['Líder']) && eliminacionConMotivo(docId, 'Actividad');
+    }
+
+    // Datos financieros (Fase 2): el presupuesto de cada proyecto (documento APARTE del proyecto, con su mismo id) y los movimientos de plata. Los
+    // leen el Líder, Dirección Financiera y el acceso total; el Gestor NO: por eso las cifras no están en el proyecto, que sí lee. Solo Dirección
+    // Financiera (o el acceso total) escribe. Los eventos de historial de lo financiero llevan visiblePara vacío, así tampoco los lee el Gestor.
+    // Una vez validado el presupuesto, cambiar una cifra exige su evento con motivo (modificaciones financieras: preg. 19); validar o devolver a
+    // elaboración, y cambiar el monto de un movimiento, también. Los estados y tipos son los de features/red-campus/reglas/finanzas.ts.
+    function puedeLeerFinancieroRedCampus() {
+      return hasRedCampusAccess() && (hasFullAccess() || esFuncionRedCampusEn(['Líder', 'Dirección Financiera']));
+    }
+
+    function puedeEscribirFinancieroRedCampus() {
+      return hasRedCampusAccess() && (hasFullAccess() || esFuncionRedCampusEn(['Dirección Financiera']));
+    }
+
+    // Pesos enteros, de 0 al tope de cordura (MONTO_MAXIMO en reglas/finanzas.ts).
+    function montoRedCampusValido(monto) {
+      return monto is int && monto >= 0 && monto <= 10000000000000;
+    }
+
+    function financieroRedCampusValido() {
+      let d = request.resource.data;
+      return d.proyectoId is string && d.proyectoId.size() > 0
+        && d.aliadoId is string && d.aliadoId.size() > 0
+        && montoRedCampusValido(d.presupuestoTotal) && montoRedCampusValido(d.aporteCampuslands)
+        && montoRedCampusValido(d.aporteAliado) && montoRedCampusValido(d.aporteTerceros)
+        && d.estadoValidacion in ['En elaboración', 'Validado'];
+    }
+
+    function motivosDeFinanciero(docId) {
+      return (request.resource.data.estadoValidacion == resource.data.estadoValidacion
+          || cambioConMotivo(docId, 'Financiero', 'estadoValidacion', request.resource.data.estadoValidacion))
+        && (resource.data.estadoValidacion == 'En elaboración'
+          || ((request.resource.data.presupuestoTotal == resource.data.presupuestoTotal
+              || cambioConMotivo(docId, 'Financiero', 'presupuestoTotal', null))
+            && (request.resource.data.aporteCampuslands == resource.data.aporteCampuslands
+              || cambioConMotivo(docId, 'Financiero', 'aporteCampuslands', null))
+            && (request.resource.data.aporteAliado == resource.data.aporteAliado
+              || cambioConMotivo(docId, 'Financiero', 'aporteAliado', null))
+            && (request.resource.data.aporteTerceros == resource.data.aporteTerceros
+              || cambioConMotivo(docId, 'Financiero', 'aporteTerceros', null))));
+    }
+
+    match /red_campus_proyectos_financiero/{docId} {
+      allow read: if puedeLeerFinancieroRedCampus();
+      allow create: if puedeEscribirFinancieroRedCampus() && financieroRedCampusValido()
+        && request.resource.data.proyectoId == docId && request.resource.data.estadoValidacion == 'En elaboración';
+      allow update: if puedeEscribirFinancieroRedCampus() && financieroRedCampusValido()
+        && request.resource.data.proyectoId == resource.data.proyectoId && motivosDeFinanciero(docId);
+      allow delete: if puedeEscribirFinancieroRedCampus() && eliminacionConMotivo(docId, 'Financiero');
+    }
+
+    function movimientoRedCampusValido() {
+      let d = request.resource.data;
+      return d.proyectoId is string && d.proyectoId.size() > 0
+        && d.aliadoId is string && d.aliadoId.size() > 0
+        && d.tipo in ['Aporte recibido', 'Inversión', 'Desembolso']
+        && montoRedCampusValido(d.monto) && d.monto > 0
+        && d.fecha is string && d.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.concepto is string && d.concepto.size() > 0 && d.concepto.size() <= 300;
+    }
+
+    // El tipo y el proyecto de un movimiento no cambian (se elimina y se registra otro); cambiar el monto exige su evento con motivo.
+    function motivosDeMovimiento(docId) {
+      return request.resource.data.proyectoId == resource.data.proyectoId
+        && request.resource.data.tipo == resource.data.tipo
+        && (request.resource.data.monto == resource.data.monto
+          || cambioConMotivo(docId, 'Movimiento', 'monto', null));
+    }
+
+    match /red_campus_movimientos_financieros/{docId} {
+      allow read: if puedeLeerFinancieroRedCampus();
+      allow create: if puedeEscribirFinancieroRedCampus() && movimientoRedCampusValido();
+      allow update: if puedeEscribirFinancieroRedCampus() && movimientoRedCampusValido() && motivosDeMovimiento(docId);
+      allow delete: if puedeEscribirFinancieroRedCampus() && eliminacionConMotivo(docId, 'Movimiento');
+    }
+
+    // Documentos de Red Campus (Fase 2): propuestas, presupuestos, convenios, contratos, informes, actas, cartas de intención y acuerdos de confidencialidad,
+    // con versiones, estados y aprobación por función. Los tipos, los estados y quién aprueba cada tipo son los de features/red-campus/reglas/documentos.ts
+    // (reglas.test.ts compara las listas). PROVISIONAL, a confirmar con el área: lo financiero (Presupuesto) lo escribe y lo aprueba Dirección Financiera y el
+    // Gestor no lo ve; lo académico (Propuesta, Informe) lo aprueba Dirección Académica; lo demás lo aprueba el Líder. Cada dirección lee solo los tipos que
+    // aprueba, y para que la consulta sea aceptada debe llevar el filtro de tipo (where tipo in [...]). El Gestor lee por `visiblePara` (array-contains), y un
+    // presupuesto SIEMPRE lleva `visiblePara` vacío (lo exige documentoRedCampusValido): así el Gestor nunca lo ve y su consulta no necesita índice compuesto.
+    // Un documento bloqueado (Aprobado, Pendiente de firma, Firmado) no admite versiones ni cambios de texto: solo lo reabre quien lo aprueba o el Líder, con motivo.
+    // Rechazar exige motivo. Las versiones solo se agregan (una por escritura, la nueva primero) y las anteriores no se tocan: la concurrencia se detecta porque
+    // la lista debe crecer exactamente en uno. Los archivos viven en Storage (`red-campus/documentos/<id>/`, ver storage.rules).
+    function funcionesQueApruebanDocumentoRC(tipo) {
+      return tipo == 'Presupuesto' ? ['Dirección Financiera']
+        : tipo in ['Propuesta', 'Informe'] ? ['Dirección Académica']
+        : ['Líder'];
+    }
+
+    function apruebaDocumentoRC(tipo) {
+      return hasRedCampusAccess() && (hasFullAccess() || esFuncionRedCampusEn(funcionesQueApruebanDocumentoRC(tipo)));
+    }
+
+    // Reabrir un documento bloqueado, o eliminarlo estando bloqueado: quien aprueba el tipo o el Líder.
+    function reabreDocumentoRC(tipo) {
+      return apruebaDocumentoRC(tipo) || (hasRedCampusAccess() && esFuncionRedCampusEn(['Líder']));
+    }
+
+    function puedeLeerDocumentoRC() {
+      return hasRedCampusAccess()
+        && (hasFullAccess() || esFuncionRedCampusEn(['Líder'])
+            || (esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in resource.data.get('visiblePara', []))
+            || (esFuncionRedCampusEn(['Dirección Financiera']) && resource.data.tipo in ['Presupuesto'])
+            || (esFuncionRedCampusEn(['Dirección Académica']) && resource.data.tipo in ['Propuesta', 'Informe']));
+    }
+
+    function documentoRedCampusValido() {
+      let d = request.resource.data;
+      return d.aliadoId is string && d.aliadoId.size() > 0
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 200
+        && d.tipo in ['Propuesta', 'Presupuesto', 'Convenio', 'Contrato', 'Informe', 'Acta', 'Carta de intención', 'Acuerdo de confidencialidad', 'Otro']
+        && d.estado in ['Borrador', 'En revisión', 'Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado']
+        && d.versiones is list
+        && d.get('proyectoId', '') is string
+        && visibleParaEsLista()
+        && (d.tipo != 'Presupuesto' || d.get('visiblePara', []).size() == 0);
+    }
+
+    // Quién redacta: el presupuesto, Dirección Financiera; el resto, el Líder y el Gestor (este, solo de lo que ve y a su nombre al crear).
+    function gestorCreaDocumentoRC() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos'])
+        && requesterEmail() in request.resource.data.get('visiblePara', [])
+        && request.resource.data.get('creadoPor', '').lower() == requesterEmail();
+    }
+
+    function gestorEditaDocumentoRC() {
+      return hasRedCampusAccess() && esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in resource.data.get('visiblePara', []);
+    }
+
+    function redactaDocumentoRC(tipo) {
+      return tipo == 'Presupuesto'
+        ? puedeEscribirRedCampusEn(['Dirección Financiera'])
+        : (puedeEscribirRedCampusEn(['Líder']) || gestorEditaDocumentoRC());
+    }
+
+    // Un cambio de estado cambia SOLO el estado y quién lo hizo. Entrar a un estado aprobatorio es de quien aprueba el tipo; salir de uno bloqueado es reabrir
+    // (quien aprueba o el Líder); pasar a borrador o a revisión lo hace quien redacta el tipo o quien lo aprueba. Rechazar y reabrir exigen su evento con motivo.
+    function cambioDeEstadoDocumentoRC(docId) {
+      let d = request.resource.data;
+      let r = resource.data;
+      return d.estado != r.estado
+        && d.diff(r).affectedKeys().hasOnly(['estado', 'motivoEstado', 'actualizadoPor', 'updatedAt'])
+        && (!(r.estado in ['Aprobado', 'Pendiente de firma', 'Firmado']) || reabreDocumentoRC(r.tipo))
+        && (d.estado in ['Aprobado', 'Rechazado', 'Pendiente de firma', 'Firmado']
+            ? apruebaDocumentoRC(r.tipo)
+            : (r.estado in ['Aprobado', 'Pendiente de firma', 'Firmado'] || redactaDocumentoRC(r.tipo) || apruebaDocumentoRC(r.tipo)))
+        && (!(d.estado == 'Rechazado' || (r.estado in ['Aprobado', 'Pendiente de firma', 'Firmado'] && !(d.estado in ['Aprobado', 'Pendiente de firma', 'Firmado'])))
+            || cambioConMotivo(docId, 'Documento', 'estado', d.estado));
+    }
+
+    // Editar el contenido (texto, proyecto, versiones) solo con el documento sin bloquear y sin cambiar su estado. Mover un documento de proyecto cambia
+    // quién lo ve (`visiblePara`) y eso es del Líder. Una versión nueva agrega exactamente una al principio de la lista, con el número siguiente y un archivo
+    // de la carpeta de ESTE documento, y conserva todas las anteriores tal cual (hasAll: no se quita ni se cambia ninguna).
+    function edicionDeContenidoDocumentoRC(docId) {
+      let d = request.resource.data;
+      let r = resource.data;
+      let cambia = d.diff(r).affectedKeys();
+      return d.estado == r.estado
+        && !(r.estado in ['Aprobado', 'Pendiente de firma', 'Firmado'])
+        && redactaDocumentoRC(r.tipo)
+        && cambia.hasOnly(['nombre', 'descripcion', 'proyectoId', 'proyectoNombre', 'visiblePara', 'versiones', 'actualizadoPor', 'updatedAt'])
+        && (!cambia.hasAny(['visiblePara', 'proyectoId', 'proyectoNombre']) || puedeEscribirRedCampusEn(['Líder']))
+        && (!cambia.hasAny(['versiones'])
+            || (d.versiones.size() == r.versiones.size() + 1 && d.versiones.hasAll(r.versiones)
+                && d.versiones[0].version == r.versiones.size() + 1
+                && d.versiones[0].ruta is string && d.versiones[0].ruta.matches('^red-campus/documentos/' + docId + '/.+$')));
+    }
+
+    match /red_campus_documentos/{docId} {
+      allow read: if puedeLeerDocumentoRC();
+      allow create: if documentoRedCampusValido()
+        && request.resource.data.estado == 'Borrador'
+        && request.resource.data.versiones.size() == 0
+        && (request.resource.data.tipo == 'Presupuesto'
+            ? puedeEscribirRedCampusEn(['Dirección Financiera'])
+            : (puedeEscribirRedCampusEn(['Líder']) || gestorCreaDocumentoRC()));
+      allow update: if request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.aliadoId == resource.data.aliadoId
+        && documentoRedCampusValido()
+        && (cambioDeEstadoDocumentoRC(docId) || edicionDeContenidoDocumentoRC(docId));
+      allow delete: if (resource.data.tipo == 'Presupuesto' ? puedeEscribirRedCampusEn(['Dirección Financiera']) : puedeEscribirRedCampusEn(['Líder']))
+        && (!(resource.data.estado in ['Aprobado', 'Pendiente de firma', 'Firmado']) || reabreDocumentoRC(resource.data.tipo))
+        && eliminacionConMotivo(docId, 'Documento');
     }
 
     // Historial: SOLO se agrega. Nadie edita ni borra un evento (ni quien gestiona usuarios): es la prueba de quién cambió qué. El
@@ -808,10 +1201,13 @@ service cloud.firestore {
     match /red_campus_historial/{docId} {
       allow read: if puedeLeerRedCampus();
       allow create: if hasRedCampusAccess()
-        && (hasFullAccess() || esFuncionRedCampusEn(['Líder']) || (esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in request.resource.data.get('visiblePara', [])))
+        && (hasFullAccess() || esFuncionRedCampusEn(['Líder'])
+            || (esFuncionRedCampusEn(['Gestor de proyectos']) && requesterEmail() in request.resource.data.get('visiblePara', []))
+            || (esFuncionRedCampusEn(['Dirección Financiera']) && request.resource.data.entidadTipo in ['Financiero', 'Movimiento', 'Documento'])
+            || (esFuncionRedCampusEn(['Dirección Académica']) && request.resource.data.entidadTipo == 'Documento'))
         && request.resource.data.keys().hasOnly(['entidadTipo', 'entidadId', 'aliadoId', 'accion', 'campo', 'valorAnterior', 'valorNuevo', 'responsable', 'motivo', 'visiblePara', 'createdAt'])
         && request.resource.data.keys().hasAll(['entidadTipo', 'entidadId', 'aliadoId', 'accion', 'responsable', 'visiblePara', 'createdAt'])
-        && request.resource.data.entidadTipo in ['Aliado', 'Contacto', 'Oportunidad', 'Interaccion']
+        && request.resource.data.entidadTipo in ['Aliado', 'Contacto', 'Oportunidad', 'Interaccion', 'Compromiso', 'Proyecto', 'Actividad', 'Financiero', 'Movimiento', 'Documento']
         && request.resource.data.entidadId is string && request.resource.data.aliadoId is string
         && request.resource.data.accion is string
         && request.resource.data.responsable is string

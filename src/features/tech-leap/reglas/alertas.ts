@@ -79,11 +79,14 @@ export interface TareaAlerta {
   entidadNombre?: string;
 }
 
+/** Una tarea cerrada o detenida a propósito (completada o pausada) no vence: no se marca en rojo, no cuenta como vencida y no genera alertas. Regla única para la app y las Cloud Functions. */
+export const esTareaSinVencimiento = (estado: string): boolean => estado === 'Completada' || estado === 'Pausada';
+
 /** Tarea vencida o que vence en los próximos días: solo a su responsable. */
 export function alertasTareasTechLeap(tareas: TareaAlerta[], hoy: Date): AlertaTechLeap[] {
   const alertas: AlertaTechLeap[] = [];
   tareas.forEach((t) => {
-    if (t.estado === 'Completada' || !t.fechaVencimiento || !t.responsable) return;
+    if (esTareaSinVencimiento(t.estado) || !t.fechaVencimiento || !t.responsable) return;
     const vencimiento = fechaSoloDiaALocal(t.fechaVencimiento);
     const dias = diasEntre(hoy, vencimiento);
     const origen = t.entidadNombre ? ` (${t.entidadTipo} · ${t.entidadNombre})` : '';
@@ -111,7 +114,7 @@ export function alertasEscalamientoTareasTechLeap(tareas: TareaAlerta[], usuario
   const lideres = [...new Set(correosDe(usuarios, 'Líderes').map((c) => c.trim().toLowerCase()))];
   const alertas: AlertaTechLeap[] = [];
   tareas.forEach((t) => {
-    if (t.estado === 'Completada' || !t.fechaVencimiento || !t.responsable) return;
+    if (esTareaSinVencimiento(t.estado) || !t.fechaVencimiento || !t.responsable) return;
     const diasVencida = -diasEntre(hoy, fechaSoloDiaALocal(t.fechaVencimiento));
     if (!(diasVencida > DIAS_ESCALAMIENTO_TAREA_VENCIDA)) return;
     const origen = t.entidadNombre ? ` (${t.entidadTipo} · ${t.entidadNombre})` : '';

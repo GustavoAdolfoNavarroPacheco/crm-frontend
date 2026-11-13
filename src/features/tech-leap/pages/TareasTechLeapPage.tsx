@@ -65,7 +65,7 @@ export default function TareasTechLeapPage() {
     });
   };
 
-  // Alto de las 3 columnas cuando TODAS están colapsadas ("llenar la página hasta abajo", ver
+  // Alto de las 4 columnas cuando TODAS están colapsadas ("llenar la página hasta abajo", ver
   // needsBoundedHeight en MainLayout) — se aplica como `min-height` INDEPENDIENTE a cada columna
   // (ver KanbanColumn) en vez de usar `align-items: stretch` del grid: stretch iguala la altura
   // de las 3 columnas a la de la más alta, así que al expandir una, el grid también "inflaba" a
@@ -152,12 +152,14 @@ export default function TareasTechLeapPage() {
   // `fechaCompletada` descendente — la tarea recién marcada como completada sube a la posición
   // 1 y las demás bajan, en vez de ordenarse por cuándo vencían.
   const tareasKanbanPorEstado = useMemo(() => {
-    const grupos: Record<EstadoTareaTechLeap, TareaTechLeap[]> = { Pendiente: [], 'En progreso': [], Completada: [] };
-    tareasFiltradas.forEach((t) => grupos[t.estado].push(t));
+    const grupos: Record<EstadoTareaTechLeap, TareaTechLeap[]> = { Pendiente: [], 'En progreso': [], Pausada: [], Completada: [] };
+    // Una tarea con un estado que no es uno de los cuatro (dato antiguo o importado) va a Pendiente: así se ve y se puede corregir, en vez de romper el tablero.
+    tareasFiltradas.forEach((t) => (grupos[t.estado] ?? grupos.Pendiente).push(t));
     const porVencimientoAsc = (a: TareaTechLeap, b: TareaTechLeap) =>
       fechaSoloDiaALocal(a.fechaVencimiento).getTime() - fechaSoloDiaALocal(b.fechaVencimiento).getTime();
     grupos.Pendiente.sort(porVencimientoAsc);
     grupos['En progreso'].sort(porVencimientoAsc);
+    grupos.Pausada.sort(porVencimientoAsc);
     grupos.Completada.sort((a, b) => new Date(b.fechaCompletada || 0).getTime() - new Date(a.fechaCompletada || 0).getTime());
     return grupos;
   }, [tareasFiltradas]);
@@ -325,7 +327,7 @@ export default function TareasTechLeapPage() {
               el grid las iguale todas a la más alta. */}
           <div
             ref={gridRef}
-            className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:flex-1 lg:items-start"
+            className="grid grid-cols-1 md:grid-cols-4 gap-3 lg:flex-1 lg:items-start"
             style={baselineHeight ? ({ '--kanban-baseline': `${baselineHeight}px` } as CSSProperties) : undefined}
           >
             {ESTADOS_TAREA_TECH_LEAP.map((estado) => (

@@ -11,3 +11,9 @@ export async function leerPorAliado<T extends { id: string }>(coleccion: string,
   const snap = await getDocs(query(collection(db, coleccion), where('aliadoId', '==', aliadoId)));
   return snap.docs.map((d) => convertDoc<T>(d));
 }
+
+/** Todos los registros de una colección que pertenecen a un proyecto (sus actividades). Lo usa el Líder al reasignar o eliminar un proyecto. */
+export async function leerPorProyecto<T extends { id: string }>(coleccion: string, proyectoId: string): Promise<T[]> {
+  const snap = await getDocs(query(collection(db, coleccion), where('proyectoId', '==', proyectoId)));
+  return snap.docs.map((d) => convertDoc<T>(d));
+}

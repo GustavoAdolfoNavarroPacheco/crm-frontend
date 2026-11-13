@@ -225,6 +225,23 @@ const HERRAMIENTAS_CONSULTA = [
   {
     type: 'function',
     function: {
+      name: 'empresas_potenciales',
+      description: 'Ordena las empresas con más potencial comercial para Tech Leap en un mes: las que tienen oportunidades activas más avanzadas y con cierre estimado en ese mes. Úsala para "¿cuáles son las empresas más potenciales / los mejores prospectos / dónde debo enfocarme este mes?". Devuelve el ranking ya calculado con el criterio usado, el motivo de cada empresa y sus oportunidades: NO lo recalcules con buscar_oportunidades. Con permiso de valores comerciales también usa el valor estimado para desempatar y lo muestra.',
+      parameters: {
+        type: 'object',
+        properties: {
+          mes: { type: 'string', description: 'Mes a evaluar en formato AAAA-MM (p. ej. 2026-11). Sin indicarlo, el mes actual.' },
+          limite: { type: 'string', description: 'Cuántas empresas devolver (de 1 a 10). Sin indicarlo, 5.' },
+          modalidad: { type: 'string', description: 'Aprendiz SENA, Talent Pool o Staffing: solo cuenta oportunidades de esa modalidad.' },
+          responsable: { type: 'string', description: 'Correo o parte del nombre del responsable: solo cuenta sus oportunidades ("mis empresas potenciales" → el correo de quien pregunta).' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'buscar_vacantes',
       description: 'Busca vacantes por empresa, título del cargo, estado, responsable o fecha esperada de inicio.',
       parameters: {
@@ -294,7 +311,7 @@ const HERRAMIENTAS_CONSULTA = [
     type: 'function',
     function: {
       name: 'buscar_tareas',
-      description: 'Busca tareas del equipo por responsable, estado (Pendiente, En progreso, Completada) o fecha de vencimiento. Para "mis tareas" usa el correo de quien pregunta (ver "Quién te escribe" en las instrucciones), sin pedírselo.',
+      description: 'Busca tareas del equipo por responsable, estado (Pendiente, En progreso, Pausada, Completada) o fecha de vencimiento. Para "mis tareas" usa el correo de quien pregunta (ver "Quién te escribe" en las instrucciones), sin pedírselo.',
       parameters: {
         type: 'object',
         properties: {
@@ -375,7 +392,8 @@ async function herramientaResumenGeneral() {
   const vacs = vacSnap.docs.map((d) => d.data());
   const tareas = tareaSnap.docs.map((d) => d.data());
   const hoy = hoyISO();
-  const abiertas = tareas.filter((t) => t.estado !== 'Completada');
+  // Una tarea pausada no está pendiente ni vencida: se detuvo a propósito.
+  const abiertas = tareas.filter((t) => !reglas.esTareaSinVencimiento(t.estado));
   return {
     nota: 'Estas cifras cubren TODOS los registros (no son una muestra). Úsalas tal cual para responder conteos.',
     oportunidades_total: ops.length,
@@ -440,6 +458,109 @@ async function herramientaBuscarOportunidades({
       motivoPerdida: o.motivoPerdida,
     }));
   return limitar(lista, { por_etapa: (o) => o.etapa, por_modalidad: (o) => o.modalidad, por_responsable: (o) => o.responsable });
+}
+
+// --- Empresas con más potencial en un mes ---
+
+/** Cuánto pesa cada etapa activa: cuanto más cerca del cierre, más potencial (Identificada = 1 … En negociación = 6). */
+const PESO_ETAPA = Object.fromEntries(ETAPAS_ACTIVAS.map((etapa, i) => [etapa, i + 1]));
+/** Puntos extra de una oportunidad cuyo cierre estimado cae en el mes evaluado: es lo que pide «para este mes». Igual al mayor peso de etapa, así toda
+ * empresa con un cierre estimado en el mes va antes que cualquiera sin él; dentro de cada grupo manda la etapa. */
+const BONO_CIERRE_EN_MES = 6;
+/** Cada oportunidad activa adicional de una misma empresa suma poco: pesa más una oportunidad avanzada que varias iniciales. */
+const BONO_POR_OPORTUNIDAD_ADICIONAL = 0.5;
+const LIMITE_EMPRESAS_POTENCIALES = 10;
+const EMPRESAS_POTENCIALES_POR_DEFECTO = 5;
+
+/** `AAAA-MM` → { mes, inicio, fin } del mes, o null si no es un mes válido. */
+function limitesDeMes(mes) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(mes || '').trim());
+  if (!m) return null;
+  const ultimo = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+  return { mes: `${m[1]}-${m[2]}`, inicio: `${m[1]}-${m[2]}-01`, fin: `${m[1]}-${m[2]}-${String(ultimo).padStart(2, '0')}` };
+}
+
+/**
+ * Ordena las empresas por potencial comercial en el mes. Función pura: recibe las oportunidades ya leídas.
+ * Potencial de una oportunidad ACTIVA = peso de su etapa (1 a 6) + 6 si su cierre estimado cae en el mes (las del mes van antes que las demás). El de la empresa = el de su mejor
+ * oportunidad + 0,5 por cada otra oportunidad activa. Desempata el valor estimado total (solo si se puede ver) y, al final, el nombre.
+ */
+function calcularEmpresasPotenciales(oportunidades, { inicioMes, finMes, hoy, valorEstimadoDe = null }) {
+  const porEmpresa = new Map();
+  oportunidades.filter((o) => ETAPAS_ACTIVAS.includes(o.etapa)).forEach((o) => {
+    const cierre = rangoDeFecha(o.fechaEstimadaCierre);
+    const cierraEnElMes = enRangoFechas(cierre, inicioMes, finMes);
+    const atrasada = !!cierre && cierre.fin < hoy && !cierraEnElMes;
+    const puntos = PESO_ETAPA[o.etapa] + (cierraEnElMes ? BONO_CIERRE_EN_MES : 0);
+    const clave = o.empresaId || normalizarTexto(o.empresaNombre);
+    const grupo = porEmpresa.get(clave) || { empresa: o.empresaNombre, oportunidades: [] };
+    grupo.oportunidades.push({ nombre: o.nombre, etapa: o.etapa, modalidad: o.modalidad, responsable: o.responsable, fechaEstimadaCierre: o.fechaEstimadaCierre || null, cierraEnElMes, atrasada, puntos, valor: valorEstimadoDe ? valorEstimadoDe(o) : null });
+    porEmpresa.set(clave, grupo);
+  });
+
+  return [...porEmpresa.values()].map((g) => {
+    const mejor = g.oportunidades.reduce((a, b) => (b.puntos > a.puntos ? b : a));
+    const valorTotal = valorEstimadoDe ? g.oportunidades.reduce((suma, o) => suma + (o.valor || 0), 0) : null;
+    const motivo = [
+      `${mejor.nombre}: ${mejor.etapa}`,
+      mejor.cierraEnElMes ? `cierre estimado en el mes (${mejor.fechaEstimadaCierre})` : (mejor.fechaEstimadaCierre ? `cierre estimado ${mejor.fechaEstimadaCierre}` : 'sin fecha de cierre estimada'),
+    ].join(', ');
+    return {
+      empresa: g.empresa,
+      puntaje: mejor.puntos + BONO_POR_OPORTUNIDAD_ADICIONAL * (g.oportunidades.length - 1),
+      oportunidades_activas: g.oportunidades.length,
+      cierran_en_el_mes: g.oportunidades.filter((o) => o.cierraEnElMes).length,
+      motivo,
+      valorTotal,
+      oportunidades: g.oportunidades.sort((a, b) => b.puntos - a.puntos),
+    };
+  }).sort((a, b) => b.puntaje - a.puntaje || (b.valorTotal || 0) - (a.valorTotal || 0) || normalizarTexto(a.empresa).localeCompare(normalizarTexto(b.empresa)));
+}
+
+async function herramientaEmpresasPotenciales({ mes, limite, modalidad, responsable }, permisos) {
+  const periodo = limitesDeMes(mes || hoyISO().slice(0, 7));
+  if (!periodo) return { error: 'Indica el mes como AAAA-MM, p. ej. 2026-11.' };
+  const cuantas = Math.min(Math.max(Math.trunc(Number(limite)) || EMPRESAS_POTENCIALES_POR_DEFECTO, 1), LIMITE_EMPRESAS_POTENCIALES);
+  const verValores = puedeVerValoresComerciales(permisos.roles, permisos.funcion);
+  const snap = await db().collection('tech_leap_oportunidades').get();
+  const valores = verValores ? await valoresPorId('tech_leap_oportunidades_valores') : new Map();
+  const oportunidades = conId(snap).filter((o) => contiene(o.modalidad, modalidad) && contiene(o.responsable, responsable));
+  const ranking = calcularEmpresasPotenciales(oportunidades, {
+    inicioMes: periodo.inicio,
+    finMes: periodo.fin,
+    hoy: hoyISO(),
+    valorEstimadoDe: verValores ? (o) => numeroDeCampo(valorDe(o, valores, 'valorEstimado')) : null,
+  });
+
+  const mostradas = ranking.slice(0, cuantas).map((e, i) => ({
+    posicion: i + 1,
+    empresa: e.empresa,
+    puntaje: e.puntaje,
+    motivo: e.motivo,
+    oportunidades_activas: e.oportunidades_activas,
+    cierran_en_el_mes: e.cierran_en_el_mes,
+    ...(verValores ? { valorEstimadoTotal: formatearValor(e.valorTotal, true) } : {}),
+    oportunidades: e.oportunidades.map((o) => ({
+      nombre: o.nombre,
+      etapa: o.etapa,
+      modalidad: o.modalidad,
+      responsable: o.responsable,
+      fechaEstimadaCierre: o.fechaEstimadaCierre,
+      cierraEnElMes: o.cierraEnElMes,
+      ...(o.atrasada ? { atrasada: true } : {}),
+      ...(verValores ? { valorEstimado: formatearValor(o.valor, true) } : {}),
+    })),
+  }));
+
+  return {
+    mes: periodo.mes,
+    criterio: `Cada oportunidad ACTIVA puntúa por su etapa (Identificada 1, Requerimiento levantado 2, En gestión 3, Perfiles enviados 4, En entrevistas 5, En negociación 6) y suma ${BONO_CIERRE_EN_MES} si su cierre estimado cae en ${periodo.mes}. La empresa toma el puntaje de su mejor oportunidad más ${BONO_POR_OPORTUNIDAD_ADICIONAL} por cada otra activa.${verValores ? ' Empata el valor estimado total.' : ' Quien pregunta no ve valores comerciales: el orden no usa ni muestra valores.'} Es un orden por avance y cercanía de cierre, no una predicción de que vayan a cerrar.`,
+    total_empresas_con_oportunidades_activas: ranking.length,
+    total_que_cierran_en_el_mes: ranking.filter((e) => e.cierran_en_el_mes > 0).length,
+    mostradas,
+    ...(ranking.length === 0 ? { aviso: 'No hay oportunidades activas con esos filtros.' } : {}),
+    ...(ranking.length > 0 && ranking.every((e) => e.cierran_en_el_mes === 0) ? { aviso: `Ninguna empresa tiene una oportunidad activa con cierre estimado en ${periodo.mes}: el orden se basa solo en la etapa.` } : {}),
+  };
 }
 
 async function herramientaBuscarVacantes({ empresa, titulo, estado, responsable, inicio_desde: inicioDesde, inicio_hasta: inicioHasta }) {
@@ -599,7 +720,7 @@ async function herramientaBuscarTareas({ responsable, estado, fecha_vencimiento:
     }));
   const hoy = hoyISO();
   const resultado = limitar(lista, { por_estado: (t) => t.estado, por_prioridad: (t) => t.prioridad, por_responsable: (t) => t.responsable });
-  resultado.vencidas_entre_los_resultados = lista.filter((t) => t.estado !== 'Completada' && t.fechaVencimiento && t.fechaVencimiento < hoy).length;
+  resultado.vencidas_entre_los_resultados = lista.filter((t) => !reglas.esTareaSinVencimiento(t.estado) && t.fechaVencimiento && t.fechaVencimiento < hoy).length;
   return resultado;
 }
 
@@ -775,6 +896,7 @@ async function ejecutarHerramienta(nombre, args, permisos) {
     case 'resumen_general': return herramientaResumenGeneral();
     case 'buscar_empresas': return herramientaBuscarEmpresas(args);
     case 'buscar_oportunidades': return herramientaBuscarOportunidades(args, permisos);
+    case 'empresas_potenciales': return herramientaEmpresasPotenciales(args, permisos);
     case 'buscar_vacantes': return herramientaBuscarVacantes(args);
     case 'buscar_candidatos': return herramientaBuscarCandidatos(args, permisos);
     case 'buscar_postulaciones': return herramientaBuscarPostulaciones(args);
@@ -789,7 +911,7 @@ async function ejecutarHerramienta(nombre, args, permisos) {
 const PROMPT_BASE = `Eres el asistente interno del área Tech Leap (Empleabilidad) del CRM de Campuslands.
 
 REGLAS ESTRICTAS:
-1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, buscar_vacantes, buscar_candidatos (busca por nombre y habilidades; documento, correo y teléfono solo con permiso de datos personales), buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
+1. SOLO puedes responder con información que obtengas llamando a las herramientas disponibles (buscar_empresas, buscar_oportunidades, empresas_potenciales, buscar_vacantes, buscar_candidatos (busca por nombre y habilidades; documento, correo y teléfono solo con permiso de datos personales), buscar_postulaciones, buscar_vinculaciones, buscar_tareas, resumen_general). Nunca inventes nombres, cifras, fechas ni estados.
 2. Si una herramienta no devuelve resultados, dilo explícitamente ("No encontré ninguna oportunidad con ese nombre") — no completes con suposiciones.
 3. Si la pregunta no tiene que ver con el área Tech Leap (empresas, oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas del área), responde amablemente que solo puedes ayudar con información de Tech Leap.
 4. Cuando un valor comercial aparezca como "••• (sin permiso para ver este valor)", respétalo tal cual — nunca lo estimes ni preguntes a otra herramienta para evitarlo: quien pregunta no tiene permiso para verlo.
@@ -817,7 +939,7 @@ const reglasRazonamiento = (permisos) => `
 14. LO QUE PUEDES Y NO PUEDES. Puedes consultar toda el área (candidatos, vacantes, oportunidades, empresas, postulaciones, vinculaciones y tareas) y proponer, siempre con botón Confirmar: crear vacantes y postulaciones; editar oportunidades, vacantes, el perfil de candidatos y tareas; eliminar oportunidades, vacantes, candidatos, postulaciones, vinculaciones o tareas (siempre con dos confirmaciones); cambiar la etapa de oportunidades y el estado de vacantes, postulaciones, vinculaciones y tareas; crear tareas; y eliminar EN MASA las tareas vencidas (el sistema calcula la lista real, la muestra completa y pide dos confirmaciones: tú no eliges cuáles se borran). NO puedes crear candidatos ni vinculaciones, editar vinculaciones, cambiar salarios, valores económicos ni datos personales (documento, correo, teléfono), aprobar documentos ni facturar: eso se hace a mano desde el CRM: si lo piden, dales el enlace de la lista de abajo. Cuando te pregunten si puedes o si ella puede hacer algo, razona con esto y con sus permisos reales, di el motivo y ofrece la alternativa; no prometas lo que no está aquí ni digas "no puedo" sin explicar. Si una búsqueda encuentra varias coincidencias, no elijas tú: llama ofrecer_opciones y la persona elige en una lista.
 Permisos reales de quien te escribe (los calcula el sistema; no los supongas):
 ${resumenPermisos(permisos)}
-15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Si la persona busca por documento, correo o teléfono y sus permisos reales (arriba) no incluyen ver datos personales, esa búsqueda no los cubre: díselo ("con tus permisos no puedo buscar por ese dato") en vez de afirmar que nadie existe con él. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13).`;
+15. INTERPRETACIÓN: entiende lo que la persona quiere, no solo sus palabras, y actúa como un colega que conoce el área. "Candidatos disponibles", "los candidatos" o "qué candidatos hay" significan TODOS: llama buscar_candidatos SIN texto (la disponibilidad es texto libre de la ficha, no una palabra clave). Si una búsqueda con texto no devuelve nada y ese texto no es un dato real de una ficha (p. ej. "disponible", "todos", "candidatos"), repítela sin texto o con una palabra más amplia ANTES de decir que no hay resultados. Nunca respondas que algo "no se puede buscar así": busca de la forma que sí funciona. Si la persona busca por documento, correo o teléfono y sus permisos reales (arriba) no incluyen ver datos personales, esa búsqueda no los cubre: díselo ("con tus permisos no puedo buscar por ese dato") en vez de afirmar que nadie existe con él. Las preguntas sobre ti no se buscan: no_requiere_datos (regla 13). "Empresas más potenciales", "mejores prospectos", "en qué empresas enfocarme" o "qué empresas pueden cerrar este mes" se responden con empresas_potenciales (sin inventar un criterio propio): da el ranking en una lista corta con el motivo de cada una, di en una frase cómo se calculó (etapa de sus oportunidades activas y cierre estimado en el mes) y aclara que es un orden por avance, no una predicción. Si no hay cierres estimados en el mes, dilo.`;
 
 /** Contexto que cambia en cada pregunta: quién escribe y qué día es (zona horaria de Colombia).
  * Se arma en el servidor con datos de allowed_users — el usuario no tiene que identificarse. */

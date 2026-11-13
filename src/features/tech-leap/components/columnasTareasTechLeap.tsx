@@ -2,8 +2,8 @@ import { Link2, AlertTriangle } from 'lucide-react';
 import { ColumnConfig } from '@/types';
 import {
   TareaTechLeap,
-  PRIORIDAD_TAREA_TECH_LEAP_STYLES,
-  ESTADO_TAREA_TECH_LEAP_STYLES,
+  estiloPrioridadTarea,
+  estiloEstadoTarea,
   esTareaTechLeapVencida,
   formatVencimientoRelativo,
 } from '../data/tareasTechLeapData';
@@ -45,7 +45,7 @@ export function columnasTareasTechLeap(): ColumnConfig<TareaTechLeap>[] {
       key: 'prioridad',
       header: 'Prioridad',
       render: (value: TareaTechLeap['prioridad']) => (
-        <EtiquetaEstado estilo={PRIORIDAD_TAREA_TECH_LEAP_STYLES[value].badge}>{value}</EtiquetaEstado>
+        <EtiquetaEstado estilo={estiloPrioridadTarea(value).badge}>{value}</EtiquetaEstado>
       ),
     },
     {
@@ -77,7 +77,7 @@ export function columnasTareasTechLeap(): ColumnConfig<TareaTechLeap>[] {
       key: 'estado',
       header: 'Estado',
       render: (value: TareaTechLeap['estado']) => (
-        <EtiquetaEstado estilo={ESTADO_TAREA_TECH_LEAP_STYLES[value].badge}>{value}</EtiquetaEstado>
+        <EtiquetaEstado estilo={estiloEstadoTarea(value).badge}>{value}</EtiquetaEstado>
       ),
     },
   ];

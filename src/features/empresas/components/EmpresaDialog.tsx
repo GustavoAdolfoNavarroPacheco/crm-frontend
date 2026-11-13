@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useComercialEmpresas } from '@/features/tech-leap/hooks/useComercialEmpresas';
 import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
@@ -26,9 +27,15 @@ interface EmpresaDialogProps {
   empresa: Empresa | null;
 }
 
+/** Valor del selector para «sin comercial» (un Select no admite cadena vacía como valor). */
+const SIN_COMERCIAL = 'sin-comercial';
+
 export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
   const { empresas, sectores, addEmpresa, updateEmpresa } = useData();
   const navigate = useNavigate();
+  // Visual del área Tech Leap: quien no la tiene ni ve este campo ni lo modifica (el valor que ya tenga la empresa se conserva intacto).
+  const comercial = useComercialEmpresas();
+  const [comercialResponsable, setComercialResponsable] = useState('');
   const [formData, setFormData] = useState({
     nombre: '',
     razonSocial: '',
@@ -61,6 +68,7 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
 
   useEffect(() => {
     if (open) setIntentado(false);
+    setComercialResponsable(empresa?.comercialResponsable || '');
     if (empresa) {
       setFormData({
         nombre: empresa.nombre,
@@ -108,7 +116,13 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
     try {
       // Sin trim, un espacio inicial/final se quedaba guardado tal cual (el check de arriba solo
       // valida que el campo no sea puro espacio en blanco, no lo limpia).
-      const updatedData = { ...formData, nombre: formData.nombre.trim(), razonSocial: formData.razonSocial.trim() };
+      const updatedData = {
+        ...formData,
+        nombre: formData.nombre.trim(),
+        razonSocial: formData.razonSocial.trim(),
+        // Solo quien tiene la visual de Tech Leap manda este campo: para el resto no viaja y el valor guardado no se toca.
+        ...(comercial.habilitado ? { comercialResponsable } : {}),
+      };
 
       if (empresa) {
         await updateEmpresa(empresa.id, updatedData);
@@ -277,6 +291,31 @@ export function EmpresaDialog({ open, onClose, empresa }: EmpresaDialogProps) {
           </CampoFormulario>
         </FilaFormulario>
       </SeccionFormulario>
+
+      {comercial.habilitado && (
+        <SeccionFormulario titulo="Comercial">
+          <CampoFormulario id="emp-comercial" label="Comercial responsable">
+            <Select
+              value={comercialResponsable || SIN_COMERCIAL}
+              onValueChange={(value) => setComercialResponsable(value === SIN_COMERCIAL ? '' : value)}
+            >
+              <SelectTrigger id="emp-comercial" className={CONTROL_SELECT}>
+                <SelectValue placeholder="Sin comercial asignado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SIN_COMERCIAL}>Sin comercial asignado</SelectItem>
+                {/* Si la persona asignada ya no es del área, se sigue mostrando para no perder el dato al guardar. */}
+                {comercialResponsable && !comercial.comerciales.some((c) => c.email === comercialResponsable.toLowerCase()) && (
+                  <SelectItem value={comercialResponsable}>{comercialResponsable}</SelectItem>
+                )}
+                {comercial.comerciales.map((c) => (
+                  <SelectItem key={c.email} value={c.email}>{c.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CampoFormulario>
+        </SeccionFormulario>
+      )}
     </FormularioDialogo>
   );
 }

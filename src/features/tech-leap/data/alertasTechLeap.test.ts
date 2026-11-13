@@ -302,6 +302,10 @@ describe('alertasEscalamientoTareasTechLeap (G-11)', () => {
     expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { responsable: 'LIDER@campuslands.com' })], usuarios, HOY)).toEqual([]);
   });
 
+  it('una tarea pausada no escala aunque lleve semanas vencida', () => {
+    expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-01', { estado: 'Pausada' })], usuarios, HOY)).toEqual([]);
+  });
+
   it('una tarea completada, sin fecha o sin responsable no escala', () => {
     expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { estado: 'Completada' })], usuarios, HOY)).toEqual([]);
     expect(alertasEscalamientoTareasTechLeap([tarea('2026-09-20', { fechaVencimiento: undefined })], usuarios, HOY)).toEqual([]);

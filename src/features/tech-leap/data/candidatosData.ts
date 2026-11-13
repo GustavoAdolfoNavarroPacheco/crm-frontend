@@ -45,9 +45,14 @@ export interface CandidatoBase {
   ciudad?: string;
   /** Fecha (AAAA-MM-DD) en que entró a la etapa electiva: de aquí sale el tiempo de espera, que desempata. */
   fechaIngresoEtapaElectiva?: string;
+  /** `false` = candidato desactivado (en pausa): sale del banco de talento activo y de las sugerencias, pero conserva su perfil, sus postulaciones y su historial, y se reactiva cuando se quiera. Ausente = activo (todos los anteriores). */
+  activo?: boolean;
   createdAt: string;
   updatedAt?: string;
 }
+
+/** ¿El candidato está activo? Los que no tienen el campo (todos los anteriores a esta función) lo están. */
+export const estaActivoCandidato = (candidato: { activo?: boolean }): boolean => candidato.activo !== false;
 
 /** Datos personales del candidato (`tech_leap_candidatos_datos/{id}`, mismo id): solo Operativo, Líderes y acceso total. */
 export interface DatosPersonalesCandidato {

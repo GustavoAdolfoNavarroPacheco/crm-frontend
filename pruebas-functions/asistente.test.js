@@ -36,6 +36,7 @@ describe('herramientas de consulta', () => {
     env.poner('tech_leap_tareas', 't1', { estado: 'Pendiente', fechaVencimiento: '2000-01-01' });
     env.poner('tech_leap_tareas', 't2', { estado: 'Pendiente', fechaVencimiento: '2999-01-01' });
     env.poner('tech_leap_tareas', 't3', { estado: 'Completada', fechaVencimiento: '2000-01-01' });
+    env.poner('tech_leap_tareas', 't4', { estado: 'Pausada', fechaVencimiento: '2000-01-01' });
 
     const r = await ejecutarHerramienta('resumen_general', {}, COMERCIAL);
 
@@ -45,7 +46,8 @@ describe('herramientas de consulta', () => {
     assert.equal(r.vacantes_activas, 1);
     assert.equal(r.candidatos_total, 2);
     assert.equal(r.tareas_pendientes, 2);
-    assert.equal(r.tareas_vencidas, 1); // la completada no cuenta como vencida
+    assert.equal(r.tareas_vencidas, 1); // ni la completada ni la pausada cuentan como vencidas
+    assert.equal(r.tareas_por_estado.Pausada, 1);
   });
 
   test('los valores de oportunidades se redactan para quien no tiene permiso (Admin SDK ignora las reglas)', async () => {
@@ -58,6 +60,110 @@ describe('herramientas de consulta', () => {
     for (const p of [COMERCIAL, LIDER, { ...persona(undefined), roles: ['ceo'] }]) {
       assert.ok(esMonto(await visto(p), '1500000'), `monto visible para ${p.funcion || p.roles}`);
     }
+  });
+
+  describe('empresas_potenciales: qué empresas tienen más potencial en un mes', () => {
+    const MES = '2030-05';
+    const op = (id, empresaNombre, etapa, fechaEstimadaCierre, extra = {}) => env.poner('tech_leap_oportunidades', id, { nombre: `Op ${id}`, empresaNombre, etapa, modalidad: 'Staffing', responsable: 'ana@campuslands.test', fechaEstimadaCierre, ...extra });
+    const sembrar = () => {
+      op('o1', 'Acme', 'En negociación', '2030-05-20');          // avanzada y cierra en el mes: la mejor
+      op('o2', 'Globex', 'En entrevistas', '2030-05-10');         // avanzada y cierra en el mes
+      op('o3', 'Initech', 'En negociación', '2030-09-01');        // muy avanzada, pero cierra otro mes
+      op('o4', 'Umbrella', 'Identificada', '2030-05-05');         // inicial, aunque cierra en el mes
+      op('o5', 'Hooli', 'Ganada', '2030-05-15');                  // ya cerrada: no cuenta
+      op('o6', 'Pied Piper', 'Perdida', '2030-05-15');            // perdida: no cuenta
+      op('o7', 'Soylent', 'Pausada', '2030-05-15');               // pausada: no cuenta
+      env.poner('tech_leap_oportunidades_valores', 'o1', { valorEstimado: 5000000 });
+      env.poner('tech_leap_oportunidades_valores', 'o2', { valorEstimado: 90000000 });
+      env.poner('tech_leap_oportunidades_valores', 'o3', { valorEstimado: 70000000 });
+    };
+    const ranking = async (args = {}, p = LIDER) => ejecutarHerramienta('empresas_potenciales', { mes: MES, ...args }, p);
+
+    test('ordena por etapa y cierre en el mes; ignora las ganadas, perdidas y pausadas; explica el criterio', async () => {
+      sembrar();
+      const r = await ranking();
+      assert.deepEqual(r.mostradas.map((e) => e.empresa), ['Acme', 'Globex', 'Umbrella', 'Initech']);
+      assert.deepEqual(r.mostradas.map((e) => e.posicion), [1, 2, 3, 4]);
+      assert.equal(r.mes, MES);
+      assert.equal(r.total_empresas_con_oportunidades_activas, 4);
+      assert.equal(r.total_que_cierran_en_el_mes, 3);
+      assert.match(r.criterio, /etapa/);
+      assert.match(r.criterio, /no una predicción/);
+      assert.match(r.mostradas[0].motivo, /En negociación.*cierre estimado en el mes \(2030-05-20\)/);
+      assert.match(r.mostradas[3].motivo, /cierre estimado 2030-09-01/);
+    });
+
+    test('una empresa con varias oportunidades activas suma un poco más, sin pasar a una con una oportunidad mucho más avanzada', async () => {
+      op('a', 'Muchas', 'Identificada', '2030-05-01');
+      op('b', 'Muchas', 'Identificada', '2030-05-02');
+      op('c', 'Muchas', 'Requerimiento levantado', '2030-05-03');
+      op('d', 'Una sola', 'En negociación', '2030-05-04');
+      const r = await ranking();
+      assert.deepEqual(r.mostradas.map((e) => e.empresa), ['Una sola', 'Muchas']);
+      assert.equal(r.mostradas[1].oportunidades_activas, 3);
+      assert.equal(r.mostradas[1].puntaje, (2 + 6) + 0.5 * 2);
+    });
+
+    test('con permiso de valores desempata por valor y lo muestra; sin permiso no hay valores en ningún campo', async () => {
+      op('x', 'Alfa', 'En gestión', '2030-05-01');
+      op('y', 'Beta', 'En gestión', '2030-05-02');
+      env.poner('tech_leap_oportunidades_valores', 'x', { valorEstimado: 1000000 });
+      env.poner('tech_leap_oportunidades_valores', 'y', { valorEstimado: 8000000 });
+      const conValores = await ranking({}, COMERCIAL);
+      assert.deepEqual(conValores.mostradas.map((e) => e.empresa), ['Beta', 'Alfa']);
+      assert.ok(esMonto(conValores.mostradas[0].valorEstimadoTotal, '8000000'));
+      assert.ok(esMonto(conValores.mostradas[0].oportunidades[0].valorEstimado, '8000000'));
+
+      for (const p of [OPERATIVO, FINANCIERA, persona(undefined)]) {
+        const sinValores = await ranking({}, p);
+        assert.deepEqual(sinValores.mostradas.map((e) => e.empresa), ['Alfa', 'Beta'], 'sin valor empata por nombre');
+        const texto = JSON.stringify(sinValores);
+        assert.doesNotMatch(texto, /1[.,]?000[.,]?000|8[.,]?000[.,]?000|valorEstimado/);
+        assert.match(sinValores.criterio, /no ve valores comerciales/);
+      }
+    });
+
+    test('el límite por defecto es 5 y el máximo 10; un mes inválido se explica', async () => {
+      for (let i = 0; i < 12; i += 1) op(`m${i}`, `Empresa ${String(i).padStart(2, '0')}`, 'En gestión', '2030-05-01');
+      assert.equal((await ranking()).mostradas.length, 5);
+      assert.equal((await ranking({ limite: '3' })).mostradas.length, 3);
+      assert.equal((await ranking({ limite: '50' })).mostradas.length, 10);
+      assert.equal((await ranking({ limite: 'x' })).mostradas.length, 5);
+      assert.equal((await ranking()).total_empresas_con_oportunidades_activas, 12);
+      assert.match((await ranking({ mes: 'noviembre' })).error, /AAAA-MM/);
+      assert.match((await ranking({ mes: '2030-13' })).error, /AAAA-MM/);
+    });
+
+    test('filtra por modalidad y responsable; sin mes usa el actual', async () => {
+      op('p', 'Con Ana', 'En gestión', '2030-05-01', { responsable: 'ana@campuslands.test', modalidad: 'Staffing' });
+      op('q', 'Con Luis', 'En negociación', '2030-05-01', { responsable: 'luis@campuslands.test', modalidad: 'Talent Pool' });
+      assert.deepEqual((await ranking({ responsable: 'ana@' })).mostradas.map((e) => e.empresa), ['Con Ana']);
+      assert.deepEqual((await ranking({ modalidad: 'talent' })).mostradas.map((e) => e.empresa), ['Con Luis']);
+      const actual = await ejecutarHerramienta('empresas_potenciales', {}, LIDER);
+      assert.match(actual.mes, /^\d{4}-\d{2}$/);
+    });
+
+    test('si ninguna cierra en el mes lo avisa y ordena solo por etapa; sin oportunidades activas, también', async () => {
+      op('s', 'Lejana', 'En negociación', '2031-01-01');
+      op('t', 'Inicial', 'Identificada', '2031-01-01');
+      const r = await ranking();
+      assert.deepEqual(r.mostradas.map((e) => e.empresa), ['Lejana', 'Inicial']);
+      assert.match(r.aviso, /Ninguna empresa tiene una oportunidad activa con cierre estimado en 2030-05/);
+      env.limpiarTodo();
+      op('g', 'Cerrada', 'Ganada', '2030-05-01');
+      const vacio = await ranking();
+      assert.deepEqual(vacio.mostradas, []);
+      assert.match(vacio.aviso, /No hay oportunidades activas/);
+    });
+
+    test('una oportunidad con fecha ya pasada se marca atrasada; sin fecha no rompe', async () => {
+      op('u', 'Atrasada', 'En gestión', '2020-01-15');
+      op('v', 'Sin fecha', 'En gestión', undefined);
+      const r = await ranking();
+      const atrasada = r.mostradas.find((e) => e.empresa === 'Atrasada').oportunidades[0];
+      assert.equal(atrasada.atrasada, true);
+      assert.equal(r.mostradas.find((e) => e.empresa === 'Sin fecha').oportunidades[0].fechaEstimadaCierre, null);
+    });
   });
 
   test('los valores de vinculación viven en su documento de valores: solo Staffing y solo con permiso (Financiera sí, Operativo no)', async () => {

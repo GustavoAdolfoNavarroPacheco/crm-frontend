@@ -13,6 +13,9 @@ import RequireModuleAccess from "@/components/layout/RequireModuleAccess";
 import { LegacyRedirect } from "@/components/layout/LegacyRedirect";
 import { CHATBOT_FULLSERVICE_HABILITADO } from "@/features/chatbot/habilitado";
 import { DefaultRedirect } from "@/components/layout/DefaultRedirect";
+import { SinBarraFinal } from "@/components/layout/SinBarraFinal";
+import { TituloDePestana } from "@/components/layout/TituloDePestana";
+import { DESCRIPCION_BLOQUEO_FIRESTORE, TITULO_BLOQUEO_FIRESTORE, firestoreBloqueadoPorElNavegador } from "@/lib/diagnosticoConexion";
 import { ErrorBoundary, ErrorBoundaryDeRuta } from "@/components/shared/ErrorBoundary";
 import { EsqueletoPagina } from "@/components/shared/esqueleto/Esqueletos";
 import { lazyConReintento } from "@/lib/cargaDiferida";
@@ -71,6 +74,11 @@ const DashboardRedCampusPage = lazyConReintento(() => import("@/features/red-cam
 const AliadosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/AliadosRedCampusPage"));
 const AliadoDetalleRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/AliadoDetalleRedCampusPage"));
 const OportunidadesRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/OportunidadesRedCampusPage"));
+const CompromisosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/CompromisosRedCampusPage"));
+const ProyectosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/ProyectosRedCampusPage"));
+const FinanzasRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/FinanzasRedCampusPage"));
+const DocumentosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/DocumentosRedCampusPage"));
+const ReasignacionRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/ReasignacionRedCampusPage"));
 const UsuariosRedCampusPage = lazyConReintento(() => import("@/features/red-campus/pages/UsuariosRedCampusPage"));
 const FormacionesPage = lazyConReintento(() => import("@/features/ia-academy/pages/FormacionesPage"));
 const NuevaFormacionPage = lazyConReintento(() => import("@/features/ia-academy/pages/NuevaFormacionPage"));
@@ -97,6 +105,18 @@ import NotFound from "@/features/core/pages/NotFound";
 const queryClient = new QueryClient();
 
 const App = () => {
+  // Avisa (una vez, unos segundos después de abrir) si una extensión del navegador está bloqueando Firestore: sin esto solo se nota como
+  // «carga lento» o «no me deja guardar».
+  useEffect(() => {
+    let cancelado = false;
+    const espera = window.setTimeout(() => {
+      firestoreBloqueadoPorElNavegador().then((bloqueado) => {
+        if (bloqueado && !cancelado) toast.error(TITULO_BLOQUEO_FIRESTORE, { description: DESCRIPCION_BLOQUEO_FIRESTORE, duration: Infinity, id: "bloqueo-firestore" });
+      });
+    }, 4000);
+    return () => { cancelado = true; window.clearTimeout(espera); };
+  }, []);
+
   useEffect(() => {
     const handleOnline = () => {
       enableNetwork(db)
@@ -153,8 +173,10 @@ const App = () => {
           <ToastViewport />
           <BrowserRouter>
           <SincronizarTema />
+          <TituloDePestana />
           <NotificationProvider>
             <CentroNotificaciones />
+            <SinBarraFinal>
             <Suspense fallback={<div className="h-screen w-full overflow-hidden p-4"><EsqueletoPagina /></div>}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
@@ -269,6 +291,11 @@ const App = () => {
                         <Route path="/red-campus/aliados" element={<RequireModuleAccess module="aliados-red-campus"><AliadosRedCampusPage /></RequireModuleAccess>} />
                         <Route path="/red-campus/aliados/:id" element={<RequireModuleAccess module="aliados-red-campus"><AliadoDetalleRedCampusPage /></RequireModuleAccess>} />
                         <Route path="/red-campus/oportunidades" element={<RequireModuleAccess module="oportunidades-red-campus"><OportunidadesRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/compromisos" element={<RequireModuleAccess module="compromisos-red-campus"><CompromisosRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/proyectos" element={<RequireModuleAccess module="proyectos-red-campus"><ProyectosRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/documentos" element={<RequireModuleAccess module="documentos-red-campus"><DocumentosRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/finanzas" element={<RequireModuleAccess module="finanzas-red-campus"><FinanzasRedCampusPage /></RequireModuleAccess>} />
+                        <Route path="/red-campus/reasignacion" element={<RequireModuleAccess module="reasignacion-red-campus"><ReasignacionRedCampusPage /></RequireModuleAccess>} />
                         <Route path="/red-campus/usuarios" element={<RequireModuleAccess module="usuarios-red-campus"><UsuariosRedCampusPage /></RequireModuleAccess>} />
 
                         <Route path="/configuracion" element={<Navigate to="/configuracion/sectores" replace />} />
@@ -331,6 +358,7 @@ const App = () => {
               />
             </Routes>
             </Suspense>
+            </SinBarraFinal>
           </NotificationProvider>
           </BrowserRouter>
         </DataProvider>

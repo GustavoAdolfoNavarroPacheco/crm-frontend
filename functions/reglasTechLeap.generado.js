@@ -57,6 +57,7 @@ __export(reglas_exports, {
   comoFecha: () => comoFecha,
   cuandoTexto: () => cuandoTexto,
   diasEntre: () => diasEntre,
+  esTareaSinVencimiento: () => esTareaSinVencimiento,
   faltaClienteFormal: () => faltaClienteFormal,
   fechaSoloDiaALocal: () => fechaSoloDiaALocal,
   formatearFechaLarga: () => formatearFechaLarga,
@@ -255,10 +256,11 @@ function destinatarios(...correos) {
 function correosDe(usuarios, funcion) {
   return usuarios.filter((u) => u.funcionTechLeap === funcion).map((u) => u.email);
 }
+var esTareaSinVencimiento = (estado) => estado === "Completada" || estado === "Pausada";
 function alertasTareasTechLeap(tareas, hoy) {
   const alertas = [];
   tareas.forEach((t) => {
-    if (t.estado === "Completada" || !t.fechaVencimiento || !t.responsable) return;
+    if (esTareaSinVencimiento(t.estado) || !t.fechaVencimiento || !t.responsable) return;
     const vencimiento = fechaSoloDiaALocal(t.fechaVencimiento);
     const dias = diasEntre(hoy, vencimiento);
     const origen = t.entidadNombre ? ` (${t.entidadTipo} \xB7 ${t.entidadNombre})` : "";
@@ -280,7 +282,7 @@ function alertasEscalamientoTareasTechLeap(tareas, usuarios, hoy) {
   const lideres = [...new Set(correosDe(usuarios, "L\xEDderes").map((c) => c.trim().toLowerCase()))];
   const alertas = [];
   tareas.forEach((t) => {
-    if (t.estado === "Completada" || !t.fechaVencimiento || !t.responsable) return;
+    if (esTareaSinVencimiento(t.estado) || !t.fechaVencimiento || !t.responsable) return;
     const diasVencida = -diasEntre(hoy, fechaSoloDiaALocal(t.fechaVencimiento));
     if (!(diasVencida > DIAS_ESCALAMIENTO_TAREA_VENCIDA)) return;
     const origen = t.entidadNombre ? ` (${t.entidadTipo} \xB7 ${t.entidadNombre})` : "";
@@ -536,6 +538,7 @@ var CAMPOS_DATOS_PERSONALES_CANDIDATO = [
   comoFecha,
   cuandoTexto,
   diasEntre,
+  esTareaSinVencimiento,
   faltaClienteFormal,
   fechaSoloDiaALocal,
   formatearFechaLarga,

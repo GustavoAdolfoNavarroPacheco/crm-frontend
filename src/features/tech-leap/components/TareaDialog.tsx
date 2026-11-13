@@ -24,6 +24,7 @@ import { crearTareaTechLeap, actualizarTareaTechLeap, eliminarTareaTechLeap } fr
 import { useOportunidadesTechLeap } from '../data/oportunidadesStore';
 import { useVacantesTechLeap } from '../data/vacantesStore';
 import { useCandidatosTechLeap } from '../data/candidatosStore';
+import { estaActivoCandidato } from '../data/candidatosData';
 import { useVinculacionesTechLeap } from '../data/vinculacionesStore';
 import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 
@@ -122,11 +123,12 @@ export function TareaDialog({ open, onOpenChange, tarea, entidadFija }: TareaDia
     switch (entidadTipo) {
       case 'Oportunidad': return oportunidades.map((o) => ({ id: o.id, nombre: o.nombre }));
       case 'Vacante': return vacantes.map((v) => ({ id: v.id, nombre: v.titulo }));
-      case 'Candidato': return candidatos.map((c) => ({ id: c.id, nombre: c.nombreCompleto }));
+      // Un candidato desactivado no se ofrece para tareas nuevas, salvo el que ya tiene esta tarea (para que su nombre no desaparezca al editarla).
+      case 'Candidato': return candidatos.filter((c) => estaActivoCandidato(c) || c.id === entidadId).map((c) => ({ id: c.id, nombre: c.nombreCompleto }));
       case 'Vinculacion': return vinculaciones.map((v) => ({ id: v.id, nombre: v.candidatoNombre }));
       default: return [];
     }
-  }, [entidadTipo, oportunidades, vacantes, candidatos, vinculaciones]);
+  }, [entidadTipo, entidadId, oportunidades, vacantes, candidatos, vinculaciones]);
 
   // Una sola fuente de reglas (data/validacionFormulariosTechLeap.ts): pinta los errores y decide si se guarda.
   const validacion = validarFormulario(esquemaTarea, { titulo, fecha: fechaVencimiento, responsable, entidadTipo, entidadId });

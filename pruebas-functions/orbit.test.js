@@ -132,6 +132,11 @@ describe('sin número registrado no se puede enviar', () => {
 });
 
 describe('orbitRegistrarCelular', () => {
+  test('el documento privado que crea lleva el email de la persona, para poder asignarle después su función desde la pantalla de Usuarios', async () => {
+    await registrar(HUBUX, '300 123 4567');
+    assert.equal(env.leer('allowed_users_privado', HUBUX.toLowerCase()).email, HUBUX.toLowerCase());
+  });
+
   test('guarda el número normalizado en el documento de QUIEN LLAMA, y también permite editarlo', async () => {
     assert.deepEqual(await registrar(HUBUX, '300 123 4567'), { celular: '573001234567' });
     assert.equal(celularDe(HUBUX), '573001234567');

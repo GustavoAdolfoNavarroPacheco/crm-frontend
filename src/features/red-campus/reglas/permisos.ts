@@ -15,7 +15,7 @@ export type FuncionRedCampus = 'Líder' | 'Gestor de proyectos' | 'Dirección Fi
 export const FUNCIONES_RED_CAMPUS: FuncionRedCampus[] = ['Líder', 'Gestor de proyectos', 'Dirección Financiera', 'Dirección Académica', 'Junta Directiva'];
 
 /** Datos de la Fase 1 sobre los que se controla quién lee y quién escribe. */
-export type RecursoRedCampus = 'aliados' | 'contactos' | 'oportunidades' | 'interacciones';
+export type RecursoRedCampus = 'aliados' | 'contactos' | 'oportunidades' | 'interacciones' | 'compromisos' | 'proyectos' | 'actividades' | 'financiero' | 'movimientos';
 
 type Roles = readonly string[] | undefined | null;
 type Funcion = FuncionRedCampus | string | undefined | null;
@@ -27,6 +27,15 @@ export const FUNCIONES_ESCRITURA_RED_CAMPUS: Record<RecursoRedCampus, FuncionRed
   oportunidades: ['Líder'],
   // El Gestor registra sus reuniones y avances (preg. 17); el Líder las de todos.
   interacciones: ['Líder', 'Gestor de proyectos'],
+  // El Gestor crea los compromisos de lo que ve y los cumple, cancela o pospone con motivo; reasignar y eliminar son del Líder (matriz, preg. 17 y 19).
+  compromisos: ['Líder', 'Gestor de proyectos'],
+  // El Gestor crea y actualiza los proyectos y convenios que ve (preg. 17: cronogramas, avances, convenios); cambiar su estado, reasignar y eliminar son del Líder.
+  proyectos: ['Líder', 'Gestor de proyectos'],
+  // El Gestor crea las actividades del cronograma de lo que ve y cambia su estado y sus fechas con motivo (matriz: «cerrar actividades de sus proyectos»).
+  actividades: ['Líder', 'Gestor de proyectos'],
+  // El presupuesto y los movimientos de plata los escribe solo Dirección Financiera (el Líder los ve, pero no los toca): matriz, preg. 17, 18 y 19.
+  financiero: ['Dirección Financiera'],
+  movimientos: ['Dirección Financiera'],
 };
 
 /** Quién lee. El Gestor lee solo lo que le toca (ver `leeSoloLoSuyo`); el Líder y el acceso total leen todo. */
@@ -35,6 +44,13 @@ export const FUNCIONES_LECTURA_RED_CAMPUS: Record<RecursoRedCampus | 'historial'
   contactos: ['Líder', 'Gestor de proyectos'],
   oportunidades: ['Líder', 'Gestor de proyectos'],
   interacciones: ['Líder', 'Gestor de proyectos'],
+  compromisos: ['Líder', 'Gestor de proyectos'],
+  // Dirección Financiera ve los proyectos (matriz: «V»); el Gestor, solo los suyos. Las cifras no están en el proyecto sino en `financiero`.
+  proyectos: ['Líder', 'Gestor de proyectos', 'Dirección Financiera'],
+  actividades: ['Líder', 'Gestor de proyectos'],
+  // Lo financiero lo leen el Líder (supuesto por defecto 4 de la reunión) y Dirección Financiera; el Gestor, no.
+  financiero: ['Líder', 'Dirección Financiera'],
+  movimientos: ['Líder', 'Dirección Financiera'],
   historial: ['Líder', 'Gestor de proyectos'],
 };
 

@@ -1,8 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, Upload, Loader2, Building2, Hash, MapPin, Tag, CopyX, Search, Users, ClipboardList, Globe } from 'lucide-react';
+import { Plus, Download, Upload, Loader2, Building2, Hash, MapPin, Tag, CopyX, Users, ClipboardList, Globe, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ExcelTable } from '@/components/shared/ExcelTable';
@@ -20,6 +19,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { findDuplicateIds } from '@/lib/utils';
 import { TEXT_LIMITS, NUMERIC_LIMITS, clampNumber } from '@/lib/validation';
 import { addItem } from '@/services/firebaseService';
+import { useComercialEmpresas } from '@/features/tech-leap/hooks/useComercialEmpresas';
+import { BotonIconoTechLeap } from '@/features/tech-leap/components/pagina/ControlesTechLeap';
+import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable } from '@/components/shared/filtros/ControlesFiltro';
+import {
+  conMiasPrimero, esComercialDe, filtrarPorComercial, FILTRO_COMERCIAL_MIAS, FILTRO_COMERCIAL_SIN, FILTRO_COMERCIAL_TODOS,
+} from '@/features/empresas/data/comercialResponsable';
 
 type EmpresaImportField = 'nombre' | 'razonSocial' | 'nit' | 'sector' | 'ciudad' | 'pais' | 'facturacionAnual' | 'porcentajeTecnologia' | 'cantidadEmpleados';
 
@@ -69,6 +74,9 @@ export default function EmpresasPage() {
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchField, setSearchField] = useState<'razonSocial' | 'nit'>('razonSocial');
+  // Visual del área Tech Leap: comercial responsable de cada empresa. Quien no la tiene ve Empresas exactamente como antes.
+  const comercial = useComercialEmpresas();
+  const [comercialFiltro, setComercialFiltro] = useState(FILTRO_COMERCIAL_TODOS);
   const [parsingFile, setParsingFile] = useState(false);
   const [confirmingImport, setConfirmingImport] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -119,8 +127,10 @@ export default function EmpresasPage() {
         return value.toLowerCase().includes(term);
       });
     }
-    return result;
-  }, [empresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField]);
+    if (!comercial.habilitado) return result;
+    // Con la visual de Tech Leap: se puede filtrar por responsable y las empresas de quien mira salen primero (mientras no ordene por una columna).
+    return conMiasPrimero(filtrarPorComercial(result, comercialFiltro, comercial.miCorreo), comercial.miCorreo);
+  }, [empresas, showOnlyDuplicates, duplicateIds, searchTerm, searchField, comercial.habilitado, comercial.miCorreo, comercialFiltro]);
 
   const columns: ColumnConfig<Empresa>[] = [
     {
@@ -154,6 +164,28 @@ export default function EmpresasPage() {
       ),
       headerLabel: 'Nombre Comercial',
     },
+    ...(comercial.habilitado ? [{
+      key: 'comercialResponsable',
+      header: (
+        <span className="flex items-center gap-2">
+          <UserCheck className="h-3.5 w-3.5 opacity-70" />
+          Comercial
+        </span>
+      ),
+      headerLabel: 'Comercial responsable',
+      render: (value: string | undefined, row: Empresa) => (value
+        ? (
+          esComercialDe(row, comercial.miCorreo)
+            ? (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary" title="Eres el comercial responsable de esta empresa">
+                <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {comercial.nombreDe(value)}
+              </span>
+            )
+            : <span className="whitespace-nowrap" title={comercial.nombreDe(value)}>{comercial.nombreDe(value)}</span>
+        )
+        : <span className="text-muted-foreground">Sin asignar</span>),
+    } satisfies ColumnConfig<Empresa>] : []),
     {
       key: 'sector',
       header: (
@@ -259,6 +291,7 @@ export default function EmpresasPage() {
       'Sector': getSectorNombre(empresa.sector),
       'Ciudad': getCiudadNombre(empresa.ciudad, empresa.departamento, empresa.pais),
       'País': getPaisNombre(empresa.pais),
+      ...(comercial.habilitado ? { 'Comercial responsable': comercial.nombreDe(empresa.comercialResponsable) } : {}),
       'Facturacion Anual Aprox.': empresa.facturacionAnual || 0,
       'Utilidad Neta': empresa.porcentajeTecnologia || 0,
       'Cant. Empleados': empresa.cantidadEmpleados || 0,
@@ -466,25 +499,45 @@ export default function EmpresasPage() {
       <StickyToolbar>
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex min-w-0 max-w-full items-center gap-2">
-            <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
-              <SelectTrigger className="w-[150px] shrink-0 bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="razonSocial">Razón Social</SelectItem>
-                <SelectItem value="nit">NIT</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="relative min-w-0 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
-                maxLength={TEXT_LIMITS.busqueda}
-                className="pl-9 bg-card"
-              />
-            </div>
+            <FiltrosDesplegable
+              activos={(searchTerm.trim() ? 1 : 0) + (comercialFiltro !== FILTRO_COMERCIAL_TODOS ? 1 : 0)}
+              onLimpiar={() => { setSearchTerm(''); setComercialFiltro(FILTRO_COMERCIAL_TODOS); }}
+            >
+              <CampoFiltro etiqueta="Buscar por">
+                <Select value={searchField} onValueChange={(v) => setSearchField(v as 'razonSocial' | 'nit')}>
+                  <SelectTrigger aria-label="Campo de búsqueda" className="h-10 w-full bg-card text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="razonSocial">Razón Social</SelectItem>
+                    <SelectItem value="nit">NIT</SelectItem>
+                  </SelectContent>
+                </Select>
+              </CampoFiltro>
+              <CampoFiltro etiqueta="Buscar">
+                <BuscadorFiltro
+                  valor={searchTerm}
+                  onChange={setSearchTerm}
+                  placeholder={searchField === 'nit' ? 'Buscar por NIT...' : 'Buscar por razón social...'}
+                  ancho="completo"
+                />
+              </CampoFiltro>
+              {comercial.habilitado && (
+                <CampoFiltro etiqueta="Comercial responsable">
+                  <Select value={comercialFiltro} onValueChange={setComercialFiltro}>
+                    <SelectTrigger aria-label="Filtrar por responsable" className="h-10 w-full bg-card text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={FILTRO_COMERCIAL_TODOS}>Todos los responsables</SelectItem>
+                      <SelectItem value={FILTRO_COMERCIAL_MIAS}>Mis empresas</SelectItem>
+                      <SelectItem value={FILTRO_COMERCIAL_SIN}>Sin comercial</SelectItem>
+                      {comercial.comerciales.map((c) => <SelectItem key={c.email} value={c.email}>{c.nombre}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </CampoFiltro>
+              )}
+            </FiltrosDesplegable>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -498,15 +551,14 @@ export default function EmpresasPage() {
                   className="hidden"
                   onChange={handleFileSelected}
                 />
-                <Button
-                  variant="outline"
+                <BotonIconoTechLeap
+                  icono={Upload}
+                  etiqueta="Importar Excel"
+                  ayuda={parsingFile ? 'Leyendo el archivo…' : 'Importar empresas desde Excel'}
+                  cargando={parsingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}
                   onClick={() => fileInputRef.current?.click()}
                   disabled={parsingFile}
-                  className="bg-card"
-                >
-                  {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                  {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                </Button>
+                />
               </>
             )}
             {duplicateIds.size > 0 && (
@@ -519,10 +571,7 @@ export default function EmpresasPage() {
                 {showOnlyDuplicates ? 'Ver Todas' : `Duplicados (${duplicateIds.size})`}
               </Button>
             )}
-            <Button variant="outline" onClick={handleExportExcel} className="bg-card">
-              <Download className="h-4 w-4 mr-2" />
-              Exportar Excel
-            </Button>
+            <BotonIconoTechLeap icono={Download} etiqueta="Exportar Excel" ayuda="Exportar las empresas a Excel" onClick={handleExportExcel} />
             {canModify && (
               <Button onClick={() => setDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" />
@@ -543,7 +592,7 @@ export default function EmpresasPage() {
           onDelete={canModify ? handleDelete : undefined}
           deleteConfirmTitle="Eliminar empresa"
           deleteConfirmDescription={(empresa) => `¿Está seguro de eliminar la empresa "${empresa.nombre}"? Podrá deshacerlo luego desde el panel de notificaciones.`}
-          getRowIndicatorColor={(row) => duplicateIds.has(row.id) ? 'bg-red-500' : ''}
+          getRowIndicatorColor={(row) => duplicateIds.has(row.id) ? 'bg-red-500' : comercial.habilitado && esComercialDe(row, comercial.miCorreo) ? 'bg-primary' : ''}
           headerClassName="bg-primary text-primary-foreground hover:bg-primary/90"
           headerInverted
         />

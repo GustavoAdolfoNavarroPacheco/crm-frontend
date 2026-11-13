@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Kanban, Table as TableIcon, Plus, Download } from 'lucide-react';
+import { Kanban, Table as TableIcon, Plus, Download, Users, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,6 +10,7 @@ import {
   EtapaOportunidadTechLeap,
   ETAPAS_OPORTUNIDAD_TECH_LEAP,
   calcularMetricasTechLeap,
+  esOportunidadDe,
 } from '../data/oportunidadesData';
 import {
   useOportunidadesTechLeapConEstado,
@@ -31,10 +32,12 @@ import { TechLeapPagina } from '../components/pagina/TechLeapPagina';
 import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
 import { usePreferenciasTabla } from '@/hooks/usePreferenciasTabla';
 import { useNombreResponsable } from '../hooks/useNombreResponsable';
+import { useUsuariosAsignablesTechLeap } from '../hooks/useUsuariosAsignablesTechLeap';
 import { BotonIconoTechLeap, BuscadorTechLeap, CampoFiltroTechLeap, ConmutadorVistaTechLeap, FiltroTechLeap, FiltrosDesplegableTechLeap } from '../components/pagina/ControlesTechLeap';
 import { EsqueletoKanban } from '@/components/shared/esqueleto/Esqueletos';
 
 type VistaOportunidades = 'kanban' | 'tabla';
+type VistaComercial = 'todas' | 'mias';
 
 export default function OportunidadesTechLeapPage() {
   const { datos: oportunidades, cargando: cargandoOportunidades } = useOportunidadesTechLeapConEstado();
@@ -48,6 +51,11 @@ export default function OportunidadesTechLeapPage() {
   const [vista, setVista] = useState<VistaOportunidades>('kanban');
   const [busqueda, setBusqueda] = useState('');
   const [filtroEtapa, setFiltroEtapa] = useState('all');
+  // «Vista comercial»: «Todas», todas las oportunidades; «Mías», solo las que están a cargo de quien mira.
+  const [vistaComercial, setVistaComercial] = useState<VistaComercial>('todas');
+  // Filtro «Comercial» (dentro de Filtros): las oportunidades de una persona en concreto.
+  const [filtroComercial, setFiltroComercial] = useState('all');
+  const asignables = useUsuariosAsignablesTechLeap();
 
   const [crearOpen, setCrearOpen] = useState(false);
   const [detalleOpen, setDetalleOpen] = useState(false);
@@ -59,21 +67,27 @@ export default function OportunidadesTechLeapPage() {
   const [idSeleccionado, setIdSeleccionado] = useState<string | null>(null);
   const oportunidadSeleccionada = idSeleccionado ? oportunidades.find((o) => o.id === idSeleccionado) ?? null : null;
 
-  const filtrosActivos = (busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'all' ? 1 : 0);
-  const metricas = useMemo(() => calcularMetricasTechLeap(oportunidades), [oportunidades]);
+  const filtrosActivos = (busqueda.trim() ? 1 : 0) + (filtroEtapa !== 'all' ? 1 : 0) + (filtroComercial !== 'all' ? 1 : 0);
+  // Las cifras de arriba y la lista parten del mismo conjunto: con la vista comercial encendida, todo habla solo de lo mío.
+  const visibles = useMemo(
+    () => (vistaComercial === 'mias' ? oportunidades.filter((op) => esOportunidadDe(op, currentUser?.email)) : oportunidades),
+    [oportunidades, vistaComercial, currentUser?.email],
+  );
+  const metricas = useMemo(() => calcularMetricasTechLeap(visibles), [visibles]);
 
   const oportunidadesFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return oportunidades.filter((op) => {
+    return visibles.filter((op) => {
       const matchEtapa = filtroEtapa === 'all' || op.etapa === filtroEtapa;
       const matchTexto =
         q === '' ||
         op.nombre.toLowerCase().includes(q) ||
         op.empresaNombre.toLowerCase().includes(q) ||
         op.contactoNombre.toLowerCase().includes(q);
-      return matchEtapa && matchTexto;
+      const matchComercial = filtroComercial === 'all' || esOportunidadDe(op, filtroComercial);
+      return matchEtapa && matchTexto && matchComercial;
     });
-  }, [oportunidades, busqueda, filtroEtapa]);
+  }, [visibles, busqueda, filtroEtapa, filtroComercial]);
 
   const handleSelectOportunidad = (op: OportunidadTechLeap) => {
     setIdSeleccionado(op.id);
@@ -150,7 +164,15 @@ export default function OportunidadesTechLeapPage() {
               { clave: 'tabla', etiqueta: 'Lista', icono: TableIcon },
             ]}
           />
-          <FiltrosDesplegableTechLeap activos={filtrosActivos} onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); }}>
+          <ConmutadorVistaTechLeap
+            valor={vistaComercial}
+            onChange={setVistaComercial}
+            opciones={[
+              { clave: 'todas', etiqueta: 'Todas', icono: Users },
+              { clave: 'mias', etiqueta: 'Mías', icono: UserCheck },
+            ]}
+          />
+          <FiltrosDesplegableTechLeap activos={filtrosActivos} onLimpiar={() => { setBusqueda(''); setFiltroEtapa('all'); setFiltroComercial('all'); }}>
             <CampoFiltroTechLeap etiqueta="Buscar">
               <BuscadorTechLeap valor={busqueda} onChange={setBusqueda} placeholder="Oportunidad, empresa o contacto…" ancho="completo" />
             </CampoFiltroTechLeap>
@@ -162,6 +184,17 @@ export default function OportunidadesTechLeapPage() {
                 todos="Todas las etapas"
                 etiqueta="Filtrar por etapa"
                 opciones={ETAPAS_OPORTUNIDAD_TECH_LEAP.map((et) => ({ value: et, label: et }))}
+                ancho="w-full"
+              />
+            </CampoFiltroTechLeap>
+            <CampoFiltroTechLeap etiqueta="Comercial">
+              <FiltroTechLeap
+                valor={filtroComercial}
+                onChange={setFiltroComercial}
+                valorTodos="all"
+                todos="Todos los comerciales"
+                etiqueta="Filtrar por comercial"
+                opciones={asignables.map((u) => ({ value: u.email.toLowerCase(), label: u.nombre || u.email }))}
                 ancho="w-full"
               />
             </CampoFiltroTechLeap>

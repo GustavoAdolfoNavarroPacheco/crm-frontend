@@ -57,6 +57,11 @@ export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: str
   'dashboard-red-campus': { area: 'Red Campus', nombre: 'Dashboard' },
   'aliados-red-campus': { area: 'Red Campus', nombre: 'Aliados' },
   'oportunidades-red-campus': { area: 'Red Campus', nombre: 'Oportunidades' },
+  'compromisos-red-campus': { area: 'Red Campus', nombre: 'Compromisos' },
+  'proyectos-red-campus': { area: 'Red Campus', nombre: 'Proyectos y convenios' },
+  'documentos-red-campus': { area: 'Red Campus', nombre: 'Documentos' },
+  'finanzas-red-campus': { area: 'Red Campus', nombre: 'Finanzas' },
+  'reasignacion-red-campus': { area: 'Red Campus', nombre: 'Reasignación' },
   'usuarios-red-campus': { area: 'Red Campus', nombre: 'Usuarios del área' },
 
   'config-shell': { area: 'Configuración', nombre: 'Configuración (entrada)' },

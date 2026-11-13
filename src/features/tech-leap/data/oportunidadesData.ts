@@ -225,6 +225,11 @@ export function generarChecklistInicialTechLeap(): ChecklistItemTechLeap[] {
 /** Datos para crear una oportunidad. `checklist`, `bitacora` y `createdAt` los genera `crearOportunidadTechLeap`. */
 export type NuevaOportunidadTechLeap = Omit<OportunidadTechLeap, 'id' | 'checklist' | 'bitacora' | 'createdAt'>;
 
+/** ¿La oportunidad está a cargo de esta persona? Compara el responsable con su correo sin distinguir mayúsculas. Base de la «Vista comercial». */
+export function esOportunidadDe(oportunidad: Pick<OportunidadTechLeap, 'responsable'>, email: string | null | undefined): boolean {
+  return !!email && (oportunidad.responsable || '').trim().toLowerCase() === email.trim().toLowerCase();
+}
+
 export interface MetricasTechLeap {
   totalPipelineActivo: number;
   totalGanado: number;

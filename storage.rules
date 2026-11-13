@@ -53,6 +53,12 @@ service firebase.storage {
         : null;
     }
 
+    function funcionRedCampus() {
+      return firestore.exists(/databases/(default)/documents/allowed_users_privado/$(correo()))
+        ? firestore.get(/databases/(default)/documents/allowed_users_privado/$(correo())).data.get('funcionRedCampus', null)
+        : null;
+    }
+
     // Persona de Tech Leap con alguna de estas funciones (el acceso total siempre puede).
     function techLeapCon(funciones) {
       return conRol('tech-leap') && (accesoTotal() || funcionTechLeap() in funciones);
@@ -125,6 +131,43 @@ service firebase.storage {
       allow read: if techLeapCon(['Comercial', 'Líderes', 'Financiera', 'Administrativa/Jurídica']);
       allow write: if techLeapCon(['Financiera', 'Líderes']) && pesoValido();
       allow delete: if techLeapCon(['Financiera', 'Líderes']);
+    }
+
+    // Red Campus · archivos de los documentos (propuestas, presupuestos, convenios, contratos, informes…). La carpeta es el id del documento en
+    // `red_campus_documentos`, así que aquí SÍ se puede aplicar lo que decide su tipo y su estado (mismas reglas que firestore.rules):
+    //   · lee el acceso total y el Líder; el Gestor, los que ve y no los presupuestos; cada dirección, los tipos que aprueba (presupuesto: Dirección
+    //     Financiera; propuesta e informe: Dirección Académica);
+    //   · sube quien redacta el tipo (presupuesto: Dirección Financiera; el resto: el Líder y el Gestor de lo que ve), y solo mientras el documento no esté
+    //     bloqueado (aprobado, pendiente de firma o firmado);
+    //   · los archivos de un documento que existe NO se borran: las versiones no se tocan. Se borran cuando el documento ya fue eliminado (lo hace la app
+    //     justo después, con su motivo registrado), y quien puede es quien podía eliminarlo (Líder, o Dirección Financiera si era un presupuesto).
+    // Un archivo que se subió y cuyo registro falló queda sin borrar mientras el documento exista: es raro (dos personas subiendo a la vez) y no se pierde nada.
+    match /red-campus/documentos/{documentoId}/{archivo=**} {
+      function documentoRC() {
+        return firestore.get(/databases/(default)/documents/red_campus_documentos/$(documentoId)).data;
+      }
+
+      function existeDocumentoRC() {
+        return firestore.exists(/databases/(default)/documents/red_campus_documentos/$(documentoId));
+      }
+
+      allow read: if conRol('red-campus') && existeDocumentoRC()
+        && (accesoTotal() || funcionRedCampus() == 'Líder'
+            || (funcionRedCampus() == 'Gestor de proyectos' && correo() in documentoRC().get('visiblePara', [])
+                && documentoRC().tipo in ['Propuesta', 'Convenio', 'Contrato', 'Informe', 'Acta', 'Carta de intención', 'Acuerdo de confidencialidad', 'Otro'])
+            || (funcionRedCampus() == 'Dirección Financiera' && documentoRC().tipo in ['Presupuesto'])
+            || (funcionRedCampus() == 'Dirección Académica' && documentoRC().tipo in ['Propuesta', 'Informe']));
+
+      allow write: if conRol('red-campus') && existeDocumentoRC() && pesoValido()
+        && !(documentoRC().estado in ['Aprobado', 'Pendiente de firma', 'Firmado'])
+        && (accesoTotal()
+            || (documentoRC().tipo == 'Presupuesto'
+                ? funcionRedCampus() == 'Dirección Financiera'
+                : (funcionRedCampus() == 'Líder'
+                   || (funcionRedCampus() == 'Gestor de proyectos' && correo() in documentoRC().get('visiblePara', [])))));
+
+      allow delete: if conRol('red-campus') && !existeDocumentoRC()
+        && (accesoTotal() || funcionRedCampus() in ['Líder', 'Dirección Financiera']);
     }
 
     // Todo lo demás, denegado.

@@ -538,6 +538,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const miCorreo = () => (currentUser?.email ?? '').toLowerCase();
 
+  /**
+   * Guarda la función de alguien en allowed_users_privado. `email` solo se envía si el documento todavía no existe (las reglas lo exigen al
+   * crearlo): si ya existe y no lo traía (lo creó Orbit solo con el celular), enviarlo cuenta como un cambio de campo no permitido y el
+   * servidor responde «Missing or insufficient permissions», aunque quien guarda sí pueda asignar funciones.
+   */
+  const guardarFuncionPrivada = (email: string, campos: object) => {
+    const id = email.toLowerCase().trim();
+    return setItem("allowed_users_privado", id, id in datosPrivados ? campos : { email: id, ...campos });
+  };
+
   const addAllowedUser = async (email: string, nombre: string, permissions: { roles: RoleSlug[], isCotizador: boolean, funcionTechLeap?: FuncionTechLeap }) => {
     if (!canManageUsers) throw new Error('No autorizado: se requiere un rol de gestión de usuarios.');
     if (!canEditUser(currentUserRoles, permissions.roles)) {
@@ -548,7 +558,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await setItem("allowed_users", normalized, { email: normalized, nombre: nombre.trim(), ...cuenta, createdAt: Timestamp.now(), asignadoPor: miCorreo() });
     // La función Tech Leap vive en allowed_users_privado (ver firestore.rules).
     if (funcionTechLeap !== undefined) {
-      await setItem("allowed_users_privado", normalized, { email: normalized, funcionTechLeap });
+      await guardarFuncionPrivada(normalized, { funcionTechLeap });
     }
   };
 
@@ -595,7 +605,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     assertCanEditTarget(email);
     // Se escribe con `merge` (el documento privado puede no existir todavía). Lo permiten firestore.rules a quien gestiona usuarios
     // o al líder de Tech Leap, solo para quien tiene el rol tech-leap.
-    await setItem("allowed_users_privado", email.toLowerCase().trim(), { email: email.toLowerCase().trim(), funcionTechLeap: funcion });
+    await guardarFuncionPrivada(email, { funcionTechLeap: funcion });
   };
 
   const setFuncionRedCampus = async (email: string, funcion: FuncionRedCampus | null) => {
@@ -605,7 +615,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Nadie se cambia a sí mismo la función; quien gestiona usuarios sí puede (igual que en Tech Leap).
     if (isEditingSelf(email) && !canManageUsers) throw new Error('No puedes cambiar tu propia función. Pídeselo a otro líder.');
     assertCanEditTarget(email);
-    await setItem("allowed_users_privado", email.toLowerCase().trim(), { email: email.toLowerCase().trim(), funcionRedCampus: funcion });
+    await guardarFuncionPrivada(email, { funcionRedCampus: funcion });
   };
 
   const removeAllowedUser = async (email: string) => {

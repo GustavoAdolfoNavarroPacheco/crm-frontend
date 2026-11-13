@@ -1,7 +1,7 @@
 // Datos de navegación de la barra lateral: qué ítems existen, a qué ruta llevan y cómo se agrupan por rol/área.
 // El componente (AppSidebar.tsx) decide cuáles mostrar según los permisos de la persona.
 
-import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Library } from 'lucide-react';
+import { Building2, FolderKanban, Receipt, Wallet, BarChart3, Users, MessageSquare, LayoutDashboard, GraduationCap, CalendarDays, Contact, UserCog, Repeat, MessageCircle, LucideIcon, Handshake, Wrench, UserSearch, IdCard, UserCheck, ListChecks, BookOpen, Library, FileText } from 'lucide-react';
 import { RoleSlug } from '@/lib/permissions';
 import { CHATBOT_FULLSERVICE_HABILITADO } from '@/features/chatbot/habilitado';
 
@@ -80,7 +80,12 @@ const redCampusGuiaItem: NavItem = { key: 'guia-red-campus', title: 'Guía', url
 const redCampusDashboardItem: NavItem = { key: 'dashboard-red-campus', title: 'Dashboard', url: '/red-campus', icon: LayoutDashboard };
 const redCampusAliadosItem: NavItem = { key: 'aliados-red-campus', title: 'Aliados', url: '/red-campus/aliados', icon: Building2 };
 const redCampusOportunidadesItem: NavItem = { key: 'oportunidades-red-campus', title: 'Oportunidades', url: '/red-campus/oportunidades', icon: Handshake };
-const redCampusAdminItems: NavItem[] = [redCampusGuiaItem, redCampusDashboardItem, redCampusAliadosItem, redCampusOportunidadesItem];
+const redCampusCompromisosItem: NavItem = { key: 'compromisos-red-campus', title: 'Compromisos', url: '/red-campus/compromisos', icon: ListChecks };
+const redCampusProyectosItem: NavItem = { key: 'proyectos-red-campus', title: 'Proyectos y convenios', url: '/red-campus/proyectos', icon: FolderKanban };
+const redCampusDocumentosItem: NavItem = { key: 'documentos-red-campus', title: 'Documentos', url: '/red-campus/documentos', icon: FileText };
+const redCampusFinanzasItem: NavItem = { key: 'finanzas-red-campus', title: 'Finanzas', url: '/red-campus/finanzas', icon: Wallet };
+const redCampusReasignacionItem: NavItem = { key: 'reasignacion-red-campus', title: 'Reasignación', url: '/red-campus/reasignacion', icon: Repeat };
+const redCampusAdminItems: NavItem[] = [redCampusGuiaItem, redCampusDashboardItem, redCampusAliadosItem, redCampusOportunidadesItem, redCampusCompromisosItem, redCampusProyectosItem, redCampusDocumentosItem, redCampusFinanzasItem, redCampusReasignacionItem];
 const redCampusUsuariosItem: NavItem = { key: 'usuarios-red-campus', title: 'Usuarios', url: '/red-campus/usuarios', icon: UserCog };
 // Igual que Hubux: quien supervisa ve también «Usuarios»; el propio rol lo resuelve dentro de Configuración.
 export const redCampusSupervisorItems: NavItem[] = [...redCampusAdminItems, redCampusUsuariosItem];

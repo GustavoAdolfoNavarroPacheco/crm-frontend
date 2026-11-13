@@ -8,7 +8,7 @@ import { Notificacion } from '@/types/notificacion';
 import {
   subscribeToNotificaciones,
   crearNotificacionConId,
-  crearNotificacionSiNoExiste,
+  crearNotificacionesSiNoExisten,
   marcarLeida as marcarLeidaService,
   marcarNoLeida as marcarNoLeidaService,
   marcarVariasLeidas,
@@ -78,6 +78,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const { empresas, facturas, recaudos, allowedUsers } = useData();
   const [raw, setRaw] = useState<Notificacion[]>([]);
   const cargadasRef = useRef(false);
+  // Ids de alertas que esta sesión ya intentó crear (o supo que existían): cada una se resuelve UNA vez, no en cada cambio de datos.
+  const intentadasRef = useRef<Set<string>>(new Set());
   const [cargadas, setCargadas] = useState(false);
   const vistasRef = useRef<Set<string> | null>(null);
   const navigate = useNavigate();
@@ -102,6 +104,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!isAuthorized) {
       setRaw([]);
       cargadasRef.current = false;
+      intentadasRef.current.clear();
       setCargadas(false);
       return;
     }
@@ -132,7 +135,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (dias < 0 || dias > DIAS_ALERTA_REUNION) return;
 
       const id = `reunion_${empresa.id}_${isoDate(fechaReunion)}`;
-      if (idsExistentes.has(id)) return;
+      if (idsExistentes.has(id) || intentadasRef.current.has(id)) return;
+      intentadasRef.current.add(id);
 
       crearNotificacionConId(id, {
         tipo: 'reunion_cercana',
@@ -170,7 +174,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         if (dias < 0 || dias > DIAS_ALERTA_FACTURA) return;
 
         const id = `factura_venc_${factura.id}_${isoDate(vencimiento)}`;
-        if (idsExistentes.has(id)) return;
+        if (idsExistentes.has(id) || intentadasRef.current.has(id)) return;
+        intentadasRef.current.add(id);
 
         crearNotificacionConId(id, {
           tipo: 'factura_cercana',
@@ -197,7 +202,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       .filter((u) => u.roles.includes('tech-leap'))
       .map((u) => ({ email: u.email, funcionTechLeap: u.funcionTechLeap }));
 
-    calcularAlertasTechLeap({
+    // Solo las alertas que esta sesión todavía no resolvió: `raw` trae únicamente las últimas notificaciones, así que una alerta vieja ya
+    // creada no aparece ahí y, sin este registro, se reintentaría en cada cambio de datos.
+    const pendientes = calcularAlertasTechLeap({
       tareas: tareasTechLeap,
       oportunidades: oportunidadesTechLeap,
       vacantes: vacantesTechLeap,
@@ -206,11 +213,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       facturas: facturasTechLeap,
       documentos: documentosPendientesTechLeap,
       usuarios,
-    }, new Date()).forEach(({ id, ...alerta }) => {
-      if (idsExistentes.has(id)) return;
-      crearNotificacionSiNoExiste(id, { ...alerta, creadoPor: 'sistema' })
-        .catch((err) => console.error('Error creando alerta de Tech Leap:', err));
-    });
+    }, new Date()).filter(({ id }) => !idsExistentes.has(id) && !intentadasRef.current.has(id));
+    if (pendientes.length === 0) return;
+    pendientes.forEach(({ id }) => intentadasRef.current.add(id));
+    crearNotificacionesSiNoExisten(pendientes.map(({ id, ...alerta }) => ({ id, data: { ...alerta, creadoPor: 'sistema' } })))
+      .catch((err) => console.error('Error creando alertas de Tech Leap:', err));
   }, [canSeeTechLeap, cargadas, raw, allowedUsers, tareasTechLeap, postulacionesTechLeap, vacantesTechLeap, oportunidadesTechLeap, facturasTechLeap, documentosPendientesTechLeap, vinculacionesTechLeap]);
 
   const notificaciones = useMemo(() => {

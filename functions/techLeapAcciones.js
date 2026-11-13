@@ -36,7 +36,7 @@ const ESTADOS_POSTULACION_CON_AGENDA = ['En entrevista', 'En prueba técnica'];
 const ESTADOS_VINCULACION_PERMITIDOS = [
   'Pendiente de documentos', 'En validación', 'Pendiente de acuerdo o contrato', 'En seguimiento', 'Finalizado',
 ];
-const ESTADOS_TAREA = ['Pendiente', 'En progreso', 'Completada'];
+const ESTADOS_TAREA = ['Pendiente', 'En progreso', 'Pausada', 'Completada'];
 const PRIORIDADES_TAREA = ['Baja', 'Media', 'Alta', 'Urgente'];
 
 // Espejo de CHECKLIST_DEFAULT_ETAPAS_TECH_LEAP (oportunidadesData.ts): tareas que se crean solas
@@ -139,8 +139,8 @@ function hoyBogota() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/** Misma definición que usa el asistente para contar vencidas: abierta y con fecha anterior a hoy. */
-const esTareaVencida = (t, hoy) => t.estado !== 'Completada' && typeof t.fechaVencimiento === 'string' && esFecha(t.fechaVencimiento) && t.fechaVencimiento < hoy;
+/** Misma definición que usa el asistente para contar vencidas: abierta (ni completada ni pausada) y con fecha anterior a hoy. */
+const esTareaVencida = (t, hoy) => !reglas.esTareaSinVencimiento(t.estado) && typeof t.fechaVencimiento === 'string' && esFecha(t.fechaVencimiento) && t.fechaVencimiento < hoy;
 const coincideResponsable = (t, filtro) => !filtro || String(t.responsable || '').toLowerCase().includes(filtro);
 const fechaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;

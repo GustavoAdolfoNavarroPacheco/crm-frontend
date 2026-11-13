@@ -69,9 +69,10 @@ export async function actualizarOportunidad(
   const vis = visiblePara(responsable, equipo);
   const normalizados: Record<string, unknown> = { ...cambios, responsable, equipo };
   const contexto = { entidadTipo: 'Oportunidad' as const, entidadId: anterior.id, aliadoId: anterior.aliadoId, visiblePara: vis, responsable: usuario };
+  const marca = ahora();
   await escribirLote([
-    { tipo: 'actualizar', coleccion: COL.oportunidades, id: anterior.id, data: { ...normalizados, visiblePara: vis, updatedAt: ahora() } },
-    ...operacionesAuditoria(contexto, diferenciasAuditadas('Oportunidad', anterior, normalizados), { motivo: reasigna ? motivo : undefined }),
+    { tipo: 'actualizar', coleccion: COL.oportunidades, id: anterior.id, data: { ...normalizados, visiblePara: vis, updatedAt: marca } },
+    ...operacionesAuditoria(contexto, diferenciasAuditadas('Oportunidad', anterior, normalizados), { motivo: reasigna ? motivo : undefined, marca }),
   ]);
 }
 
@@ -105,12 +106,13 @@ export async function cambiarEtapaOportunidad(
   exigirMotivo(motivo);
   const motivoHistorial = aplicarRequisitos(requisitosOportunidad(oportunidad, oportunidad.etapa, nuevaEtapa, contexto), opciones, motivo);
   const eventoContexto = { entidadTipo: 'Oportunidad' as const, entidadId: oportunidad.id, aliadoId: oportunidad.aliadoId, visiblePara: oportunidad.visiblePara, responsable: usuario };
+  const marca = ahora();
   await escribirLote([
-    { tipo: 'actualizar', coleccion: COL.oportunidades, id: oportunidad.id, data: { etapa: nuevaEtapa, updatedAt: ahora() } },
+    { tipo: 'actualizar', coleccion: COL.oportunidades, id: oportunidad.id, data: { etapa: nuevaEtapa, updatedAt: marca } },
     ...operacionesAuditoria(
       eventoContexto,
       [{ campo: 'etapa', valorAnterior: oportunidad.etapa, valorNuevo: nuevaEtapa }],
-      { accion: esRetroceso(oportunidad.etapa, nuevaEtapa) ? 'Retroceso de etapa' : 'Cambio de etapa', motivo: motivoHistorial },
+      { accion: esRetroceso(oportunidad.etapa, nuevaEtapa) ? 'Retroceso de etapa' : 'Cambio de etapa', motivo: motivoHistorial, marca },
     ),
   ]);
 }
@@ -132,12 +134,13 @@ export async function cambiarEstadoCierreOportunidad(
   if (oportunidad.estadoCierre === nuevoEstado) return;
   exigirMotivo(motivo);
   const eventoContexto = { entidadTipo: 'Oportunidad' as const, entidadId: oportunidad.id, aliadoId: oportunidad.aliadoId, visiblePara: oportunidad.visiblePara, responsable: usuario };
+  const marca = ahora();
   await escribirLote([
-    { tipo: 'actualizar', coleccion: COL.oportunidades, id: oportunidad.id, data: { estadoCierre: nuevoEstado, motivoCierre: nuevoEstado === 'Activa' ? '' : motivo.trim(), updatedAt: ahora() } },
+    { tipo: 'actualizar', coleccion: COL.oportunidades, id: oportunidad.id, data: { estadoCierre: nuevoEstado, motivoCierre: nuevoEstado === 'Activa' ? '' : motivo.trim(), updatedAt: marca } },
     ...operacionesAuditoria(
       eventoContexto,
       [{ campo: 'estadoCierre', valorAnterior: oportunidad.estadoCierre, valorNuevo: nuevoEstado }],
-      { accion: ACCION_CIERRE[nuevoEstado], motivo },
+      { accion: ACCION_CIERRE[nuevoEstado], motivo, marca },
     ),
   ]);
 }

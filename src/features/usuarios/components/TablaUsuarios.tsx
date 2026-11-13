@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { UserPermission } from '@/contexts/DataContext';
 import { ALTO_TABLA_USUARIOS } from '../data/altosTabla';
 import { iniciales, nombreDeUsuario } from '../data/formatoUsuarios';
+import { IndicadorLiderArea } from './IndicadorLiderArea';
 
 /** Margen que se le resta al espacio medido: evita que medio píxel de redondeo de los bordes saque una barra de desplazamiento de la nada. */
 const MARGEN_SEGURIDAD = 2;
@@ -50,7 +51,10 @@ export function CeldaUsuario({ usuario, compacta }: { usuario: UserPermission; c
         {usuario.fotoUrl ? <img src={usuario.fotoUrl} alt={nombre} className="h-full w-full object-cover" /> : iniciales(nombre)}
       </div>
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-sm font-semibold text-foreground">{nombre}</p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="truncate text-sm font-semibold text-foreground">{nombre}</p>
+          <IndicadorLiderArea usuario={usuario} />
+        </div>
         <p className="truncate text-xs text-muted-foreground">{usuario.email || usuario.id}</p>
       </div>
     </div>

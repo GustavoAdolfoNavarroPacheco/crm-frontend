@@ -56,15 +56,16 @@ export function AppSidebar() {
   const isMetricasEmpresasRoute = location.pathname.startsWith('/metricas/empresas');
   // "/ia-academy/usuarios" (Usuarios de IA Academy) vive fuera de "/configuracion" mismo pero
   // se gestiona dentro del acordeón de Configuración para el rol ia-academy — se trata como
-  // ruta de Configuración aquí; para los roles admin, isIaAcademyAdminRoute (más abajo,
-  // que también matchea "/ia-academy/usuarios") se revisa primero y gana.
-  // "/fullservice/catalogos" (Catálogos y metas) se suma con la misma lógica, pero SOLO
-  // para quien NO supervisa (DEV/CEO/Coordinador de Operaciones): para esos roles esas rutas
-  // siguen siendo del desplegable "FullService ▾" de "Áreas", sin cambios — ver la nota en
-  // fullServiceCatalogoItems.
+  // ruta de Configuración aquí, igual que el «Usuarios» de las demás áreas y
+  // "/fullservice/catalogos" (Catálogos y metas), pero SOLO para quien NO supervisa
+  // (DEV/CEO/Coordinador de Operaciones): para esos roles todas esas rutas siguen siendo del
+  // desplegable de su área en "Áreas" (ver fullServiceCatalogoItems y filteredFullServiceItems).
+  // Contarlas como Configuración también para quien supervisa abría ese acordeón sin motivo, y en
+  // "/fullservice/usuarios" —que no tiene un desplegable que la reclame antes— dejaba el
+  // indicador en "Configuración" en vez de en «Usuarios» de FullService.
   const isConfiguracionRoute =
     location.pathname.startsWith('/configuracion') ||
-    USUARIOS_AREA_URLS.some((u) => location.pathname.startsWith(u)) ||
+    (!isAdminSupervisor && USUARIOS_AREA_URLS.some((u) => location.pathname.startsWith(u))) ||
     (!isAdminSupervisor && FULL_SERVICE_CATALOGO_URLS.some((u) => location.pathname.startsWith(u)));
   const isFullServiceMainRoute = fullServiceMainItems.some((i) => location.pathname.startsWith(i.url));
   const isFullServiceMetricsRoute = FULL_SERVICE_METRICAS_URLS.some((u) => location.pathname.startsWith(u));

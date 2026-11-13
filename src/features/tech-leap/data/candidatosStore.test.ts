@@ -38,7 +38,7 @@ vi.mock('./valoresSensiblesStore', () => ({ useValoresSensibles: useValores }));
 
 import { renderHook } from '@testing-library/react';
 import {
-  actualizarCandidatoTechLeap, agregarSoporteCandidatoTechLeap, buscarIdCandidatoPorDocumento, crearCandidatoTechLeap, DocumentoDuplicadoError,
+  actualizarCandidatoTechLeap, agregarSoporteCandidatoTechLeap, buscarIdCandidatoPorDocumento, cambiarActivoCandidatoTechLeap, crearCandidatoTechLeap, DocumentoDuplicadoError,
   eliminarCandidatoTechLeap, eliminarSoporteCandidatoTechLeap, normalizeDocumento, useCandidatosTechLeapConEstado, type NuevoCandidatoTechLeap,
 } from './candidatosStore';
 import type { Candidato } from './candidatosData';
@@ -193,6 +193,42 @@ describe('candidatosStore', () => {
 
       expect(escribirLote.mock.calls[0][0].filter((o: { coleccion: string }) => o.coleccion === 'tech_leap_candidatos_datos')).toHaveLength(0);
       expect(escribirLote.mock.calls[0][0][0]).toMatchObject({ tipo: 'actualizar', coleccion: 'tech_leap_candidatos' });
+    });
+  });
+
+  describe('activar y desactivar', () => {
+    it('desactivar escribe el campo activo en el perfil y deja el evento «Desactivación», en un solo lote', async () => {
+      await cambiarActivoCandidatoTechLeap(base, false, 'ana@x.com');
+
+      const [ops] = escribirLote.mock.calls[0];
+      expect(ops).toHaveLength(2);
+      expect(ops[0]).toEqual({ tipo: 'actualizar', coleccion: 'tech_leap_candidatos', id: 'c1', data: { activo: false, updatedAt: expect.any(String) } });
+      expect(ops[1].data).toMatchObject({
+        entidadTipo: 'Candidato', entidadId: 'c1', accion: 'Desactivación', campo: 'activo', valorAnterior: 'Activo', valorNuevo: 'Desactivado', responsable: 'ana@x.com',
+      });
+    });
+
+    it('activar uno desactivado lo deja activo y registra «Activación»; se puede repetir las veces que se quiera', async () => {
+      const desactivado = { ...base, activo: false };
+      await cambiarActivoCandidatoTechLeap(desactivado, true, 'ana@x.com');
+      expect(escribirLote.mock.calls[0][0][0].data).toMatchObject({ activo: true });
+      expect(escribirLote.mock.calls[0][0][1].data).toMatchObject({ accion: 'Activación', valorAnterior: 'Desactivado', valorNuevo: 'Activo' });
+
+      await cambiarActivoCandidatoTechLeap({ ...base, activo: true }, false, 'ana@x.com');
+      expect(escribirLote).toHaveBeenCalledTimes(2);
+    });
+
+    it('si ya está en ese estado no escribe nada; uno sin el campo cuenta como activo', async () => {
+      await cambiarActivoCandidatoTechLeap(base, true, 'ana@x.com');
+      await cambiarActivoCandidatoTechLeap({ ...base, activo: false }, false, 'ana@x.com');
+      expect(escribirLote).not.toHaveBeenCalled();
+    });
+
+    it('no toca los datos personales ni la cédula: solo el perfil', async () => {
+      await cambiarActivoCandidatoTechLeap(base, false, 'ana@x.com');
+      const colecciones = escribirLote.mock.calls[0][0].map((o: { coleccion: string }) => o.coleccion);
+      expect(colecciones).not.toContain('tech_leap_candidatos_datos');
+      expect(colecciones).not.toContain('tech_leap_candidatos_cedulas');
     });
   });
 

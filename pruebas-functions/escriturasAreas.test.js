@@ -9,6 +9,7 @@ const env = require('./_entorno');
 const escrituras = env.cargar('asistenteAreas/escrituras/index.js');
 const nucleo = env.cargar('asistenteAreas/nucleo.js');
 const { areaPorId } = env.cargar('asistenteAreas/registro.js');
+const { hoyISO, sumarDias } = env.cargar('asistenteAreas/comun.js');
 const tl = env.cargar('techLeapAssistant.js');
 
 const FS = areaPorId('fullservice');
@@ -241,10 +242,14 @@ describe('IA Academy: formaciones, sesiones y estudiantes', () => {
 });
 
 describe('Hubux: espacios, agendamientos y oportunidades', () => {
+  // Un agendamiento no puede ser en el pasado (la regla compara con la fecha de hoy en Colombia): una fecha fija vence con el calendario y
+  // la prueba empieza a fallar sola. Se usa un día futuro respecto de hoy, con el mismo cálculo que usa el servidor.
+  const DIA_AGENDA = sumarDias(hoyISO(), 30);
+
   beforeEach(() => {
     env.poner('hubux_espacios', 'sp1', { nombre: 'Sala 1', tipo: 'Sala', capacidad: 10, ubicacion: 'Piso 2', activo: true });
     env.poner('hubux_espacios', 'sp2', { nombre: 'Mesa 15', tipo: 'Sala', capacidad: 4, ubicacion: 'Piso 1', activo: false });
-    env.poner('hubux_agendamientos', 'a1', { espacioId: 'sp1', fecha: '2026-11-03', horaInicio: '09:00', horaFin: '11:00', estado: 'Confirmado', cliente: 'Acme' });
+    env.poner('hubux_agendamientos', 'a1', { espacioId: 'sp1', fecha: DIA_AGENDA, horaInicio: '09:00', horaFin: '11:00', estado: 'Confirmado', cliente: 'Acme' });
   });
 
   test('un espacio no repite su nombre, aunque cambien las mayúsculas, los espacios o las tildes', async () => {
@@ -253,15 +258,23 @@ describe('Hubux: espacios, agendamientos y oportunidades', () => {
   });
 
   test('un agendamiento se revalida contra choques (incluidos los bloqueos), y al crearlo queda en el historial', async () => {
-    const choque = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: '{"espacioId":"sp1","fecha":"2026-11-03","horaInicio":"10:00","horaFin":"12:00","cliente":"Otro"}' }, PERM_HUBUX);
+    const choque = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: JSON.stringify({ espacioId: 'sp1', fecha: DIA_AGENDA, horaInicio: '10:00', horaFin: '12:00', cliente: 'Otro' }) }, PERM_HUBUX);
     assert.match(choque.error, /ocupado en ese horario/);
-    const inactivo = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: '{"espacioId":"sp2","fecha":"2026-11-03","horaInicio":"09:00","horaFin":"10:00"}' }, PERM_HUBUX);
+    const inactivo = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: JSON.stringify({ espacioId: 'sp2', fecha: DIA_AGENDA, horaInicio: '09:00', horaFin: '10:00' }) }, PERM_HUBUX);
     assert.match(inactivo.error, /está inactivo/);
-    const libre = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: '{"espacioId":"sp1","fecha":"2026-11-03","horaInicio":"11:00","horaFin":"12:00","cliente":"Beta"}' }, PERM_HUBUX);
+    const libre = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: JSON.stringify({ espacioId: 'sp1', fecha: DIA_AGENDA, horaInicio: '11:00', horaFin: '12:00', cliente: 'Beta' }) }, PERM_HUBUX);
     await confirmar(libre.accion, PERM_HUBUX);
     const historial = env.todos('hubux_agendamientos_historial');
     assert.equal(historial.length, 1);
     assert.deepEqual([historial[0].accion, historial[0].espacioNombre, historial[0].usuario], ['Creado', 'Sala 1', PERM_HUBUX.email]);
+  });
+
+  test('un agendamiento no se crea en una fecha que ya pasó, pero sí hoy', async () => {
+    const datos = (fecha) => JSON.stringify({ espacioId: 'sp1', fecha, horaInicio: '14:00', horaFin: '15:00', cliente: 'Gamma' });
+    const ayer = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: datos(sumarDias(hoyISO(), -1)) }, PERM_HUBUX);
+    assert.match(ayer.error, /ya pasó/);
+    const hoy = await proponer(HUBUX, 'crear_registro', { entidad: 'agendamiento', datos: datos(hoyISO()) }, PERM_HUBUX);
+    assert.ok(hoy.accion, 'hoy sí se puede agendar');
   });
 
   test('editar el estado de un agendamiento deja en el historial qué cambió y de qué valor a qué valor', async () => {

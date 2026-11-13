@@ -200,6 +200,11 @@ export const MODULE_KEYS = [
   'dashboard-red-campus',
   'aliados-red-campus',
   'oportunidades-red-campus',
+  'compromisos-red-campus',
+  'proyectos-red-campus',
+  'documentos-red-campus',
+  'finanzas-red-campus',
+  'reasignacion-red-campus',
   'guia-hubux',
   'dashboard-hubux',
   'oportunidades-hubux',
@@ -344,7 +349,7 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
     return roles.includes('hubux') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Módulos propios de Red Campus (alianzas estratégicas): mismo criterio que Hubux — exclusivos del rol 'red-campus' o de quien supervisa todas las áreas.
-  if (module === 'guia-red-campus' || module === 'dashboard-red-campus' || module === 'aliados-red-campus' || module === 'oportunidades-red-campus') {
+  if (module === 'guia-red-campus' || module === 'dashboard-red-campus' || module === 'aliados-red-campus' || module === 'oportunidades-red-campus' || module === 'compromisos-red-campus' || module === 'proyectos-red-campus' || module === 'documentos-red-campus' || module === 'finanzas-red-campus' || module === 'reasignacion-red-campus') {
     return roles.includes('red-campus') || roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Orbit, el asistente general: lo usa cualquiera que tenga acceso a alguna de las cuatro áreas (el rol propio de la área, o supervisarla).
