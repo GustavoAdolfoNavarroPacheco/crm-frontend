@@ -16,8 +16,6 @@ interface RedCampusPaginaProps {
   aviso?: ReactNode;
   /** Diálogos y otros elementos que no ocupan lugar en la maquetación. */
   extras?: ReactNode;
-  /** El contenido (un tablero) es más ancho que la vista: la página se ensancha con él para que la barra fija siga fija. */
-  anchoLibre?: boolean;
   children: ReactNode;
 }
 
@@ -25,10 +23,10 @@ interface RedCampusPaginaProps {
  * Plantilla ÚNICA de las pantallas de lista de Red Campus: [cifras] → [barra fija: filtros a la izquierda, acciones a la derecha] →
  * aviso → contenido. Mismo orden, mismos espacios (gap-4) y mismo alto de controles en todas; el título lo pone la barra superior.
  */
-export function RedCampusPagina({ resumen, filtros, acciones, cargando = false, esqueletoContenido, aviso, extras, anchoLibre = false, children }: RedCampusPaginaProps) {
+export function RedCampusPagina({ resumen, filtros, acciones, cargando = false, esqueletoContenido, aviso, extras, children }: RedCampusPaginaProps) {
   const hayBarra = !!filtros || !!acciones;
   return (
-    <div className={anchoLibre ? 'flex min-w-fit flex-col gap-4' : 'flex flex-col gap-4'}>
+    <div className="flex flex-col gap-4">
       {cargando ? <EsqueletoKpis cantidad={4} /> : resumen}
       {hayBarra && (
         <StickyToolbar>

@@ -106,9 +106,8 @@ export default function OportunidadesRedCampusPage() {
 
   return (
     <RedCampusPagina
-      anchoLibre
       cargando={cargando}
-      esqueletoContenido={vista === 'tablero' ? <EsqueletoKanban /> : <EsqueletoTabla filas={8} columnas={3} />}
+      esqueletoContenido={vista === 'tablero' ? <EsqueletoKanban columnas={4} /> : <EsqueletoTabla filas={8} columnas={3} />}
       filtros={(
         <>
           <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs" role="group" aria-label="Vista">

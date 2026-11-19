@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, GraduationCap, CalendarDays, Contact, MessageCircle, Handshake, Wrench,
   MousePointerClick, ListChecks, Users, Search, Award,
-  BrainCircuit,
+  BrainCircuit, QrCode, Presentation, ShieldCheck,
 } from 'lucide-react';
 import { GuiaAreaPage } from '@/components/shared/guia/GuiaAreaPage';
 import type { GuiaApartado, GuiaAreaConfig, GuiaEtapaRuta } from '@/components/shared/guia/guiaTypes';
@@ -31,6 +31,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Estados: Pendiente, Pagada, Pago Parcial, Programada, Finalizada, Cancelada, Reprogramada o Gratuito.' },
       { icon: GraduationCap, texto: 'Control de sesiones y horas impartidas frente a lo contratado en tiempo real.' },
+      { icon: QrCode, texto: 'Cada sesión tiene su código QR para registrar la asistencia, y la encuesta de satisfacción también se responde por QR, con su analítica.' },
     ],
   },
   {
@@ -43,6 +44,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Bloques codificados por color por cada trainer para máxima legibilidad.' },
       { icon: CalendarDays, texto: 'Sincronización directa con Microsoft Graph y salas de Teams.' },
+      { icon: ListChecks, texto: 'En «Integraciones» se conecta la cuenta de Microsoft del calendario.' },
     ],
   },
   {
@@ -55,6 +57,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Estados: Sin iniciar, Inscrito, En formación, Formado o Retirado.' },
       { icon: Award, texto: 'Control estricto de scope: cada trainer solo gestiona sus grupos asignados.' },
+      { icon: Award, texto: 'Los certificados se generan desde la formación, para sus estudiantes.' },
     ],
   },
   {
@@ -67,6 +70,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Flujo de 3 estados: Pendiente, Aprobado o Rechazado.' },
       { icon: MousePointerClick, texto: 'Puerta de entrada natural hacia el tablero de Oportunidades.' },
+      { icon: Presentation, texto: 'Desde aquí también se actualiza la masterclass de la semana: tema, enlace y quién la dicta.' },
     ],
   },
   {
@@ -91,6 +95,18 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     puntos: [
       { icon: ListChecks, texto: 'Clasificadas por categoría, funciones clave y casos de uso.' },
       { icon: Search, texto: 'Motor de búsqueda rápido para consultar herramientas durante la clase.' },
+    ],
+  },
+  {
+    codigo: 'IA·08',
+    titulo: 'Permisos',
+    url: '/ia-academy/permisos',
+    icon: ShieldCheck,
+    etiqueta: 'Trainers',
+    resumen: 'Revisión de las solicitudes de permiso que hacen los trainers.',
+    puntos: [
+      { icon: ListChecks, texto: 'Cada solicitud muestra quién la pide y su motivo.' },
+      { icon: MousePointerClick, texto: 'Se aprueba o se rechaza desde la propia tarjeta de la solicitud.' },
     ],
   },
 ];

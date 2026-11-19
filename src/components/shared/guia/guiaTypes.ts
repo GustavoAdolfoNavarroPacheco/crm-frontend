@@ -54,6 +54,22 @@ export interface GuiaAlcance {
   url: string;
 }
 
+/** Una función del área (p. ej. «Comercial») con lo que puede y, si ayuda, lo que no puede hacer. */
+export interface GuiaRol {
+  nombre: string;
+  resumen: string;
+  puede: string[];
+  noPuede?: string[];
+}
+
+/** «Quién puede qué»: opcional, solo para las áreas que reparten el trabajo por funciones. */
+export interface GuiaRoles {
+  titulo: string;
+  descripcion: string;
+  roles: GuiaRol[];
+  nota?: string;
+}
+
 export interface GuiaAreaConfig {
   area: string;
   icono: LucideIcon;
@@ -62,6 +78,7 @@ export interface GuiaAreaConfig {
   descripcion: ReactNode;
   apartados: GuiaApartado[];
   ruta: GuiaRuta;
+  roles?: GuiaRoles;
   alcance: GuiaAlcance;
   pie: string;
 }

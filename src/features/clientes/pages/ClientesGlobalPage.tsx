@@ -2,6 +2,7 @@ import { useState, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Upload, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BotonIconoTechLeap } from '@/features/tech-leap/components/pagina/ControlesTechLeap';
 import { Input } from '@/components/ui/input';
 import { ExcelTable } from '@/components/shared/ExcelTable';
 import { MenuVistaTabla } from '@/components/shared/tabla/MenuVistaTabla';
@@ -295,19 +296,15 @@ export default function ClientesGlobalPage() {
                             className="hidden"
                             onChange={handleFileSelected}
                         />
-                        <Button
-                            variant="outline"
+                        <BotonIconoTechLeap
+                            icono={Upload}
+                            etiqueta="Importar Excel"
+                            ayuda={parsingFile ? 'Leyendo el archivo…' : 'Importar clientes desde Excel'}
+                            cargando={parsingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : undefined}
                             onClick={() => fileInputRef.current?.click()}
                             disabled={parsingFile}
-                            className="bg-card"
-                        >
-                            {parsingFile ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
-                            {parsingFile ? 'Leyendo...' : 'Importar Excel'}
-                        </Button>
-                        <Button variant="outline" onClick={handleExportExcel} className="bg-card">
-                            <Download className="h-4 w-4 mr-2" />
-                            Exportar Excel
-                        </Button>
+                        />
+                        <BotonIconoTechLeap icono={Download} etiqueta="Exportar Excel" ayuda="Exportar los clientes a Excel" onClick={handleExportExcel} />
                         <Button onClick={handleAddNew}>
                             <Plus className="h-4 w-4 mr-2" />
                             Nuevo Cliente

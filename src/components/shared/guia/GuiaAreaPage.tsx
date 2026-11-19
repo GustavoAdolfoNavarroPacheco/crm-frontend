@@ -6,12 +6,13 @@ import { GuiaRevelar, GuiaSeccionTitulo } from './GuiaBase';
 import { GuiaHero } from './GuiaHero';
 import { GuiaDirectorio } from './GuiaDirectorio';
 import { GuiaRecorrido } from './GuiaRecorrido';
+import { GuiaRoles } from './GuiaRoles';
 import { GUIA_ACENTO, type GuiaAreaConfig } from './guiaTypes';
 import './guia.css';
 
 /**
- * Página Guía de un área (IA Academy, Tech Leap, Hubux): hero con los apartados en órbita,
- * directorio de apartados, recorrido del ciclo comercial y aviso de alcance. Cada área solo
+ * Página Guía de un área (IA Academy, Tech Leap, Hubux, Red Campus): hero con los apartados en órbita,
+ * directorio de apartados, recorrido del ciclo comercial, «quién puede qué» (si el área reparte el trabajo por funciones) y aviso de alcance. Cada área solo
  * aporta su `config`; toda la presentación vive aquí.
  */
 export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
@@ -69,6 +70,21 @@ export function GuiaAreaPage({ config }: { config: GuiaAreaConfig }) {
           <GuiaRecorrido ruta={config.ruta} onAbrirTablero={() => navigate(config.ruta.url)} />
         </GuiaRevelar>
       </section>
+
+      {config.roles && (
+        <section id="guia-roles" aria-labelledby="guia-roles-titulo" className="scroll-mt-6">
+          <GuiaRevelar className="flex flex-col gap-6">
+            <GuiaSeccionTitulo
+              id="guia-roles-titulo"
+              eyebrow="Funciones"
+              titulo={config.roles.titulo}
+              descripcion={config.roles.descripcion}
+              acentoTexto={a.texto}
+            />
+            <GuiaRoles config={config.roles} />
+          </GuiaRevelar>
+        </section>
+      )}
 
       <section aria-labelledby="guia-alcance-titulo">
         <GuiaRevelar>

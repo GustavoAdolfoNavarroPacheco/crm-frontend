@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Download, Users } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { BotonIconoTechLeap } from '@/features/tech-leap/components/pagina/ControlesTechLeap';
 import * as XLSX from 'xlsx';
 import {
     Breadcrumb,
@@ -98,10 +98,7 @@ export default function ListaClientesPage() {
                 </div>
                 <div className="flex gap-2">
                     <MenuVistaTabla columnas={columns} preferencias={vista} />
-                    <Button variant="outline" onClick={handleExportExcel}>
-                        <Download className="h-4 w-4 mr-2" />
-                        Exportar Excel
-                    </Button>
+                    <BotonIconoTechLeap icono={Download} etiqueta="Exportar Excel" ayuda="Exportar los clientes a Excel" onClick={handleExportExcel} />
                 </div>
             </div>
 

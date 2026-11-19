@@ -16,6 +16,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
       { icon: CalendarClock, texto: 'Próximas interacciones y seguimientos vencidos, con los días que faltan o que pasaron.' },
       { icon: Clock, texto: 'Aliados y oportunidades sin contacto reciente, los más antiguos primero.' },
       { icon: ListChecks, texto: 'Compromisos vencidos y por vencer en los próximos 7 días, con su responsable.' },
+      { icon: FolderKanban, texto: 'Proyectos y convenios con la vigencia por terminar o vencida, y actividades del cronograma atrasadas.' },
       { icon: History, texto: 'Actividad reciente del área: quién cambió qué y cuándo.' },
     ],
   },
@@ -27,9 +28,11 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Ficha única',
     resumen: 'Cada organización con sus contactos, oportunidades, reuniones e historial en un solo lugar.',
     puntos: [
+      { icon: Users, texto: 'La lista se filtra por estado y tipo de organización, y muestra cuánto hace que no hay contacto y cuándo toca el próximo seguimiento.' },
       { icon: Users, texto: 'Varios contactos por aliado, con su cargo y quién decide.' },
       { icon: MousePointerClick, texto: 'Registro de reuniones, llamadas y correos, con la fecha del próximo seguimiento.' },
       { icon: History, texto: 'Línea de tiempo con cada cambio: el dato anterior, el nuevo, quién y cuándo.' },
+      { icon: ListChecks, texto: 'Desde la ficha creas interacciones, compromisos, oportunidades, proyectos y documentos del aliado; lo demás va en el menú «⋯».' },
     ],
   },
   {
@@ -40,7 +43,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Embudo',
     resumen: 'Desde la identificación del aliado hasta la formalización y la ejecución, con requisitos claros en cada etapa.',
     puntos: [
-      { icon: MousePointerClick, texto: 'Tablero por las 12 etapas, con arrastre o selector de etapa.' },
+      { icon: MousePointerClick, texto: 'Tablero en 4 fases (Relación, Propuesta, Acuerdo y Ejecución) que agrupan las 12 etapas, con arrastre o selector de etapa.' },
       { icon: ListChecks, texto: 'Cada cambio de etapa pide su motivo, y algunas etapas piden requisitos (propuesta enviada, respuesta formal, aprobaciones).' },
       { icon: Network, texto: 'Pausar, rechazar, cancelar o reabrir, siempre con motivo y conservando la etapa.' },
     ],
@@ -53,7 +56,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Cumplimiento',
     resumen: 'Lo que un aliado o el equipo se comprometió a hacer, con responsable y fecha límite, desde una reunión o un convenio.',
     puntos: [
-      { icon: CalendarClock, texto: 'Cada compromiso tiene responsable y fecha límite; los pendientes que ya pasaron su fecha aparecen como vencidos.' },
+      { icon: CalendarClock, texto: 'Cada compromiso tiene responsable y fecha límite; se agrupan en vencidos, pendientes y cerrados, y la etiqueta dice cuánto falta o cuánto lleva vencido.' },
       { icon: MousePointerClick, texto: 'Cumplir, cancelar o reabrir un compromiso, y correr su fecha o cambiar su responsable, piden su motivo.' },
       { icon: History, texto: 'Todo cambio queda en el historial del aliado: el dato anterior, el nuevo, quién y por qué.' },
     ],
@@ -160,11 +163,62 @@ const CONFIG: GuiaAreaConfig = {
       </>
     ),
   },
+  roles: {
+    titulo: 'Quién puede qué',
+    descripcion: 'Lo que ve y lo que puede hacer cada persona depende de su función, que asigna el líder del área en Usuarios.',
+    roles: [
+      {
+        nombre: 'Líder',
+        resumen: 'Gestiona toda el área.',
+        puede: [
+          'Ver y escribir aliados, contactos, oportunidades, interacciones, compromisos, proyectos y documentos.',
+          'Reasignar responsables, cambiar el estado de proyectos y pausar, rechazar o cancelar oportunidades.',
+          'Eliminar con motivo y avanzar una etapa sin cumplir sus requisitos (queda en el historial).',
+          'Aprobar los documentos que no son de las direcciones y reabrir los bloqueados.',
+          'Ver el presupuesto y los movimientos de cada proyecto.',
+        ],
+        noPuede: ['Escribir presupuestos ni movimientos: son de Dirección Financiera.'],
+      },
+      {
+        nombre: 'Gestor de proyectos',
+        resumen: 'Lleva el día a día de sus aliados y proyectos.',
+        puede: [
+          'Ver los aliados, oportunidades y proyectos donde es responsable o integra el equipo.',
+          'Registrar interacciones, compromisos y actividades; actualizar el avance y los datos de sus proyectos.',
+          'Redactar documentos de lo que le toca: subir versiones y pasarlos a revisión.',
+        ],
+        noPuede: ['Crear aliados u oportunidades, eliminar o reasignar.', 'Ver presupuestos de proyectos ni lo financiero.'],
+      },
+      {
+        nombre: 'Dirección Financiera',
+        resumen: 'Valida el dinero de las alianzas.',
+        puede: [
+          'Elaborar y validar presupuestos, y registrar los aportes, inversiones y desembolsos de cada proyecto.',
+          'Redactar y aprobar los documentos de tipo presupuesto.',
+          'Ver los proyectos y convenios.',
+        ],
+        noPuede: ['Ver aliados, oportunidades ni compromisos.'],
+      },
+      {
+        nombre: 'Dirección Académica',
+        resumen: 'Revisa lo académico.',
+        puede: ['Ver y aprobar o rechazar las propuestas y los informes.'],
+        noPuede: ['Escribir ni ver nada más: aún no tiene las demás pantallas.'],
+      },
+      {
+        nombre: 'Junta Directiva',
+        resumen: 'Mirada ejecutiva.',
+        puede: ['Todavía no tiene acceso a las pantallas: entrará con los tableros ejecutivos.'],
+      },
+    ],
+    nota: 'Dev, CEO y Coordinador de Operaciones tienen acceso total. Quien no tiene función asignada no ve nada hasta que el líder del área se la dé.',
+  },
   alcance: {
     titulo: 'Lo que viene',
     puntos: [
-      'Documentos con versiones y aprobación llegan en las siguientes fases.',
-      'Presupuestos y tableros para Dirección Financiera, Dirección Académica y Junta Directiva también.',
+      'Generar los documentos desde plantillas del área: hoy se suben ya redactados, con sus versiones.',
+      'Avisar en el Dashboard de los documentos que esperan tu aprobación: hoy se ven en Documentos.',
+      'Tableros ejecutivos para Dirección Académica y Junta Directiva, que todavía no leen las demás pantallas.',
     ],
     ctaLabel: 'Ir a Empresas',
     url: '/empresas',

@@ -18,7 +18,7 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     resumen: 'Monitoreo de la jornada en tiempo real: ocupación diaria, agendamientos y atención urgente.',
     puntos: [
       { icon: ListChecks, texto: 'Tarjetas de pulso: porcentaje de ocupación, oportunidades activas y valor facturado.' },
-      { icon: MousePointerClick, texto: 'Alertas inmediatas de reservas sin confirmar y oportunidades quietas 5+ días.' },
+      { icon: MousePointerClick, texto: 'Alertas inmediatas de agendamientos sin confirmar, cierres por facturar y oportunidades quietas 5+ días.' },
       { icon: Clock, texto: 'Registro en vivo de actividad reciente y notas de seguimiento de clientes.' },
     ],
   },

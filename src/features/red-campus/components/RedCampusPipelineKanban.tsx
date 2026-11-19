@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { DndContext, DragOverlay, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { MoveRight } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { PipelineColumna, PipelineTablero } from '@/components/shared/pipeline/PipelineKanban';
-import { usePipelineColapsadas } from '@/components/shared/pipeline/usePipelineColapsadas';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
 import { cn } from '@/lib/utils';
 import { Persona } from './comunes/Persona';
 import { ESTILO_CIERRE_RED_CAMPUS, ESTILO_ETAPA_RED_CAMPUS } from '../data/estilosRedCampus';
 import type { OportunidadRedCampus } from '../data/redCampusData';
-import { ETAPAS_RED_CAMPUS, esEtapaRedCampus, type EtapaRedCampus } from '../reglas/etapas';
+import { FASES_RED_CAMPUS, esEtapaRedCampus, type EtapaRedCampus } from '../reglas/etapas';
 
 interface RedCampusPipelineKanbanProps {
   oportunidades: OportunidadRedCampus[];
@@ -20,9 +18,6 @@ interface RedCampusPipelineKanbanProps {
   puedeMover: boolean;
   nombreDe: (correo: string) => string;
 }
-
-/** «Finalizado» y las etapas de la cola de trabajo arrancan abiertas; solo se contrae lo que se ve poco. */
-const COLAPSADAS_POR_DEFECTO: EtapaRedCampus[] = ['Finalizado'];
 
 function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastrando }: {
   op: OportunidadRedCampus;
@@ -74,9 +69,17 @@ function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastran
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                {ETAPAS_RED_CAMPUS.filter((e) => e !== op.etapa).map((e) => (
-                  <DropdownMenuItem key={e} onSelect={() => alCambiar(op, e)}>Mover a {e}</DropdownMenuItem>
-                ))}
+                {FASES_RED_CAMPUS.map((fase, i) => {
+                  const destinos = fase.etapas.filter((e) => e !== op.etapa);
+                  if (destinos.length === 0) return null;
+                  return (
+                    <div key={fase.nombre}>
+                      {i > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel className="text-xs text-muted-foreground">{fase.nombre}</DropdownMenuLabel>
+                      {destinos.map((e) => <DropdownMenuItem key={e} onSelect={() => alCambiar(op, e)}>Mover a {e}</DropdownMenuItem>)}
+                    </div>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
             <button
@@ -106,9 +109,33 @@ function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastran
   );
 }
 
+/** Una etapa dentro de su fase: cabecera con su nombre y cuántas hay, y sus tarjetas. También es una zona donde soltar, así las 12 etapas siguen siendo destino. */
+function SeccionEtapa({ etapa, oportunidades, arrastrando, children }: { etapa: EtapaRedCampus; oportunidades: OportunidadRedCampus[]; arrastrando: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: etapa });
+  const estilo = ESTILO_ETAPA_RED_CAMPUS[etapa];
+  const vacia = oportunidades.length === 0;
+  return (
+    <section ref={setNodeRef} aria-label={etapa} className={cn('flex flex-col gap-2 rounded-lg transition-colors', isOver && 'bg-primary/5 ring-2 ring-primary/30')}>
+      <header className={cn('flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5', estilo.border, estilo.bg)}>
+        <h4 className={cn('truncate text-xs font-semibold', estilo.text)}>{etapa}</h4>
+        <span className={cn('shrink-0 text-xs font-medium tabular-nums', estilo.text)}>{oportunidades.length}</span>
+      </header>
+      {vacia ? (
+        // Una etapa vacía ocupa una sola línea (y siempre la misma, para que el arrastre no mueva nada): no abre un hueco en blanco.
+        <p className={cn('rounded-md border border-dashed px-2.5 py-1.5 text-center text-xs', arrastrando ? 'border-primary/40 text-primary' : 'border-border/60 text-muted-foreground/60')}>
+          {arrastrando ? 'Soltar aquí' : 'Sin oportunidades'}
+        </p>
+      ) : children}
+    </section>
+  );
+}
+
+/**
+ * El tablero en 4 fases (Relación, Propuesta, Acuerdo y Ejecución) en vez de 12 columnas: cabe en pantalla sin desplazarse en horizontal, las columnas
+ * se estiran a la misma altura —y llegan al fondo de la pantalla, sin dejar un vacío debajo— y cada etapa se ve como una sección dentro de su fase. Se puede arrastrar una tarjeta a cualquier etapa (o usar su menú).
+ */
 export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeMover, nombreDe }: RedCampusPipelineKanbanProps) {
   const [activaId, setActivaId] = useState<string | null>(null);
-  const { colapsadas, alternar } = usePipelineColapsadas('red-campus:pipeline-colapsadas', COLAPSADAS_POR_DEFECTO);
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const activa = activaId ? oportunidades.find((o) => o.id === activaId) ?? null : null;
 
@@ -130,27 +157,31 @@ export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, on
       onDragEnd={alSoltar}
       onDragCancel={() => setActivaId(null)}
     >
-      <PipelineTablero>
-        {ETAPAS_RED_CAMPUS.map((etapa) => {
-          const delaEtapa = oportunidades.filter((o) => o.etapa === etapa);
+      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {FASES_RED_CAMPUS.map((fase) => {
+          const deLaFase = oportunidades.filter((o) => fase.etapas.includes(o.etapa));
           return (
-            <PipelineColumna
-              key={etapa}
-              etapa={etapa}
-              cantidad={delaEtapa.length}
-              estilo={ESTILO_ETAPA_RED_CAMPUS[etapa]}
-              colapsada={colapsadas.has(etapa)}
-              onAlternar={() => alternar(etapa)}
-              arrastrando={!!activa}
-              altoMinimo="min-h-[300px]"
-            >
-              {delaEtapa.map((op) => (
-                <Tarjeta key={op.id} op={op} puedeMover={puedeMover} nombreDe={nombreDe} alSeleccionar={onSelectOportunidad} alCambiar={onCambiarEtapa} arrastrando={activaId === op.id} />
-              ))}
-            </PipelineColumna>
+            <section key={fase.nombre} aria-label={`Fase ${fase.nombre}`} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card/60 p-3 shadow-xs lg:min-h-[calc(100dvh-11.5rem)]">
+              <header className="flex items-center justify-between gap-2 px-1">
+                <h3 className="text-sm font-semibold text-foreground">{fase.nombre}</h3>
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{deLaFase.length}</span>
+              </header>
+              {fase.etapas.map((etapa) => {
+                const deLaEtapa = oportunidades.filter((o) => o.etapa === etapa);
+                return (
+                  <SeccionEtapa key={etapa} etapa={etapa} oportunidades={deLaEtapa} arrastrando={!!activa}>
+                    <div className="flex flex-col gap-2">
+                      {deLaEtapa.map((op) => (
+                        <Tarjeta key={op.id} op={op} puedeMover={puedeMover} nombreDe={nombreDe} alSeleccionar={onSelectOportunidad} alCambiar={onCambiarEtapa} arrastrando={activaId === op.id} />
+                      ))}
+                    </div>
+                  </SeccionEtapa>
+                );
+              })}
+            </section>
           );
         })}
-      </PipelineTablero>
+      </div>
       <DragOverlay>
         {activa && (
           <div className="w-[230px] rounded-lg border border-primary/50 bg-card p-3 shadow-lg">

@@ -15,10 +15,10 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     icon: LayoutDashboard,
     etiqueta: 'Centro de Mando',
     destacado: true,
-    resumen: 'El pulso operacional del área: alertas de estancamiento, métricas de colocación y tareas activas.',
+    resumen: 'El pulso operacional del área: lo que pide atención hoy, métricas de colocación y tus tareas.',
     puntos: [
-      { icon: Users, texto: 'Indicadores clave de periodo: tasa de colocación, vacantes activas y tiempo de respuesta.' },
-      { icon: MousePointerClick, texto: 'Atención prioritaria: alertas de oportunidades inactivas y tareas próximas a vencer.' },
+      { icon: Users, texto: 'Indicadores clave del periodo: tasa de colocación, vacantes activas y tiempo de respuesta.' },
+      { icon: MousePointerClick, texto: 'Atención prioritaria: oportunidades sin movimiento, tareas vencidas del equipo, entrevistas próximas y vinculaciones que esperan documentos.' },
       { icon: ListChecks, texto: 'Gestión directa de tus tareas pendientes sin abandonar el Dashboard.' },
     ],
   },
@@ -30,10 +30,10 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Comercial',
     resumen: 'Pipeline comercial: cada empresa que busca perfiles tecnológicos, desde el prospecto hasta el cierre.',
     puntos: [
-      { icon: MousePointerClick, texto: 'Tablero Kanban visual por etapas con checklist recomendado para avanzar.' },
-      { icon: ListChecks, texto: 'Estados "Perdida" y "Pausada" disponibles como salidas de contingencia.' },
-      { icon: UserSearch, texto: 'Handoff fluido directo hacia el equipo de talent acquisition.' },
-      { icon: UserCheck, texto: 'El interruptor «Vista comercial» deja solo las oportunidades que tienes a tu cargo; apágalo para ver todas.' },
+      { icon: MousePointerClick, texto: 'Tablero por etapas (o lista). Ganada, Perdida y Pausada se resumen arriba del tablero como salidas del proceso.' },
+      { icon: ListChecks, texto: 'Cada cambio de etapa pide su motivo y algunas etapas piden requisitos; solo los Líderes pueden avanzar sin cumplirlos, y queda registrado.' },
+      { icon: UserCheck, texto: 'El conmutador «Todas | Mías» deja solo las oportunidades que tienes a tu cargo; en Filtros puedes elegir a otro comercial.' },
+      { icon: FileCheck2, texto: 'El valor estimado solo lo ven Comercial y Líderes.' },
     ],
   },
   {
@@ -45,7 +45,8 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     resumen: 'Detalle operativo de cada rol técnico solicitado, nacido de una oportunidad comercial ganada.',
     puntos: [
       { icon: ListChecks, texto: 'Estados: Abierta → En búsqueda de perfiles → Perfiles presentados → En evaluación por la empresa → Cubierta; también Pausada y Cerrada.' },
-      { icon: Handshake, texto: 'Especificación de seniority, stack requerido, modalidad y rango salarial.' },
+      { icon: Handshake, texto: 'Seniority, stack requerido, modalidad y fecha esperada de inicio. El salario o presupuesto solo lo ven Comercial, Líderes, Financiera y Administrativa/Jurídica.' },
+      { icon: UserSearch, texto: 'Al postular, la pestaña «Sugeridos» ordena los candidatos del banco por coincidencia con el perfil de la vacante.' },
     ],
   },
   {
@@ -57,8 +58,9 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     resumen: 'Banco de talento tecnológico, perfiles técnicos y trazabilidad de postulaciones a vacantes.',
     puntos: [
       { icon: ListChecks, texto: 'Historial de evaluaciones técnicas, entrevistas y feedback del cliente.' },
-      { icon: MousePointerClick, texto: 'El candidato marcado como "Seleccionado" origina la vinculación final.' },
-      { icon: UserCheck, texto: 'Un candidato se puede desactivar y reactivar cuando quieras; los desactivados tienen su propia lista («Ver desactivados»).' },
+      { icon: MousePointerClick, texto: 'El candidato marcado como «Seleccionado» origina la vinculación final.' },
+      { icon: UserCheck, texto: 'Un candidato se puede desactivar y reactivar cuando quieras: sale de las sugerencias y del banco activo, y los desactivados tienen su propia lista («Ver desactivados»).' },
+      { icon: IdCard, texto: 'Documento, correo, teléfono y hoja de vida solo los ven Operativo y Líderes. Se pueden importar candidatos desde Excel.' },
     ],
   },
   {
@@ -69,8 +71,9 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Contratación',
     resumen: 'Formalización de la colocación: Empresa + Vacante + Candidato ganador con acuerdos económicos.',
     puntos: [
-      { icon: FileCheck2, texto: 'Registro de salario, fee acordado, fecha de inicio y modalidad de staffing/directo.' },
-      { icon: ListChecks, texto: 'Genera el registro base para la facturación propia de Tech Leap.' },
+      { icon: FileCheck2, texto: 'Registro de valor acordado, periodicidad de facturación, fecha de inicio y modalidad.' },
+      { icon: ListChecks, texto: 'Los documentos de formalización (cotización, contrato, acuerdo…) llevan versiones y los aprueba la función que corresponde a cada tipo.' },
+      { icon: BarChart3, texto: 'Las vinculaciones de Staffing llevan su facturación y su recaudo en la pestaña «Facturación» de la ficha.' },
     ],
   },
   {
@@ -82,7 +85,8 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     resumen: 'Checklist y gestión de actividades del equipo en tablero Kanban o vista de lista.',
     puntos: [
       { icon: ListChecks, texto: 'Cuatro estados: Pendiente, En progreso, Pausada y Completada. Una tarea pausada no vence ni genera alertas hasta que la reanudes.' },
-      { icon: MousePointerClick, texto: 'Se vinculan a una vacante u oportunidad para trazabilidad total.' },
+      { icon: MousePointerClick, texto: 'Cada tarea tiene responsable, prioridad y fecha de vencimiento; las vencidas avisan a su responsable y, si pasan los días, a los Líderes.' },
+      { icon: Handshake, texto: 'Se pueden vincular a una oportunidad, vacante, candidato o vinculación para trazabilidad total.' },
     ],
   },
   {
@@ -106,7 +110,8 @@ const APARTADOS_GUIA: GuiaApartado[] = [
     etiqueta: 'Asistente',
     resumen: 'Orbit, el asistente general: en Tech Leap consulta y propone cambios, disponible en la web y por WhatsApp. Es un solo apartado para todas las áreas.',
     puntos: [
-      { icon: MousePointerClick, texto: 'Propone cambios en el área y solo los ejecuta cuando tú los confirmas.' },
+      { icon: MousePointerClick, texto: 'Responde con datos reales del área, por ejemplo qué empresas tienen más potencial este mes, y respeta tus permisos: no muestra valores que no puedes ver.' },
+      { icon: ListChecks, texto: 'Propone cambios (mover una oportunidad, crear o completar una tarea…) y solo los ejecuta cuando tú los confirmas.' },
       { icon: Users, texto: 'Por WhatsApp responde a quien registró su propio celular en Orbit: cada persona registra y edita solo el suyo.' },
       { icon: MousePointerClick, texto: 'Puedes elegir cómo te llama, su tono (directo, amigable, profesional o argumentativo) y su nombre.' },
     ],
@@ -152,7 +157,7 @@ const CONFIG: GuiaAreaConfig = {
     <>
       Tech Leap conecta empresas líderes con el mejor talento tecnológico del ecosistema:
       gestiona desde la primera solicitud empresarial hasta la formalización y contratación de cada candidato.
-      Aquí tienes cada apartado del área y cómo avanza su ciclo de intermediación.
+      Aquí tienes cada apartado del área, cómo avanza su ciclo de intermediación y qué puede hacer cada función.
     </>
   ),
   apartados: APARTADOS_GUIA,
@@ -173,11 +178,73 @@ const CONFIG: GuiaAreaConfig = {
       </>
     ),
   },
+  roles: {
+    titulo: 'Quién puede qué',
+    descripcion: 'Todo el área puede consultar. Escribir, ver valores y datos personales depende de la función de cada persona, que asigna el líder del área en Usuarios.',
+    roles: [
+      {
+        nombre: 'Líderes',
+        resumen: 'Gestionan toda el área.',
+        puede: [
+          'Crear y editar oportunidades, vacantes, candidatos, postulaciones y vinculaciones.',
+          'Eliminar oportunidades, vacantes, candidatos y vinculaciones.',
+          'Avanzar una etapa sin cumplir sus requisitos (queda en el historial).',
+          'Ver valores comerciales, valores de vinculación y datos personales de candidatos.',
+        ],
+      },
+      {
+        nombre: 'Comercial',
+        resumen: 'Lleva la relación con las empresas.',
+        puede: [
+          'Crear y editar oportunidades, vacantes y vinculaciones.',
+          'Ver el valor estimado de las oportunidades y los valores de vinculación.',
+          'Aprobar cotizaciones y propuestas comerciales.',
+        ],
+        noPuede: ['Ver datos personales de candidatos ni editarlos.', 'Eliminar registros.'],
+      },
+      {
+        nombre: 'Operativo',
+        resumen: 'Gestiona el banco de talento y las postulaciones.',
+        puede: [
+          'Crear y editar candidatos y postulaciones, y activarlos o desactivarlos.',
+          'Ver documento, correo, teléfono, hoja de vida y soportes de los candidatos.',
+        ],
+        noPuede: ['Ver valores comerciales.', 'Editar oportunidades ni vacantes.'],
+      },
+      {
+        nombre: 'Administrativa/Jurídica',
+        resumen: 'Formaliza la contratación.',
+        puede: [
+          'Editar vinculaciones.',
+          'Aprobar acuerdos comerciales, contratos, contratos de aprendizaje y formatos de vinculación.',
+          'Ver valores de vinculación y el salario de las vacantes.',
+        ],
+        noPuede: ['Editar oportunidades ni candidatos.'],
+      },
+      {
+        nombre: 'Financiera',
+        resumen: 'Factura y concilia los cobros.',
+        puede: [
+          'Registrar la facturación y el recaudo de Tech Leap.',
+          'Ver valores de vinculación y el salario de las vacantes.',
+        ],
+        noPuede: ['Ver datos personales de candidatos.', 'Editar oportunidades, vacantes ni vinculaciones.'],
+      },
+      {
+        nombre: 'Sin función asignada',
+        resumen: 'Persona del área a la que aún no le han dado una función.',
+        puede: ['Consultar el área.'],
+        noPuede: ['Crear ni editar nada, ni ver valores o datos personales.'],
+      },
+    ],
+    nota: 'Dev, CEO y Coordinador de Operaciones tienen acceso total. Orbit aplica estos mismos permisos: solo propone lo que tu función te deja hacer.',
+  },
   alcance: {
     titulo: 'Empresas y Clientes',
     puntos: [
       'Empresas es el directorio común del ecosistema: cada empresa con su sector y ciudad, y sus clientes (las personas de contacto de cada una).',
       'Las vacantes y oportunidades de Tech Leap se vinculan a su empresa en este directorio, así cada solicitud queda ligada a su cliente.',
+      'En Empresas, quienes son de Tech Leap pueden asignar un comercial responsable a cada empresa: sus empresas salen primero en la lista y se puede filtrar por responsable.',
     ],
     ctaLabel: 'Ir a Empresas',
     url: '/empresas',

@@ -22,6 +22,18 @@ export const ETAPAS_RED_CAMPUS = [
 
 export type EtapaRedCampus = (typeof ETAPAS_RED_CAMPUS)[number];
 
+/**
+ * Las 12 etapas agrupadas en 4 fases para el tablero: 12 columnas obligaban a desplazarse en horizontal y dejaban casi todas vacías. Las etapas
+ * siguen siendo las mismas (cada oportunidad está en una y se mueve a otra con su motivo y sus requisitos); la fase es solo cómo se agrupan a la vista.
+ * Es una partición de ETAPAS_RED_CAMPUS en el mismo orden: lo comprueba etapas.test.ts.
+ */
+export const FASES_RED_CAMPUS: readonly { nombre: string; etapas: readonly EtapaRedCampus[] }[] = [
+  { nombre: 'Relación', etapas: ['Identificado', 'Contactado', 'En relacionamiento'] },
+  { nombre: 'Propuesta', etapas: ['Oportunidad identificada', 'Propuesta en estructuración', 'Propuesta presentada'] },
+  { nombre: 'Acuerdo', etapas: ['En negociación', 'Pendiente de aprobación', 'Formalizado'] },
+  { nombre: 'Ejecución', etapas: ['En ejecución', 'En seguimiento', 'Finalizado'] },
+];
+
 export const ESTADOS_CIERRE_RED_CAMPUS = ['Activa', 'Pausada', 'Rechazada', 'Cancelada'] as const;
 export type EstadoCierreRedCampus = (typeof ESTADOS_CIERRE_RED_CAMPUS)[number];
 
