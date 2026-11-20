@@ -31,6 +31,7 @@ const DevLoginPage = import.meta.env.DEV ? lazyConReintento(() => import("@/feat
 const EmpresasPage = lazyConReintento(() => import("@/features/empresas/pages/EmpresasPage"));
 const ClientesGlobalPage = lazyConReintento(() => import("@/features/clientes/pages/ClientesGlobalPage"));
 const ProyectosPage = lazyConReintento(() => import("@/features/proyectos/pages/ProyectosPage"));
+const DashboardDireccionPage = lazyConReintento(() => import("@/features/direccion/pages/DashboardDireccionPage"));
 const DashboardFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/DashboardFullServicePage"));
 const CatalogosYMetasFullServicePage = lazyConReintento(() => import("@/features/fullservice/pages/CatalogosYMetasFullServicePage"));
 const SeguimientoPage = lazyConReintento(() => import("@/features/proyectos/pages/SeguimientoPage"));
@@ -197,6 +198,7 @@ const App = () => {
                       <Suspense fallback={<EsqueletoPagina />}>
                       <Routes>
                         <Route path="/" element={<DefaultRedirect />} />
+                        <Route path="/direccion" element={<RequireModuleAccess module="dashboard-direccion"><DashboardDireccionPage /></RequireModuleAccess>} />
                         <Route path="/lista-clientes" element={<RequireModuleAccess module="clientes"><ListaClientesPage /></RequireModuleAccess>} />
                         <Route path="/empresas" element={<RequireModuleAccess module="empresas"><EmpresasPage /></RequireModuleAccess>} />
                         <Route path="/empresas/:empresaId" element={<RequireModuleAccess module="empresas"><InfoEmpresaPage /></RequireModuleAccess>} />

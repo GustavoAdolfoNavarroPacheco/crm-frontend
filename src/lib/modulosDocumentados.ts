@@ -3,6 +3,8 @@ import type { ModuleKey } from './permissions';
 /** Nombre legible y área de cada módulo, para el documento `wiki/09-acceso-por-rol.md`. Al ser un `Record<ModuleKey, …>`,
  * agregar un módulo a `MODULE_KEYS` sin documentarlo aquí es un error de tipos. */
 export const MODULOS_DOCUMENTADOS: Record<ModuleKey, { area: string; nombre: string }> = {
+  'dashboard-direccion': { area: 'Dirección', nombre: 'Dirección' },
+
   empresas: { area: 'General', nombre: 'Empresas' },
   clientes: { area: 'General', nombre: 'Clientes' },
   orbit: { area: 'General', nombre: 'Orbit | Chatbot' },

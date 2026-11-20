@@ -35,6 +35,11 @@ export const ETAPAS_OPORTUNIDAD_HUBUX: EtapaOportunidadHubux[] = [
  * tratan como estado final. */
 export const ETAPAS_OPORTUNIDAD_HUBUX_FINALES = new Set<EtapaOportunidadHubux>(['Facturado', 'Perdido', 'Cancelado']);
 
+/** Días sin `updatedAt` para marcar una oportunidad activa como detenida. Más corto que Tech Leap
+ * (5 días, no semanas): el área revisa el módulo cada sábado. El dashboard y Dirección usan este
+ * mismo umbral. */
+export const DIAS_SIN_MOVIMIENTO_HUBUX = 5;
+
 // Orden real del pipeline (sin Perdido/Cancelado, que no tienen una posición "de avance" —
 // se puede caer a cualquiera de las dos desde cualquier etapa activa, ver
 // transicionEtapaValidaHubux). Usado únicamente para comparar índices y decidir si un cambio de

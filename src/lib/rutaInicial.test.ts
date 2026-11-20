@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guiaInicial } from './rutaInicial';
+import { destinoInicial, guiaInicial } from './rutaInicial';
 
 describe('guiaInicial', () => {
   it('lleva cada rol de área a su Guía', () => {
@@ -15,5 +15,20 @@ describe('guiaInicial', () => {
   it('los roles sin Guía propia no tienen destino especial', () => {
     expect(guiaInicial(['fullservice'])).toBeUndefined();
     expect(guiaInicial([])).toBeUndefined();
+  });
+});
+
+describe('destinoInicial', () => {
+  it('DEV, CEO y Coordinador de Operaciones abren Dirección', () => {
+    expect(destinoInicial(['dev'])).toBe('/direccion');
+    expect(destinoInicial(['ceo'])).toBe('/direccion');
+    expect(destinoInicial(['coordinador-operaciones'])).toBe('/direccion');
+    expect(destinoInicial(['dev', 'tech-leap'])).toBe('/direccion');
+  });
+
+  it('un área con Guía no pierde su entrada, y el resto cae en Empresas', () => {
+    expect(destinoInicial(['ia-academy'])).toBe('/ia-academy/guia');
+    expect(destinoInicial(['fullservice'])).toBe('/empresas');
+    expect(destinoInicial([])).toBe('/empresas');
   });
 });

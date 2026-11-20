@@ -1,14 +1,13 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { guiaInicial } from '@/lib/rutaInicial';
+import { destinoInicial } from '@/lib/rutaInicial';
 
 /**
- * A dónde va "/" (la pantalla al abrir la web ya logeado) — por defecto Empresas, salvo para un
- * rol de área con Guía propia (ver guiaInicial). `ProtectedRoute` ya esperó a que `loading`
- * termine antes de montar esto, así que `roles` viene resuelto — ver el onSnapshot de
- * allowed_users en AuthContext.tsx.
+ * A dónde va "/" (la pantalla al abrir la web ya logeado). `ProtectedRoute` ya esperó a que
+ * `loading` termine antes de montar esto, así que `roles` viene resuelto — ver el onSnapshot de
+ * allowed_users en AuthContext.tsx. El destino está en `destinoInicial`.
  */
 export function DefaultRedirect() {
   const { roles } = useAuth();
-  return <Navigate to={guiaInicial(roles) ?? '/empresas'} replace />;
+  return <Navigate to={destinoInicial(roles)} replace />;
 }

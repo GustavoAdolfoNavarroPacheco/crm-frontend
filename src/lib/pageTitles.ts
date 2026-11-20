@@ -10,6 +10,7 @@ interface SectionTitleEntry {
 }
 
 const SECTION_TITLES: SectionTitleEntry[] = [
+  { path: '/direccion', title: 'Dirección' },
   { path: '/empresas', title: 'Empresas' },
   { path: '/lista-clientes', title: 'Clientes' },
   { path: '/clientes', title: 'Clientes' },

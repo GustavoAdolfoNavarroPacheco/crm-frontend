@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { AREAS_USUARIOS, ROLE_LABELS, RoleSlug, canAccessModule, hasFullAccess } from '@/lib/permissions';
-import { NavItem, empresasItem, clientesItem, orbitItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, redCampusSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
+import { NavItem, direccionItem, empresasItem, clientesItem, orbitItem, areaSpecificItemsByRole, fullServiceMetricasItemsLabeled, techLeapSupervisorItems, hubuxSupervisorItems, redCampusSupervisorItems, iaAcademyAdminItems, RUTAS_RAIZ_DE_AREA, fullServiceMainItems, fullServiceCatalogoItems, fullServiceUsuariosItem, USUARIOS_AREA_URLS, metricasGeneralesItem, fullServiceOwnMetricasItems, FULL_SERVICE_METRICAS_URLS, FULL_SERVICE_CATALOGO_URLS, configuracionItems } from './navegacionSidebar';
 import { SlidingIndicator, NavMenuItem } from './IndicadorSidebar';
 import { AcordeonArea } from './AcordeonAreaSidebar';
 import { useIndicatorGeometry } from './useIndicadorSidebar';
@@ -48,7 +48,14 @@ export function AppSidebar() {
   const isAdminSupervisor = hasFullAccess(roles);
   const hasAnyAccess = canModify || hasRestrictedView;
   // Apartados Generales: Orbit solo aparece para quien tiene acceso a alguna de las cuatro áreas.
-  const apartadosGenerales: NavItem[] = [empresasItem, clientesItem, ...(canAccessModule(roles, 'orbit') ? [orbitItem] : [])];
+  // Dirección va primero, y solo para quien supervisa las cinco áreas. No vive dentro de un
+  // acordeón de área: es el corte transversal, no el dashboard de una sola.
+  const apartadosGenerales: NavItem[] = [
+    ...(isAdminSupervisor ? [direccionItem] : []),
+    empresasItem,
+    clientesItem,
+    ...(canAccessModule(roles, 'orbit') ? [orbitItem] : []),
+  ];
   // Vista propia del rol fullservice (no supervisor): sus 3 métricas van en su propio
   // desplegable anidado "Métricas ▾" — para DEV/CEO/Coordinador de Operaciones no cambia nada.
   const isFullServiceOwnView = !isAdminSupervisor && roles.includes('fullservice');

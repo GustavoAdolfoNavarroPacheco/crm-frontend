@@ -12,9 +12,14 @@ const GUIA_POR_ROL: Partial<Record<RoleSlug, string>> = {
 /**
  * Guía del área del usuario, o `undefined` si no le corresponde ninguna. Una cuenta con acceso
  * total (DEV/CEO/Coordinador de Operaciones) nunca aterriza en una Guía aunque también tenga un
- * rol de área asignado: necesita ver el apartado general por defecto.
+ * rol de área asignado: su entrada es Dirección (ver `destinoInicial`).
  */
 export function guiaInicial(roles: RoleSlug[]): string | undefined {
   if (hasFullAccess(roles)) return undefined;
   return roles.map((r) => GUIA_POR_ROL[r]).find((url) => !!url);
+}
+
+/** A dónde va "/" ya con la sesión resuelta. Supervisión (DEV/CEO/CO) abre Dirección; un área con Guía, la suya; el resto, Empresas. */
+export function destinoInicial(roles: RoleSlug[]): string {
+  return guiaInicial(roles) ?? (hasFullAccess(roles) ? '/direccion' : '/empresas');
 }

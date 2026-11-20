@@ -1,0 +1,10 @@
+{
+  "//": "Config LOCAL de emuladores (NO versionada). Se usa con: npx firebase-tools emulators:start --config firebase.local.json --project demo-fullservice-crm",
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8081 },
+    "storage": { "port": 9199 },
+    "ui": { "enabled": true, "port": 4000 },
+    "singleProjectMode": true
+  }
+}

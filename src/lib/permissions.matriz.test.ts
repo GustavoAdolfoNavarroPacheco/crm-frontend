@@ -53,6 +53,18 @@ describe('acceso por rol (L7)', () => {
     for (const modulo of MODULE_KEYS) expect(canAccessModule([], modulo)).toBe(false);
   });
 
+  it('Dirección solo la ven DEV, CEO y Coordinador de Operaciones', () => {
+    expect(canAccessModule(['dev'], 'dashboard-direccion')).toBe(true);
+    expect(canAccessModule(['ceo'], 'dashboard-direccion')).toBe(true);
+    expect(canAccessModule(['coordinador-operaciones'], 'dashboard-direccion')).toBe(true);
+    expect(canAccessModule(['dev', 'fullservice'], 'dashboard-direccion')).toBe(true);
+    expect(canAccessModule(['fullservice'], 'dashboard-direccion')).toBe(false);
+    expect(canAccessModule(['ia-academy'], 'dashboard-direccion')).toBe(false);
+    expect(canAccessModule(['tech-leap'], 'dashboard-direccion')).toBe(false);
+    expect(canAccessModule(['hubux'], 'dashboard-direccion')).toBe(false);
+    expect(canAccessModule(['red-campus'], 'dashboard-direccion')).toBe(false);
+  });
+
   it.skipIf(!existsSync(RUTA_WIKI))('wiki/09-acceso-por-rol.md coincide con lo que realmente permite canAccessModule', () => {
     const doc = readFileSync(RUTA_WIKI, 'utf-8').replace(/\r\n/g, '\n');
     const a = doc.indexOf(INICIO);

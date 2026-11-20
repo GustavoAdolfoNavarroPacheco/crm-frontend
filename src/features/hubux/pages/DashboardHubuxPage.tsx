@@ -14,6 +14,7 @@ import { etiquetaDia } from '@/features/fullservice/data/dashboardFullServiceDat
 import {
   OportunidadHubux,
   type NotaBitacoraHubux,
+  DIAS_SIN_MOVIMIENTO_HUBUX,
   ETAPAS_OPORTUNIDAD_HUBUX_FINALES,
   calcularMetricasHubux,
   formatMonedaCop,
@@ -25,10 +26,6 @@ import { FRANJAS_HORA_HUBUX, calcularOcupacionEspacio, formatHora12h } from '../
 import { CrearOportunidadHubuxDialog } from '../components/CrearOportunidadHubuxDialog';
 import { NuevoAgendamientoManualHubuxDialog } from '../components/NuevoAgendamientoManualHubuxDialog';
 
-/** Umbral de "sin movimiento" para Hubux — más corto que el de Tech Leap (5 días, no semanas):
- * Paola revisa el módulo cada sábado (ver plan de desarrollo, §01), así que una oportunidad
- * activa que lleve más de una semana intacta ya es una señal real, no ruido. */
-const DIAS_SIN_MOVIMIENTO_HUBUX = 5;
 const ACTIVIDAD_MAX = 15;
 
 type TipoAtencionHubux = 'Oportunidad' | 'Facturar' | 'Agendamiento';

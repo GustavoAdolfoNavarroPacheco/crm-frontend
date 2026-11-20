@@ -165,6 +165,7 @@ export const MODULE_KEYS = [
   'chatbot',
   'metricas-proyectos',
   'metricas-empresas',
+  'dashboard-direccion',
   'metricas-cartera',
   'metricas-comercial',
   'guia-ia-academy',
@@ -306,6 +307,12 @@ export function canAccessModule(roles: RoleSlug[], module: ModuleKey): boolean {
   // (DEV/CEO/Coordinador de Operaciones) — ni FullService ni los roles de solo-vista (incluido
   // ia-academy, que ahora tiene el suyo propio arriba) lo ven.
   if (module === 'config-usuarios') {
+    return roles.some((r) => USER_MANAGER_ROLES.includes(r));
+  }
+  // Panel de las cinco áreas. Solo quien supervisa todas (DEV, CEO, Coordinador de Operaciones).
+  // Se revisa antes de hasFullAccess para que el criterio quede explícito y no dependa del
+  // catch-all: FullService y el resto de áreas no lo ven.
+  if (module === 'dashboard-direccion') {
     return roles.some((r) => USER_MANAGER_ROLES.includes(r));
   }
   // Herramientas de IA Academy (Dashboard, Formaciones, Calendario, Estudiantes, Solicitudes,

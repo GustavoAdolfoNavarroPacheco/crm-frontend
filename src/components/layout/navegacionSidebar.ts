@@ -12,6 +12,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
+export const direccionItem: NavItem = { key: 'dashboard-direccion', title: 'Dirección', url: '/direccion', icon: LayoutDashboard };
 export const empresasItem: NavItem = { key: 'empresas', title: 'Empresas', url: '/empresas', icon: Building2 };
 export const clientesItem: NavItem = { key: 'clientes', title: 'Clientes', url: '/clientes', icon: Users };
 // Orbit (features/orbit): el asistente de IA general. Un solo apartado para todas las áreas: cada persona consulta lo de las suyas.
