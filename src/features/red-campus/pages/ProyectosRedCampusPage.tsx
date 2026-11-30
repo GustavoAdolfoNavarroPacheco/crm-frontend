@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
-import { FolderKanban, Plus } from 'lucide-react';
+import { CalendarCheck, FolderKanban, Hourglass, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { promedio } from '@/components/shared/metricas/formatos';
 import { ProyectoDialog } from '../components/ProyectoDialog';
 import { ProyectosLista } from '../components/ProyectosLista';
 import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
 import { hoyISO } from '../data/redCampusData';
-import { useAliados, useOportunidades, useProyectos } from '../hooks/useDatosRedCampus';
+import { useActividades, useAliados, useOportunidades, useProyectos } from '../hooks/useDatosRedCampus';
 import { textoSoloLecturaRedCampus, usePermisosRedCampus } from '../hooks/usePermisosRedCampus';
+import { resumenCronograma } from '../reglas/actividades';
+import { diasRestantes } from '../reglas/compromisos';
 import { ESTADOS_CERRADOS_PROYECTO, estadoVigencia, TIPOS_PROYECTO } from '../reglas/proyectos';
 
 type FiltroEstado = 'todos' | 'ejecucion' | 'revision' | 'suspendidos' | 'cerrados';
@@ -25,6 +30,7 @@ export default function ProyectosRedCampusPage() {
   const { datos: proyectos, cargando } = useProyectos();
   const { datos: aliados } = useAliados();
   const { datos: oportunidades } = useOportunidades();
+  const { datos: actividades } = useActividades();
 
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>('todos');
@@ -33,6 +39,16 @@ export default function ProyectosRedCampusPage() {
   const [crearAbierto, setCrearAbierto] = useState(false);
 
   const hoy = hoyISO();
+
+  // Dos cifras que las tarjetas no dan juntas: cuánto del cronograma de todos los proyectos ya se cumplió y cuánta vigencia les queda en promedio.
+  const cifras = useMemo(() => {
+    const cronograma = resumenCronograma(actividades, hoy);
+    const restantes = proyectos
+      .filter((p) => p.estado === 'En ejecución' && p.vigenciaFin && diasRestantes(p.vigenciaFin, hoy) >= 0)
+      .map((p) => diasRestantes(p.vigenciaFin as string, hoy));
+    return { cronograma, vigenciaRestante: promedio(restantes) };
+  }, [actividades, proyectos, hoy]);
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return proyectos.filter((p) => {
@@ -54,6 +70,19 @@ export default function ProyectosRedCampusPage() {
   return (
     <RedCampusPagina
       cargando={cargando}
+      resumen={permisos.puedeLeer && proyectos.length > 0 && (
+        <KpiGrid>
+          <KpiCard
+            icon={CalendarCheck} label="Cronograma cumplido" value={cifras.cronograma.porcentaje ?? '—'} formato={(v) => `${Math.round(v)} %`} indice={0}
+            progreso={cifras.cronograma.porcentaje !== null ? { porcentaje: cifras.cronograma.porcentaje, etiqueta: `${cifras.cronograma.completadas} de ${cifras.cronograma.completadas + cifras.cronograma.abiertas}` } : undefined}
+            contexto={cifras.cronograma.porcentaje === null ? 'Aún no hay actividades en los cronogramas' : undefined}
+          />
+          <KpiCard
+            icon={Hourglass} label="Vigencia restante" value={cifras.vigenciaRestante !== null ? Math.round(cifras.vigenciaRestante) : '—'} formato={(v) => (v >= 60 ? `${Math.round(v / 30)} meses` : `${v} ${v === 1 ? 'día' : 'días'}`)} indice={1}
+            contexto={cifras.vigenciaRestante !== null ? 'En promedio, de los que están en ejecución' : 'Ninguno en ejecución con vigencia'}
+          />
+        </KpiGrid>
+      )}
       filtros={(
         <>
           <FiltrosDesplegable

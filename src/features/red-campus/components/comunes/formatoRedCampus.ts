@@ -50,3 +50,17 @@ export function iniciales(nombre: string): string {
   const letras = base.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
   return letras || '?';
 }
+
+/** Cuánto hace que ocurrió algo: «hace 5 min», «hace 3 h», «ayer», «hace 4 días»; pasada una semana, la fecha corta («12 nov»). */
+export function haceTiempo(fecha: Date, ahora: Date = new Date()): string {
+  const minutos = Math.max(0, Math.round((ahora.getTime() - fecha.getTime()) / 60_000));
+  if (minutos < 1) return 'ahora';
+  if (minutos < 60) return `hace ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  if (dias === 1) return 'ayer';
+  if (dias < 8) return `hace ${dias} días`;
+  const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return fechaCorta(aISO(fecha), aISO(ahora));
+}

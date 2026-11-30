@@ -116,6 +116,13 @@ describe('armarDireccion', () => {
     expect(modelo.cifras.find((c) => c.id === 'ia-pipeline')?.nota).toMatch(/no es ingreso/i);
   });
 
+  it('no repite en las cifras lo que ya es el titular de una tarjeta del pulso', () => {
+    const modelo = armarDireccion(entrada());
+    const titulares = modelo.pulso.map((p) => p.etiqueta);
+    for (const c of modelo.cifras) expect(titulares).not.toContain(c.etiqueta);
+    expect(modelo.cifras.some((c) => c.id === 'fs-recaudado')).toBe(true);
+  });
+
   it('omite el presupuesto de Red Campus en cero o mientras no ha respondido', () => {
     const modelo = armarDireccion(entrada({
       redCampus: { ...entrada().redCampus, presupuesto: null, porcentajeEjecutado: null },
@@ -160,8 +167,6 @@ describe('armarDireccion', () => {
     expect(modelo.fichas.every((f) => f.indicadores.length === 4)).toBe(true);
     expect(modelo.fichas.every((f) => f.graficaXY.datos.length > 0)).toBe(true);
     expect(modelo.fichas.every((f) => f.graficaCircular.segmentos.length > 0)).toBe(true);
-    expect(modelo.graficaResumenXY.datos).toHaveLength(5);
-    expect(modelo.graficaResumenCircular.variante).toBe('dona');
     const fs = modelo.fichas.find((f) => f.id === 'fullservice');
     expect(fs?.avisos).toHaveLength(10);
     expect(fs?.avisos.slice(0, 2).every((a) => a.urgente)).toBe(true);

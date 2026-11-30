@@ -21,6 +21,7 @@ import { MotivoDialog } from '../components/MotivoDialog';
 import { OportunidadDialog } from '../components/OportunidadDialog';
 import { fechaCorta } from '../components/comunes/formatoRedCampus';
 import { MenuAcciones, type AccionMenu } from '../components/comunes/MenuAcciones';
+import { LogoAliado } from '../components/comunes/LogoAliado';
 import { Persona } from '../components/comunes/Persona';
 import { GrupoFilas } from '../components/comunes/RedCampusPagina';
 import { eliminarAliado } from '../data/aliadosStore';
@@ -117,12 +118,15 @@ export default function AliadoDetalleRedCampusPage() {
 
       <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-semibold text-foreground">{aliado.nombre}</h2>
-              <EtiquetaEstado estilo={ESTILO_ESTADO_ALIADO[aliado.estadoGestion]}>{aliado.estadoGestion}</EtiquetaEstado>
+          <div className="flex min-w-0 items-center gap-4">
+            <LogoAliado nombre={aliado.nombre} className="h-14 w-14 rounded-xl text-base" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-semibold text-foreground">{aliado.nombre}</h2>
+                <EtiquetaEstado estilo={ESTILO_ESTADO_ALIADO[aliado.estadoGestion]}>{aliado.estadoGestion}</EtiquetaEstado>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">{[aliado.tipoOrganizacion, lugar].filter(Boolean).join(' · ')}</p>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">{[aliado.tipoOrganizacion, lugar].filter(Boolean).join(' · ')}</p>
           </div>
           <div className="flex items-center gap-1">
             {permisos.escribe.interacciones && (
@@ -143,7 +147,11 @@ export default function AliadoDetalleRedCampusPage() {
           {equipo && <Dato etiqueta="Equipo">{equipo}</Dato>}
           {aliado.sector && <Dato etiqueta="Sector">{aliado.sector}</Dato>}
           {aliado.tipoAlianza && <Dato etiqueta="Tipo de alianza">{aliado.tipoAlianza}</Dato>}
-          {aliado.sitioWeb && <Dato etiqueta="Sitio web">{aliado.sitioWeb}</Dato>}
+          {aliado.sitioWeb && (
+            <Dato etiqueta="Sitio web">
+              <a href={/^https?:\/\//i.test(aliado.sitioWeb) ? aliado.sitioWeb : `https://${aliado.sitioWeb}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{aliado.sitioWeb.replace(/^https?:\/\//i, '')}</a>
+            </Dato>
+          )}
         </dl>
         {aliado.intereses && <p className="mt-4 text-sm text-foreground"><span className="text-muted-foreground">Intereses · </span>{aliado.intereses}</p>}
         {aliado.notas && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{aliado.notas}</p>}

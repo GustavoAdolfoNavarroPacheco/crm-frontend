@@ -24,6 +24,9 @@ vi.mock('../hooks/useUsuariosRedCampus', () => ({
 vi.mock('../hooks/useDatosRedCampus', () => ({
   useAliados: () => ({ datos: mocks.aliados, cargando: false }),
   useInteracciones: () => ({ datos: mocks.interacciones, cargando: false }),
+  useOportunidades: () => ({ datos: [], cargando: false }),
+  useCompromisos: () => ({ datos: [], cargando: false }),
+  useProyectos: () => ({ datos: [], cargando: false }),
 }));
 vi.mock('../data/aliadosStore', () => ({ crearAliado: vi.fn(), actualizarAliado: vi.fn() }));
 
@@ -147,11 +150,11 @@ describe('AliadosRedCampusPage', () => {
   });
 
   it('un aliado con contacto reciente muestra los días y su próximo seguimiento', () => {
-    mocks.interacciones = [{ id: 'i1', aliadoId: 'a1', tipo: 'Reunión', fecha: '2026-11-01', formal: false, autor: 'x', visiblePara: [], proximaInteraccion: '2026-11-20' }];
+    // Fechas relativas a hoy: el seguimiento tiene que estar en el futuro para que diga «en N días» sin importar cuándo se corra la prueba.
+    const aISO = (dias: number) => { const d = new Date(); d.setDate(d.getDate() + dias); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    mocks.interacciones = [{ id: 'i1', aliadoId: 'a1', tipo: 'Reunión', fecha: aISO(-5), formal: false, autor: 'x', visiblePara: [], proximaInteraccion: aISO(10) }];
     dibujar();
-    expect(screen.getByText(/^Hace \d+ días?$/)).toBeInTheDocument();
-    expect(screen.getByTitle(/^1 nov/)).toBeInTheDocument();
-    expect(screen.getByText(/^En \d+ días$/)).toBeInTheDocument();
-    expect(screen.getByTitle(/^20 nov/)).toBeInTheDocument();
+    expect(screen.getByText('Hace 5 días')).toBeInTheDocument();
+    expect(screen.getByText('Seguimiento: en 10 días')).toBeInTheDocument();
   });
 });

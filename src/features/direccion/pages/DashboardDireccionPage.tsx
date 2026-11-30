@@ -41,7 +41,6 @@ import { calcularMetricasTareasTechLeap } from '@/features/tech-leap/data/tareas
 import { useTareasTechLeapConEstado } from '@/features/tech-leap/data/tareasTechLeapStore';
 import { ESTADOS_VACANTE_ACTIVOS } from '@/features/tech-leap/data/vacantesData';
 import { useVacantesTechLeapConEstado } from '@/features/tech-leap/data/vacantesStore';
-import { GraficaCircularDireccion, GraficaXYDireccion } from '../components/GraficasDireccion';
 import {
   BarraPestanasDireccion,
   PanelAtencion,
@@ -409,25 +408,19 @@ export default function DashboardDireccionPage() {
   const esperando = modelo.pulso.some((area) => !area.listo);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <EncabezadoDashboard area="Dirección" />
-      <Tabs value={pestanaActiva} onValueChange={cambiarPestana} className="flex flex-col gap-3">
+      <Tabs value={pestanaActiva} onValueChange={cambiarPestana} className="flex flex-col gap-4">
         <BarraPestanasDireccion pestanaActiva={pestanaActiva} fichas={modelo.fichas} />
 
-        <TabsContent value="resumen" className="mt-0 flex flex-col gap-3">
+        {/* Resumen: una tarjeta por área (su titular y su estado), y debajo lo que pide atención y las cifras que no son titular de ninguna tarjeta.
+            Cada dato aparece una sola vez: el estado de las áreas es el de las tarjetas, no se repite en gráficas ni en contadores. */}
+        <TabsContent value="resumen" className="mt-0 flex flex-col gap-4">
           <PulsoAreas pulso={modelo.pulso} onSeleccionarArea={seleccionarArea} />
-          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
-            <div className="flex min-w-0 flex-col xl:col-span-4">
-              <GraficaXYDireccion grafica={modelo.graficaResumenXY} esperando={esperando} className="h-full" />
-            </div>
-            <div className="flex min-w-0 flex-col xl:col-span-3">
-              <GraficaCircularDireccion grafica={modelo.graficaResumenCircular} esperando={esperando} className="h-full" />
-            </div>
-            <div className="flex min-w-0 flex-col xl:col-span-5">
-              <PanelAtencion avisos={modelo.avisos} esperando={esperando} unaColumna compactoScroll className="h-full" />
-            </div>
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <PanelAtencion avisos={modelo.avisos} esperando={esperando} className="xl:col-span-7" />
+            <PanelCifras cifras={modelo.cifras} esperando={esperando} className="xl:col-span-5" />
           </div>
-          <PanelCifras cifras={modelo.cifras} esperando={esperando} />
         </TabsContent>
 
         {modelo.fichas.map((ficha) => (

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
-import { MoveRight } from 'lucide-react';
+import { Clock, MoveRight } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { colisionPipeline, medicionPipeline } from '@/components/shared/pipeline/pipelineDnd';
 import { cn } from '@/lib/utils';
 import { Persona } from './comunes/Persona';
 import { ESTILO_CIERRE_RED_CAMPUS, ESTILO_ETAPA_RED_CAMPUS } from '../data/estilosRedCampus';
 import type { OportunidadRedCampus } from '../data/redCampusData';
-import { FASES_RED_CAMPUS, esEtapaRedCampus, type EtapaRedCampus } from '../reglas/etapas';
+import { DIAS_SIN_SEGUIMIENTO_RED_CAMPUS, FASES_RED_CAMPUS, esEtapaRedCampus, type EtapaRedCampus } from '../reglas/etapas';
 
 interface RedCampusPipelineKanbanProps {
   oportunidades: OportunidadRedCampus[];
@@ -17,12 +17,15 @@ interface RedCampusPipelineKanbanProps {
   /** false = el tablero es solo de consulta (la función no mueve oportunidades). */
   puedeMover: boolean;
   nombreDe: (correo: string) => string;
+  /** Días desde el último contacto de la oportunidad; null si nunca hubo uno. Con él cada tarjeta avisa cuándo lleva tiempo sin gestión. */
+  diasSinContacto: (oportunidad: OportunidadRedCampus) => number | null;
 }
 
-function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastrando }: {
+function Tarjeta({ op, puedeMover, nombreDe, dias, alSeleccionar, alCambiar, arrastrando }: {
   op: OportunidadRedCampus;
   puedeMover: boolean;
   nombreDe: (correo: string) => string;
+  dias: number | null;
   alSeleccionar: (o: OportunidadRedCampus) => void;
   alCambiar: (o: OportunidadRedCampus, etapa: EtapaRedCampus) => void;
   arrastrando?: boolean;
@@ -101,9 +104,20 @@ function Tarjeta({ op, puedeMover, nombreDe, alSeleccionar, alCambiar, arrastran
         )}
       </div>
       <p className="mt-1 truncate text-xs text-muted-foreground" title={op.aliadoNombre}>{op.aliadoNombre}</p>
-      <div className="mt-3"><Persona nombre={nombreDe(op.responsable)} className="text-xs text-muted-foreground" /></div>
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
+        <Persona nombre={nombreDe(op.responsable)} className="text-xs text-muted-foreground" />
+        {!inactiva && (
+          <span
+            className={cn('flex shrink-0 items-center gap-1 text-xs tabular-nums', dias === null || dias >= DIAS_SIN_SEGUIMIENTO_RED_CAMPUS ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}
+            title={dias === null ? 'Sin contacto registrado' : dias === 0 ? 'Contacto hoy' : `Último contacto hace ${dias} ${dias === 1 ? 'día' : 'días'}`}
+          >
+            <Clock className="h-3 w-3" aria-hidden="true" />
+            {dias === null ? 'Sin contacto' : dias === 0 ? 'Hoy' : `${dias} d`}
+          </span>
+        )}
+      </div>
       {inactiva && (
-        <span className={cn('mt-3 inline-flex rounded-md border px-2 py-0.5 text-xs font-medium', ESTILO_CIERRE_RED_CAMPUS[op.estadoCierre])}>{op.estadoCierre}</span>
+        <span className={cn('mt-2.5 inline-flex rounded-md border px-2 py-0.5 text-xs font-medium', ESTILO_CIERRE_RED_CAMPUS[op.estadoCierre])}>{op.estadoCierre}</span>
       )}
     </div>
   );
@@ -134,7 +148,7 @@ function SeccionEtapa({ etapa, oportunidades, arrastrando, children }: { etapa: 
  * El tablero en 4 fases (Relación, Propuesta, Acuerdo y Ejecución) en vez de 12 columnas: cabe en pantalla sin desplazarse en horizontal, las columnas
  * se estiran a la misma altura —y llegan al fondo de la pantalla, sin dejar un vacío debajo— y cada etapa se ve como una sección dentro de su fase. Se puede arrastrar una tarjeta a cualquier etapa (o usar su menú).
  */
-export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeMover, nombreDe }: RedCampusPipelineKanbanProps) {
+export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, onCambiarEtapa, puedeMover, nombreDe, diasSinContacto }: RedCampusPipelineKanbanProps) {
   const [activaId, setActivaId] = useState<string | null>(null);
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const activa = activaId ? oportunidades.find((o) => o.id === activaId) ?? null : null;
@@ -172,7 +186,7 @@ export function RedCampusPipelineKanban({ oportunidades, onSelectOportunidad, on
                   <SeccionEtapa key={etapa} etapa={etapa} oportunidades={deLaEtapa} arrastrando={!!activa}>
                     <div className="flex flex-col gap-2">
                       {deLaEtapa.map((op) => (
-                        <Tarjeta key={op.id} op={op} puedeMover={puedeMover} nombreDe={nombreDe} alSeleccionar={onSelectOportunidad} alCambiar={onCambiarEtapa} arrastrando={activaId === op.id} />
+                        <Tarjeta key={op.id} op={op} puedeMover={puedeMover} nombreDe={nombreDe} dias={diasSinContacto(op)} alSeleccionar={onSelectOportunidad} alCambiar={onCambiarEtapa} arrastrando={activaId === op.id} />
                       ))}
                     </div>
                   </SeccionEtapa>

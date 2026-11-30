@@ -3,7 +3,7 @@ import { fmtCOP, fmtEntero, fmtPct, pct } from '@/components/shared/metricas/for
 import { cn } from '@/lib/utils';
 import type { FormatoCifra, GraficaCircularModelo, GraficaXYModelo, PuntoXYDireccion } from '../data/resumenDireccion';
 
-const ESTILO_EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 11 };
+const ESTILO_EJE = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 
 function formatearValor(valor: number, formato: FormatoCifra): string {
   if (formato === 'cop') return fmtCOP(valor);
@@ -32,7 +32,7 @@ function TooltipTarjeta({
           <span className="font-semibold tabular-nums text-popover-foreground">{f.valor}</span>
         </p>
       ))}
-      {nota && <p className="mt-1 border-t border-border pt-1 text-[11px] text-muted-foreground">{nota}</p>}
+      {nota && <p className="mt-1 border-t border-border pt-1 text-xs text-muted-foreground">{nota}</p>}
     </div>
   );
 }
@@ -56,13 +56,13 @@ export function GraficaXYDireccion({
       className={cn('flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs', className)}
       aria-label={grafica.titulo}
     >
-      <header className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-foreground">{grafica.titulo}</h3>
-          {grafica.subtitulo && <p className="truncate text-[11px] text-muted-foreground">{grafica.subtitulo}</p>}
+          <h3 className="truncate text-base font-semibold text-foreground">{grafica.titulo}</h3>
+          {grafica.subtitulo && <p className="truncate text-xs text-muted-foreground">{grafica.subtitulo}</p>}
         </div>
         {conSerie2 && (
-          <div className="flex shrink-0 items-center gap-3 text-[11px] text-muted-foreground" aria-hidden="true">
+          <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-[2px]" style={{ background: grafica.color1 }} />
               {grafica.serie1Nombre}
@@ -74,7 +74,7 @@ export function GraficaXYDireccion({
           </div>
         )}
       </header>
-      <div className="flex flex-1 flex-col justify-center px-3 py-3">
+      <div className="flex flex-1 flex-col justify-center px-4 py-4">
         {esperando ? (
           <div className="flex h-[212px] items-end gap-3 px-4 pb-4" aria-busy="true">
             <span className="h-20 flex-1 animate-pulse rounded bg-muted motion-reduce:animate-none" />
@@ -175,16 +175,13 @@ export function GraficaCircularDireccion({
       className={cn('flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs', className)}
       aria-label={grafica.titulo}
     >
-      <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-foreground">{grafica.titulo}</h3>
-          {grafica.subtitulo && <p className="truncate text-[11px] text-muted-foreground">{grafica.subtitulo}</p>}
+          <h3 className="truncate text-base font-semibold text-foreground">{grafica.titulo}</h3>
+          {grafica.subtitulo && <p className="truncate text-xs text-muted-foreground">{grafica.subtitulo}</p>}
         </div>
-        <span className="shrink-0 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-          {esDona ? 'Dona' : 'Torta'}
-        </span>
       </header>
-      <div className="flex flex-1 flex-col justify-center gap-2.5 px-4 py-3">
+      <div className="flex flex-1 flex-col justify-center gap-3 px-5 py-4">
         {esperando ? (
           <div className="flex h-[212px] flex-col items-center justify-center gap-3" aria-busy="true">
             <span className="h-28 w-28 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
@@ -242,7 +239,7 @@ export function GraficaCircularDireccion({
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-lg font-semibold leading-none tabular-nums text-foreground">{textoCentro}</span>
                   {grafica.etiquetaCentro && (
-                    <span className="mt-1 text-[11px] text-muted-foreground">{grafica.etiquetaCentro}</span>
+                    <span className="mt-1 text-xs text-muted-foreground">{grafica.etiquetaCentro}</span>
                   )}
                 </div>
               )}

@@ -1,7 +1,8 @@
 // Corte ejecutivo de las cinco áreas. No inventa cifras: arma el tono, los avisos y las filas a
 // partir de los mismos cálculos que ya usa cada dashboard (resumirMesFullService,
 // calcularMetricasCrm, calcularMetricasTechLeap, calcularMetricasHubux, compromisos y finanzas
-// de Red Campus). Las cifras de áreas distintas no se suman: miden objetos distintos.
+// de Red Campus). Las cifras de áreas distintas no se suman: miden objetos distintos. Una cifra que ya es el titular de una
+// tarjeta del pulso (p. ej. lo facturado del mes) no se repite en «Cifras, sin sumar».
 
 import { fmtCOP } from '@/components/shared/metricas/formatos';
 
@@ -166,8 +167,6 @@ export interface ModeloDireccion {
   cifras: CifraDireccion[];
   detalles: DetalleArea[];
   fichas: FichaAreaDireccion[];
-  graficaResumenXY: GraficaXYModelo;
-  graficaResumenCircular: GraficaCircularModelo;
 }
 
 export interface AvisoBase {
@@ -491,17 +490,6 @@ export function armarDireccion(e: EntradaDireccion): ModeloDireccion {
   if (fs.listo) {
     cifras.push(
       {
-        id: 'fs-facturado',
-        area: 'FullService',
-        etiqueta: `Facturado en ${e.mes}`,
-        nota: 'Suma de facturas emitidas este mes. No es recaudo.',
-        valor: fs.facturado,
-        formato: 'cop',
-        porcentaje: fs.porcentajeFacturacion,
-        excesoEsBueno: true,
-        href: '/fullservice',
-      },
-      {
         id: 'fs-recaudado',
         area: 'FullService',
         etiqueta: `Recaudado en ${e.mes}`,
@@ -525,19 +513,6 @@ export function armarDireccion(e: EntradaDireccion): ModeloDireccion {
       porcentaje: null,
       excesoEsBueno: true,
       href: '/ia-academy/oportunidades',
-    });
-  }
-  if (tl.listo) {
-    cifras.push({
-      id: 'tl-pipeline',
-      area: 'Tech Leap',
-      etiqueta: 'Pipeline de empleabilidad',
-      nota: 'Valor estimado de oportunidades abiertas. No es facturación Staffing.',
-      valor: tl.pipelineActivo,
-      formato: 'cop',
-      porcentaje: null,
-      excesoEsBueno: true,
-      href: '/tech-leap/oportunidades',
     });
   }
   if (hx.listo) {
@@ -1217,44 +1192,5 @@ export function armarDireccion(e: EntradaDireccion): ModeloDireccion {
     },
   ];
 
-  const contarPendientes = (lista: AvisoDireccion[]) => ({
-    urgentes: lista.filter((a) => a.urgente).length,
-    atencion: lista.filter((a) => !a.urgente).length,
-  });
-
-  const graficaResumenXY: GraficaXYModelo = {
-    titulo: 'Pendientes por área',
-    subtitulo: 'Alertas activas en la ventana',
-    serie1Nombre: 'Urgentes',
-    serie2Nombre: 'Atención',
-    apilada: true,
-    formato: 'entero',
-    color1: 'hsl(var(--chart-critico))',
-    color2: 'hsl(var(--chart-atencion))',
-    datos: [
-      { etiqueta: 'FS', tituloCompleto: 'FullService', valor: contarPendientes(avisosFs).urgentes, valor2: contarPendientes(avisosFs).atencion },
-      { etiqueta: 'IA', tituloCompleto: 'IA Academy', valor: contarPendientes(avisosIa).urgentes, valor2: contarPendientes(avisosIa).atencion },
-      { etiqueta: 'TL', tituloCompleto: 'Tech Leap', valor: contarPendientes(avisosTlArea).urgentes, valor2: contarPendientes(avisosTlArea).atencion },
-      { etiqueta: 'HX', tituloCompleto: 'Hubux', valor: contarPendientes(avisosHxArea).urgentes, valor2: contarPendientes(avisosHxArea).atencion },
-      { etiqueta: 'RC', tituloCompleto: 'Red Campus', valor: contarPendientes(avisosRcArea).urgentes, valor2: contarPendientes(avisosRcArea).atencion },
-    ],
-    vacio: 'Sin alertas activas en las cinco áreas.',
-  };
-
-  const listasPulso = pulso.filter((p) => p.listo);
-  const graficaResumenCircular: GraficaCircularModelo = {
-    variante: 'dona',
-    titulo: 'Salud de las áreas',
-    subtitulo: 'Estado operativo actual',
-    etiquetaCentro: 'áreas',
-    formato: 'entero',
-    segmentos: [
-      { etiqueta: 'Al día', valor: listasPulso.filter((p) => p.tono === 'al-dia').length, color: 'hsl(var(--chart-bien))' },
-      { etiqueta: 'Atención', valor: listasPulso.filter((p) => p.tono === 'atencion').length, color: 'hsl(var(--chart-atencion))' },
-      { etiqueta: 'Urgente', valor: listasPulso.filter((p) => p.tono === 'urgente').length, color: 'hsl(var(--chart-critico))' },
-    ],
-    vacio: 'Cargando estado de las áreas.',
-  };
-
-  return { pulso, avisos, cifras, detalles, fichas, graficaResumenXY, graficaResumenCircular };
+  return { pulso, avisos, cifras, detalles, fichas };
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, BadgeCheck, ChevronRight, Pencil, Plus, Trash2, Undo2, Wallet } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, ChevronRight, HandCoins, Pencil, Plus, Trash2, Undo2, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
@@ -10,6 +10,7 @@ import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
 import { toast } from '@/lib/toast';
 import { cn, formatCurrency } from '@/lib/utils';
 import { MotivoDialog } from '../components/MotivoDialog';
+import { BarraAvance } from '../components/comunes/BarraAvance';
 import { MenuAcciones, type AccionMenu } from '../components/comunes/MenuAcciones';
 import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
 import { MovimientosDialog } from '../components/MovimientosDialog';
@@ -48,7 +49,8 @@ export default function FinanzasRedCampusPage() {
   const totales = useMemo(() => {
     const presupuesto = financieros.reduce((suma, f) => suma + f.presupuestoTotal, 0);
     const ejecutado = [...resumenes.values()].reduce((suma, r) => suma + r.ejecutado, 0);
-    return { presupuesto, ejecutado, saldo: presupuesto - ejecutado };
+    const recibido = [...resumenes.values()].reduce((suma, r) => suma + r.recibido, 0);
+    return { presupuesto, ejecutado, recibido };
   }, [financieros, resumenes]);
 
   const filtrados = useMemo(() => {
@@ -97,10 +99,10 @@ export default function FinanzasRedCampusPage() {
 
             {f && r ? (
               <>
-                <div className="flex items-center gap-3" role="progressbar" aria-valuenow={Math.min(r.porcentajeEjecutado ?? 0, 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Ejecutado ${r.porcentajeEjecutado ?? 0} %`}>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div className={cn('h-full rounded-full', r.sobreejecutado ? 'bg-destructive' : 'bg-primary')} style={{ width: `${Math.min(r.porcentajeEjecutado ?? 0, 100)}%` }} />
-                  </div>
+                <div className="flex items-center gap-3">
+                  <BarraAvance
+                    className="flex-1" valor={r.porcentajeEjecutado ?? 0} etiqueta={`Ejecutado ${r.porcentajeEjecutado ?? 0} %`} tono={r.sobreejecutado ? 'alerta' : 'normal'}
+                  />
                   <span className={cn('w-14 whitespace-nowrap text-right text-lg font-semibold tabular-nums leading-none', r.sobreejecutado ? 'text-destructive' : 'text-foreground')}>{r.porcentajeEjecutado ?? 0} %</span>
                 </div>
                 <dl className={cn('grid gap-x-4 gap-y-3', faltante !== 0 ? 'grid-cols-2' : 'grid-cols-3')}>
@@ -138,12 +140,18 @@ export default function FinanzasRedCampusPage() {
       cargando={cargando}
       resumen={permisos.lee.financiero && (
         <KpiGrid>
-          <KpiCard icon={Wallet} label="Presupuesto total" value={totales.presupuesto} formato={formatCurrency} indice={0} />
+          <KpiCard
+            icon={Wallet} label="Presupuesto total" value={totales.presupuesto} formato={formatCurrency} indice={0}
+            contexto={`${financieros.length} de ${proyectos.length} ${proyectos.length === 1 ? 'proyecto con presupuesto' : 'proyectos con presupuesto'}`}
+          />
           <KpiCard
             icon={ArrowLeftRight} label="Ejecutado" value={totales.ejecutado} formato={formatCurrency} indice={1}
             progreso={totales.presupuesto > 0 ? { porcentaje: (totales.ejecutado / totales.presupuesto) * 100, etiqueta: `${Math.round((totales.ejecutado / totales.presupuesto) * 100)} %` } : undefined}
           />
-          <KpiCard icon={BadgeCheck} label="Saldo" value={totales.saldo} formato={formatCurrency} indice={2} />
+          <KpiCard
+            icon={HandCoins} label="Aportes recibidos" value={totales.recibido} formato={formatCurrency} indice={2}
+            progreso={totales.presupuesto > 0 ? { porcentaje: (totales.recibido / totales.presupuesto) * 100, etiqueta: `${Math.round((totales.recibido / totales.presupuesto) * 100)} %` } : undefined}
+          />
         </KpiGrid>
       )}
       filtros={(

@@ -15,6 +15,7 @@ const dibujar = (oportunidades: OportunidadRedCampus[], extra: Partial<React.Com
       oportunidades={oportunidades}
       nombreDe={(correo) => (correo === 'lider@campuslands.com' ? 'Luis Líder' : correo)}
       puedeMover
+      diasSinContacto={() => null}
       onSelectOportunidad={vi.fn()}
       onCambiarEtapa={vi.fn()}
       {...extra}

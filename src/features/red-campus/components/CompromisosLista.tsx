@@ -6,7 +6,7 @@ import { EtiquetaEstado } from '@/components/shared/EtiquetaEstado';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { cambiarEstadoCompromiso, eliminarCompromiso } from '../data/compromisosStore';
-import { ESTILO_ESTADO_COMPROMISO } from '../data/estilosRedCampus';
+import { ESTILO_ESTADO_COMPROMISO, ESTILO_PLAZO_RED_CAMPUS } from '../data/estilosRedCampus';
 import { hoyISO, type AliadoRedCampus, type CompromisoRedCampus, type OportunidadRedCampus } from '../data/redCampusData';
 import { usePermisosRedCampus } from '../hooks/usePermisosRedCampus';
 import { nombrePersona, useUsuariosRedCampus } from '../hooks/useUsuariosRedCampus';
@@ -35,11 +35,11 @@ const PASO_ESTADO: Record<EstadoCompromiso, { titulo: string; etiquetaMotivo: st
   Pendiente: { titulo: 'Reabrir el compromiso', etiquetaMotivo: 'Por qué se reabre', confirmar: 'Reabrir', exito: 'Compromiso reabierto' },
 };
 
-/** El plazo se pinta según lo urgente que es: rojo vencido, ámbar esta semana, azul el resto. */
-const ESTILO_PLAZO: Record<TonoPlazo, string> = {
-  vencido: ESTILO_ESTADO_COMPROMISO.Vencido,
-  urgente: 'border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  normal: ESTILO_ESTADO_COMPROMISO.Pendiente,
+/** La franja izquierda de cada fila avisa de lo urgente antes de leer: roja vencido, ámbar esta semana; el resto sin franja. */
+const BORDE_PLAZO: Record<TonoPlazo, string> = {
+  vencido: 'border-l-rose-500',
+  urgente: 'border-l-amber-500',
+  normal: 'border-l-transparent',
 };
 
 const porFechaAsc = (a: CompromisoRedCampus, b: CompromisoRedCampus) => a.fechaLimite.localeCompare(b.fechaLimite);
@@ -75,12 +75,13 @@ export function CompromisosLista({ compromisos, aliados, oportunidades = [], mos
     if (puedeActuar && permisos.puedeEliminar) acciones.push({ id: 'eliminar', etiqueta: 'Eliminar compromiso', icon: Trash2, destructiva: true, onSelect: () => setAEliminar(c) });
 
     return (
-      <li key={c.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4">
+      <li key={c.id} className={cn('flex flex-col gap-3 border-l-[3px] px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4', plazo ? BORDE_PLAZO[plazo.tono] : 'border-l-transparent')}>
         <div className="min-w-0 flex-1">
           <p className={cn('text-sm font-medium text-foreground', c.estado === 'Cancelado' && 'text-muted-foreground line-through')}>{c.descripcion}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {mostrarAliado && <Link to={`/red-campus/aliados/${c.aliadoId}`} className="font-medium text-primary hover:underline">{c.aliadoNombre}</Link>}
             <Persona nombre={nombrePersona(personas, c.responsable)} className="text-xs text-muted-foreground" />
+            <span>{c.origen}</span>
           </div>
           {cerrado && c.motivoCierre && (
             <p className="mt-1.5 text-xs text-muted-foreground">
@@ -91,7 +92,7 @@ export function CompromisosLista({ compromisos, aliados, oportunidades = [], mos
 
         <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
           {plazo ? (
-            <span title={`Fecha límite: ${c.fechaLimite}`}><EtiquetaEstado estilo={ESTILO_PLAZO[plazo.tono]}>{plazo.texto}</EtiquetaEstado></span>
+            <span title={`Fecha límite: ${c.fechaLimite}`}><EtiquetaEstado estilo={ESTILO_PLAZO_RED_CAMPUS[plazo.tono]}>{plazo.texto}</EtiquetaEstado></span>
           ) : (
             <EtiquetaEstado estilo={ESTILO_ESTADO_COMPROMISO[c.estado]}>{c.estado}</EtiquetaEstado>
           )}

@@ -108,15 +108,15 @@ describe('FinanzasRedCampusPage', () => {
     expect(saldo.className).toContain('text-destructive');
   });
 
-  it('la franja de arriba suma los presupuestos, lo ejecutado y el saldo', () => {
+  it('la franja de arriba suma los presupuestos, lo ejecutado y los aportes recibidos', () => {
     mocks.proyectos = [proyecto(), proyecto({ id: 'p2', nombre: 'Segundo convenio' })];
     mocks.financieros = [financiero(), financiero({ id: 'p2', proyectoId: 'p2', proyectoNombre: 'Segundo convenio', presupuestoTotal: 50_000_000, estadoValidacion: 'Validado' })];
-    mocks.movimientos = [movimiento({ monto: 10_000_000 }), movimiento({ id: 'm2', proyectoId: 'p2', monto: 5_000_000 })];
+    mocks.movimientos = [movimiento({ monto: 10_000_000 }), movimiento({ id: 'm2', proyectoId: 'p2', monto: 5_000_000 }), movimiento({ id: 'm3', tipo: 'Aporte recibido', monto: 20_000_000 })];
     dibujarPagina();
     const cifra = (etiqueta: string) => sinEspaciosDuros(screen.getByLabelText(new RegExp(`^${etiqueta}:`)).getAttribute('aria-label') ?? '');
     expect(cifra('Presupuesto total')).toBe('Presupuesto total: $ 150.000.000');
     expect(cifra('Ejecutado')).toBe('Ejecutado: $ 15.000.000');
-    expect(cifra('Saldo')).toBe('Saldo: $ 135.000.000');
+    expect(cifra('Aportes recibidos')).toBe('Aportes recibidos: $ 20.000.000');
   });
 
   it('Dirección Financiera tiene editar, validar y eliminar en «⋯»; el Líder solo ve los movimientos', async () => {

@@ -4,6 +4,7 @@ import type { EstadoDocumentoRedCampus } from '../reglas/documentos';
 import type { EstadoValidacion, TipoMovimiento } from '../reglas/finanzas';
 import type { EstadoProyecto, EstadoVigencia } from '../reglas/proyectos';
 import type { EstadoCierreRedCampus, EtapaRedCampus } from '../reglas/etapas';
+import type { TonoPlazo } from '../components/comunes/formatoRedCampus';
 import type { EstadoAliado } from './redCampusData';
 
 // Colores semánticos (tokens de Tailwind sobre el patrón borde /40, fondo /10, texto 700/400 de dark): grises al inicio, azules mientras se
@@ -34,6 +35,13 @@ export const ESTILO_CIERRE_RED_CAMPUS: Record<EstadoCierreRedCampus, string> = {
   Pausada: AMBAR.badge,
   Rechazada: ROJO.badge,
   Cancelada: ROJO.badge,
+};
+
+/** El plazo se pinta según lo urgente que es: rojo vencido, ámbar esta semana, azul el resto. Lo usan compromisos, cronograma y tablero de atención. */
+export const ESTILO_PLAZO_RED_CAMPUS: Record<TonoPlazo, string> = {
+  vencido: ROJO.badge,
+  urgente: AMBAR.badge,
+  normal: AZUL.badge,
 };
 
 /** Pendiente en azul, cumplido en verde, cancelado en gris; «vencido» (un pendiente que ya pasó su fecha) en rojo. */

@@ -13,12 +13,14 @@ import { useActividades } from '../hooks/useDatosRedCampus';
 import { usePermisosRedCampus } from '../hooks/usePermisosRedCampus';
 import { nombrePersona, useUsuariosRedCampus } from '../hooks/useUsuariosRedCampus';
 import { resumenCronograma } from '../reglas/actividades';
+import { diasRestantes } from '../reglas/compromisos';
 import { ESTADOS_PROYECTO, estadoVigencia, type EstadoProyecto } from '../reglas/proyectos';
 import { CronogramaDialog } from './CronogramaDialog';
 import { MotivoDialog } from './MotivoDialog';
 import { ProyectoDialog } from './ProyectoDialog';
 import { fechaCorta } from './comunes/formatoRedCampus';
 import { MenuAcciones, type AccionMenu } from './comunes/MenuAcciones';
+import { BarraAvance } from './comunes/BarraAvance';
 import { Persona } from './comunes/Persona';
 
 interface ProyectosListaProps {
@@ -35,6 +37,14 @@ interface ProyectosListaProps {
 function rangoVigencia(p: ProyectoRedCampus, hoy: string): string {
   if (!p.vigenciaInicio && !p.vigenciaFin) return 'Sin vigencia';
   return [p.vigenciaInicio, p.vigenciaFin].filter(Boolean).map((f) => fechaCorta(f, hoy)).join(' → ');
+}
+
+/** Qué parte del plazo de la vigencia ya pasó (0–100); null si falta alguna de las dos fechas o la vigencia no tiene duración. */
+function plazoTranscurrido(p: ProyectoRedCampus, hoy: string): number | null {
+  if (!p.vigenciaInicio || !p.vigenciaFin) return null;
+  const total = diasRestantes(p.vigenciaFin, p.vigenciaInicio);
+  if (total <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round(((total - diasRestantes(p.vigenciaFin, hoy)) / total) * 100)));
 }
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
@@ -66,6 +76,7 @@ export function ProyectosLista({ proyectos, aliados, oportunidades = [], mostrar
       <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {proyectos.map((p) => {
           const vigencia = estadoVigencia(p, hoy);
+          const transcurrido = plazoTranscurrido(p, hoy);
           const resumen = resumenCronograma(actividades.filter((a) => a.proyectoId === p.id), hoy);
           const acciones: AccionMenu[] = [];
           if (permisos.escribe.proyectos) acciones.push({ id: 'editar', etiqueta: `Editar ${p.nombre}`, icon: Pencil, onSelect: () => setEnEdicion(p) });
@@ -89,13 +100,19 @@ export function ProyectosLista({ proyectos, aliados, oportunidades = [], mostrar
                 </div>
               </div>
 
-              <div className="flex items-center gap-3" role="progressbar" aria-valuenow={p.avance} aria-valuemin={0} aria-valuemax={100} aria-label={`Avance ${p.avance} %`}>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${p.avance}%` }} /></div>
-                <span className="w-14 whitespace-nowrap text-right text-lg font-semibold tabular-nums leading-none text-foreground">{p.avance} %</span>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">Avance</span>
+                  <span className="text-lg font-semibold tabular-nums leading-none text-foreground">{p.avance} %</span>
+                </div>
+                <BarraAvance
+                  valor={p.avance} etiqueta={`Avance ${p.avance} %`} tono={p.avance >= 100 ? 'exito' : 'normal'}
+                  marca={transcurrido !== null && p.estado === 'En ejecución' ? { valor: transcurrido, etiqueta: `Plazo transcurrido: ${transcurrido} %` } : undefined}
+                />
               </div>
 
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                <Dato etiqueta="Vigencia"><span className="block truncate">{rangoVigencia(p, hoy)}</span></Dato>
+                <Dato etiqueta="Vigencia"><span className="block truncate">{rangoVigencia(p, hoy)}</span>{transcurrido !== null && p.estado === 'En ejecución' && <span className="mt-0.5 block text-xs text-muted-foreground">{transcurrido} % del plazo</span>}</Dato>
                 <Dato etiqueta="Responsable"><Persona nombre={nombrePersona(personas, p.responsable)} /></Dato>
               </dl>
 

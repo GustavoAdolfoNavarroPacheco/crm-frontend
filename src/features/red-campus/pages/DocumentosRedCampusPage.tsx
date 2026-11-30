@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { FileText, Plus } from 'lucide-react';
+import { FileCheck2, FileText, FileWarning, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { pct } from '@/components/shared/metricas/formatos';
 import { DocumentoDialog } from '../components/DocumentoDialog';
 import { DocumentosLista } from '../components/DocumentosLista';
 import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
@@ -29,6 +32,12 @@ export default function DocumentosRedCampusPage() {
   const { roles, funcion } = permisos;
   const porAprobar = useMemo(() => documentos.filter((d) => d.estado === 'En revisión' && puedeAprobarDocumentoRedCampus(d.tipo, roles, funcion)), [documentos, roles, funcion]);
 
+  // Lo que la lista no resume: cuántos documentos ya están formalizados (aprobados o firmados) y cuántos se crearon sin que se suba su archivo.
+  const cifras = useMemo(() => ({
+    formalizados: documentos.filter((d) => d.estado === 'Aprobado' || d.estado === 'Firmado').length,
+    sinArchivo: documentos.filter((d) => d.versiones.length === 0).length,
+  }), [documentos]);
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return (soloPorAprobar ? porAprobar : documentos).filter((d) => {
@@ -51,6 +60,19 @@ export default function DocumentosRedCampusPage() {
   return (
     <RedCampusPagina
       cargando={cargando}
+      resumen={puedeLeer && documentos.length > 0 && (
+        <KpiGrid>
+          <KpiCard
+            icon={FileCheck2} label="Documentos formalizados" value={cifras.formalizados} indice={0}
+            progreso={{ porcentaje: pct(cifras.formalizados, documentos.length), etiqueta: `de ${documentos.length}` }}
+            contexto="Aprobados o firmados"
+          />
+          <KpiCard
+            icon={FileWarning} label="Sin archivo" value={cifras.sinArchivo} indice={1}
+            contexto={cifras.sinArchivo === 0 ? 'Todos tienen su archivo' : 'Creados, falta subir la versión'}
+          />
+        </KpiGrid>
+      )}
       filtros={(
         <FiltrosDesplegable
           activos={(busqueda.trim() ? 1 : 0) + (filtroTipo !== 'todos' ? 1 : 0) + (filtroEstado !== 'todos' ? 1 : 0) + (soloPorAprobar ? 1 : 0)}

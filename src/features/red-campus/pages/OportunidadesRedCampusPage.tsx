@@ -9,6 +9,8 @@ import { EsqueletoKanban, EsqueletoTabla } from '@/components/shared/esqueleto/E
 import { toast } from '@/lib/toast';
 import { CambioEtapaDialog } from '../components/CambioEtapaDialog';
 import { Persona } from '../components/comunes/Persona';
+import { ProgresoEtapa } from '../components/comunes/ProgresoEtapa';
+import { LogoAliado } from '../components/comunes/LogoAliado';
 import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
 import { DetalleOportunidadDialog } from '../components/DetalleOportunidadDialog';
 import { InteraccionDialog } from '../components/InteraccionDialog';
@@ -18,10 +20,11 @@ import { RedCampusPipelineKanban } from '../components/RedCampusPipelineKanban';
 import { ESTILO_CIERRE_RED_CAMPUS, ESTILO_ETAPA_RED_CAMPUS } from '../data/estilosRedCampus';
 import { cambiarEstadoCierreOportunidad, cambiarEtapaOportunidad, contextoRequisitos, eliminarOportunidad } from '../data/oportunidadesStore';
 import type { OportunidadRedCampus } from '../data/redCampusData';
+import { diasEntre, ultimaDeOportunidad } from '../data/seguimientoRedCampus';
 import { useAliados, useInteracciones, useOportunidades } from '../hooks/useDatosRedCampus';
 import { textoSoloLecturaRedCampus, usePermisosRedCampus } from '../hooks/usePermisosRedCampus';
 import { nombrePersona, useUsuariosRedCampus } from '../hooks/useUsuariosRedCampus';
-import { ESTADOS_CIERRE_RED_CAMPUS, ETAPAS_RED_CAMPUS, type EstadoCierreRedCampus, type EtapaRedCampus } from '../reglas/etapas';
+import { DIAS_SIN_SEGUIMIENTO_RED_CAMPUS, ESTADOS_CIERRE_RED_CAMPUS, ETAPAS_RED_CAMPUS, type EstadoCierreRedCampus, type EtapaRedCampus } from '../reglas/etapas';
 
 type Vista = 'tablero' | 'lista';
 
@@ -61,6 +64,18 @@ export default function OportunidadesRedCampusPage() {
 
   const puedeCrear = permisos.escribe.oportunidades && aliados.length > 0;
 
+  const hoy = useMemo(() => new Date(), []);
+  /** Días desde el último contacto de cada oportunidad (su última interacción o la de su aliado); null si nunca hubo. */
+  const diasSinContacto = useMemo(() => {
+    const mapa = new Map<string, number | null>();
+    for (const o of oportunidades) {
+      const ultima = ultimaDeOportunidad(o, interacciones);
+      mapa.set(o.id, ultima ? diasEntre(ultima, hoy) : null);
+    }
+    return mapa;
+  }, [oportunidades, interacciones, hoy]);
+  const textoContacto = (id: string) => { const d = diasSinContacto.get(id); return d == null ? 'Sin contacto' : d === 0 ? 'Hoy' : `Hace ${d} ${d === 1 ? 'día' : 'días'}`; };
+
   const contenido = !permisos.puedeLeer ? (
     <EmptyState icon={<Handshake />} title="Sin acceso a las oportunidades" description="Tu usuario no tiene una función asignada en Red Campus. Pídesela al líder del área." />
   ) : vista === 'tablero' ? (
@@ -68,6 +83,7 @@ export default function OportunidadesRedCampusPage() {
       oportunidades={filtradas}
       nombreDe={nombreDe}
       puedeMover={permisos.escribe.oportunidades}
+      diasSinContacto={(o) => diasSinContacto.get(o.id) ?? null}
       onSelectOportunidad={(o) => setSeleccionadaId(o.id)}
       onCambiarEtapa={(op, etapa) => setCambioEtapa({ op, etapa })}
     />
@@ -80,25 +96,41 @@ export default function OportunidadesRedCampusPage() {
           <TableRow>
             <TableHead>Oportunidad</TableHead>
             <TableHead>Etapa</TableHead>
-            <TableHead className="hidden md:table-cell">Responsable</TableHead>
+            <TableHead className="hidden lg:table-cell">Responsable</TableHead>
+            <TableHead className="hidden md:table-cell">Último contacto</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filtradas.map((o) => (
-            <TableRow key={o.id} className="cursor-pointer" onClick={() => setSeleccionadaId(o.id)}>
-              <TableCell className="max-w-[420px]">
-                <p className="truncate text-sm font-semibold text-foreground">{o.nombre}</p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">{o.aliadoNombre}</p>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <EtiquetaEstado estilo={ESTILO_ETAPA_RED_CAMPUS[o.etapa].badge}>{o.etapa}</EtiquetaEstado>
-                  {o.estadoCierre !== 'Activa' && <EtiquetaEstado estilo={ESTILO_CIERRE_RED_CAMPUS[o.estadoCierre]}>{o.estadoCierre}</EtiquetaEstado>}
-                </div>
-              </TableCell>
-              <TableCell className="hidden md:table-cell"><Persona nombre={nombreDe(o.responsable)} /></TableCell>
-            </TableRow>
-          ))}
+          {filtradas.map((o) => {
+            const dias = diasSinContacto.get(o.id) ?? null;
+            const inactiva = o.estadoCierre !== 'Activa';
+            return (
+              <TableRow key={o.id} className="cursor-pointer" onClick={() => setSeleccionadaId(o.id)}>
+                <TableCell className="max-w-[420px]">
+                  <div className="flex items-center gap-3">
+                    <LogoAliado nombre={o.aliadoNombre} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{o.nombre}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{[o.aliadoNombre, o.tipoAlianza].filter(Boolean).join(' · ')}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <EtiquetaEstado estilo={ESTILO_ETAPA_RED_CAMPUS[o.etapa].badge}>{o.etapa}</EtiquetaEstado>
+                    {inactiva && <EtiquetaEstado estilo={ESTILO_CIERRE_RED_CAMPUS[o.estadoCierre]}>{o.estadoCierre}</EtiquetaEstado>}
+                  </div>
+                  <ProgresoEtapa etapa={o.etapa} className="mt-2" />
+                </TableCell>
+                <TableCell className="hidden lg:table-cell"><Persona nombre={nombreDe(o.responsable)} /></TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {!inactiva && (
+                    <span className={dias === null || dias >= DIAS_SIN_SEGUIMIENTO_RED_CAMPUS ? 'text-sm font-medium text-amber-700 dark:text-amber-300' : 'text-sm text-foreground'}>{textoContacto(o.id)}</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>
@@ -107,7 +139,7 @@ export default function OportunidadesRedCampusPage() {
   return (
     <RedCampusPagina
       cargando={cargando}
-      esqueletoContenido={vista === 'tablero' ? <EsqueletoKanban columnas={4} /> : <EsqueletoTabla filas={8} columnas={3} />}
+      esqueletoContenido={vista === 'tablero' ? <EsqueletoKanban columnas={4} /> : <EsqueletoTabla filas={8} columnas={4} />}
       filtros={(
         <>
           <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-xs" role="group" aria-label="Vista">

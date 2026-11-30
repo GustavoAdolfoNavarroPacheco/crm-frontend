@@ -30,7 +30,7 @@ export function ultimaInteraccionPorAliado(interacciones: readonly InteraccionRe
 }
 
 /** Último contacto relevante con una oportunidad: su última interacción propia o, si no tiene, la del aliado en general. */
-function ultimaDeOportunidad(op: OportunidadRedCampus, interacciones: readonly InteraccionRedCampus[]): string | undefined {
+export function ultimaDeOportunidad(op: OportunidadRedCampus, interacciones: readonly InteraccionRedCampus[]): string | undefined {
   let ultima: string | undefined;
   for (const i of interacciones) {
     if (i.aliadoId !== op.aliadoId) continue;

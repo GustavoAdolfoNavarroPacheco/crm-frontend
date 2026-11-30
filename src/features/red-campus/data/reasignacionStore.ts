@@ -5,6 +5,7 @@
 // su evento de historial, su motivo y los ids que las reglas de Firestore comprueban. Y quien puede hacerlo lo deciden esas mismas reglas: solo el
 // Líder y el acceso total pueden cambiar un responsable (el Gestor no lo puede ni en un elemento suelto), de modo que este módulo no abre nada nuevo.
 
+import { fechaCorta } from '../components/comunes/formatoRedCampus';
 import { CIERRES_INACTIVOS } from '../reglas/etapas';
 import { ESTADOS_ABIERTOS_ACTIVIDAD } from '../reglas/actividades';
 import { ESTADOS_CERRADOS_PROYECTO } from '../reglas/proyectos';
@@ -54,13 +55,13 @@ export function elementosAsignadosA(correo: string, datos: DatosReasignables): E
   return [
     ...datos.actividades
       .filter((a) => suyo(a.responsable) && ESTADOS_ABIERTOS_ACTIVIDAD.includes(a.estado))
-      .map((registro): ElementoReasignable => ({ tipo: 'Actividad', clave: `Actividad:${registro.id}`, nombre: registro.nombre, detalle: `${registro.proyectoNombre} · termina ${registro.fechaFin}`, registro })),
+      .map((registro): ElementoReasignable => ({ tipo: 'Actividad', clave: `Actividad:${registro.id}`, nombre: registro.nombre, detalle: `${registro.proyectoNombre} · termina ${fechaCorta(registro.fechaFin)}`, registro })),
     ...datos.proyectos
       .filter((p) => suyo(p.responsable) && !ESTADOS_CERRADOS_PROYECTO.includes(p.estado))
       .map((registro): ElementoReasignable => ({ tipo: 'Proyecto', clave: `Proyecto:${registro.id}`, nombre: registro.nombre, detalle: `${registro.tipo} · ${registro.aliadoNombre} · ${registro.estado}`, registro })),
     ...datos.compromisos
       .filter((c) => suyo(c.responsable) && c.estado === 'Pendiente')
-      .map((registro): ElementoReasignable => ({ tipo: 'Compromiso', clave: `Compromiso:${registro.id}`, nombre: registro.descripcion, detalle: `${registro.aliadoNombre} · vence ${registro.fechaLimite}`, registro })),
+      .map((registro): ElementoReasignable => ({ tipo: 'Compromiso', clave: `Compromiso:${registro.id}`, nombre: registro.descripcion, detalle: `${registro.aliadoNombre} · vence ${fechaCorta(registro.fechaLimite)}`, registro })),
     ...datos.oportunidades
       .filter((o) => suyo(o.responsable) && !CIERRES_INACTIVOS.includes(o.estadoCierre) && o.etapa !== 'Finalizado')
       .map((registro): ElementoReasignable => ({ tipo: 'Oportunidad', clave: `Oportunidad:${registro.id}`, nombre: registro.nombre, detalle: `${registro.aliadoNombre} · ${registro.etapa}`, registro })),

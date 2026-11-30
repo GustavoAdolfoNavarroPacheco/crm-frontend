@@ -1,3 +1,4 @@
+import { fechaCorta } from '../components/comunes/formatoRedCampus';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -82,8 +83,8 @@ describe('elementosAsignadosA', () => {
 
   it('cada elemento trae su nombre y un detalle para reconocerlo', () => {
     const e = elementosAsignadosA(ANA, datos());
-    expect(e.find((x) => x.tipo === 'Compromiso')).toMatchObject({ nombre: 'Enviar la propuesta', detalle: 'Alcaldía de Prueba · vence 2026-12-01' });
-    expect(e.find((x) => x.tipo === 'Actividad')?.detalle).toBe('Convenio marco · termina 2026-12-01');
+    expect(e.find((x) => x.tipo === 'Compromiso')).toMatchObject({ nombre: 'Enviar la propuesta', detalle: `Alcaldía de Prueba · vence ${fechaCorta('2026-12-01')}` });
+    expect(e.find((x) => x.tipo === 'Actividad')?.detalle).toBe(`Convenio marco · termina ${fechaCorta('2026-12-01')}`);
     expect(e.find((x) => x.tipo === 'Proyecto')?.detalle).toBe('Convenio · Alcaldía de Prueba · En ejecución');
   });
 });

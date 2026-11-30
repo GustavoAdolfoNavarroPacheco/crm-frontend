@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
-import { ListChecks, Plus } from 'lucide-react';
+import { CalendarClock, CircleCheckBig, ListChecks, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BuscadorFiltro, CampoFiltro, FiltrosDesplegable, SelectorFiltro } from '@/components/shared/filtros/ControlesFiltro';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { KpiCard } from '@/components/shared/metricas/KpiCard';
+import { KpiGrid } from '@/components/shared/metricas/KpiGrid';
+import { pct, promedio } from '@/components/shared/metricas/formatos';
 import { CompromisoDialog } from '../components/CompromisoDialog';
 import { CompromisosLista } from '../components/CompromisosLista';
 import { RedCampusPagina } from '../components/comunes/RedCampusPagina';
 import { hoyISO } from '../data/redCampusData';
 import { useAliados, useCompromisos, useOportunidades } from '../hooks/useDatosRedCampus';
 import { textoSoloLecturaRedCampus, usePermisosRedCampus } from '../hooks/usePermisosRedCampus';
-import { estaVencido } from '../reglas/compromisos';
+import { cumplidoATiempo, diasRestantes, estaVencido } from '../reglas/compromisos';
 
 type FiltroEstado = 'todos' | 'abiertos' | 'vencidos' | 'cerrados';
 
@@ -25,6 +28,15 @@ export default function CompromisosRedCampusPage() {
   const [crearAbierto, setCrearAbierto] = useState(false);
 
   const hoy = hoyISO();
+
+  // Dos cifras que la lista no da: qué tan bien se cumple lo prometido y cuánto se demora lo que se vence. El detalle de cada compromiso, en la lista.
+  const cifras = useMemo(() => {
+    const cumplidos = compromisos.filter((c) => c.estado === 'Cumplido');
+    const aTiempo = cumplidos.filter(cumplidoATiempo).length;
+    const retraso = promedio(compromisos.filter((c) => estaVencido(c, hoy)).map((c) => -diasRestantes(c.fechaLimite, hoy)));
+    return { cumplidos: cumplidos.length, aTiempo, retraso };
+  }, [compromisos, hoy]);
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return compromisos.filter((c) => {
@@ -47,6 +59,19 @@ export default function CompromisosRedCampusPage() {
   return (
     <RedCampusPagina
       cargando={cargando}
+      resumen={permisos.puedeLeer && compromisos.length > 0 && (
+        <KpiGrid>
+          <KpiCard
+            icon={CircleCheckBig} label="Cumplidos a tiempo" value={cifras.cumplidos > 0 ? pct(cifras.aTiempo, cifras.cumplidos) : '—'} formato={(v) => `${Math.round(v)} %`} indice={0}
+            progreso={cifras.cumplidos > 0 ? { porcentaje: pct(cifras.aTiempo, cifras.cumplidos), etiqueta: `${cifras.aTiempo} de ${cifras.cumplidos}` } : undefined}
+            contexto={cifras.cumplidos === 0 ? 'Aún no se ha cerrado ninguno' : undefined}
+          />
+          <KpiCard
+            icon={CalendarClock} label="Retraso promedio" value={cifras.retraso !== null ? Math.round(cifras.retraso) : '—'} formato={(v) => `${v} ${v === 1 ? 'día' : 'días'}`} indice={1}
+            contexto={cifras.retraso !== null ? 'De los compromisos vencidos' : 'Ningún compromiso vencido'}
+          />
+        </KpiGrid>
+      )}
       filtros={(
         <>
           <FiltrosDesplegable
